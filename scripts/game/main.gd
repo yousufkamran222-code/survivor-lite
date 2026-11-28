@@ -195,6 +195,7 @@ func _ready() -> void:
 	_menu[0].add_child(_menu_bg)
 	_menu[0].move_child(_menu_bg, 0)
 	_levelup = UiKit.overlay(ui_root)
+	_levelup[0].set_meta("nav_pass", [KEY_TAB])  # Tab = later there (Main._levelup_key)
 	_dead = UiKit.overlay(ui_root)
 	_results = UiKit.overlay(ui_root)
 	_pause = UiKit.overlay(ui_root)
@@ -221,7 +222,7 @@ func _ready() -> void:
 	nav = KeyNav.new()
 	nav.accent = pal.ui_accent
 	nav.esc_back = not crazygames  # Esc leaves fullscreen there
-	nav.enabled_fn = func() -> bool: return screen in ["menu", "results", "paused", "dead", "defense_won", "cheats"] and _evo_seq.is_empty()
+	nav.enabled_fn = func() -> bool: return screen in ["menu", "results", "paused", "dead", "defense_won", "cheats", "levelup", "chest", "build"] and _evo_seq.is_empty() and not _picking
 	nav.back_fn = _nav_back
 	ui_root.add_child(nav)
 	pause_btn.focus_mode = Control.FOCUS_NONE
@@ -404,6 +405,15 @@ func _nav_back() -> void:
 			_resume()
 		"cheats":
 			_close_cheats()
+		"levelup":
+			_later()  # keep the level-ups banked (like Android Back)
+		"build":
+			_close_build()
+
+
+## True if Backspace does something on this screen (tools/ui/key_walk.gd).
+func _nav_back_known() -> bool:
+	return screen in ["menu", "paused", "cheats", "levelup", "build"]
 
 
 func _ask_quit() -> void:
@@ -1281,6 +1291,7 @@ func _show_menu() -> void:
 	col.add_child(_mode_box)
 	_play_btn = Button.new()
 	KeyNav.first(_play_btn).set_meta("nav_no_bump", true)  # PLAY has its own pulse
+	_play_btn.set_meta("nav_lr", _step_mode)  # keyboard: left/right on PLAY flip the mode too
 	_play_btn.custom_minimum_size = Vector2(0, 128)
 	_play_btn.pressed.connect(_on_play)
 	col.add_child(_play_btn)
@@ -1368,6 +1379,9 @@ func _build_mode_panel(dir: int) -> void:
 	card.add_theme_stylebox_override("panel", sb)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	card.gui_input.connect(_on_card_input)
+	card.set_meta("nav_press", _open_mode_picker)  # keyboard: Enter opens the list, left/right flip modes
+	card.set_meta("nav_lr", _step_mode)
+	card.set_meta("nav_id", "mode_card")
 	if UiKit.hover:
 		UiKit.hover_feedback(card)
 	var h := HBoxContainer.new()
@@ -2636,6 +2650,7 @@ func _show_chest() -> void:
 		var cont := UiKit.button("CONTINUE  (SPACE)" if hud.show_keys else "CONTINUE", _close_chest, 110)
 		col.add_child(cont)
 		_chest_cont = cont
+		KeyNav.first(cont)  # Enter/Space continue at once
 		UiKit.fade_in(cont)
 
 

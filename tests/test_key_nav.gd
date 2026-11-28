@@ -30,3 +30,13 @@ func test_wide_button_under_a_row() -> void:
 		check_eq(KeyNav.pick(rects[i], rects, Vector2.DOWN), 4)
 	var up := KeyNav.pick(rects[4], rects, Vector2.UP)
 	check(up >= 0 and up <= 3, "up from PLAY goes to the row above")
+
+
+func test_row_wraps_left_and_right() -> void:
+	# 3 tiles in a row and one below: right from the last tile wraps to the
+	# first of the same row (never down to the next row).
+	var rects := [Rect2(0, 0, 100, 100), Rect2(120, 0, 100, 100), Rect2(240, 0, 100, 100), Rect2(0, 140, 100, 100)]
+	check_eq(KeyNav.pick(rects[2], rects, Vector2.RIGHT), -1)
+	check_eq(KeyNav.wrap_pick(rects[2], rects, Vector2.RIGHT), 0)
+	check_eq(KeyNav.wrap_pick(rects[0], rects, Vector2.LEFT), 2)
+	check_eq(KeyNav.wrap_pick(rects[3], rects, Vector2.RIGHT), -1, "alone on its row: nowhere to wrap")

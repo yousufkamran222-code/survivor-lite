@@ -24,6 +24,7 @@ var _rect := Rect2()  # the ring, sliding toward the current button
 var _pop := 1.0  # 0 → 1 spring-in after each move
 var _nudge := Vector2.ZERO  # no button that way: a small push
 var _t := 0.0
+var _cur_id := ""  # the current control's nav_id (to find its rebuilt twin)
 var _pressed: Array = []  # recently pressed buttons {text, pos}, to return to them
 var _sb := StyleBoxFlat.new()
 var _glow := StyleBoxFlat.new()
@@ -84,18 +85,25 @@ func _input(e: InputEvent) -> void:
 	var tab := k == KEY_TAB
 	if dir == Vector2.ZERO and not accept and not back and not tab:
 		return
+	var scope := _top_scope()
+	if scope != null and k in scope.get_meta("nav_pass", []):
+		return  # the screen handles this key itself (level-up: Tab = later)
 	get_viewport().set_input_as_handled()
 	if back:
 		if not e.echo:
 			_back()
 		return
-	var scope := _top_scope()
 	if scope == null:
 		return
 	var cands := candidates(scope)
 	if not kb or not cands.has(cur):
 		_set_kb(true)
 		var f := _pick_first(scope, cands)
+		if accept and f != null and f.has_meta("nav_first") and not e.echo:
+			_select(f, false)  # Enter/Space on a fresh screen: its main button (PLAY, RESUME, CONTINUE ...)
+			_scope = scope
+			_press(f)
+			return
 		if f != null and f == cur:
 			_pop = 0.0
 			_bump(cur)
@@ -112,6 +120,9 @@ func _input(e: InputEvent) -> void:
 		var i := cands.find(cur)
 		_select(cands[posmod(i + (-1 if (e as InputEventKey).shift_pressed else 1), cands.size())])
 		return
+	if dir.x != 0.0 and cur.has_meta("nav_lr"):
+		(cur.get_meta("nav_lr") as Callable).call(int(dir.x))  # e.g. PLAY: left/right change the mode
+		return
 	if cur is Range and dir.x != 0.0:
 		var r := cur as Range
 		r.value += dir.x * (r.step if r.step > 0.0 else (r.max_value - r.min_value) / 20.0)
@@ -121,8 +132,12 @@ func _input(e: InputEvent) -> void:
 	for c: Control in cands:
 		rects.append(_grect(c))
 	var n := pick(_grect(cur), rects, dir)
+	if n < 0 and dir.x != 0.0:
+		n = wrap_pick(_grect(cur), rects, dir)  # end of a row: back to its other end
 	if n >= 0 and cands[n] != cur:
 		_select(cands[n])
+	elif dir.y != 0.0 and _scroll_list(scope, dir.y):
+		pass  # nothing more to select that way: scroll the text instead (Profile, Missions ...)
 	else:
 		_nudge = dir * 10.0
 
@@ -140,6 +155,10 @@ func _back() -> void:
 
 
 func _press(c: Control) -> void:
+	if c.has_meta("nav_press"):
+		_pressed.push_front({"text": "", "pos": _grect(c).get_center()})
+		(c.get_meta("nav_press") as Callable).call()
+		return
 	if not (c is BaseButton) or (c as BaseButton).disabled:
 		return
 	_pressed.push_front({"text": _text(c), "pos": _grect(c).get_center()})
@@ -155,7 +174,45 @@ func _press(c: Control) -> void:
 	b.pressed.emit()
 
 
+## Scrolls the first scrolling list in `scope` by a step. False if it can't move.
+func _scroll_list(scope: Control, dy: float) -> bool:
+	var sc := _find_scroll(scope)
+	if sc == null:
+		return false
+	var bar := sc.get_v_scroll_bar()
+	var to := clampf(sc.scroll_vertical + dy * 220.0, 0.0, maxf(bar.max_value - bar.page, 0.0))
+	if absf(to - sc.scroll_vertical) < 1.0:
+		return false
+	sc.create_tween().tween_property(sc, "scroll_vertical", int(to), 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	return true
+
+
+static func _find_scroll(n: Node) -> ScrollContainer:
+	for ch in n.get_children():
+		if ch is ScrollContainer and (ch as Control).is_visible_in_tree():
+			return ch
+		var f := _find_scroll(ch)
+		if f != null:
+			return f
+	return null
+
+
 # --------------------------------------------------------------- choosing
+
+## Left/right past the end of a row: the far end of the same row (-1 if none).
+static func wrap_pick(from: Rect2, rects: Array, dir: Vector2) -> int:
+	var best := -1
+	var best_x := INF
+	for i in rects.size():
+		var r: Rect2 = rects[i]
+		if r.position.y > from.end.y - 4.0 or r.end.y < from.position.y + 4.0:
+			continue  # not on this row
+		var x := r.get_center().x * dir.x  # the farthest the other way
+		if x < best_x and r.get_center().distance_to(from.get_center()) > 4.0:
+			best_x = x
+			best = i
+	return best
+
 
 ## Index of the best rect to move to from `from` in direction `dir`, or -1.
 ## Prefers rects straight ahead (overlapping across the move), then the
@@ -199,7 +256,7 @@ static func _collect(n: Node, scope: Control, out: Array) -> void:
 		var c := ch as Control
 		if not c.visible or (c != scope and scopes.has(c)):
 			continue  # hidden, or a scope of its own (a popup is reached only when it's on top)
-		if (c is BaseButton and not (c as BaseButton).disabled) or c is Range and c is Slider:
+		if (c is BaseButton and not (c as BaseButton).disabled) or c is Slider or c.has_meta("nav_press"):
 			if c.mouse_filter != Control.MOUSE_FILTER_IGNORE and c.size.x > 4.0 and not c.has_meta("nav_skip"):
 				out.append(c)
 				continue
@@ -221,6 +278,10 @@ func _pick_first(scope: Control, cands: Array) -> Control:
 		return null
 	if cands.has(cur):
 		return cur
+	if _cur_id != "":  # the same control, rebuilt (the mode card after left/right)
+		for c: Control in cands:
+			if str(c.get_meta("nav_id", "")) == _cur_id:
+				return c
 	for p in _pressed:  # back on a screen: the button you used to leave it
 		var best: Control = null
 		var bd := INF
@@ -245,6 +306,7 @@ func _select(c: Control, sound: bool = true) -> void:
 	if is_instance_valid(cur):
 		_unbump(cur)
 	cur = c
+	_cur_id = str(c.get_meta("nav_id", "")) if c != null else ""
 	if c == null:
 		return
 	_pop = 0.0

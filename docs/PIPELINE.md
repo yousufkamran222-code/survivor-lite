@@ -471,6 +471,9 @@ Built per `docs/ROADMAP.md`: bounded dish, loop-claiming with flood fill, claim 
 - R6: web performance measured, overhaul vs pre-overhaul (desktop bench, Chromium web export, first-launch hitches, hiDPI): no CPU/draw-call/hitch regression, Fast already handles hiDPI; web Sfx calls ~0.4 ms each (left alone, ~0.1 ms/frame at 60 fps). Nothing changed in the game. Real fps from Yousuf at the end (F9 on the menu). Next: R8.
 - R8 (Claude's part): all footage re-rendered with the overhaul; new covers (3) + landscape/portrait trailers (~20 s, specs in `tools/footage/trailer_*.json`, `edit.py` `crf`); export presets exclude `build/*` (store PNGs were being packed into the game); `build/crazygames.zip` rebuilt. **Waiting on Yousuf:** playtest + F9 benchmark lines, outside players, CrazyGames' reply, then upload the new version.
 
+### 2026-11-28 S7: every screen by keyboard
+- Enter on a fresh screen = its main button; mode card + carousel by keys; row wrap in grids; level-up/chest/BUILD by keys; `tools/ui/key_walk.gd` walks 17 screens (0 failures, landscape + portrait). Details: CRAZYGAMES_PLAN "S7 done". 355 tests. Next: S8 (check + kit).
+
 ### 2026-11-28 S6: keyboard menus (foundation)
 - `KeyNav` (`scripts/ui/key_nav.gd`): arrows/WASD move a sliding glow ring between the buttons of the topmost screen/popup, Enter/Space press, Backspace (Esc off CrazyGames) back; shows only after a key, hides on mouse/touch; every build. Details: CRAZYGAMES_PLAN "S6 done". Tests 354 (`tests/test_key_nav.gd`). Next: S7 (every screen: shop/Style grids, Lab, carousel/Virulence, level-up/chest/BUILD by arrows, a walk-every-screen test).
 
