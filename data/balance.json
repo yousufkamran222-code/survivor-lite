@@ -327,7 +327,7 @@
         "glow_w": 52, "body_w": 13, "core_w": 5.5, "core": "#ffffff", "glow_a": 0.42, "flicker": 0.35,
         "sparks": 9, "spark_speed": [260, 640], "node_r": 40, "zap_s": 0.4, "zap_col": "#9ff4ff", "aura_from": 0.6,
         "punch": 0.028,
-        "_weight": "2026-11-28 (his note: the lightning needs more weight): thicker, brighter bolts, a white flash for flash_s at flash_w x the body, a shock ring (ring_r, ring_w, ring_life) at every germ hit, camera shake + punch, a tiny hitstop_s freeze and a low thump (thump_pitch) under the crackle (Main).",
+        "_weight": "2026-11-28 (his note: the lightning needs more weight): thicker, brighter bolts, a white flash for flash_s at flash_w x the body, a shock ring (ring_r, ring_w, ring_life) at every germ hit, camera shake + punch, a tiny hitstop_s freeze (at most once per hitstop_gap_s of run time, never during an Outbreak, so fast weapon speed can't turn it into a stutter) and a low thump (thump_pitch) under the crackle (Main).",
         "flash_s": 0.07,
         "flash_w": 1.7,
         "ring_r": 70,
@@ -335,6 +335,7 @@
         "ring_life": 0.26,
         "shake": 7,
         "hitstop_s": 0.035,
+        "hitstop_gap_s": 2.0,
         "thump_pitch": 0.75
       },
       "fever": {"life_s": 0.42, "life2_s": 0.34, "front_w": 20, "front": "#ff8a2a", "core": "#fff1c2", "front2": "#ffe27a", "core2": "#ffffff",

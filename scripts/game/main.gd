@@ -21,6 +21,7 @@ var _hud_hand := false  # the mouse is on a HUD button (pointing-hand cursor)
 var landscape := false  # CrazyGames build in a wide window: landscape layout (_apply_orientation)
 var screen := "menu"  # menu | playing | levelup | chest | dead | results | paused
 var hitstop := 0.0
+var _neural_stop_t := -100.0  # run time of the last Neural Storm freeze (rate limit)
 const MAX_STEP_DT := 1.0 / 30.0
 
 var _menu: Array
@@ -631,7 +632,11 @@ func _handle_events(events: Array) -> void:
 						var nc: Dictionary = bal.overhaul.weapon_fx.get("neural", {})
 						if float(nc.get("thump_pitch", 0.0)) > 0.0:
 							Sfx.play("thump", 0.0, float(nc.thump_pitch))  # weight under the crackle
-						hitstop = maxf(hitstop, float(nc.get("hitstop_s", 0.0)))  # a tiny freeze as it strikes
+						# A tiny freeze as it strikes, at most once per hitstop_gap_s and never in an
+						# Outbreak frenzy: fast weapon speed would otherwise make it a steady stutter.
+						if world.time - _neural_stop_t >= float(nc.get("hitstop_gap_s", 0.0)) and world.outbreak_t <= 0.0:
+							_neural_stop_t = world.time
+							hitstop = maxf(hitstop, float(nc.get("hitstop_s", 0.0)))
 						Sfx.vibrate(30)
 				else:
 					Sfx.play("chain")
@@ -975,6 +980,7 @@ func _start_run(prologue: bool = false) -> void:
 	_slowmo = 0.0
 	_mega_kills.clear()
 	_mega_ready_t = 0.0
+	_neural_stop_t = -100.0
 	hud.set_orders_open(false)
 	_evo_moments.clear()
 	_evo_seq = {}
