@@ -60,6 +60,8 @@ func move(w: World) -> Vector2:
 	# else the nearest XP gem; harder when it is safe.
 	var target := Vector2.INF
 	var best_d := 550.0 * 550.0
+	if w.tut != null and not w.c_pos.is_empty():
+		best_d = INF  # scripted openings point at the chest: a player walks to it from anywhere
 	for p in w.c_pos:
 		if p.distance_squared_to(w.p_pos) < best_d:
 			best_d = p.distance_squared_to(w.p_pos)

@@ -33,6 +33,7 @@ var _seq_zoom := 0.0  # evolution sequence: extra camera push-in
 var _seq_glow := 0.0  # evolution sequence: glow on the cell (0..1)
 var _seq_color := Color.WHITE
 var _chain_flash := 0.0
+var _bolt_flash := PackedFloat32Array()  # launch points on the bolt ring: flash after firing (overhaul)
 var _spark_ang := 0.0  # where the Nerve Spark crackle shows on the rim
 var _spark_t := 0.0
 var font: Font
@@ -286,6 +287,16 @@ func consume(events: Array) -> void:
 				_nova_flash = 1.0
 				if not ev.get("tower", false):
 					add_shake(float(juice.shake_nova))
+			"shoot":
+				if _wfx.has("bolt") and ev.has("from"):  # a bolt leaves its launch point: a small muzzle flash
+					var k := int(ev.get("k", 0)) % 2  # the pod it left from
+					if _bolt_flash.size() <= k:
+						_bolt_flash.resize(2)
+					_bolt_flash[k] = 1.0
+					var be := _evo("bolt")
+					var bfx: Dictionary = _wfx.bolt
+					_add_fx({"kind": "pop", "pos": ev.from + ev.dir * 6.0, "color": _wcolor("bolt", pal.bolt).lightened(0.3),
+						"r": float(bfx.get("muzzle_r_evo" if be else "muzzle_r", 12.0)), "life": 0.12}, max_fx + 10)
 			"chain":
 				if _wfx.has("neural") and ev.get("evolved", false):
 					_neural_storm(ev, max_fx)
@@ -688,6 +699,29 @@ func add_zoom_punch(amount: float) -> void:
 
 
 ## Weapon colour, switched to its evolution colour once evolved.
+## Overhaul: Pulse Bolt's two launch pods beside the cell, facing the target
+## (World.bolt_pod). Their tips fill up as the next volley charges; each kicks
+## back and flashes when its bolt leaves. Bigger and hotter once evolved.
+func _draw_bolt_ring(ci: CanvasItem) -> void:
+	if not _wfx.has("bolt") or not world.wstats.has("bolt") or world.p_down > 0.0:
+		return
+	var bfx: Dictionary = _wfx.bolt
+	var w: Dictionary = world.wstats.bolt
+	var evo := _evo("bolt")
+	var bc := _wcolor("bolt", pal.bolt)
+	var charge := 1.0 - clampf(float(world.cooldowns.get("bolt", 0.0)) / maxf(float(w.cooldown), 0.01), 0.0, 1.0)
+	var r := float(bfx.get("node_r_evo" if evo else "node_r", 4.0))
+	var aim := world.bolt_aim
+	var sides := 2 if int(w.count) > 1 else 1
+	for side in sides:
+		var fl := _bolt_flash[side] if side < _bolt_flash.size() else 0.0
+		var pos := world.bolt_pod(side) - aim * 5.0 * fl  # recoil
+		_dot(ci, pos, r * (2.6 + 1.4 * fl), Color(bc, float(bfx.get("node_glow", 0.22)) * (0.5 + 0.5 * charge) + 0.35 * fl))
+		ci.draw_line(pos - aim * r * 1.2, pos + aim * r * 1.2, Color(bc.darkened(0.25), 0.95), r * 1.5)
+		_dot(ci, pos - aim * r * 1.2, r * 0.75, Color(bc.darkened(0.25), 0.95))
+		_dot(ci, pos + aim * r * 1.2, r * (0.55 + 0.45 * charge), bc.lerp(Color.WHITE, 0.35 + 0.55 * fl))
+
+
 func _wcolor(weapon: String, base: Color) -> Color:
 	var evolved := world != null and world.evolved.has(weapon)
 	return CosmeticArt.weapon_color(_wstyle, weapon, base, evolved, evo_colors.get(weapon))
@@ -762,8 +796,12 @@ func _neural_storm(ev: Dictionary, max_fx: int) -> void:
 		"jag": PackedVector2Array(), "shape": -1}, max_fx + 8)
 	var sp: Array = nc.get("spark_speed", [180, 460])
 	var core := GameData.color(str(nc.get("core", "#ffffff")))
+	var ring_r := float(nc.get("ring_r", 0.0))
 	for j in range(1, pts.size()):
 		_add_fx({"kind": "pop", "pos": pts[j], "color": core, "r": float(nc.get("node_r", 16.0)), "life": 0.16}, max_fx + 20)
+		if ring_r > 0.0:  # the strike lands: a shock ring at every germ it hits
+			_add_fx({"kind": "ring", "pos": pts[j], "r": ring_r, "life": float(nc.get("ring_life", 0.26)), "color": col.lightened(0.5),
+				"w": float(nc.get("ring_w", 5.0))}, max_fx + 24)
 		for k in int(nc.get("sparks", 4)):
 			var a := randf() * TAU
 			_add_fx({"kind": "dot", "pos": pts[j], "vel": Vector2(cos(a), sin(a)) * randf_range(float(sp[0]), float(sp[1])),
@@ -774,6 +812,9 @@ func _neural_storm(ev: Dictionary, max_fx: int) -> void:
 	_chain_flash = 1.0
 	if _forks_now == 1:
 		add_zoom_punch(float(nc.get("punch", 0.012)))
+		add_shake(float(nc.get("shake", 0.0)))
+		if pts.size() > 0:  # the cell discharges
+			_add_fx({"kind": "pop", "pos": pts[0], "color": core, "r": float(nc.get("node_r", 16.0)) * 0.8, "life": 0.14}, max_fx + 20)
 
 
 ## S4: the jagged path of a Neural Storm bolt: every jump gets `kinks` bends
@@ -899,6 +940,8 @@ func _process_view(delta: float) -> void:
 		else:
 			hi += 1
 	_chain_flash = maxf(0.0, _chain_flash - delta * 8.0)
+	for bk in _bolt_flash.size():
+		_bolt_flash[bk] = maxf(0.0, _bolt_flash[bk] - delta * 7.0)
 	_spark_t -= delta
 	if _spark_t <= 0.0:
 		_spark_t = 0.11
@@ -1270,7 +1313,7 @@ func _fill_bullets() -> void:
 func _fill_bolts_df(fx_cfg: Dictionary, bc: Color, evo: bool) -> void:
 	var n := int(fx_cfg.get("tail_evo" if evo else "tail", 3))
 	var scale := float(fx_cfg.get("evo_scale", 1.3)) if evo else 1.0
-	var gap := float(fx_cfg.get("tail_gap", 1.3))
+	var gap := float(fx_cfg.get("tail_gap_evo" if evo else "tail_gap", 1.3))  # evolved: close discs = a smooth streak, not beads
 	var tail_a := float(fx_cfg.get("tail_alpha", 0.45))
 	var core := Color(1, 1, 1, float(fx_cfg.get("core_alpha_evo" if evo else "core_alpha", 0.7)))
 	var glow := Color(bc, float(fx_cfg.get("glow_alpha", 0.12)))
@@ -1279,14 +1322,28 @@ func _fill_bolts_df(fx_cfg: Dictionary, bc: Color, evo: bool) -> void:
 	var b_rad := world.b_rad
 	var b_vel := world.b_vel
 	var b_ally := world.b_ally
+	var b_life := world.b_life
+	# A bolt's age (its life starts at range / speed + 0.15, World._spawn_bullet):
+	# its tail only covers the way it has flown and its glow fades in, so a
+	# volley leaves the pods cleanly instead of a cloud over the cell.
+	var bw: Dictionary = world.wstats.get("bolt", {})
+	var life0 := float(bw.get("range", 0.0)) / maxf(float(bw.get("speed", 1.0)), 1.0) + 0.15 if not bw.is_empty() else -1.0
+	var fade_s := float(fx_cfg.get("fade_in_s", 0.0))
+	var glow_k := float(fx_cfg.get("glow_r_evo", 3.2))
 	for i in b_pos.size():
 		var p := b_pos[i]
 		var own := b_ally[i] == 0
 		var r := b_rad[i] * _bullet_scale * (scale if own else 1.0)
 		var back := b_vel[i].normalized() * r
+		var nt := n
+		var fin := 1.0
+		if own and life0 > 0.0 and fade_s > 0.0:
+			var flown := maxf(life0 - b_life[i], 0.0) * b_vel[i].length()
+			nt = mini(n, int(flown / maxf(r * gap, 0.01)))
+			fin = clampf((life0 - b_life[i]) / fade_s, 0.0, 1.0)
 		if own and evo:
-			_bullets.add(p, r * 3.2, glow)
-		for k in n:
+			_bullets.add(p, r * glow_k, Color(glow, glow.a * fin))
+		for k in nt:
 			var f := 1.0 - float(k + 1) / float(n + 1)
 			_bullets.add(p - back * gap * float(k + 1), r * 2.0 * (0.35 + 0.6 * f), Color(bc, tail_a * f))
 		if _shaped and own:
@@ -1377,6 +1434,7 @@ func _draw_top_layer() -> void:
 		var tc := GameData.color(world.tower_defs[world.tower_orb_type[j]].get("color", "#ffffff"))
 		_dot(ci, world.tower_orbs[j], world.tower_orb_r[j] + 3.0, Color(tc, 0.35))
 		_dot(ci, world.tower_orbs[j], world.tower_orb_r[j], tc)
+	_draw_bolt_ring(ci)
 	var oc: Color = _wcolor("orbit", pal.orbit)
 	var orbit_evo := _evo("orbit")
 	var orb_tex := CosmeticArt.tex(CosmeticArt.weapon_shape(_wstyle)) if _shaped else null
@@ -1440,6 +1498,9 @@ func _draw_top_layer() -> void:
 				ci.draw_polyline(jagp, Color(zc, float(nc.get("glow_a", 0.28)) * za), float(nc.get("glow_w", 18.0)))
 				ci.draw_polyline(jagp, Color(zc, za), float(nc.get("body_w", 5.0)))
 				ci.draw_polyline(jagp, Color(zcore, za), float(nc.get("core_w", 2.2)))
+				var fs := float(nc.get("flash_s", 0.0))
+				if zt < fs:  # the first instant of the strike: a thick white-hot flash
+					ci.draw_polyline(jagp, Color(1, 1, 1, 1.0 - zt / fs), float(nc.get("body_w", 5.0)) * float(nc.get("flash_w", 1.6)))
 				var tw: PackedVector2Array = f.twigs
 				if tw.size() >= 2:
 					ci.draw_multiline(tw, Color(zc.lightened(0.3), 0.8 * za), 2.0)

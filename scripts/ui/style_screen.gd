@@ -20,6 +20,10 @@ var _grid: GridContainer
 var _scroll: DragScroll
 var _gold: Label
 var _flat := {}
+## Set by Main: the overhaul's dark-field art is on (preview + swatches use it),
+## and the run's enemy defs (the overhaul recolours the germs).
+static var darkfield := false
+static var enemy_defs: Array = []
 
 
 func setup(cosmetics_cfg: Dictionary, palette: Dictionary, back: Callable) -> void:
@@ -41,9 +45,14 @@ func setup(cosmetics_cfg: Dictionary, palette: Dictionary, back: Callable) -> vo
 		add_child(fp)
 	_preview = CosmeticPreview.new()
 	_preview.pal = pal
-	for e in GameData.load_json("res://data/enemies.json"):
+	_preview.darkfield = darkfield
+	var defs: Array = enemy_defs if not enemy_defs.is_empty() else GameData.load_json("res://data/enemies.json")
+	_preview.germ_row_count = defs.size()
+	for i in defs.size():
+		var e: Dictionary = defs[i]
 		if str(e.get("id", "")) != "boss":
 			_preview.germ_colors.append(GameData.color(e.color))
+			_preview.germ_rows.append(i)
 	_preview.custom_minimum_size = Vector2(1080 if UiKit.wide else 640, UiKit.tall(260, 0.3))
 	add_child(_preview)
 	_info = VBoxContainer.new()
@@ -301,10 +310,12 @@ class Swatch extends Control:
 	static var _cell: Texture2D
 	static var _disc: Texture2D
 	static var _glow: Texture2D
+	static var _cell_df := false
 
 	func _draw() -> void:
-		if _cell == null:
-			_cell = ShapeTextures.player_cell()
+		if _cell == null or _cell_df != StyleScreen.darkfield:
+			_cell_df = StyleScreen.darkfield
+			_cell = load("res://assets/processed/overhaul/player_df.png") if _cell_df else ShapeTextures.player_cell()
 			_disc = ShapeTextures.disc()
 			_glow = ShapeTextures.glow(64)
 		var c := size / 2.0

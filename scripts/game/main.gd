@@ -594,7 +594,9 @@ func _handle_events(events: Array) -> void:
 					Sfx.play("chest", 0.0, 1.6)
 				Analytics.event("tutorial_step", {"id": ev.id, "mode": "prologue" if _prologue else str(_current_mode().id)})
 			"shoot":
-				if overhaul and not ev.has("tower") and world.evolved.has("bolt"):
+				if int(ev.get("k", 0)) > 0 and not (overhaul and world.evolved.has("bolt")):
+					pass  # a volley's later bolts: one shot sound per volley (Storm: each bolt thuds)
+				elif overhaul and not ev.has("tower") and world.evolved.has("bolt"):
 					Sfx.play("storm", 0.05)  # S5: Cytotoxic Storm volleys sound heavy
 				else:
 					Sfx.play("shoot")
@@ -628,6 +630,11 @@ func _handle_events(events: Array) -> void:
 				if overhaul and ev.get("evolved", false):  # S4: Neural Storm crackles, higher the further it jumps
 					if int(ev.get("fork", 0)) == 0:
 						Sfx.play("neural", 0.03, 0.92 + 0.04 * minf(float((ev.points as PackedVector2Array).size()), 7.0))
+						var nc: Dictionary = bal.overhaul.weapon_fx.get("neural", {})
+						if float(nc.get("thump_pitch", 0.0)) > 0.0:
+							Sfx.play("thump", 0.0, float(nc.thump_pitch))  # weight under the crackle
+						hitstop = maxf(hitstop, float(nc.get("hitstop_s", 0.0)))  # a tiny freeze as it strikes
+						Sfx.vibrate(30)
 				else:
 					Sfx.play("chain")
 			"shield_block":
@@ -2045,6 +2052,8 @@ func _show_style() -> void:
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
 	var scr := StyleScreen.new()
+	StyleScreen.darkfield = overhaul and str(bal.overhaul.get("art", "")) == "darkfield"
+	StyleScreen.enemy_defs = data.enemies  # overhaul germ colours
 	scr.setup(data.cosmetics, pal, _show_menu)
 	col.add_child(scr)
 	UiKit.fade_in(scr)

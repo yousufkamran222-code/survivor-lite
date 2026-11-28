@@ -11,6 +11,11 @@ const GOO := {"shape": "disc", "colors": ["germ"], "count": 8, "speed": [140, 38
 var look := {}  # {skin, weapon, pop} (Cosmetics.look)
 var pal := {}
 var germ_colors: Array = []  # Color per enemy type
+var germ_rows: Array = []  # that type's row in the dark-field germ atlas
+var germ_row_count := 1
+var darkfield := false  # overhaul art (StyleScreen.darkfield): slide floor, rim-lit cell and germs, glowing bolts
+var _df_floor: Texture2D
+var _df_germs: Texture2D
 var sound := true
 
 var _t := 0.0
@@ -38,12 +43,15 @@ var _chain_pts := PackedVector2Array()
 func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cell_tex = ShapeTextures.player_cell()
+	_cell_tex = load("res://assets/processed/overhaul/player_df.png") if darkfield else ShapeTextures.player_cell()
+	if darkfield:
+		_df_floor = load("res://assets/processed/overhaul/bg_df.png")
+		_df_germs = load("res://assets/processed/overhaul/germs_df.png")
 	_disc = ShapeTextures.disc()
 	_glow = ShapeTextures.glow(64)
 	_ring = ShapeTextures.ring()
 	for k in 4:
-		_germs.append({"pos": Vector2.ZERO, "r": 0.0, "c": Color.WHITE, "dead_t": 0.2 * k})
+		_germs.append({"pos": Vector2.ZERO, "r": 0.0, "c": Color.WHITE, "row": 0, "dead_t": 0.2 * k})
 
 
 func set_look(l: Dictionary) -> void:
@@ -82,7 +90,9 @@ func _move(delta: float) -> void:
 func _spawn(g: Dictionary) -> void:
 	g.pos = Vector2(randf_range(size.x * 0.55, size.x * 0.92), randf_range(size.y * 0.2, size.y * 0.82))
 	g.r = randf_range(14.0, 22.0)
-	g.c = germ_colors[randi() % germ_colors.size()] if not germ_colors.is_empty() else Color("#ff5d73")
+	var j := randi() % maxi(germ_colors.size(), 1)
+	g.c = germ_colors[j] if not germ_colors.is_empty() else Color("#ff5d73")
+	g.row = germ_rows[j] if j < germ_rows.size() else 0
 	g.dead_t = 0.0
 
 
@@ -197,15 +207,35 @@ func _draw() -> void:
 	bg.set_corner_radius_all(24)
 	bg.border_color = Color(1, 1, 1, 0.12)
 	bg.set_border_width_all(2)
-	draw_style_box(bg, Rect2(Vector2.ZERO, size))
-	for x in range(30, int(size.x), 60):  # faint dish dots
-		for y in range(30, int(size.y), 60):
-			draw_texture_rect(_disc, Rect2(Vector2(x, y) - Vector2(3, 3), Vector2(6, 6)), false, Color("#2a1e48"))
+	if darkfield:  # the in-game slide floor (the panel clips it)
+		bg.bg_color = Color("#05070d")
+		draw_style_box(bg, Rect2(Vector2.ZERO, size))
+		var tw := float(_df_floor.get_width())
+		var y := 0.0
+		while y < size.y:
+			var x := 0.0
+			while x < size.x:
+				draw_texture_rect(_df_floor, Rect2(x, y, tw, tw), false)
+				x += tw
+			y += tw
+	else:
+		draw_style_box(bg, Rect2(Vector2.ZERO, size))
+		for x in range(30, int(size.x), 60):  # faint dish dots
+			for y in range(30, int(size.y), 60):
+				draw_texture_rect(_disc, Rect2(Vector2(x, y) - Vector2(3, 3), Vector2(6, 6)), false, Color("#2a1e48"))
 	for s in _splats:
 		var a: float = 0.45 * (1.0 - s.t / 2.5)
 		draw_texture_rect(_disc, Rect2(s.pos - Vector2(s.r, s.r), Vector2(s.r, s.r) * 2.0), false, Color(s.c, a))
+	var cp0 := _cell_pos()
 	for g in _germs:
 		if g.dead_t > 0.0:
+			continue
+		if darkfield:  # the in-game rim-lit germ of its type, facing you (16 facings, body = 0.6 of the frame)
+			var fw := float(_df_germs.get_height()) / float(maxi(germ_row_count, 1))
+			var f16 := posmod(roundi((cp0 - g.pos).angle() / TAU * 16.0), 16)
+			var q: float = g.r / 0.6
+			draw_texture_rect(_glow, Rect2(g.pos - Vector2(q, q), Vector2(q, q) * 2.0), false, Color(g.c, 0.12))
+			draw_texture_rect_region(_df_germs, Rect2(g.pos - Vector2(q, q), Vector2(q, q) * 2.0), Rect2(f16 * fw, int(g.row) * fw, fw, fw), g.c)
 			continue
 		draw_texture_rect(_disc, Rect2(g.pos - Vector2(g.r + 2, g.r + 2), Vector2(g.r + 2, g.r + 2) * 2.0), false, Color(0.08, 0.04, 0.14))
 		draw_texture_rect(_disc, Rect2(g.pos - Vector2(g.r, g.r), Vector2(g.r, g.r) * 2.0), false, g.c)
@@ -244,6 +274,12 @@ func _draw() -> void:
 	var bc := CosmeticArt.weapon_color(w, "bolt", pal.get("bolt", Color.WHITE), false)
 	for b in _bullets:
 		var back: Vector2 = b.vel.normalized() * 7.0
+		if darkfield:  # glowing comet, like the run's bolts
+			draw_texture_rect(_glow, Rect2(b.pos - Vector2(20, 20), Vector2(40, 40)), false, Color(bc, 0.35))
+			for k in 3:
+				var tp: Vector2 = b.pos - back * 1.3 * (k + 1)
+				var tr := 6.0 * (1.0 - 0.25 * k)
+				draw_texture_rect(_disc, Rect2(tp - Vector2(tr, tr), Vector2(tr, tr) * 2.0), false, Color(bc, 0.45 * (1.0 - 0.3 * k)))
 		draw_texture_rect(_disc, Rect2(b.pos - back * 1.6 - Vector2(8, 8), Vector2(16, 16)), false, Color(bc, 0.35))
 		var hs := 11.0 if shape != "disc" else 7.0
 		draw_texture_rect(stex if shape != "disc" else _disc, Rect2(b.pos - Vector2(hs, hs), Vector2(hs, hs) * 2.0), false, bc)
