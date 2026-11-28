@@ -622,13 +622,18 @@ func test_antibiotics_hits_germs() -> void:
 	d.balance.symptoms.first_s = 0.5
 	var w := World.new(d, 3)
 	w.emit_events = false
+	w.wstats.clear()  # no weapons: only the beam can hurt the germ
+	w.cheat_no_spawn = true  # nothing else around, and you survive until the beam passes
+	w.p_hp = 1.0e6
 	w._add_enemy("grunt", Vector2(300, 0))
+	var uid := w.e_uid[0]
 	var hp0 := w.e_hp[0]
 	var hit := false
 	for i in 60 * 12:
 		w.step(1.0 / 60.0, Vector2.ZERO)
-		if w.e_pos.size() > 0 and w.e_uid[0] == 0 and w.e_hp[0] < hp0 * 0.7:
+		var gi := Array(w.e_uid).find(uid)
+		if gi < 0 or w.e_hp[gi] < hp0 * 0.7:
 			hit = true
-		if w.state != "playing":
+		if hit or w.state != "playing":
 			break
-	check(hit or w.kills > 0, "the beam hurts the germs it crosses")
+	check(hit, "the beam hurts the germs it crosses")

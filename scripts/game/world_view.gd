@@ -33,7 +33,6 @@ var _seq_zoom := 0.0  # evolution sequence: extra camera push-in
 var _seq_glow := 0.0  # evolution sequence: glow on the cell (0..1)
 var _seq_color := Color.WHITE
 var _chain_flash := 0.0
-var _bolt_flash := PackedFloat32Array()  # launch points on the bolt ring: flash after firing (overhaul)
 var _spark_ang := 0.0  # where the Nerve Spark crackle shows on the rim
 var _spark_t := 0.0
 var font: Font
@@ -287,16 +286,6 @@ func consume(events: Array) -> void:
 				_nova_flash = 1.0
 				if not ev.get("tower", false):
 					add_shake(float(juice.shake_nova))
-			"shoot":
-				if _wfx.has("bolt") and ev.has("from"):  # a bolt leaves its launch point: a small muzzle flash
-					var k := int(ev.get("k", 0)) % 2  # the pod it left from
-					if _bolt_flash.size() <= k:
-						_bolt_flash.resize(2)
-					_bolt_flash[k] = 1.0
-					var be := _evo("bolt")
-					var bfx: Dictionary = _wfx.bolt
-					_add_fx({"kind": "pop", "pos": ev.from + ev.dir * 6.0, "color": _wcolor("bolt", pal.bolt).lightened(0.3),
-						"r": float(bfx.get("muzzle_r_evo" if be else "muzzle_r", 12.0)), "life": 0.12}, max_fx + 10)
 			"chain":
 				if _wfx.has("neural") and ev.get("evolved", false):
 					_neural_storm(ev, max_fx)
@@ -699,29 +688,6 @@ func add_zoom_punch(amount: float) -> void:
 
 
 ## Weapon colour, switched to its evolution colour once evolved.
-## Overhaul: Pulse Bolt's two launch pods beside the cell, facing the target
-## (World.bolt_pod). Their tips fill up as the next volley charges; each kicks
-## back and flashes when its bolt leaves. Bigger and hotter once evolved.
-func _draw_bolt_ring(ci: CanvasItem) -> void:
-	if not _wfx.has("bolt") or not world.wstats.has("bolt") or world.p_down > 0.0:
-		return
-	var bfx: Dictionary = _wfx.bolt
-	var w: Dictionary = world.wstats.bolt
-	var evo := _evo("bolt")
-	var bc := _wcolor("bolt", pal.bolt)
-	var charge := 1.0 - clampf(float(world.cooldowns.get("bolt", 0.0)) / maxf(float(w.cooldown), 0.01), 0.0, 1.0)
-	var r := float(bfx.get("node_r_evo" if evo else "node_r", 4.0))
-	var aim := world.bolt_aim
-	var sides := 2 if int(w.count) > 1 else 1
-	for side in sides:
-		var fl := _bolt_flash[side] if side < _bolt_flash.size() else 0.0
-		var pos := world.bolt_pod(side) - aim * 5.0 * fl  # recoil
-		_dot(ci, pos, r * (2.6 + 1.4 * fl), Color(bc, float(bfx.get("node_glow", 0.22)) * (0.5 + 0.5 * charge) + 0.35 * fl))
-		ci.draw_line(pos - aim * r * 1.2, pos + aim * r * 1.2, Color(bc.darkened(0.25), 0.95), r * 1.5)
-		_dot(ci, pos - aim * r * 1.2, r * 0.75, Color(bc.darkened(0.25), 0.95))
-		_dot(ci, pos + aim * r * 1.2, r * (0.55 + 0.45 * charge), bc.lerp(Color.WHITE, 0.35 + 0.55 * fl))
-
-
 func _wcolor(weapon: String, base: Color) -> Color:
 	var evolved := world != null and world.evolved.has(weapon)
 	return CosmeticArt.weapon_color(_wstyle, weapon, base, evolved, evo_colors.get(weapon))
@@ -940,8 +906,6 @@ func _process_view(delta: float) -> void:
 		else:
 			hi += 1
 	_chain_flash = maxf(0.0, _chain_flash - delta * 8.0)
-	for bk in _bolt_flash.size():
-		_bolt_flash[bk] = maxf(0.0, _bolt_flash[bk] - delta * 7.0)
 	_spark_t -= delta
 	if _spark_t <= 0.0:
 		_spark_t = 0.11
@@ -1434,7 +1398,6 @@ func _draw_top_layer() -> void:
 		var tc := GameData.color(world.tower_defs[world.tower_orb_type[j]].get("color", "#ffffff"))
 		_dot(ci, world.tower_orbs[j], world.tower_orb_r[j] + 3.0, Color(tc, 0.35))
 		_dot(ci, world.tower_orbs[j], world.tower_orb_r[j], tc)
-	_draw_bolt_ring(ci)
 	var oc: Color = _wcolor("orbit", pal.orbit)
 	var orbit_evo := _evo("orbit")
 	var orb_tex := CosmeticArt.tex(CosmeticArt.weapon_shape(_wstyle)) if _shaped else null

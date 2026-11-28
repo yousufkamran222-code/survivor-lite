@@ -45,7 +45,7 @@
         "start": {"grant_levels": 1, "offers": [["orbit", "nova", "showcase"]]},
         "until": {"picks": 1}},
       {"id": "lancer", "text": "A Lancer! Watch it wind up...", "max_s": 8,
-        "start": {"spawn": [{"id": "charger", "n": 1, "pattern": "front", "dist": 340, "hp_mult": 5}], "ambient": 0.3},
+        "start": {"spawn": [{"id": "charger", "n": 1, "pattern": "front", "dist": 300, "hp_mult": 5}], "ambient": 0.3},
         "until": {"lunge": 1}},
       {"id": "dash", "text": "DASH NOW!", "target": "dash", "pause_after_s": 2.0,
         "until": {"dashes": 1}},

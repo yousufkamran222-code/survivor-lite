@@ -594,9 +594,7 @@ func _handle_events(events: Array) -> void:
 					Sfx.play("chest", 0.0, 1.6)
 				Analytics.event("tutorial_step", {"id": ev.id, "mode": "prologue" if _prologue else str(_current_mode().id)})
 			"shoot":
-				if int(ev.get("k", 0)) > 0 and not (overhaul and world.evolved.has("bolt")):
-					pass  # a volley's later bolts: one shot sound per volley (Storm: each bolt thuds)
-				elif overhaul and not ev.has("tower") and world.evolved.has("bolt"):
+				if overhaul and not ev.has("tower") and world.evolved.has("bolt"):
 					Sfx.play("storm", 0.05)  # S5: Cytotoxic Storm volleys sound heavy
 				else:
 					Sfx.play("shoot")

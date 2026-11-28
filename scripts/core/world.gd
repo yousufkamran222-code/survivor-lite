@@ -277,14 +277,6 @@ var cooldowns: Dictionary = {}
 var orbit_angle := 0.0
 var orbit_points := PackedVector2Array()
 var orbit_size := 0.0
-# Pulse Bolt volleys (balance.bolt_volley): bolts leave one after another from
-# two launch pods on the cell's sides (alternating), in the old fan's directions.
-var bolt_aim := Vector2.RIGHT  # where the pods face (the volley's target; the view draws the pods)
-var _bq_t := PackedFloat32Array()  # queued bolts: time left, slot k of n, target uid
-var _bq_k := PackedInt32Array()
-var _bq_n := PackedInt32Array()
-var _bq_uid := PackedInt32Array()
-var _clone_bq: Array = [PackedFloat32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]  # Mitosis clone's queue
 
 # --- Enemies (struct of arrays) ---
 var e_type := PackedInt32Array()
@@ -1492,8 +1484,6 @@ func _update_weapons(dt: float) -> void:
 		_src = id
 		match id:
 			"bolt":
-				var bv: Dictionary = bal.get("bolt_volley", {})
-				_bolt_queue(dt, w)
 				cooldowns[id] -= dt
 				if cooldowns[id] > 0.0:
 					continue
@@ -1502,15 +1492,14 @@ func _update_weapons(dt: float) -> void:
 					cooldowns[id] = 0.0
 					continue
 				cooldowns[id] = w.cooldown
-				bolt_aim = (e_pos[tgt] - p_pos).normalized() if e_pos[tgt] != p_pos else bolt_aim
+				var base := (e_pos[tgt] - p_pos).normalized()
 				var n := int(w.count)
-				var gap := float(bv.get("stagger_evo_s" if evolved.has("bolt") else "stagger_s", 0.05))
+				var rim := p_radius * float(bal.get("bolt_rim", 0.0))  # bolts appear at the membrane, not inside the cell
 				for k in n:
-					_bq_t.append(gap * k)
-					_bq_k.append(k)
-					_bq_n.append(n)
-					_bq_uid.append(e_uid[tgt])
-				_bolt_queue(0.0, w)  # the first one leaves now
+					var ang := deg_to_rad(11.0) * (k - (n - 1) / 2.0)
+					var dir := base.rotated(ang)
+					_spawn_bullet(dir * w.speed, w, p_pos + dir * rim)
+				_emit({"type": "shoot"})
 			"orbit":
 				orbit_angle = fmod(orbit_angle + w.spin * dt, TAU)
 				orbit_size = w.size
@@ -1549,50 +1538,6 @@ func _update_weapons(dt: float) -> void:
 					continue
 				cooldowns[id] = w.cooldown
 				_fire_chain(p_pos, tgt, w, evolved.has(id))
-
-
-## Where launch pod `side` (0 = left, 1 = right of the aim) sits now.
-func bolt_pod(side: int) -> Vector2:
-	var bv: Dictionary = bal.get("bolt_volley", {})
-	return p_pos + bolt_aim * float(bv.get("pod_fwd", 0.0)) + bolt_aim.orthogonal() * float(bv.get("pod_side", 0.0)) * (1.0 if side == 0 else -1.0)
-
-
-## Fires the queued bolts that are due: from the two pods in turn, at the
-## volley's target (or the nearest germ if it is gone), turned by its slot in
-## the old fan (fan_deg apart), so hits stay as before.
-func _bolt_queue(dt: float, w: Dictionary) -> void:
-	if _bq_t.is_empty():
-		return
-	var bv: Dictionary = bal.get("bolt_volley", {})
-	var i := 0
-	while i < _bq_t.size():
-		_bq_t[i] -= dt
-		if _bq_t[i] > 0.0:
-			i += 1
-			continue
-		var k: int = _bq_k[i]
-		var n: int = _bq_n[i]
-		var uid: int = _bq_uid[i]
-		_bq_t.remove_at(i)
-		_bq_k.remove_at(i)
-		_bq_n.remove_at(i)
-		_bq_uid.remove_at(i)
-		var tgt := -1
-		for e in e_uid.size():
-			if e_uid[e] == uid:
-				tgt = e if e_hp[e] > 0.0 else -1
-				break
-		if tgt < 0:
-			tgt = _nearest_enemy(p_pos, w.range)
-		if tgt < 0:
-			continue
-		if e_pos[tgt] != p_pos:
-			bolt_aim = (e_pos[tgt] - p_pos).normalized()
-		var from := bolt_pod(k % 2)
-		var fan := deg_to_rad(float(bal.get("bolt_volley", {}).get("fan_deg", 11.0))) * (k - (n - 1) / 2.0)
-		var dir := (e_pos[tgt] - from).normalized().rotated(fan)
-		_spawn_bullet(dir * w.speed, w, from)
-		_emit({"type": "shoot", "from": from, "dir": dir, "k": k})
 
 
 ## Chain lightning from `from`, starting at enemy `tgt` (player or Spark Coil).
@@ -3299,8 +3244,6 @@ func _clone_weapons(dt: float) -> void:
 	var keep_ang := orbit_angle
 	var keep_echo := _nova_echo
 	var keep_orbs := orbit_points.duplicate()
-	var keep_q: Array = [_bq_t, _bq_k, _bq_n, _bq_uid]
-	_bq_t = _clone_bq[0]; _bq_k = _clone_bq[1]; _bq_n = _clone_bq[2]; _bq_uid = _clone_bq[3]
 	p_pos = clone_pos
 	cooldowns = _clone_cd
 	wstats = _clone_w
@@ -3309,8 +3252,6 @@ func _clone_weapons(dt: float) -> void:
 	_update_weapons(dt)
 	_clone_orbit = orbit_angle
 	_clone_echo = _nova_echo
-	_clone_bq = [_bq_t, _bq_k, _bq_n, _bq_uid]
-	_bq_t = keep_q[0]; _bq_k = keep_q[1]; _bq_n = keep_q[2]; _bq_uid = keep_q[3]
 	keep_orbs.append_array(orbit_points)
 	p_pos = keep_pos
 	cooldowns = keep_cd
