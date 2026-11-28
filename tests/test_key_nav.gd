@@ -40,3 +40,11 @@ func test_row_wraps_left_and_right() -> void:
 	check_eq(KeyNav.wrap_pick(rects[2], rects, Vector2.RIGHT), 0)
 	check_eq(KeyNav.wrap_pick(rects[0], rects, Vector2.LEFT), 2)
 	check_eq(KeyNav.wrap_pick(rects[3], rects, Vector2.RIGHT), -1, "alone on its row: nowhere to wrap")
+
+
+func test_right_never_jumps_to_another_row() -> void:
+	# The last tile of a row with a button up and to the right (a CLOSE corner button).
+	var rects := [Rect2(0, 100, 100, 50), Rect2(120, 100, 100, 50), Rect2(150, 0, 100, 50)]
+	check_eq(KeyNav.pick(rects[1], rects, Vector2.RIGHT), -1)
+	check_eq(KeyNav.wrap_pick(rects[1], rects, Vector2.RIGHT), 0)
+	check_eq(KeyNav.pick(rects[1], rects, Vector2.UP), 2, "up still finds it")

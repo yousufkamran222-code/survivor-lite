@@ -235,6 +235,8 @@ static func pick(from: Rect2, rects: Array, dir: Vector2) -> int:
 		else:
 			gap = maxf(0.0, maxf(from.position.x - r.end.x, r.position.x - from.end.x))
 		var edge := maxf(0.0, along - (absf(dir.x) * (from.size.x + r.size.x) + absf(dir.y) * (from.size.y + r.size.y)) / 2.0)
+		if dir.x != 0.0 and gap > 0.0:
+			continue  # left/right stay on the row (then wrap); only up/down may go diagonally
 		var s := edge + gap * 3.0 + absf(d.dot(side)) * 0.15 + (0.0 if gap == 0.0 else 400.0)
 		if s < best_s:
 			best_s = s
