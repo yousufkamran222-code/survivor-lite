@@ -4,6 +4,13 @@ Branch **`crazygamesv2`** (from `crazygames1` at `8216ef9`, so it has every Phas
 
 **Rules (same as Phase R/S unless Yousuf changes them):** gameplay and look changes are gated on `Main.overhaul` with their numbers in `data/` (no new `crazygames` checks except for portal-only things). Any balance change needs the sim before and after (CLAUDE.md rule 2). Perf: nothing in this plan may cost measurable frame time vs the S1 numbers (`tools/sim/bench_cost.gd`, `bench_render.gd`). It is built one step at a time, when he says "next".
 
+## Yousuf's decisions (2026-11-29)
+- **Multiple evolutions stay** (no cap).
+- **8 weapons**, only today's 4 owned at the start; which 4 new ones is decided later (the table below is a proposal, not final). CLAUDE.md rule 8 changes when the first new weapon lands.
+- **Infection is shown as "Disinfection"** (same id). Built in V0.
+- **Weapon unlocks:** gold, or a new currency the Mother Cell drops, Claude's call at V3. Claude's lean: no third wallet (gold + Genes already exist and the plan's goal is less clutter); instead the deck uses gold **plus a challenge gate** (e.g. "defeat the Mother Cell 3 times"), the same pattern cosmetics already use (a `Profile.flat()` stat, nothing new saved). It gives the boss kill the meaning a boss currency would, without a new number to explain.
+- **Order approved**; build one step per "next".
+
 ## The five pillars (Yousuf, 2026-11-29)
 1. **Weapons: depth.** More weapons, a **weapon deck** in the menu (buy or unlock weapons, equip up to 4), and a decision on multiple evolutions.
 2. **One clear fantasy: the white cell fighting bacteria.** Drop "you are the infection" everywhere. This is text and data only.
@@ -82,7 +89,7 @@ Not CC0 (don't use): Fatal Exit (CC-BY), ppeak action pack (CC-BY). Each chosen 
 ## Proposed step order (one per "next")
 | Step | What |
 |---|---|
-| V0 | Theme text sweep + Infection mode rename (text only) |
+| V0 | **done 2026-11-29.** Theme text sweep + Infection shown as Disinfection: `balance.overhaul.text` (exact string → new string) applied to every data file by `GameData.apply_overhaul`, code labels via `GameData.text(bal, s)` (HUD "CLEAN n%", results tile, "CLEANED +n%" toast, "INFECTION CURED", damage source "Clean land"); tagline "You are the white cell. Pop every germ."; achievements Colonist/Takeover → Scrubber/Sanitiser. Off-overhaul builds unchanged; test `test_overhaul_text` (every key must match a real string). Not renamed yet (question 6): Outbreak, Pandemic Strain, PLAGUE/PANDEMIC streak tiers, Plague Bearer, Virulence. |
 | V1 | Record and audit the Infection mode playthrough → pick the flagship fixes |
 | V2 | Flagship polish (claim feel, goals, look) |
 | V3 | Weapon deck (ARSENAL screen, save bump, offers from the deck), still with 4 weapons |
@@ -93,6 +100,10 @@ Not CC0 (don't use): Fatal Exit (CC-BY), ppeak action pack (CC-BY). Each chosen 
 | V11 | Check (tests, sims, bench, key_walk, screenshots), cheat menu off, zip, covers/trailer, resubmit |
 
 ## Open questions for Yousuf
+(1-5 answered 2026-11-29, see the decisions at the top.)
+6. **Germ-side words for your own powers:** Outbreak (your frenzy), Pandemic Strain (shop), streak tiers PLAGUE / PANDEMIC, achievement Plague Bearer, Plague Trail. As a white cell these are the enemy's words. Rename (e.g. Outbreak → **Immune Surge**, Pandemic Strain → **Surge Strain**, PLAGUE/PANDEMIC → **PURGE/CURE**), or keep them? Virulence (the difficulty ladder) fits as is: it is how strong the germs are.
+
+### Old questions
 1. Multiple evolutions: keep them (recommended), or restrict to 1?
 2. Add 4 new weapons (to 8, CLAUDE.md rule 8 changes)? Do any of the 4 above appeal or annoy?
 3. Infection's new display name: Sterilize, Reclaim, Purge, or your own?

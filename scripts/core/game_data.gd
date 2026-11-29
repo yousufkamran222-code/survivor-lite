@@ -87,6 +87,39 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 	for e in d.get("enemies", []):
 		if cols.has(e.id):
 			e["color"] = cols[e.id]
+	# crazygamesv2 V0: the white-cell wording. overhaul.text maps an exact
+	# player-facing string to its replacement, in every data file (the
+	# overhaul's own blocks included) and, via text(), in code-built labels.
+	var txt: Dictionary = ov.get("text", {})
+	if not txt.is_empty():
+		d.balance["ui_text"] = txt
+		for k in d:
+			_retext(d[k], txt)
+
+
+static func _retext(x, txt: Dictionary) -> void:
+	if x is Dictionary:
+		for k in x:
+			var v = x[k]
+			if v is String:
+				if txt.has(v) and not (k is String and str(k).begins_with("_")):
+					x[k] = txt[v]
+			elif (v is Dictionary or v is Array) and not is_same(v, txt):
+				_retext(v, txt)
+	elif x is Array:
+		for i in x.size():
+			var v = x[i]
+			if v is String:
+				if txt.has(v):
+					x[i] = txt[v]
+			elif v is Dictionary or v is Array:
+				_retext(v, txt)
+
+
+## A code-built label with the overhaul's wording (balance.ui_text, set by
+## apply_overhaul); the string itself everywhere else.
+static func text(b: Dictionary, s: String) -> String:
+	return str(b.get("ui_text", {}).get(s, s))
 
 
 ## True on the CrazyGames build (custom feature "crazygames"), or when the game

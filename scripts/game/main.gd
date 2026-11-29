@@ -703,7 +703,7 @@ func _handle_events(events: Array) -> void:
 				Sfx.play("claim", 0.05)
 				Sfx.vibrate(30)
 				if ev.tiles >= 25:
-					hud.toast("CLAIMED +%d%%" % maxi(1, roundi(float(ev.tiles) / world.terr.dish_count * 100.0)), pal.player_nucleus, 1.2)
+					hud.toast(GameData.text(bal, "CLAIMED +%d%%") % maxi(1, roundi(float(ev.tiles) / world.terr.dish_count * 100.0)), pal.player_nucleus, 1.2)
 			"convert":
 				Sfx.play("convert", 0.1)
 			"ally_order":
@@ -2876,7 +2876,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	# Stat tiles: big numbers that count up.
 	var tiles := [["TIME", world.time, "time"], ["KILLS", world.kills, "int"], ["LEVEL", world.level, "int"]]
 	if world.terr != null:
-		tiles.append(["INFECTED", roundi(world.terr.infected_fraction() * 100.0), "pct"])
+		tiles.append([GameData.text(bal, "INFECTED"), roundi(world.terr.infected_fraction() * 100.0), "pct"])
 	if world.conv_on:
 		tiles.append(["CONVERTED", world.conversions, "int"])
 	if world.def_on:
@@ -3105,7 +3105,7 @@ func _show_prologue_results() -> void:
 	var col: VBoxContainer = _results[1]
 	UiKit.clear(col)
 	col.add_theme_constant_override("separation", 18)
-	var title := UiKit.display(UiKit.label("INFECTION COMPLETE", 58, pal.ui_accent), 10)
+	var title := UiKit.display(UiKit.label(GameData.text(bal, "INFECTION COMPLETE"), 58, pal.ui_accent), 10)
 	col.add_child(title)
 	col.add_child(UiKit.label(str(pc.get("name", "Patient Zero")), 26, Color(pal.text, 0.75)))
 	var tiles := HBoxContainer.new()
@@ -3313,7 +3313,7 @@ func _dmg_label(src: String) -> Array:
 			nm = _evo_by_weapon[src].name
 		return [nm, src, world.evolved.has(src)]
 	var l: Array = DMG_LABELS.get(src, [src.capitalize(), "outbreak"])
-	return [l[0], l[1], false]
+	return [GameData.text(bal, l[0]), l[1], false]
 
 
 func _highlights_card(animate: bool) -> Control:

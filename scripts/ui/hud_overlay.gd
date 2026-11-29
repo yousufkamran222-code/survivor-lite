@@ -674,7 +674,7 @@ func _draw_bars(ci: CanvasItem) -> void:
 		if world.swarm_power > 0.0:
 			readout += "  +%d%%" % roundi(world.swarm_power * 100.0)
 	elif world.terr != null:
-		readout = "INFECTED %d%%" % roundi(world.terr.infected_fraction() * 100.0)
+		readout = GameData.text(world.bal, "INFECTED %d%%") % roundi(world.terr.infected_fraction() * 100.0)
 	if readout != "":
 		_text(ci, Vector2(w - 330.0, 154), readout, 314.0, 24, pal.player_nucleus, 6, HORIZONTAL_ALIGNMENT_RIGHT)
 	var by := 214.0

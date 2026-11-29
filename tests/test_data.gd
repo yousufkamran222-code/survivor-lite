@@ -250,3 +250,37 @@ func _collect_text_files(dir: String, out: Array[String]) -> void:
 	for f in DirAccess.get_files_at(dir):
 		if f.ends_with(".gd") or f.ends_with(".json"):
 			out.append(dir + "/" + f)
+
+
+## crazygamesv2 V0: the white-cell wording (balance.overhaul.text).
+func test_overhaul_text() -> void:
+	var txt: Dictionary = data().balance.overhaul.text
+	var found := {}
+	var code := ""
+	for p in ["res://scripts/game/main.gd", "res://scripts/ui/hud_overlay.gd"]:
+		code += FileAccess.get_file_as_string(p)
+	var walk := func(x, me: Callable) -> void:
+		if x is Dictionary:
+			for k in x:
+				me.call(x[k], me)
+		elif x is Array:
+			for v in x:
+				me.call(v, me)
+		elif x is String and txt.has(x):
+			found[x] = true
+	var plain := data().duplicate(true)
+	plain.balance.overhaul.erase("text")
+	walk.call(plain, walk)
+	for s in txt:
+		check(found.has(s) or code.contains("GameData.text(") and code.contains('"%s"' % s), "overhaul.text key is a real string: %s" % s)
+	var off := data().duplicate(true)
+	GameData.apply_overhaul(off, false)
+	check_eq(str(off.modes[0].name), "Infection", "off: old wording")
+	check_eq(GameData.text(off.balance, "INFECTED"), "INFECTED", "off: code labels unchanged")
+	var on := data().duplicate(true)
+	GameData.apply_overhaul(on, true)
+	var inf: Dictionary = on.modes.filter(func(m: Dictionary) -> bool: return m.id == "infection")[0]
+	check_eq(str(inf.name), "Disinfection", "on: the mode reads Disinfection")
+	check_eq(str(inf.id), "infection", "ids never change (saves, records)")
+	check_eq(GameData.text(on.balance, "INFECTED %d%%"), "CLEAN %d%%", "on: HUD readout")
+	check(str(data().modes[0].name) == "Infection", "the loaded data is untouched")
