@@ -1,0 +1,100 @@
+# The crazygamesv2 overhaul (plan, 2026-11-29)
+
+Branch **`crazygamesv2`** (from `crazygames1` at `8216ef9`, so it has every Phase Q/R/S change). The Play launch still waits for CrazyGames approval. The aim is the "overall quality" bar CrazyGames rejected us on. `docs/CRAZYGAMES_PLAN.md` (Phases Q, R and S) is history for this branch.
+
+**Rules (same as Phase R/S unless Yousuf changes them):** gameplay and look changes are gated on `Main.overhaul` with their numbers in `data/` (no new `crazygames` checks except for portal-only things). Any balance change needs the sim before and after (CLAUDE.md rule 2). Perf: nothing in this plan may cost measurable frame time vs the S1 numbers (`tools/sim/bench_cost.gd`, `bench_render.gd`). It is built one step at a time, when he says "next".
+
+## The five pillars (Yousuf, 2026-11-29)
+1. **Weapons: depth.** More weapons, a **weapon deck** in the menu (buy or unlock weapons, equip up to 4), and a decision on multiple evolutions.
+2. **One clear fantasy: the white cell fighting bacteria.** Drop "you are the infection" everywhere. This is text and data only.
+3. **Infection mode becomes the main mode** and must feel like the flagship: polished, satisfying, obviously the core game.
+4. **A new-player start built on satisfaction:** a few very easy opening levels where everything feels great, instead of a lesson.
+5. **More satisfying kills at no performance cost**, plus **better free music** (CC0).
+
+## 1. Weapons
+
+### Facts today
+- 4 weapons (Pulse Bolt, Antibodies, Fever Pulse, Nerve Spark), each with 1 evolution (`data/evolutions.json`) that needs the weapon maxed + one partner passive + an elite chest. `upgrades.max_weapons` = 4, so a run can already hold all four.
+- Multiple evolutions per run are allowed. Sim (Classic, V1, 24 runs, seed 600): **fresh account 0.25 evolutions per run, 4% wins; maxed shop 3.67 evolutions per run, 100% wins.** So stacking evolutions is a maxed-account thing. A new player almost never sees one.
+
+### Multiple evolutions: recommendation = keep them
+- In this genre, stacking evolutions is the late-run power fantasy. Taking it away makes the end of a run feel flat.
+- Restricting to 1 means rebalancing the HP floors, Virulence ramp, shop evolution tiers and the bot's numbers (Classic, Infection, Swarm, Nucleus × V1-10). That is a lot of work for a less exciting run.
+- The real problem is that a maxed account wins every time, which is a meta and Virulence tuning question, not an evolution rule. The deck also limits it on its own: fewer equipped weapons means fewer possible evolutions.
+- A cheap safety valve: a data knob `upgrades.max_evolutions` (default 4 = no change) so a cap can be tried in the sim without code changes.
+
+### The weapon deck (menu)
+- A new **ARSENAL** screen: every weapon as a card (locked, buyable, owned), with equip slots 1-4. You need at least 1 equipped. The run's level-up offers only draw weapons from the deck. The start weapon is deck slot 1.
+- Fewer equipped weapons = a smaller pool = faster to max and evolve (his meta-farming idea). This is deliberate, and the offer odds already handle it (`Upgrades.roll_offers`).
+- Unlocks: the 4 current weapons are free. New ones cost gold, and maybe 1-2 come from challenges (`Profile.flat()` goals, as cosmetics do). Save: `Profile.VERSION` bump with `deck` and `weapons_owned`; old saves get the 4 current weapons equipped (no change to their runs).
+- Sims: the bot uses the default deck, so existing sims stay comparable. Add `--deck a,b,c`.
+
+### New weapons (proposal: +4, to 8 total, each with an evolution)
+CLAUDE.md rule 8 (4 weapons, 4 evolutions) changes to 8 + 8. All use existing draw paths (SpriteBatch / a few lines), with no new per-enemy nodes.
+
+| Weapon | Plays like | Evolution (partner passive) | Draw cost |
+|---|---|---|---|
+| **Phago Lash** | a short sweeping arc in front of you, big knockback; rewards moving into germs | **Engulfing Maw**: a full-circle bite that pulls germs in (Thick Wall) | 1 arc sprite |
+| **Interferon Mines** | drops sticky mines on your trail; pairs with territory (Infection) | **Cytokine Field**: mines chain-detonate (Receptors) | ≤12 sprites |
+| **Killer T-Cells** | 2-3 small homing helpers that dart at the strongest germ | **T-Cell Squadron**: more, faster, and they mark targets for crits (Replication) | 3-6 sprites |
+| **Complement Ray** | a slow-charging piercing beam along your facing | **Membrane Attack**: a sweeping beam that melts lines of germs (Enzymes) | 1 stretched sprite |
+
+Partner passives reuse the existing ones, so the passive count doesn't grow (about 16 shared upgrades stays). Some partners would be shared, which is fine because evolution still needs the weapon maxed.
+
+## 2. One fantasy: the white cell
+- Text sweep: the tagline (`main.gd` fallback "You are the infection."), `balance.overhaul.tagline`, onboarding, hints, missions, achievements (`online.json`), store and CrazyGames text, and `docs/DECISIONS.md` (new D-entry).
+- **Infection mode needs a new name and story**, because the white cell isn't infecting anything. Proposal: you are **reclaiming the dish**. Claimed ground is sterile tissue and the bacteria re-infect it (that is today's erosion). Name ideas: **Sterilize**, **Reclaim**, **Purge**. Mode id `infection` stays (saves, records, sims); only the display text changes.
+
+## 3. The flagship mode (today's Infection)
+Why it reads as "not the main mode" (to verify by playing it): claim feedback is small next to kills, the trail/fill look is plain, there is no claim sound ladder, its upgrades are generic, and the HUD shows % without a goal.
+Candidate fixes (to pick from after a recorded playthrough):
+- **Claim feel:** a fill sweep animation across the claimed area, a rising pitch per claim in a combo, a screen pop scaled to the area, germs inside the claim popping in a wave (Clutch Claim already stuns them).
+- **Goals in the run:** % milestones (25/50/75) with rewards, and a "cleanse the dish" win banner.
+- **Its own cards:** 2-3 territory upgrades (some exist via the Lab; check), plus Interferon Mines as a natural fit.
+- **Look:** a clean-tissue texture for claimed ground vs the infected floor (one extra tile, no shader), and a glowing trail.
+- Make it the default mode card on CrazyGames, and the mode the hot start leads into.
+
+## 4. New-player start: satisfying easy levels
+What we saw on the portal: some new games open with a few very easy, very juicy levels, so the first minute is pure reward.
+- Replace the hot start's lesson feel with **2-3 short "stages"** (about 30-45 s each): lots of weak germs that pop in big chains, generous XP (a level-up every few seconds), a guaranteed evolution in stage 2, then a mini Mother Cell that dies dramatically. Each stage ends with a quick "STAGE CLEAR" plus a star burst and gold counting up. Then straight into the first real run of the flagship mode.
+- Teaching rides along silently (move = WASD keycaps, dash prompted once, upgrade cards with one-line hints). No pauses except the level-up picker.
+- Built on the existing beat system (`balance.overhaul.hot_start.beats`), so it is mostly data.
+
+## 5. Kill feedback (cheap) and music
+
+### Kill feedback ideas, ranked by impact per cost
+1. **Splat stains** that build up on the floor: draw them into one cached texture (like `BakedLayer`) so 500 stains cost 1 draw call. Fade or cap them. This was idea 4 in feedback item 32.
+2. **Gem vacuum stream** with a rising cha-ching pitch while gems are collected in a burst (sound only plus existing gem sprites).
+3. **Chain pops:** a big germ's death pops small nearby germs below X% HP (gameplay, so it needs the sim; it can be overhaul-only).
+4. **Per-type death animation:** reuse the atlas squash (`hit_squash`) as a 3-frame death squash before the burst, so there are no new particles.
+5. **Kill counter tick** in the HUD that bumps on multi-kills (inside the baked panel signature rules).
+Every item gets a `bench_cost` before/after.
+
+### Music (CC0 candidates, licence pages read 2026-11-29)
+| Pack | Licence (quoted) | Notes |
+|---|---|---|
+| Tallbeard / Abstraction "Music Loop Bundle" (itch.io, tallbeard) | "LICENSE CC-0 (Public Domain)" | 200+ seamless loops, upbeat and chiptune to ambient; pay what you want; the artist doesn't endorse AI/NFT/resale use (fine for us). **Best candidate.** |
+| Newc42 "Four Retro Synthwave Tracks" (itch.io, spacewave) | "Creative Commons Zero v1.0 Universal" | 4 tracks, calmer and spacey; possible menu music. |
+| Swarajthegreat "Retro Synthwave Music Pack" | "CC0" | 20 tracks, but AI-generated per the author and a commenter says it is compressed. **Avoid.** |
+| SubspaceAudio (Juhani Junkala) other OGA packs ("12 music loops", JRPG Pack 5 Action) | CC0 per search listings (pages blocked to our fetcher: verify by hand) | Same artist as today's tracks; consistent, but still chiptune. |
+Not CC0 (don't use): Fatal Exit (CC-BY), ppeak action pack (CC-BY). Each chosen file gets a MANIFEST.md line (rule 6) and is re-encoded to OGG q3 like the current tracks. Yousuf picks by ear: Claude can shortlist 6-8 tracks (menu, run, final minute, boss) once the pack is downloaded.
+
+## Proposed step order (one per "next")
+| Step | What |
+|---|---|
+| V0 | Theme text sweep + Infection mode rename (text only) |
+| V1 | Record and audit the Infection mode playthrough → pick the flagship fixes |
+| V2 | Flagship polish (claim feel, goals, look) |
+| V3 | Weapon deck (ARSENAL screen, save bump, offers from the deck), still with 4 weapons |
+| V4-V7 | One new weapon + evolution per step (sim each) |
+| V8 | New-player stages |
+| V9 | Kill feedback (stains, vacuum, death squash; bench each) |
+| V10 | Music swap |
+| V11 | Check (tests, sims, bench, key_walk, screenshots), cheat menu off, zip, covers/trailer, resubmit |
+
+## Open questions for Yousuf
+1. Multiple evolutions: keep them (recommended), or restrict to 1?
+2. Add 4 new weapons (to 8, CLAUDE.md rule 8 changes)? Do any of the 4 above appeal or annoy?
+3. Infection's new display name: Sterilize, Reclaim, Purge, or your own?
+4. Weapon unlocks: gold only, or some from challenges?
+5. Is the step order right (flagship before the deck), or do you want the weapons first?
