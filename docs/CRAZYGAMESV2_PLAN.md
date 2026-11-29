@@ -88,6 +88,14 @@ Perf: B's outline is rebuilt only on claim/erosion (cached), C reuses existing f
 - **HUD:** a progress bar under "CLEAN n%" filling to the last milestone with a tick per milestone (in the baked panel).
 - Tests: `test_territory.gd` (objective only with the overhaul, milestones in order and once, the Mother Cell called once and not again at 3:50, killing it cures the dish, plain Infection unchanged).
 
+### V3 deck sim (Classic, V1, no meta, 24 runs, seed 600)
+| deck | time p10/p50/p90 | win | level_p50 | evolutions/run |
+|---|---|---|---|---|
+| all four (default) | 126 / 203 / 250 s | 0% | 11 | 0.08 |
+| bolt only | 139 / 236 / 282 s | 4% | 10 | 0.08 |
+| bolt + nova | 139 / 230 / 300 s | 17% | 12 | 0.29 |
+**Finding:** a focused 2-weapon deck beats the full deck for the bot (levels go deeper instead of wider). Open question for Yousuf: fine as a strategy, or should a full deck get something back (e.g. Lab Arsenal-style damage per equipped weapon, or more weapon offers)? Revisit when the new weapons land (V4-V7).
+
 ## 4. New-player start: satisfying easy levels
 What we saw on the portal: some new games open with a few very easy, very juicy levels, so the first minute is pure reward.
 - Replace the hot start's lesson feel with **2-3 short "stages"** (about 30-45 s each): lots of weak germs that pop in big chains, generous XP (a level-up every few seconds), a guaranteed evolution in stage 2, then a mini Mother Cell that dies dramatically. Each stage ends with a quick "STAGE CLEAR" plus a star burst and gold counting up. Then straight into the first real run of the flagship mode.
