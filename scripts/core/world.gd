@@ -423,6 +423,8 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	for u in data.upgrades:
 		upgrade_defs[u.id] = u
 		if not u.has("modes") or u.modes.has(mode_id):
+			if u.type == "weapon" and bal.has("deck") and not bal.deck.has(u.id):
+				continue  # the weapon deck (GameData.apply_deck): only equipped weapons are offered
 			upgrade_list.append(u)
 	conv_on = bal.has("conversion") and bal.conversion.get("enabled", false)
 	rift_on = bal.has("rift") and bal.rift.get("enabled", false)

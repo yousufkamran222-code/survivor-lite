@@ -982,7 +982,10 @@ func _start_run(prologue: bool = false) -> void:
 		world.start_tutorial(GameData.hot_start_beats(data) if _hot_start else GameData.prologue_beats(data, cgp), Onboarding.prologue_opts(data, Save.profile))
 	else:
 		var meta := Progression.run_bonus(data, Save.meta_levels, Save.profile.lab)
-		world = World.new(_landscape_run(GameData.apply_virulence(GameData.apply_mode(data, mode_id), Save.profile.virulence_selected(mode_id))), randi(), meta)
+		var rd := GameData.apply_virulence(GameData.apply_mode(data, mode_id), Save.profile.virulence_selected(mode_id))
+		if overhaul:  # crazygamesv2 V3: the weapon deck (ARSENAL)
+			GameData.apply_deck(rd, Arsenal.deck(data.upgrades, Save.profile, str(bal.start_weapon), int(bal.upgrades.max_weapons)))
+		world = World.new(_landscape_run(rd), randi(), meta)
 		var ab_id := Save.profile.equipped_ability(data.lab)
 		world.equip_ability(ab_id, Lab.ability_level(data.lab, Save.profile.lab, ab_id))
 		Onboarding.mark_opened(Save.profile, mode_id)
@@ -1334,6 +1337,8 @@ func _show_menu() -> void:
 	# Bottom row: progression and you.
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 12)
+	if overhaul:  # crazygamesv2 V3: the weapon deck
+		bottom.add_child(_gated_tile("arsenal", "bolt", Color("#9be7ff"), "ARSENAL", _show_arsenal))
 	bottom.add_child(_gated_tile("shop", "gold", pal.ui_accent, "UPGRADES", _show_shop))
 	bottom.add_child(_gated_tile("lab", "lab", LabScreen.GENE, "LAB", _show_lab))
 	bottom.add_child(_gated_tile("style", "style", Color("#ff7ac8"), "STYLE", _show_style))
@@ -2079,6 +2084,18 @@ func _show_style() -> void:
 	StyleScreen.darkfield = overhaul and str(bal.overhaul.get("art", "")) == "darkfield"
 	StyleScreen.enemy_defs = data.enemies  # overhaul germ colours
 	scr.setup(data.cosmetics, pal, _show_menu)
+	col.add_child(scr)
+	UiKit.fade_in(scr)
+
+
+## crazygamesv2 V3: the weapon deck (ArsenalScreen).
+func _show_arsenal() -> void:
+	_menu_page = "arsenal"
+	_menu_bg.show_hero = false
+	var col: VBoxContainer = _menu[1]
+	UiKit.clear(col)
+	var scr := ArsenalScreen.new()
+	scr.setup(data, pal, _show_menu)
 	col.add_child(scr)
 	UiKit.fade_in(scr)
 

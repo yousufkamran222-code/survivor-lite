@@ -26,6 +26,8 @@ func _initialize() -> void:
 	var d := GameData.load_all()
 	if mode_id == "":
 		mode_id = d.modes[0].id
+	if args.has("deck"):  # --deck bolt,nova: the weapon deck (Arsenal; slot 1 = starting weapon)
+		GameData.apply_deck(d, Array(str(args.deck).split(",")))
 	if args.has("overhaul"):  # the overhaul's gameplay (balance.overhaul.mode_overrides)
 		GameData.apply_overhaul(d, true)
 	d = GameData.apply_mode(d, mode_id)

@@ -41,6 +41,7 @@ func _initialize() -> void:
 			nav._back()  # Backspace closes the shop popup
 			main._show_lab(), true],
 		["abilities", func() -> void: main._show_abilities(), true],
+		["arsenal", func() -> void: main._show_arsenal(), true],
 		["style", func() -> void: main._show_style(), true],
 		["profile", func() -> void: main._show_profile(), true],
 		["missions", func() -> void: main._show_missions(), true],

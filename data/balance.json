@@ -358,6 +358,8 @@
           {"at": 0.25, "heal": 0.25, "chest": 2, "name": "25% CLEAN", "reward": "A treasure chest"},
           {"at": 0.40, "heal": 1.0, "boss": true, "name": "40% CLEAN", "reward": "The Mother Cell surfaces! Kill it to cure the dish"}]}}}
     },
+    "_unlocks": "crazygamesv2 V3: extra staged unlocks (data/onboarding.json format) added only with the overhaul.",
+    "unlocks": [{"id": "arsenal", "kind": "tile", "name": "Arsenal", "desc": "Pick which weapons a run can give you.", "runs": 1}],
     "_text_in": "Replacements for one data file only: Pandemic stays the name of Virulence 10 (the germs' side), but the 50,000-kills achievement becomes Eradicator.",
     "text_in": {"online": {"Pandemic": "Eradicator"}},
     "_presentation": "Merged into balance when the overhaul is on (GameData.apply_overhaul): juice + palette only (drawn bolt size, kill flash/burst, colours). Visual, never gameplay (a test checks only juice/palette are touched).",

@@ -43,6 +43,15 @@ static func apply_mode(d: Dictionary, mode_id: String) -> Dictionary:
 	return out
 
 
+## The weapon deck (crazygamesv2 V3, Arsenal): a run offers only these
+## weapons and starts with the first. Empty = no change (every weapon).
+static func apply_deck(d: Dictionary, deck: Array) -> void:
+	if deck.is_empty():
+		return
+	d.balance["deck"] = deck.duplicate()
+	d.balance["start_weapon"] = str(deck[0])
+
+
 ## Store builds (the Play AAB is exported with the custom feature "store"):
 ## developer tools, the perf readout and test invincibility are forced off,
 ## whatever balance.json says, so a playtest setting can never ship.
@@ -91,6 +100,11 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 			if not m.has("overrides"):
 				m["overrides"] = {}
 			_merge(m.overrides, mo[m.id].duplicate(true))
+	# crazygamesv2 V3: staged unlocks that only exist with the overhaul (the
+	# ARSENAL tile), so other builds never announce them.
+	for u in ov.get("unlocks", []):
+		if not d.onboarding.unlocks.any(func(x: Dictionary) -> bool: return x.id == u.id):
+			d.onboarding.unlocks.append(u.duplicate(true))
 	var cols: Dictionary = ov.get("enemy_colors", {})
 	for e in d.get("enemies", []):
 		if cols.has(e.id):
@@ -314,6 +328,16 @@ static func validate(d: Dictionary) -> Array:
 			errors.append("upgrade %s has no levels" % u.id)
 		if u.get("desc", []).is_empty():
 			errors.append("upgrade %s has no desc" % u.id)
+	var flat_keys := Profile.new().flat()
+	for u in d.upgrades:  # crazygamesv2 V3: weapons bought for the deck (Arsenal)
+		if u.has("arsenal"):
+			var a: Dictionary = u.arsenal
+			if u.type != "weapon":
+				errors.append("upgrade '%s': only weapons can have an arsenal price" % u.id)
+			if int(a.get("gold", 0)) <= 0:
+				errors.append("upgrade '%s': arsenal gold must be > 0" % u.id)
+			if a.has("stat") and (not flat_keys.has(str(a.stat)) or int(a.get("goal", 0)) <= 0):
+				errors.append("upgrade '%s': arsenal challenge needs a Profile stat and a goal > 0" % u.id)
 	if not up_ids.has(d.balance.start_weapon):
 		errors.append("balance.start_weapon '%s' is not an upgrade" % d.balance.start_weapon)
 	for m in d.meta:

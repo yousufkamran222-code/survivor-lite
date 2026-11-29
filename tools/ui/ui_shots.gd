@@ -28,6 +28,7 @@ func _initialize() -> void:
 		["shop", func() -> void: main._show_shop()],
 		["lab", func() -> void: main._show_lab()],
 		["abilities", func() -> void: main._show_abilities()],
+		["arsenal", func() -> void: main._show_arsenal()],
 		["style", func() -> void: main._show_style()],
 		["profile", func() -> void: main._show_profile()],
 		["missions", func() -> void: main._show_missions()],

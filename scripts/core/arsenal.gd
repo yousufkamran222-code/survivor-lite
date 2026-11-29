@@ -1,0 +1,114 @@
+class_name Arsenal
+extends RefCounted
+## The weapon deck (crazygamesv2 V3): which weapons a run can offer. Pure
+## rules, no Nodes. Weapons are the "weapon" entries of data/upgrades.json.
+## A weapon without an "arsenal" block is free (owned from the start); one with
+## {"gold": N, "stat": "bosses", "goal": 3, "text": "..."} must be bought for N
+## gold once its challenge (a Profile.flat() stat reaching goal) is met.
+## Bought ids live in Profile.weapons (saved, v9); the equipped deck lives in
+## settings.deck (ordered: slot 1 is the run's starting weapon).
+## A smaller deck = fewer weapons in the level-up pool = faster to max and evolve.
+
+
+static func weapons(ups: Array) -> Array:
+	return ups.filter(func(u: Dictionary) -> bool: return u.type == "weapon")
+
+
+static func def_of(ups: Array, id: String) -> Dictionary:
+	for u in ups:
+		if u.id == id and u.type == "weapon":
+			return u
+	return {}
+
+
+static func is_free(u: Dictionary) -> bool:
+	return not u.has("arsenal")
+
+
+static func owns(ups: Array, p: Profile, id: String) -> bool:
+	var u := def_of(ups, id)
+	if u.is_empty():
+		return false
+	return is_free(u) or p.weapons.has(id) or bool(p.settings.get("dev_all_weapons", false))
+
+
+## "owned", "buyable" (challenge met, needs gold) or "locked" (challenge not met).
+static func status(ups: Array, p: Profile, id: String) -> String:
+	if owns(ups, p, id):
+		return "owned"
+	var a: Dictionary = def_of(ups, id).get("arsenal", {})
+	if a.has("stat") and float(p.flat().get(str(a.stat), 0)) < float(a.get("goal", 0)):
+		return "locked"
+	return "buyable"
+
+
+## Challenge progress for a locked weapon: [have, goal] (goal 0 = no challenge).
+static func progress(ups: Array, p: Profile, id: String) -> Array:
+	var a: Dictionary = def_of(ups, id).get("arsenal", {})
+	if not a.has("stat"):
+		return [0, 0]
+	return [int(p.flat().get(str(a.stat), 0)), int(a.get("goal", 0))]
+
+
+static func price(ups: Array, id: String) -> int:
+	return int(def_of(ups, id).get("arsenal", {}).get("gold", 0))
+
+
+## Buys a weapon: needs its challenge met and the gold. The new weapon is
+## equipped too if the deck has room. True on success.
+static func buy(ups: Array, p: Profile, id: String, slots: int, now: int) -> bool:
+	if status(ups, p, id) != "buyable" or p.gold < price(ups, id):
+		return false
+	p.gold -= price(ups, id)
+	p.weapons[id] = now
+	var d := deck(ups, p, "", slots)
+	if d.size() < slots and not d.has(id):
+		d.append(id)
+		p.settings["deck"] = d
+	return true
+
+
+## The equipped deck: settings.deck filtered to owned weapons (order kept), at
+## most `slots`; never empty (falls back to every owned weapon, the start
+## weapon first).
+static func deck(ups: Array, p: Profile, start: String, slots: int) -> Array:
+	var out := []
+	for id in p.settings.get("deck", []):
+		if owns(ups, p, str(id)) and not out.has(str(id)) and out.size() < slots:
+			out.append(str(id))
+	if not out.is_empty():
+		return out
+	if start != "" and owns(ups, p, start):
+		out.append(start)
+	for u in weapons(ups):
+		if owns(ups, p, u.id) and not out.has(u.id) and out.size() < slots:
+			out.append(u.id)
+	return out
+
+
+## Equip or unequip one weapon (at least 1, at most `slots`). True if changed.
+static func toggle(ups: Array, p: Profile, id: String, start: String, slots: int) -> bool:
+	if not owns(ups, p, id):
+		return false
+	var d := deck(ups, p, start, slots)
+	if d.has(id):
+		if d.size() <= 1:
+			return false
+		d.erase(id)
+	else:
+		if d.size() >= slots:
+			return false
+		d.append(id)
+	p.settings["deck"] = d
+	return true
+
+
+## Makes an equipped weapon the starting one (slot 1).
+static func set_start(ups: Array, p: Profile, id: String, start: String, slots: int) -> bool:
+	var d := deck(ups, p, start, slots)
+	if not d.has(id) or d[0] == id:
+		return false
+	d.erase(id)
+	d.push_front(id)
+	p.settings["deck"] = d
+	return true
