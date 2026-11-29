@@ -93,18 +93,27 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 	var txt: Dictionary = ov.get("text", {})
 	if not txt.is_empty():
 		d.balance["ui_text"] = txt
+		var scoped: Dictionary = ov.get("text_in", {})  # {data file: {string: new}} for words that differ by file
 		for k in d:
-			_retext(d[k], txt)
+			var t := txt
+			if scoped.has(k):
+				t = txt.duplicate()
+				t.merge(scoped[k], true)
+			_retext(d[k], t)
 
 
 static func _retext(x, txt: Dictionary) -> void:
 	if x is Dictionary:
+		for k in x.keys():  # wording used as a key (crazygames.desktop_text) follows too
+			if k is String and txt.has(k) and not x.has(txt[k]):
+				x[txt[k]] = x[k]
+				x.erase(k)
 		for k in x:
 			var v = x[k]
 			if v is String:
 				if txt.has(v) and not (k is String and str(k).begins_with("_")):
 					x[k] = txt[v]
-			elif (v is Dictionary or v is Array) and not is_same(v, txt):
+			elif (v is Dictionary or v is Array) and not is_same(v, txt) and not (k is String and k in ["text", "text_in", "ui_text"]):
 				_retext(v, txt)
 	elif x is Array:
 		for i in x.size():

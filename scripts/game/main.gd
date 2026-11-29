@@ -815,11 +815,11 @@ func _handle_events(events: Array) -> void:
 			"outbreak_ready":
 				Sfx.play("chest", 0.0, 1.2)
 				Sfx.vibrate(40)
-				hud.toast("OUTBREAK READY", pal.outbreak, 1.6)
+				hud.toast(GameData.text(bal, "OUTBREAK READY"), pal.outbreak, 1.6)
 			"outbreak_start":
 				Sfx.play("evolve", 0.0)
 				Sfx.vibrate(120)
-				hud.toast("OUTBREAK!  %d GILDED" % int(ev.get("gilded", 0)), pal.ui_accent, 1.6)
+				hud.toast(GameData.text(bal, "OUTBREAK!  %d GILDED") % int(ev.get("gilded", 0)), pal.ui_accent, 1.6)
 				Analytics.event("outbreak", {"t": int(world.time), "mode": world.bal.get("mode_id", "")})
 			"volatile":
 				Sfx.play("nova", 0.1, 1.5)

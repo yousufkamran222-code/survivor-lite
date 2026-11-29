@@ -89,7 +89,7 @@ Not CC0 (don't use): Fatal Exit (CC-BY), ppeak action pack (CC-BY). Each chosen 
 ## Proposed step order (one per "next")
 | Step | What |
 |---|---|
-| V0 | **done 2026-11-29.** Theme text sweep + Infection shown as Disinfection: `balance.overhaul.text` (exact string → new string) applied to every data file by `GameData.apply_overhaul`, code labels via `GameData.text(bal, s)` (HUD "CLEAN n%", results tile, "CLEANED +n%" toast, "INFECTION CURED", damage source "Clean land"); tagline "You are the white cell. Pop every germ."; achievements Colonist/Takeover → Scrubber/Sanitiser. Off-overhaul builds unchanged; test `test_overhaul_text` (every key must match a real string). Not renamed yet (question 6): Outbreak, Pandemic Strain, PLAGUE/PANDEMIC streak tiers, Plague Bearer, Virulence. |
+| V0 | **done 2026-11-29.** Theme text sweep + Infection shown as Disinfection: `balance.overhaul.text` (exact string → new string) applied to every data file by `GameData.apply_overhaul`, code labels via `GameData.text(bal, s)` (HUD "CLEAN n%", results tile, "CLEANED +n%" toast, "INFECTION CURED", damage source "Clean land"); tagline "You are the white cell. Pop every germ."; achievements Colonist/Takeover → Scrubber/Sanitiser. Off-overhaul builds unchanged; test `test_overhaul_text` (every key must match a real string). Then (his OK, same day) the germ words for your own powers: Outbreak → **Immune Surge** (toasts SURGE READY / IMMUNE SURGE!), Pandemic Strain → **Surge Strain**, Plague Trail → Purge Trail, streak tiers COMBO / **RAMPAGE / ONSLAUGHT / PURGE / ERADICATION** / EXTINCTION, achievements Pandemic → Eradicator, Plague Bearer → Purifier. `overhaul.text_in` = per-file replacements (Virulence 10 keeps "Pandemic": it is the germs' side). Wording used as a dict key (`crazygames.desktop_text`) is renamed too. Virulence keeps its name. |
 | V1 | Record and audit the Infection mode playthrough → pick the flagship fixes |
 | V2 | Flagship polish (claim feel, goals, look) |
 | V3 | Weapon deck (ARSENAL screen, save bump, offers from the deck), still with 4 weapons |
@@ -101,7 +101,7 @@ Not CC0 (don't use): Fatal Exit (CC-BY), ppeak action pack (CC-BY). Each chosen 
 
 ## Open questions for Yousuf
 (1-5 answered 2026-11-29, see the decisions at the top.)
-6. **Germ-side words for your own powers:** Outbreak (your frenzy), Pandemic Strain (shop), streak tiers PLAGUE / PANDEMIC, achievement Plague Bearer, Plague Trail. As a white cell these are the enemy's words. Rename (e.g. Outbreak → **Immune Surge**, Pandemic Strain → **Surge Strain**, PLAGUE/PANDEMIC → **PURGE/CURE**), or keep them? Virulence (the difficulty ladder) fits as is: it is how strong the germs are.
+6. (answered: renamed, see V0) **Germ-side words for your own powers:** Outbreak (your frenzy), Pandemic Strain (shop), streak tiers PLAGUE / PANDEMIC, achievement Plague Bearer, Plague Trail. As a white cell these are the enemy's words. Rename (e.g. Outbreak → **Immune Surge**, Pandemic Strain → **Surge Strain**, PLAGUE/PANDEMIC → **PURGE/CURE**), or keep them? Virulence (the difficulty ladder) fits as is: it is how strong the germs are.
 
 ### Old questions
 1. Multiple evolutions: keep them (recommended), or restrict to 1?

@@ -270,6 +270,8 @@ func test_overhaul_text() -> void:
 			found[x] = true
 	var plain := data().duplicate(true)
 	plain.balance.overhaul.erase("text")
+	plain.balance.overhaul.erase("text_in")
+	plain.balance.crazygames.desktop_text = plain.balance.crazygames.desktop_text.values()  # keys are wording too
 	walk.call(plain, walk)
 	for s in txt:
 		check(found.has(s) or code.contains("GameData.text(") and code.contains('"%s"' % s), "overhaul.text key is a real string: %s" % s)
@@ -284,3 +286,25 @@ func test_overhaul_text() -> void:
 	check_eq(str(inf.id), "infection", "ids never change (saves, records)")
 	check_eq(GameData.text(on.balance, "INFECTED %d%%"), "CLEAN %d%%", "on: HUD readout")
 	check(str(data().modes[0].name) == "Infection", "the loaded data is untouched")
+	# Germ words for your own powers (Outbreak, Pandemic Strain, streak tiers).
+	check_eq(str(on.meta.filter(func(m: Dictionary) -> bool: return m.id == "meta_outbreak")[0].name), "Surge Strain", "shop")
+	check(on.balance.streak.tiers.all(func(t: Dictionary) -> bool: return not (t.name in ["PLAGUE", "PANDEMIC", "EPIDEMIC", "CONTAGIOUS"])), "streak tiers renamed")
+	check_eq(str(on.difficulty.levels[9].name), "Pandemic", "Virulence 10 keeps the germs' word (text_in is per file)")
+	check(on.online.achievements.any(func(a: Dictionary) -> bool: return a.name == "Eradicator"), "the 50,000-kill achievement renamed")
+	var desk: Dictionary = on.balance.crazygames.desktop_text
+	check(desk.has("IMMUNE SURGE is ready! Tap it") and not desk.has("OUTBREAK is ready! Tap it"), "desktop wording keys follow the new beat text")
+	check_eq(str(desk.get("IMMUNE SURGE is ready! Tap it", "")), "IMMUNE SURGE is ready! Press Q", "and their values")
+	for f in data().balance.overhaul.text_in:
+		for w in data().balance.overhaul.text_in[f]:
+			var hit := [false]
+			var look := func(x, me: Callable) -> void:
+				if x is Dictionary:
+					for k in x:
+						me.call(x[k], me)
+				elif x is Array:
+					for v in x:
+						me.call(v, me)
+				elif x is String and x == w:
+					hit[0] = true
+			look.call(data()[f], look)
+			check(hit[0], "text_in %s: %s is a real string there" % [f, w])
