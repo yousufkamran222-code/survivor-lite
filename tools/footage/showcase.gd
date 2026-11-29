@@ -97,6 +97,8 @@ func _shot_cfg(name: String) -> Dictionary:
 				"look": {"trail": "comet", "skin": "galaxy"}}
 		"swarm":  # an ally army on Hunt
 			return {"mode": "swarm", "time": 230.0, "vir": 3, "shop": 0.5, "loadout": {"bolt": 4, "nova": 3, "viral": 5, "hive": 5, "incubate": 3, "might": 3}, "evolve": [], "warm": 25.0, "dur": 8.0}
+		"audit_infection":  # crazygamesv2 V1 review: a fresh Disinfection run from 0:00, the bot playing (use --every 60)
+			return {"mode": "infection", "time": 0.0, "vir": 1, "shop": 0.0, "loadout": {}, "evolve": [], "warm": 0.5, "dur": 150.0}
 		"infection":  # leave your land, loop round, claim a big slice of the dish
 			return {"mode": "infection", "time": 150.0, "vir": 3, "shop": 0.5, "loadout": {"bolt": 4, "orbit": 3, "nova": 3, "swift": 4}, "evolve": [], "warm": 6.0, "dur": 9.0}
 		"boss":  # the Mother Cell: slam telegraphs, phases, the bot dodging

@@ -61,6 +61,25 @@ Candidate fixes (to pick from after a recorded playthrough):
 - **Look:** a clean-tissue texture for claimed ground vs the infected floor (one extra tile, no shader), and a glowing trail.
 - Make it the default mode card on CrazyGames, and the mode the hot start leads into.
 
+### V1 audit (done 2026-11-29)
+How: `tools/footage/showcase.gd --shot audit_infection --crazygames --every 60` (a fresh V1 run from 0:00, the bot playing, 1 frame/s, 1280x720), plus the sim (Infection, 24 runs, seed 600: time p10/p50/p90 47/139/241 s, win 4%, level_p50 16, **mean land 12.8%**).
+Why it reads as "not the main mode", worst first:
+1. **The land isn't the goal.** You win by surviving 5:00, exactly like Classic; cleaning is an optional buff (the bot ends at ~13%). Nothing in the run says "clean the dish".
+2. **The land looks unfinished:** blurry 64-unit squares with soft halos and no edge line. It reads as a rendering glitch, not as clean tissue.
+3. **No sense of the dish:** the rim is off screen, and progress is small "CLEAN 13%" text in a corner with no milestones.
+4. **Small claim payoff:** one sound, a fill wave, a toast only for big claims; germs inside lose 40% HP, so most survive (no mass pop).
+5. **Thin trail:** a hairline, so "you are exposed while looping" doesn't read. Land being eaten back is silent.
+
+### V2 proposal
+- **A. Objective (gameplay, needs the sim; Yousuf's pick):**
+  - A1 (recommended): **milestones** at 25 / 50 / 75% clean, each with a reward (heal + chest / Surge refill / gold bag) and a big banner; the Mother Cell surfaces at 5:00 **or as soon as you reach 60% clean**, so cleaning fast ends the run sooner (a reason to loop big). The 5:00 clock stays as the fallback.
+  - A2: a pure "clean 60% to win" race, no clock (bigger change, more tuning).
+  - A3: keep survival as the goal, milestones only.
+- **B. Look (presentation):** smooth land edges (a marching-squares outline computed only when land changes, drawn as one glowing polyline), a clean-tissue tint inside, land being re-infected flickers red at the edge; a thicker glowing trail that pulses faster as its timer runs out.
+- **C. Claim payoff:** a "+7%" number at the claimed area's centre for every claim; a rising sound ladder for claims in quick succession; germs inside pop in a wave from the edge (presentation on the existing burst); claim_burst_frac 0.4 → enough to kill basic germs outright (gameplay: in the A sim).
+- **D. HUD:** a dish progress ring (with milestone ticks) instead of the corner text; the dish rim drawn on the minimap edge of the screen when it is off screen.
+Perf: B's outline is rebuilt only on claim/erosion (cached), C reuses existing fx, D is in the baked HUD panel. Bench before/after.
+
 ## 4. New-player start: satisfying easy levels
 What we saw on the portal: some new games open with a few very easy, very juicy levels, so the first minute is pure reward.
 - Replace the hot start's lesson feel with **2-3 short "stages"** (about 30-45 s each): lots of weak germs that pop in big chains, generous XP (a level-up every few seconds), a guaranteed evolution in stage 2, then a mini Mother Cell that dies dramatically. Each stage ends with a quick "STAGE CLEAR" plus a star burst and gold counting up. Then straight into the first real run of the flagship mode.
@@ -90,7 +109,7 @@ Not CC0 (don't use): Fatal Exit (CC-BY), ppeak action pack (CC-BY). Each chosen 
 | Step | What |
 |---|---|
 | V0 | **done 2026-11-29.** Theme text sweep + Infection shown as Disinfection: `balance.overhaul.text` (exact string → new string) applied to every data file by `GameData.apply_overhaul`, code labels via `GameData.text(bal, s)` (HUD "CLEAN n%", results tile, "CLEANED +n%" toast, "INFECTION CURED", damage source "Clean land"); tagline "You are the white cell. Pop every germ."; achievements Colonist/Takeover → Scrubber/Sanitiser. Off-overhaul builds unchanged; test `test_overhaul_text` (every key must match a real string). Then (his OK, same day) the germ words for your own powers: Outbreak → **Immune Surge** (toasts SURGE READY / IMMUNE SURGE!), Pandemic Strain → **Surge Strain**, Plague Trail → Purge Trail, streak tiers COMBO / **RAMPAGE / ONSLAUGHT / PURGE / ERADICATION** / EXTINCTION, achievements Pandemic → Eradicator, Plague Bearer → Purifier. `overhaul.text_in` = per-file replacements (Virulence 10 keeps "Pandemic": it is the germs' side). Wording used as a dict key (`crazygames.desktop_text`) is renamed too. Virulence keeps its name. |
-| V1 | Record and audit the Infection mode playthrough → pick the flagship fixes |
+| V1 | **done 2026-11-29** (see \"V1 audit\" in section 3): Disinfection audit → V2 proposal A-D |
 | V2 | Flagship polish (claim feel, goals, look) |
 | V3 | Weapon deck (ARSENAL screen, save bump, offers from the deck), still with 4 weapons |
 | V4-V7 | One new weapon + evolution per step (sim each) |
