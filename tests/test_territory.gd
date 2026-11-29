@@ -174,3 +174,104 @@ func test_more_land_means_more_pressure() -> void:
 	check(w.director.budget_mult > low + 0.5, "spawn budget grows with land")
 	w._add_enemy("grunt", Vector2(900, 0))
 	check(w.e_maxhp[1] > hp_low * 1.3, "enemy hp grows with land")
+
+
+# ------------------------------------------- crazygamesv2 V2: Disinfection objective
+
+## The Infection mode with the overhaul's gameplay (balance.overhaul.mode_overrides).
+func _objective_world(seed_value: int = 1) -> World:
+	var d := data().duplicate(true)
+	GameData.apply_overhaul(d, true)
+	d = GameData.apply_mode(d, "infection")
+	var w := World.new(d, seed_value)
+	return w
+
+
+## Marks dish tiles clean until `f` of the dish is (outermost tiles last).
+func _clean_to(w: World, f: float) -> void:
+	var t := w.terr
+	for i in t.tiles.size():
+		if t.infected_fraction() >= f:
+			break
+		if t.tiles[i] == Territory.NEUTRAL and t.center_of(i).length() < t.radius * 0.8:
+			t.tiles[i] = Territory.OWNED
+			t.owned_count += 1
+
+
+func test_objective_only_with_the_overhaul() -> void:
+	var d := GameData.apply_mode(data(), "infection")
+	check(not d.balance.territory.has("objective"), "plain Infection has no objective")
+	var w := _objective_world()
+	check(w.bal.territory.has("objective"), "the overhaul's Disinfection has one")
+	check_eq(float(w.bal.territory.claim_burst_frac), 1.0, "claims pop basic germs")
+
+
+func test_milestones_pay_out_in_order() -> void:
+	var w := _objective_world()
+	var ms: Array = w.bal.territory.objective.milestones
+	w.p_hp = w.p_max_hp * 0.2
+	_clean_to(w, float(ms[0].at))
+	w._check_objective()
+	check_eq(w.clean_goal, 1, "first milestone")
+	check(w.p_hp > w.p_max_hp * 0.6, "healed (%.0f)" % w.p_hp)
+	check_eq(w.outbreak, 1.0, "Immune Surge ready")
+	var chests := w.c_pos.size()
+	_clean_to(w, float(ms[1].at))
+	w._check_objective()
+	check_eq(w.clean_goal, 2, "second milestone")
+	check_eq(w.c_pos.size(), chests + 1, "a chest dropped")
+	check(w.c_pos[w.c_pos.size() - 1].length() < w.terr.radius, "inside the dish")
+	w._check_objective()
+	check_eq(w.clean_goal, 2, "a milestone pays once")
+
+
+func test_milestone_calls_the_mother_cell_once() -> void:
+	var w := _objective_world()
+	var ms: Array = w.bal.territory.objective.milestones
+	_clean_to(w, float(ms[ms.size() - 1].at))
+	w._check_objective()
+	check(w.boss_called, "the Mother Cell surfaced early")
+	var bosses := 0
+	for i in w.e_pos.size():
+		if w.enemy_defs[w.e_type[i]].behavior == "boss":
+			bosses += 1
+	check_eq(bosses, 1, "one boss")
+	# Its scripted arrival is cancelled: stepping past it adds no second boss.
+	w.bal.debug["invincible"] = true
+	for k in 60:
+		w.time = 229.0 + k * 0.05
+		w._spawn(0.05)
+	bosses = 0
+	for i in w.e_pos.size():
+		if w.enemy_defs[w.e_type[i]].behavior == "boss":
+			bosses += 1
+	check_eq(bosses, 1, "no second Mother Cell at 3:50")
+
+
+func test_killing_the_mother_cell_cures_the_dish() -> void:
+	var w := _objective_world()
+	w.bal.debug["invincible"] = true
+	w.time = 100.0
+	w._add_enemy("boss", Vector2(400, 0))
+	var bi := w.e_pos.size() - 1
+	w._damage(bi, w.e_hp[bi] * 10.0, Vector2.ZERO)
+	w._process_dead()
+	check(w.boss_killed)
+	check_eq(w.state, "playing", "a short beat to see it die")
+	for k in 120:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+	check_eq(w.state, "won", "then the run is won before 5:00 (t=%.1f)" % w.time)
+	check(w.time < 105.0)
+
+
+func test_plain_infection_boss_kill_does_not_end_the_run() -> void:
+	var d := GameData.apply_mode(data(), "infection")
+	var w := World.new(d, 1)
+	w.bal.debug["invincible"] = true
+	w._add_enemy("boss", Vector2(400, 0))
+	var bi := w.e_pos.size() - 1
+	w._damage(bi, w.e_hp[bi] * 10.0, Vector2.ZERO)
+	w._process_dead()
+	for k in 120:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+	check_eq(w.state, "playing", "old builds: survive to 5:00 as before")

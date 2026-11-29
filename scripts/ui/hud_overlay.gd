@@ -675,7 +675,24 @@ func _draw_bars(ci: CanvasItem) -> void:
 			readout += "  +%d%%" % roundi(world.swarm_power * 100.0)
 	elif world.terr != null:
 		readout = GameData.text(world.bal, "INFECTED %d%%") % roundi(world.terr.infected_fraction() * 100.0)
-	if readout != "":
+	var goal: Dictionary = world.bal.territory.get("objective", {}) if world.terr != null else {}
+	if readout != "" and not goal.is_empty():
+		# crazygamesv2 V2: Disinfection progress bar under the readout (fills
+		# to the last milestone, a tick per milestone; red once the Mother
+		# Cell is called).
+		_text(ci, Vector2(w - 330.0, 154), readout, 314.0, 24, pal.player_nucleus, 6, HORIZONTAL_ALIGNMENT_RIGHT)
+		var ms: Array = goal.get("milestones", [])
+		var top := float(ms[ms.size() - 1].at) if not ms.is_empty() else 1.0
+		var f := clampf(world.terr.infected_fraction() / top, 0.0, 1.0)
+		var done := world.clean_goal >= ms.size() and not ms.is_empty()
+		var bar := Rect2(w - 236.0, 166.0, 220.0, 14.0)
+		ci.draw_rect(bar.grow(3.0), Color(0, 0, 0, 0.6))
+		if f > 0.0:
+			ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), pal.player_hurt if done else pal.player_nucleus)
+		for k in ms.size():
+			var x := bar.position.x + bar.size.x * float(ms[k].at) / top
+			ci.draw_line(Vector2(x, bar.position.y - 5.0), Vector2(x, bar.end.y + 5.0), Color.WHITE if k < world.clean_goal else Color(1, 1, 1, 0.5), 3.0)
+	elif readout != "":
 		_text(ci, Vector2(w - 330.0, 154), readout, 314.0, 24, pal.player_nucleus, 6, HORIZONTAL_ALIGNMENT_RIGHT)
 	var by := 214.0
 	if world.def_on:

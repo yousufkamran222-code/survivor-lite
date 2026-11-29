@@ -99,6 +99,8 @@ func _shot_cfg(name: String) -> Dictionary:
 			return {"mode": "swarm", "time": 230.0, "vir": 3, "shop": 0.5, "loadout": {"bolt": 4, "nova": 3, "viral": 5, "hive": 5, "incubate": 3, "might": 3}, "evolve": [], "warm": 25.0, "dur": 8.0}
 		"audit_infection":  # crazygamesv2 V1 review: a fresh Disinfection run from 0:00, the bot playing (use --every 60)
 			return {"mode": "infection", "time": 0.0, "vir": 1, "shop": 0.0, "loadout": {}, "evolve": [], "warm": 0.5, "dur": 150.0}
+		"audit_milestone":  # crazygamesv2 V2 review: the 10% and 40% Disinfection milestones on screen
+			return {"mode": "infection", "time": 60.0, "vir": 1, "shop": 0.0, "loadout": {"bolt": 3, "orbit": 2}, "evolve": [], "warm": 1.0, "dur": 7.0}
 		"infection":  # leave your land, loop round, claim a big slice of the dish
 			return {"mode": "infection", "time": 150.0, "vir": 3, "shop": 0.5, "loadout": {"bolt": 4, "orbit": 3, "nova": 3, "swift": 4}, "evolve": [], "warm": 6.0, "dur": 9.0}
 		"boss":  # the Mother Cell: slam telegraphs, phases, the bot dodging
@@ -217,6 +219,13 @@ func _direct() -> void:
 	if cfg.has("zoom"):
 		main.view.base_zoom = _zoom0 * float(cfg.zoom)
 	match shot:
+		"audit_milestone":
+			if _once("m10", warm + 0.3):
+				_clean_to(w, 0.10)
+				w._check_objective()
+			if _once("m40", warm + 3.5):
+				_clean_to(w, 0.40)
+				w._check_objective()
 		"outbreak":
 			if _once("ring", warm + 0.2):
 				for k in 96:
@@ -240,3 +249,19 @@ func _direct() -> void:
 			for k in 4:
 				if _once("dash%d" % k, warm + 0.8 + k * 0.5):
 					w.dash()
+
+
+## Marks dish tiles clean (nearest the player first) until `f` of the dish is.
+func _clean_to(w: World, f: float) -> void:
+	var t := w.terr
+	var order := []
+	for i in t.tiles.size():
+		if t.tiles[i] == Territory.NEUTRAL:
+			order.append([t.center_of(i).distance_squared_to(w.p_pos), i])
+	order.sort()
+	for o in order:
+		if t.infected_fraction() >= f:
+			break
+		t.tiles[o[1]] = Territory.OWNED
+		t.owned_count += 1
+		t.dirty.append(o[1])

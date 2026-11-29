@@ -83,6 +83,14 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 		return
 	var ov: Dictionary = d.balance.get("overhaul", {})
 	_merge(d.balance, ov.get("presentation", {}).duplicate(true))
+	# crazygamesv2 V2: gameplay changes per mode (merged into that mode's
+	# overrides, so apply_mode picks them up; the sims use --overhaul).
+	var mo: Dictionary = ov.get("mode_overrides", {})
+	for m in d.get("modes", []):
+		if mo.has(m.id):
+			if not m.has("overrides"):
+				m["overrides"] = {}
+			_merge(m.overrides, mo[m.id].duplicate(true))
 	var cols: Dictionary = ov.get("enemy_colors", {})
 	for e in d.get("enemies", []):
 		if cols.has(e.id):

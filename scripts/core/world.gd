@@ -338,6 +338,10 @@ var _terr_tick := 0.0
 
 # --- Conversion (prototype 2, Swarm mode; off unless balance.conversion.enabled) ---
 var final_minute := false  # timed modes: waves.final_minute_s reached (climax)
+var clean_goal := 0  # Disinfection objective (territory.objective): milestones reached
+var boss_called := false  # a milestone called the Mother Cell before its scripted time
+var _cure_t := -1.0  # objective.boss_kill_wins: seconds from the Mother Cell's death to the win
+var cured := false  # won by killing the Mother Cell (Disinfection objective)
 var final_speed := 1.0  # germ speed multiplier during the final minute
 var conv_on := false
 var ally_count := 0
@@ -483,6 +487,13 @@ func step(dt: float, move: Vector2) -> void:
 	if tut != null:
 		tut.update(self, dt)
 		if state != "playing":
+			return
+	if _cure_t >= 0.0:
+		_cure_t -= dt
+		if _cure_t <= 0.0:
+			state = "won"
+			cured = true
+			_emit({"type": "victory", "cured": true})
 			return
 	if time >= run_length and not def_on:
 		state = "won"
@@ -1790,6 +1801,8 @@ func _process_dead() -> void:
 			_emit({"type": "elite_killed", "pos": pos})
 		elif d.behavior == "boss":
 			boss_killed = true
+			if terr != null and bool(bal.territory.get("objective", {}).get("boss_kill_wins", false)) and _cure_t < 0.0:
+				_cure_t = float(bal.territory.objective.get("cure_delay_s", 1.5))
 			_drop_gem(pos, float(d.xp))
 			_drop_chest(pos, int(bal.chests.boss_items))
 			_emit({"type": "boss_killed", "pos": pos})
@@ -2224,7 +2237,7 @@ func _on_claim(claimed: PackedInt32Array, perfect: bool = false, clutch: bool = 
 	for i in e_pos.size():
 		if e_team[i] == 0 and set.has(terr.index_of(e_pos[i])) and _tbeh[e_type[i]] != BEH_BOSS:
 			inside.append(e_uid[i])
-			_damage(i, e_maxhp[i] * frac, Vector2.ZERO)
+			_damage(i, e_maxhp[i] * (minf(frac, float(bal.territory.get("claim_burst_elite_frac", frac))) if e_elite[i] == 1 else frac), Vector2.ZERO)
 	_process_dead()
 	var stunned := 0
 	if clutch:
@@ -2242,6 +2255,35 @@ func _on_claim(claimed: PackedInt32Array, perfect: bool = false, clutch: bool = 
 		perfect_loops += 1
 		_emit({"type": "perfect_loop", "tiles": claimed.size()})
 	_emit({"type": "claim", "tiles": claimed.size(), "cells": claimed, "infected": terr.infected_fraction()})
+	_check_objective()
+
+
+## Disinfection objective (territory.objective, absent = off): clean-land
+## milestones pay rewards ({at, heal, surge, chest, boss}); the one with
+## `boss` calls the Mother Cell now instead of at its scripted time, and with
+## boss_kill_wins its death ends the run as a win (after cure_delay_s).
+func _check_objective() -> void:
+	var obj: Dictionary = bal.territory.get("objective", {})
+	var ms: Array = obj.get("milestones", [])
+	var f := terr.infected_fraction()
+	while clean_goal < ms.size() and f >= float(ms[clean_goal].at):
+		var m: Dictionary = ms[clean_goal]
+		clean_goal += 1
+		var hf := float(m.get("heal", 0.0))
+		if hf > 0.0 and p_hp > 0.0:
+			p_hp = minf(p_max_hp, p_hp + p_max_hp * hf)
+		if bool(m.get("surge", false)) and bool(bal.get("outbreak", {}).get("enabled", false)) and outbreak_t <= 0.0 and outbreak < 1.0:
+			outbreak = 1.0
+			_emit({"type": "outbreak_ready"})
+		var called := false
+		if bool(m.get("boss", false)) and not boss_called and director.skip_event("boss"):
+			boss_called = true
+			called = true
+			_add_enemy("boss", _spawn_point())
+			_emit({"type": "boss_spawn"})
+		_emit({"type": "clean_milestone", "index": clean_goal - 1, "at": float(m.at), "boss": called, "chest": int(m.get("chest", 0))})
+		if int(m.get("chest", 0)) > 0:
+			_drop_chest((p_pos + Vector2(0, -90)).limit_length(terr.radius - 80.0), int(m.chest))
 
 
 # =============================================================== conversion

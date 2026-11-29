@@ -57,6 +57,16 @@ func damage_mult(t: float) -> float:
 	return 1.0 + float(waves.get("damage_growth_per_min", 0.0)) * t / 60.0
 
 
+## Marks the first scripted event for `enemy` that hasn't fired as done (the
+## Disinfection objective calls the Mother Cell early). False if none was left.
+func skip_event(enemy: String) -> bool:
+	for i in waves.events.size():
+		if not _done_events.has(i) and str(waves.events[i].enemy) == enemy:
+			_done_events[i] = true
+			return true
+	return false
+
+
 ## Returns spawn orders: [{id, count, pattern, elite?}] for this tick.
 func update(dt: float, t: float, alive: int) -> Array:
 	var out := []

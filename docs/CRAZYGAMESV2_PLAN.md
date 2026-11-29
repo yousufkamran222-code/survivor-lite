@@ -80,6 +80,14 @@ Why it reads as "not the main mode", worst first:
 - **D. HUD:** a dish progress ring (with milestone ticks) instead of the corner text; the dish rim drawn on the minimap edge of the screen when it is off screen.
 Perf: B's outline is rebuilt only on claim/erosion (cached), C reuses existing fx, D is in the baked HUD panel. Bench before/after.
 
+### V2 built (2026-11-29)
+- **Objective (gameplay, overhaul only):** `balance.overhaul.mode_overrides.infection` is merged into the Infection mode's overrides by `GameData.apply_overhaul` (sims: `--overhaul`). `territory.objective.milestones`: **10%** clean = heal 50% + Immune Surge ready; **25%** = heal 25% + a 2-item chest; **40%** = full heal + **the Mother Cell surfaces now** (its 3:50 event is skipped: `SpawnDirector.skip_event`). `boss_kill_wins`: the Mother Cell's death wins the run after `cure_delay_s` 1.5 (`World.cured`, results "DISH CURED!"); surviving to 5:00 still wins. Claims pop basic germs inside (`claim_burst_frac` 0.4 → 1.0; elites lose `claim_burst_elite_frac` 0.3). World: `clean_goal`, `boss_called`, `_check_objective()` after each claim; event `clean_milestone`.
+- **Sim** (Infection, 48 runs, seed 600, V1, no meta; before = every other build, after = `--overhaul`): time p10/p50/p90 47/155/248 → 81/143/244 s, win 10% → 15%, level_p50 17 → 15, boss kills 13% → 15%, land p50/p90 12.8/23% → 11.7/18%, milestones per run 0.79, median win time 5:00 → 4:09. The bot doesn't chase land, so it never reaches 40%; people who loop will.
+- **Look (`balance.overhaul.land`):** a crisp glowing outline around the land (marching squares over the tile grid, rebuilt only when land changes, at most ~8×/s: 0.77 ms per rebuild at a ragged 35% on desktop), a red flash where germs eat land back, a thick glowing trail that flashes red faster in its last 3 s.
+- **Payoff:** a "+N%" tag over each claim (WorldView fx `tag`), claims within 4 s climb in pitch (6 steps × 0.08), milestone banners (name + reward) with rings, shake and a sting, the Mother Cell call in red.
+- **HUD:** a progress bar under "CLEAN n%" filling to the last milestone with a tick per milestone (in the baked panel).
+- Tests: `test_territory.gd` (objective only with the overhaul, milestones in order and once, the Mother Cell called once and not again at 3:50, killing it cures the dish, plain Infection unchanged).
+
 ## 4. New-player start: satisfying easy levels
 What we saw on the portal: some new games open with a few very easy, very juicy levels, so the first minute is pure reward.
 - Replace the hot start's lesson feel with **2-3 short "stages"** (about 30-45 s each): lots of weak germs that pop in big chains, generous XP (a level-up every few seconds), a guaranteed evolution in stage 2, then a mini Mother Cell that dies dramatically. Each stage ends with a quick "STAGE CLEAR" plus a star burst and gold counting up. Then straight into the first real run of the flagship mode.
@@ -110,7 +118,7 @@ Not CC0 (don't use): Fatal Exit (CC-BY), ppeak action pack (CC-BY). Each chosen 
 |---|---|
 | V0 | **done 2026-11-29.** Theme text sweep + Infection shown as Disinfection: `balance.overhaul.text` (exact string → new string) applied to every data file by `GameData.apply_overhaul`, code labels via `GameData.text(bal, s)` (HUD "CLEAN n%", results tile, "CLEANED +n%" toast, "INFECTION CURED", damage source "Clean land"); tagline "You are the white cell. Pop every germ."; achievements Colonist/Takeover → Scrubber/Sanitiser. Off-overhaul builds unchanged; test `test_overhaul_text` (every key must match a real string). Then (his OK, same day) the germ words for your own powers: Outbreak → **Immune Surge** (toasts SURGE READY / IMMUNE SURGE!), Pandemic Strain → **Surge Strain**, Plague Trail → Purge Trail, streak tiers COMBO / **RAMPAGE / ONSLAUGHT / PURGE / ERADICATION** / EXTINCTION, achievements Pandemic → Eradicator, Plague Bearer → Purifier. `overhaul.text_in` = per-file replacements (Virulence 10 keeps "Pandemic": it is the germs' side). Wording used as a dict key (`crazygames.desktop_text`) is renamed too. Virulence keeps its name. |
 | V1 | **done 2026-11-29** (see "V1 audit" in section 3): Disinfection audit → V2 proposal A-D |
-| V2 | Flagship polish (claim feel, goals, look) |
+| V2 | **done 2026-11-29** (A1, his pick of Claude's recommendation). See "V2 built" in section 3. |
 | V3 | Weapon deck (ARSENAL screen, save bump, offers from the deck), still with 4 weapons |
 | V4-V7 | One new weapon + evolution per step (sim each) |
 | V8 | New-player stages |

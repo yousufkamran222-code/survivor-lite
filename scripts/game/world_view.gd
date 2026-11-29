@@ -59,6 +59,12 @@ var _land_color := Color(0.36, 0.88, 0.9, 0.3)
 # claim_fill_max_s), each flashing white as the wave reaches it.
 var _claim_pending := {}  # tile -> view time it appears
 var _claim_wave: Array = []  # [tile, age] of tiles that just appeared (flash)
+var _land := {}  # crazygamesv2 V2 land look (balance.overhaul.land with the overhaul on; empty = old look)
+var _shown := PackedByteArray()  # 1 = tile drawn as land (follows the claim wave)
+var _edge := PackedVector2Array()  # land outline segments (marching squares), rebuilt when land changes
+var _edge_dirty := false
+var _edge_t := -1.0
+var _lost: Array = []  # [pos, age] of land just eaten back (red flash)
 var _view_t := 0.0
 var _blob_scale := 1.0
 var _core_flash := 0.0
@@ -117,6 +123,7 @@ func setup(game_data: Dictionary) -> void:
 	_bullet_scale = float(juice.get("bullet_scale", 1.0))
 	var ov: Dictionary = bal.get("overhaul", {})
 	_wfx = ov.get("weapon_fx", {}) if bool(bal.get("overhaul_on", false)) and str(ov.get("art", "")) == "darkfield" else {}
+	_land = ov.get("land", {}) if bool(bal.get("overhaul_on", false)) else {}
 	for k in bal.palette:
 		pal[k] = GameData.color(bal.palette[k])
 	enemy_colors.clear()
@@ -200,9 +207,12 @@ func set_world(w: World) -> void:
 		# One pixel per tile; linear filtering softens edges into a "culture".
 		var n := w.terr.n
 		_terr_img = Image.create(n, n, false, Image.FORMAT_RGBA8)
-		_land_color = Color(pal.player_nucleus, 0.3)
+		_land_color = Color(pal.player_nucleus, float(_land.get("fill_alpha", 0.3)))
+		_shown = PackedByteArray()
+		_shown.resize(n * n)
+		_lost.clear()
 		for i in n * n:
-			_terr_img.set_pixel(i % n, i / n, _land_color if w.terr.tiles[i] == Territory.OWNED else Color(0, 0, 0, 0))
+			_set_land(i, w.terr.tiles[i] == Territory.OWNED)
 		_terr_tex = ImageTexture.create_from_image(_terr_img)
 		w.terr.dirty.clear()
 	fx.clear()
@@ -346,6 +356,14 @@ func consume(events: Array) -> void:
 				var k_scale := minf(1.0, cap * speed / far)  # big loops: same wave, a bit faster
 				for i: int in ev.cells:
 					_claim_pending[i] = _view_t + t.center_of(i).distance_to(world.p_pos) * k_scale / speed
+				if not _land.is_empty() and ev.cells.size() > 0:  # crazygamesv2 V2: +N% where the land was claimed
+					var mid := Vector2.ZERO
+					for i: int in ev.cells:
+						mid += t.center_of(i)
+					mid /= ev.cells.size()
+					var pct := maxi(1, roundi(float(ev.tiles) / t.dish_count * 100.0))
+					_add_fx({"kind": "tag", "pos": mid, "text": "+%d%%" % pct, "life": float(_land.get("tag_s", 1.1)),
+						"size": 34 if pct < 5 else 48, "color": pal.player_nucleus}, max_fx + 4)
 				add_shake(minf(3.0 + ev.tiles * 0.05, 12.0))
 			"level_gained":
 				_add_fx({"kind": "ring", "pos": world.p_pos, "r": 70.0, "life": 0.35, "color": pal.ui_accent}, max_fx + 4)
@@ -680,6 +698,16 @@ func mega_kill(at: Vector2) -> void:
 	_add_fx({"kind": "pop", "pos": at, "color": Color.WHITE, "r": 70.0, "life": 0.3}, max_fx)
 	_add_fx({"kind": "ring", "pos": at, "r": float(juice.get("mega_ring_r", 700.0)), "life": 0.6, "color": Color.WHITE, "w": 14.0}, max_fx)
 	_add_fx({"kind": "ring", "pos": at, "r": float(juice.get("mega_ring_r", 700.0)) * 0.6, "life": 0.5, "color": pal.ui_accent, "w": 8.0}, max_fx)
+
+
+## crazygamesv2 V2: a Disinfection milestone (or the Mother Cell called):
+## two expanding rings from the player (outline rings only).
+func milestone(at: Vector2, boss: bool) -> void:
+	var max_fx := int(bal.perf.max_effects) + 10
+	var c: Color = pal.player_hurt if boss else pal.player_nucleus
+	_add_fx({"kind": "ring", "pos": at, "r": 520.0, "life": 0.7, "color": c, "w": 12.0}, max_fx)
+	_add_fx({"kind": "ring", "pos": at, "r": 300.0, "life": 0.5, "color": Color.WHITE, "w": 6.0}, max_fx)
+	add_zoom_punch(float(juice.get("cam_punch_level", 0.0)) * 1.5)
 
 
 ## Short zoom-in for a big moment (decays at juice.cam_punch_decay per s).
@@ -1028,7 +1056,9 @@ func _draw_territory() -> void:
 			if owned and _claim_pending.has(i):
 				continue  # shown when the claim wave reaches it
 			_claim_pending.erase(i)
-			_terr_img.set_pixel(i % t.n, i / t.n, _land_color if owned else Color(0, 0, 0, 0))
+			if not owned and _shown[i] == 1 and not _land.is_empty() and _lost.size() < 80:
+				_lost.append([t.center_of(i), 0.0])  # eaten back: a red flash
+			_set_land(i, owned)
 		t.dirty.clear()
 		changed = true
 	if not _claim_pending.is_empty():
@@ -1037,14 +1067,73 @@ func _draw_territory() -> void:
 				continue
 			_claim_pending.erase(i)
 			if t.tiles[i] == Territory.OWNED:
-				_terr_img.set_pixel(i % t.n, i / t.n, _land_color)
+				_set_land(i, true)
 				if _claim_wave.size() < 400:
 					_claim_wave.append([i, 0.0])
 				changed = true
 	if changed:
 		_terr_tex.update(_terr_img)
 	draw_texture_rect(_terr_tex, Rect2(t.origin, Vector2.ONE * t.cell * t.n), false)
+	if not _land.is_empty():
+		_draw_land_edge(t)
 	_draw_rim(t.radius)
+
+
+func _set_land(i: int, owned: bool) -> void:
+	var n := world.terr.n
+	_terr_img.set_pixel(i % n, i / n, _land_color if owned else Color(0, 0, 0, 0))
+	var v := 1 if owned else 0
+	if _shown[i] != v:
+		_shown[i] = v
+		_edge_dirty = true
+
+
+## crazygamesv2 V2: a crisp glowing outline around the land (marching squares
+## over tile centres, rebuilt only when land changes; drawn as two multilines),
+## and a red flash where germs eat land back. Numbers in balance.overhaul.land.
+func _draw_land_edge(t: Territory) -> void:
+	if _edge_dirty and _view_t - _edge_t >= 0.12:  # at most ~8 rebuilds/s while land changes (0.77 ms each on desktop at 35% land)
+		_edge_dirty = false
+		_edge_t = _view_t
+		_rebuild_edge(t)
+	if _edge.size() >= 2:
+		var pulse := 0.85 + 0.15 * sin(_view_t * float(_land.get("pulse_hz", 1.6)) * TAU)
+		var c: Color = pal.player_nucleus
+		draw_multiline(_edge, Color(c, float(_land.get("glow_alpha", 0.22)) * pulse), float(_land.get("glow_w", 18.0)))
+		draw_multiline(_edge, Color(c.lightened(0.35), float(_land.get("edge_alpha", 0.9)) * pulse), float(_land.get("edge_w", 4.0)))
+	if not _lost.is_empty():
+		var life := float(_land.get("lost_flash_s", 0.5))
+		var half := Vector2.ONE * t.cell * 0.5
+		var hurt: Color = pal.player_hurt
+		var dt := get_process_delta_time()
+		for k in range(_lost.size() - 1, -1, -1):
+			var l: Array = _lost[k]
+			l[1] += dt
+			if l[1] >= life:
+				_lost.remove_at(k)
+				continue
+			draw_rect(Rect2(l[0] - half, half * 2.0), Color(hurt, 0.5 * (1.0 - l[1] / life)))
+
+
+const _MS := [[], [3, 0], [0, 1], [3, 1], [1, 2], [3, 0, 1, 2], [0, 2], [3, 2], [2, 3], [0, 2], [0, 1, 2, 3], [1, 2], [1, 3], [0, 1], [3, 0], []]
+
+
+func _rebuild_edge(t: Territory) -> void:
+	_edge = PackedVector2Array()
+	var n := t.n
+	var c := t.cell
+	for y in n - 1:
+		for x in n - 1:
+			var i := y * n + x
+			var k := _shown[i] | (_shown[i + 1] << 1) | (_shown[i + n + 1] << 2) | (_shown[i + n] << 3)
+			if k == 0 or k == 15:
+				continue
+			var o := t.center_of(i)
+			# edge midpoints: 0 top, 1 right, 2 bottom, 3 left
+			var mids := [o + Vector2(c * 0.5, 0), o + Vector2(c, c * 0.5), o + Vector2(c * 0.5, c), o + Vector2(0, c * 0.5)]
+			var seg: Array = _MS[k]
+			for e in seg:
+				_edge.append(mids[e])
 
 
 ## Darken everything outside the dish and draw the glass rim.
@@ -1501,6 +1590,12 @@ func _draw_top_layer() -> void:
 				ci.draw_polyline(lp, Color(lc, 0.3 * (1.0 - k)), float(f.width) * 2.2)
 				ci.draw_polyline(lp, Color(lc, 1.0 - k), float(f.width) * 0.6)
 				ci.draw_polyline(lp, Color(1, 1, 1, 1.0 - k), 4.0)
+			"tag":  # crazygamesv2 V2: claim +N% (fixed font size; rises and fades)
+				var tp2: Vector2 = f.pos + Vector2(0, -50.0 * k)
+				var a := 1.0 - maxf(0.0, (k - 0.6) / 0.4)
+				var sz := int(f.size)
+				ci.draw_string_outline(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, sz, 8, Color(0, 0, 0, 0.7 * a))
+				ci.draw_string(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, sz, Color(f.color.lightened(0.4), a))
 			"num":
 				if digits == null or not digits.baked:
 					var pos: Vector2 = f.pos + Vector2(0, -40.0 * k)
@@ -1783,9 +1878,21 @@ func _draw_trail(ci: CanvasItem, now: float) -> void:
 	pts.append(world.p_pos)
 	var c: Color = pal.player_nucleus
 	var left := t.trail_time_left()
-	if left < 2.5 and fmod(now, 0.25) < 0.12:
-		c = pal.player_hurt
-	ci.draw_polyline(pts, Color(c, 0.85), 7.0)
+	if _land.is_empty():
+		if left < 2.5 and fmod(now, 0.25) < 0.12:
+			c = pal.player_hurt
+		ci.draw_polyline(pts, Color(c, 0.85), 7.0)
+		return
+	# crazygamesv2 V2: a thick glowing trail; in its last seconds it flashes
+	# red, faster and faster (the risk of the loop you're drawing).
+	var warn := float(_land.get("trail_warn_s", 3.0))
+	if left < warn:
+		var hz := lerpf(3.0, 10.0, 1.0 - left / warn)
+		if fmod(now * hz, 1.0) < 0.5:
+			c = pal.player_hurt
+	ci.draw_polyline(pts, Color(c, 0.22), float(_land.get("trail_glow_w", 26.0)))
+	ci.draw_polyline(pts, Color(c, 0.9), float(_land.get("trail_w", 10.0)))
+	ci.draw_polyline(pts, Color(1, 1, 1, 0.75), 3.0)
 
 
 ## Damage numbers merge per enemy while hits keep landing (one growing total

@@ -26,6 +26,8 @@ func _initialize() -> void:
 	var d := GameData.load_all()
 	if mode_id == "":
 		mode_id = d.modes[0].id
+	if args.has("overhaul"):  # the overhaul's gameplay (balance.overhaul.mode_overrides)
+		GameData.apply_overhaul(d, true)
 	d = GameData.apply_mode(d, mode_id)
 	if args.has("level"):  # Virulence level (data/difficulty.json)
 		d = GameData.apply_virulence(d, int(args.level))
@@ -157,6 +159,7 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 		"peak_enemies": peak_enemies, "boss_killed": w.boss_killed,
 		"evolutions": w.evolved.size(), "chests": w.chests_opened, "elites": w.elites_killed,
 		"infected": w.terr.infected_fraction() if w.terr != null else 0.0,
+		"clean_goals": w.clean_goal, "boss_called": w.boss_called,
 		"conversions": w.conversions, "peak_allies": peak_allies,
 		"rift": [w.rifts_opened, w.rifts_entered, w.rifts_won, w.rifts_timeout, w.rifts_ejected, w.missile_hits_boss, w.rp_uses],
 		"ability_uses": w.ab_uses, "best_streak": w.best_streak, "sec_per_level": w.time / maxf(w.level - 1, 1), "levels_2min": levels_2min,
@@ -196,6 +199,10 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 	var waves := []
 	var towers := 0
 	var core_left := 0.0
+	var inf_list := []
+	var goals := 0
+	var called := 0
+	var win_times := []
 	for r in results:
 		waves.append(r.waves_cleared)
 		towers += r.towers
@@ -208,6 +215,11 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 		evos += r.evolutions
 		chests += r.chests
 		infected += r.infected
+		inf_list.append(r.infected)
+		goals += r.clean_goals
+		called += 1 if r.boss_called else 0
+		if r.won:
+			win_times.append(r.time)
 		convs += r.conversions
 		allies += r.peak_allies
 		ally_share += r.ally_share
@@ -226,6 +238,8 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 			bosses += 1
 	times.sort()
 	levels.sort()
+	inf_list.sort()
+	win_times.sort()
 	waves.sort()
 	streaks.sort()
 	# Upgrade impact: mean survival time of runs that owned each upgrade.
@@ -252,6 +266,10 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 		"mean_kills": snappedf(float(kills) / maxf(results.size(), 1), 0.1),
 		"mean_gold": snappedf(float(gold) / maxf(results.size(), 1), 0.1),
 		"mean_infected": snappedf(infected / maxf(results.size(), 1), 0.001),
+		"infected_p50": snappedf(_pct(inf_list, 0.5), 0.001), "infected_p90": snappedf(_pct(inf_list, 0.9), 0.001),
+		"mean_clean_goals": snappedf(float(goals) / maxf(results.size(), 1), 0.01),
+		"boss_called_rate": snappedf(float(called) / maxf(results.size(), 1), 0.01),
+		"win_time_p50": snappedf(_pct(win_times, 0.5), 0.1) if not win_times.is_empty() else 0.0,
 		"mean_conversions": snappedf(float(convs) / maxf(results.size(), 1), 0.1),
 		"mean_peak_allies": snappedf(float(allies) / maxf(results.size(), 1), 0.1),
 		"best_streak_p50": _pct(streaks, 0.5), "best_streak_p90": _pct(streaks, 0.9),

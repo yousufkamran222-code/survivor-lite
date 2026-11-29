@@ -21,6 +21,8 @@ var _hud_hand := false  # the mouse is on a HUD button (pointing-hand cursor)
 var landscape := false  # CrazyGames build in a wide window: landscape layout (_apply_orientation)
 var screen := "menu"  # menu | playing | levelup | chest | dead | results | paused
 var hitstop := 0.0
+var _claim_chain := 0  # crazygamesv2 V2: claims in quick succession (pitch ladder)
+var _claim_last_t := -99.0
 var _neural_stop_t := -100.0  # run time of the last Neural Storm freeze (rate limit)
 const MAX_STEP_DT := 1.0 / 30.0
 
@@ -700,9 +702,16 @@ func _handle_events(events: Array) -> void:
 			"dash":
 				Sfx.play("dash")
 			"claim":
-				Sfx.play("claim", 0.05)
+				# crazygamesv2 V2: claims in quick succession climb in pitch.
+				var lad: Dictionary = bal.get("overhaul", {}).get("land", {}) if overhaul else {}
+				if not lad.is_empty() and world.time - _claim_last_t <= float(lad.get("ladder_gap_s", 4.0)):
+					_claim_chain = mini(_claim_chain + 1, int(lad.get("ladder_steps", 6)))
+				else:
+					_claim_chain = 0
+				_claim_last_t = world.time
+				Sfx.play("claim", 0.0 if not lad.is_empty() else 0.05, 1.0 + _claim_chain * float(lad.get("ladder_step", 0.0)))
 				Sfx.vibrate(30)
-				if ev.tiles >= 25:
+				if lad.is_empty() and ev.tiles >= 25:  # overhaul: a +N% tag where the land was claimed (WorldView)
 					hud.toast(GameData.text(bal, "CLAIMED +%d%%") % maxi(1, roundi(float(ev.tiles) / world.terr.dish_count * 100.0)), pal.player_nucleus, 1.2)
 			"convert":
 				Sfx.play("convert", 0.1)
@@ -720,6 +729,15 @@ func _handle_events(events: Array) -> void:
 			"trail_lost":
 				Sfx.play("hurt", 0.0)
 				hud.toast("Trail lost", pal.player_hurt, 1.0)
+			"clean_milestone":  # crazygamesv2 V2: Disinfection milestones
+				var m: Dictionary = world.bal.territory.objective.milestones[int(ev.index)]
+				Sfx.play("boss" if ev.boss else "evolve", 0.0, 1.0 if ev.boss else 1.2)
+				Sfx.vibrate(90)
+				view.add_shake(6.0 if not ev.boss else 10.0)
+				view.milestone(world.p_pos, bool(ev.boss))
+				hud.toast(str(m.get("name", "")), pal.player_nucleus if not ev.boss else pal.player_hurt, 2.4)
+				hud.toast(str(m.get("reward", "")), Color(pal.text, 0.95), 2.4)
+				Analytics.event("clean_milestone", {"i": int(ev.index), "t": int(world.time)})
 			"final_minute":
 				Sfx.play("boss", 0.0, 1.15)
 				Sfx.vibrate(120)
@@ -950,6 +968,8 @@ func _on_streak_milestone(ev: Dictionary) -> void:
 ## scripted run with no shop bonuses, so medals are fair). The first real run
 ## of a mode with a coach (data/onboarding.json coaches) carries its beats.
 func _start_run(prologue: bool = false) -> void:
+	_claim_chain = 0
+	_claim_last_t = -99.0
 	var first_launch := prologue and not Onboarding.prologue_done(Save.profile)
 	_prologue = prologue
 	_coached_mode = ""
@@ -2857,7 +2877,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	col.add_theme_constant_override("separation", 12)
 	var t := 0.25 if animate else 0.0
 	# Outcome banner: a glossy ribbon (gold on a win, dark red on a loss).
-	var head := "YOU SURVIVED!" if won else "RUN OVER"
+	var head := ("DISH CURED!" if world.cured else "YOU SURVIVED!") if won else "RUN OVER"
 	if world.def_on:
 		head = "NUCLEUS DEFENDED!" if won and not world.free_mode else ("FREE MODE OVER" if world.free_mode else "NUCLEUS LOST")
 	var vl := int(world.bal.get("virulence", 1))
