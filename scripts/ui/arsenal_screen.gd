@@ -137,6 +137,8 @@ func _card(u: Dictionary, deck: Array) -> Control:
 				row.add_child(_btn("EQUIP", "positive", func() -> void: _toggle(id)))
 			else:
 				var full := UiKit.label("Deck full: unequip one first", 18, Color(pal.text, 0.55))
+				full.autowrap_mode = TextServer.AUTOWRAP_OFF  # in a row it has no width of its own: wrapping made one letter per line
+				full.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 				row.add_child(full)
 		"buyable":
 			var price := Arsenal.price(data.upgrades, id)
