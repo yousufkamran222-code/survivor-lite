@@ -118,7 +118,8 @@ func test_hot_start() -> void:
 	check(w.outbreaks >= 1 and w.dashes >= 1)
 	check(t < 120.0, "short: %.0f s (Patient Zero is ~3 min)" % t)
 	var full := _prologue(5)
-	check(_play(full, 360.0, 5) > t + 40.0, "much shorter than Patient Zero")
+	var tf := _play(full, 360.0, 5)
+	check(tf > t + 15.0, "shorter than Patient Zero (%.0f s vs %.0f s; both end on the Mother Cell since V8)" % [t, tf])
 
 
 func test_prologue_cannot_kill_you() -> void:
@@ -400,3 +401,38 @@ func test_missed_dash_pause_never_deadlocks() -> void:
 		check(not w.tut.paused() or w.p_dash_charges > 0, "no pause without a charge")
 		if str(w.tut.beat().id) != "dash":
 			break
+
+
+## crazygamesv2 V8: the hot start runs in three stages, each announced and cleared.
+func test_hot_start_stages() -> void:
+	var d := data()
+	var w := World.new(GameData.apply_prologue(d, d.balance.overhaul.prologue), 6)
+	w.start_tutorial(GameData.hot_start_beats(d), Onboarding.prologue_opts(d, Profile.new()))
+	var starts := []
+	var clears := []
+	var t := 0.0
+	var bot := BalanceBot.new(6)
+	while w.state != "won" and t < 240.0:
+		if w.pending_levelups > 0 and w.state == "playing":
+			w.open_banked()
+		if w.state == "levelup":
+			w.choose_upgrade(str(w.offers[0]))
+		if w.state == "chest":
+			w.close_chest()
+		var c := w.coach()
+		if c.get("target", "") == "dash":
+			w.dash()
+		if c.get("target", "") == "outbreak":
+			w.trigger_outbreak()
+		w.step(1.0 / 30.0, bot.move(w))
+		t += 1.0 / 30.0
+		for ev in w.events:
+			if ev.type == "stage_start":
+				starts.append(int(ev.n))
+			elif ev.type == "stage_clear":
+				clears.append(int(ev.n))
+		w.events.clear()
+	check_eq(starts, [1, 2, 3], "three stages announced (stopped at beat %s)" % str(w.tut.beat().get("id", "end")))
+	check_eq(clears, [1, 2, 3], "and each cleared")
+	check_eq(w.state, "won")
+	check(w.boss_killed, "ends on the Mother Cell")

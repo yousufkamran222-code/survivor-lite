@@ -87,12 +87,12 @@ func hurt_by(text: String) -> void:
 	_hurt_by_t = 1.0
 
 
-func toast(text: String, color: Color, life: float = 2.0) -> void:
+func toast(text: String, color: Color, life: float = 2.0, px: float = 40.0) -> void:
 	for t in toasts:
 		if t.text == text:
 			t.t = 0.0
 			return
-	toasts.append({"text": text, "color": color, "t": 0.0, "life": life})
+	toasts.append({"text": text, "color": color, "t": 0.0, "life": life, "px": px})
 	if toasts.size() > 3:
 		toasts.pop_front()
 
@@ -360,8 +360,9 @@ func _draw_hud() -> void:
 		var k: float = t.t / t.life
 		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - t.t * 6.0)
 		var a := clampf((1.0 - k) * 3.0, 0.0, 1.0)
-		_stext(t.text, Vector2(w / 2.0, ty), 1, 40.0 * pop, 8.0, Color(t.color, a), 0.6)
-		ty += 52.0
+		var px: float = t.get("px", 40.0)
+		_stext(t.text, Vector2(w / 2.0, ty), 1, px * pop, 8.0 * px / 40.0, Color(t.color, a), 0.6)
+		ty += px * 1.3
 	_draw_streak(w)
 	_draw_symptom(w)
 	_draw_hint(w)

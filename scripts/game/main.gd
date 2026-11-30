@@ -24,6 +24,7 @@ var hitstop := 0.0
 var _claim_chain := 0  # crazygamesv2 V2: claims in quick succession (pitch ladder)
 var _claim_last_t := -99.0
 var _screen_since := 0  # ms when the current screen was set (_key_grace)
+var _stage_clear_t := -99.0  # crazygamesv2 V8: run time of the last STAGE CLEAR
 var _neural_stop_t := -100.0  # run time of the last Neural Storm freeze (rate limit)
 const MAX_STEP_DT := 1.0 / 30.0
 
@@ -741,6 +742,21 @@ func _handle_events(events: Array) -> void:
 			"trail_lost":
 				Sfx.play("hurt", 0.0)
 				hud.toast("Trail lost", pal.player_hurt, 1.0)
+			"stage_start":  # crazygamesv2 V8: the opening's stages
+				Sfx.play("level_up", 0.0, 0.9)
+				hud.toast("STAGE %d" % int(ev.n), pal.ui_accent, 2.2, 64.0)
+				if str(ev.name) != "":
+					hud.toast(str(ev.name), Color.WHITE, 2.2, 34.0)
+			"stage_clear":
+				Sfx.play("evolve", 0.0, 1.1)
+				Sfx.vibrate(120)
+				view.add_shake(8.0)
+				view.milestone(world.p_pos, false)
+				_stage_clear_t = world.time
+				_start_slowmo(0.6, 0.35)
+				hud.toast("STAGE %d CLEAR!" % int(ev.n), pal.ui_accent, 2.4, 64.0)
+				if int(ev.n) < int(ev.of):
+					hud.toast("%d / %d" % [int(ev.n), int(ev.of)], Color("#ffd166"), 2.4, 40.0)
 			"clean_milestone":  # crazygamesv2 V2: Disinfection milestones
 				var m: Dictionary = world.bal.territory.objective.milestones[int(ev.index)]
 				Sfx.play("boss" if ev.boss else "evolve", 0.0, 1.0 if ev.boss else 1.2)
@@ -929,7 +945,8 @@ func _on_kills(n: int, at: Vector2) -> void:
 	Sfx.play("mega", 0.03)
 	Sfx.vibrate(140)
 	view.mega_kill(at)
-	hud.toast("MEGA KILL  x%d" % count, pal.ui_accent, 1.4)
+	if world.time - _stage_clear_t > 1.5:  # a stage clear already has its banner
+		hud.toast("MEGA KILL  x%d" % count, pal.ui_accent, 1.4)
 
 
 ## Slow motion for `secs` real seconds at `scale` (the stronger one wins).
@@ -982,6 +999,7 @@ func _on_streak_milestone(ev: Dictionary) -> void:
 func _start_run(prologue: bool = false) -> void:
 	_claim_chain = 0
 	_claim_last_t = -99.0
+	_stage_clear_t = -99.0
 	var first_launch := prologue and not Onboarding.prologue_done(Save.profile)
 	_prologue = prologue
 	_coached_mode = ""

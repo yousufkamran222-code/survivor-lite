@@ -74,6 +74,12 @@ func _initialize() -> void:
 		for k in lb:
 			meta[k] = float(meta.get(k, 0.0)) + float(lb[k])
 	ability = str(args.get("ability", ""))
+	if args.has("loadout"):
+		for pair in str(args.loadout).split(","):
+			var kv := pair.split(":")
+			loadout[kv[0]] = int(kv[1]) if kv.size() > 1 else 1
+	if args.has("evolve"):
+		evolve = Array(str(args.evolve).split(","))
 	ability_lv = int(args.get("ability-level", 3))
 	var results := []
 	var t0 := Time.get_ticks_msec()
@@ -117,6 +123,8 @@ var free := false  # --free: Nucleus runs continue into Free Mode after the win
 var force_order := -1  # --order: Swarm bot keeps this order
 var nobait := false  # --nobait: the bot doesn't lure the Seeker Phage (rift tuning)
 var ability := ""  # --ability: equipped Lab ability
+var loadout := {}  # --loadout id:level,...: owned from the start
+var evolve := []  # --evolve weapon,...: evolved from the start
 var ability_lv := 3
 
 
@@ -124,6 +132,13 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 	var w := World.new(d, seed_value, meta)
 	w.emit_events = false
 	w.equip_ability(ability, ability_lv)
+	if not loadout.is_empty() or not evolve.is_empty():  # --loadout / --evolve: start with these (weapon reports)
+		for id in loadout:
+			w.owned[id] = int(loadout[id])
+		for wid in evolve:
+			w.evolved[wid] = w.evolution_defs[wid].id
+		w._recompute_stats()
+		w.p_hp = w.p_max_hp
 	var bot := BalanceBot.new(seed_value)
 	bot.force_order = force_order
 	bot.bait = not nobait

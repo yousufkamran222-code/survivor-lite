@@ -99,6 +99,8 @@ func _shot_cfg(name: String) -> Dictionary:
 			return {"mode": "swarm", "time": 230.0, "vir": 3, "shop": 0.5, "loadout": {"bolt": 4, "nova": 3, "viral": 5, "hive": 5, "incubate": 3, "might": 3}, "evolve": [], "warm": 25.0, "dur": 8.0}
 		"audit_infection":  # crazygamesv2 V1 review: a fresh Disinfection run from 0:00, the bot playing (use --every 60)
 			return {"mode": "infection", "time": 0.0, "vir": 1, "shop": 0.0, "loadout": {}, "evolve": [], "warm": 0.5, "dur": 150.0}
+		"hotstart":  # crazygamesv2 V8 review: the first-launch opening (three stages), prompts answered like a player
+			return {"mode": "classic", "time": 0.0, "loadout": {}, "evolve": [], "warm": 0.5, "dur": 110.0, "hot": true}
 		"ray":  # crazygamesv2 V7 review: Complement Ray
 			return {"mode": "classic", "time": 150.0, "vir": 2, "shop": 0.5, "loadout": {"ray": 5, "bolt": 1, "might": 2}, "evolve": [], "warm": 6.0, "dur": 4.0}
 		"mac":  # crazygamesv2 V7 review: Membrane Attack (evolved ray)
@@ -151,7 +153,11 @@ func _prepare_profile() -> void:
 
 func _setup() -> void:
 	seed(seed_value)  # Main seeds its World from randi()
-	main._start_run(false)
+	if cfg.get("hot", false):
+		Onboarding.reset(root.get_node("Save").profile)
+		main._start_run(true)
+	else:
+		main._start_run(false)
 	var w: World = main.world
 	w.bal.debug["invincible"] = true
 	w.time = float(cfg.time)
@@ -235,6 +241,12 @@ func _direct() -> void:
 	if cfg.has("zoom"):
 		main.view.base_zoom = _zoom0 * float(cfg.zoom)
 	match shot:
+		"hotstart":
+			var c := w.coach()
+			if c.get("target", "") == "dash" and w.p_dash_charges > 0:
+				w.dash()
+			if c.get("target", "") == "outbreak" and w.outbreak >= 1.0:
+				main._trigger_outbreak()
 		"audit_milestone":
 			if _once("m10", warm + 0.3):
 				_clean_to(w, 0.10)

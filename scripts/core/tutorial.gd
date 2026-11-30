@@ -166,6 +166,12 @@ func _start(w: World, k: int) -> void:
 			if w.e_team[i] == 0:
 				w._damage(i, 1.0e6, Vector2.ZERO, false)
 		w._process_dead()
+	# crazygamesv2 V8: the opening in short stages ("STAGE 1: FIRST CONTACT",
+	# then "STAGE 1 CLEAR!"); Main/HUD present them.
+	if s.has("stage"):
+		w._emit({"type": "stage_start", "n": int(s.stage), "name": str(s.get("stage_name", ""))})
+	if s.has("stage_clear"):
+		w._emit({"type": "stage_clear", "n": int(s.stage_clear), "of": int(s.get("stages", 3))})
 	prompt = {"id": str(b.id), "index": k, "text": str(b.get("text", "")), "target": str(b.get("target", "none")), "slowmo": bool(b.get("slowmo", false)), "pause": false}
 	w._emit({"type": "coach", "id": str(b.id), "text": prompt.text, "target": prompt.target})
 
