@@ -329,3 +329,43 @@ func test_membrane_attack_fans_three_beams() -> void:
 	w._fire_ray(w.wstats.ray)
 	for k in 3:
 		check(w.e_hp[k] < hp[k], "beam %d hit its germ" % k)
+
+
+## Balance pass 1 (2026-11-30): with the overhaul every evolution upgrade has
+## 10 tiers to buy, the first free tiers are everyone's (Storm 1, others 2),
+## and the new weapons' upgrades show once the weapon is bought.
+func test_overhaul_evolution_shop() -> void:
+	var base := data()
+	var d := data().duplicate(true)
+	GameData.apply_overhaul(d, true)
+	var evo: Array = d.meta.filter(func(m: Dictionary) -> bool: return str(m.stat).begins_with("evo_"))
+	check_eq(evo.size(), 8, "an evolution upgrade per weapon")
+	var pw := {}
+	for ev in d.evolutions:
+		pw[ev.weapon] = float(ev.base_power)
+	var old := {}
+	for ev in base.evolutions:
+		old[ev.weapon] = float(ev.base_power)
+	for m in evo:
+		var w := str(m.stat).trim_prefix("evo_")
+		check_eq(m.costs.size(), 10, "%s: 10 tiers to buy" % w)
+		var free := 1 if w == "bolt" else 2
+		check_near(pw[w], old[w] + 0.08 * free, 0.0001, "%s: free tiers in the base" % w)
+		check(Upgrades.GLOBAL_STATS.has(str(m.stat)), "%s is a known stat" % m.stat)
+	check_near(pw.bolt + 0.8, 1.32, 0.0001, "Storm maxes one tier lower than before")
+	check_near(pw.orbit + 0.8, 1.56, 0.0001, "the others max where they did")
+	check_eq(int(d.meta.filter(func(m: Dictionary) -> bool: return m.id == "meta_evo_orbit")[0].costs[0]), 70, "the two cheapest tiers are the free ones")
+	# Old saves: a level above the cap counts as the cap.
+	check_near(float(Progression.meta_bonus(d.meta, {"meta_evo_orbit": 12}).evo_orbit), 0.8, 0.0001)
+	# Visibility: new weapons' upgrades wait for the weapon.
+	var p := Profile.new()
+	var ids: Array = GameData.shop_items(d, p).map(func(m: Dictionary) -> String: return str(m.id))
+	check(ids.has("meta_evo_bolt") and not ids.has("meta_evo_lash"), "hidden until bought")
+	p.weapons["lash"] = 1
+	ids = GameData.shop_items(d, p).map(func(m: Dictionary) -> String: return str(m.id))
+	check(ids.has("meta_evo_lash"), "shown once bought")
+	# Off: today's shop.
+	var off := data().duplicate(true)
+	GameData.apply_overhaul(off, false)
+	check_eq(off.meta.size(), base.meta.size())
+	check_eq(GameData.shop_items(off, p).size(), base.meta.size())

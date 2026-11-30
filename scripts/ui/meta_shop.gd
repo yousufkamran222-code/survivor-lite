@@ -76,8 +76,8 @@ func _build_tiles(animate: bool) -> void:
 
 
 func _tile(m: Dictionary) -> Button:
-	var lv := Save.meta_level(m.id)
 	var total: int = m.costs.size()
+	var lv := mini(Save.meta_level(m.id), total)  # an old save can hold more tiers than the overhaul shop has
 	var cost := Progression.meta_next_cost(m, lv)
 	var maxed := cost < 0
 	var can_buy := not maxed and Save.gold >= cost
@@ -213,8 +213,8 @@ func _fill_popup(flash: int) -> void:
 	var m := _popup_def
 	var body := _popup_body
 	UiKit.clear(body)
-	var lv := Save.meta_level(m.id)
 	var total: int = m.costs.size()
+	var lv := mini(Save.meta_level(m.id), total)  # an old save can hold more tiers than the overhaul shop has
 	var cost := Progression.meta_next_cost(m, lv)
 	var maxed := cost < 0
 	var col := _icon_color(m)

@@ -105,6 +105,7 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 	for u in ov.get("unlocks", []):
 		if not d.onboarding.unlocks.any(func(x: Dictionary) -> bool: return x.id == u.id):
 			d.onboarding.unlocks.append(u.duplicate(true))
+	_overhaul_evolutions(d, ov.get("evolution", {}))
 	var cols: Dictionary = ov.get("enemy_colors", {})
 	for e in d.get("enemies", []):
 		if cols.has(e.id):
@@ -122,6 +123,38 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 				t = txt.duplicate()
 				t.merge(scoped[k], true)
 			_retext(d[k], t)
+
+
+## crazygamesv2 balance pass 1: the new weapons' evolution upgrades join the
+## shop, and every evolution upgrade keeps shop_tiers tiers to buy: the first
+## free_tiers of the old list are everyone's (moved into base_power). A save's
+## level still counts bought tiers, so old overhaul saves keep (or gain) power;
+## levels above the new cap count as the cap (Progression.meta_bonus clamps).
+static func _overhaul_evolutions(d: Dictionary, cfg: Dictionary) -> void:
+	if cfg.is_empty():
+		return
+	for m in cfg.get("shop", []):
+		if not d.meta.any(func(x: Dictionary) -> bool: return x.id == m.id):
+			d.meta.append(m.duplicate(true))
+	var free_cfg: Dictionary = cfg.get("free_tiers", {})
+	var tiers := int(cfg.get("shop_tiers", 0))
+	for m in d.meta:
+		if not str(m.stat).begins_with("evo_"):
+			continue
+		var w := str(m.stat).trim_prefix("evo_")
+		var free := int(free_cfg.get(w, free_cfg.get("default", 0)))
+		var costs: Array = m.costs
+		m["costs"] = costs.slice(free, free + tiers if tiers > 0 else costs.size())
+		for ev in d.evolutions:
+			if ev.weapon == w:
+				ev["base_power"] = float(ev.get("base_power", 1.0)) + float(m.per_level) * free
+
+
+## Shop items the player can see: an item tied to a bought weapon ("weapon",
+## the overhaul's evolution upgrades) shows once that weapon is owned.
+static func shop_items(d: Dictionary, p: Profile) -> Array:
+	return d.meta.filter(func(m: Dictionary) -> bool:
+		return not m.has("weapon") or Arsenal.owns(d.upgrades, p, str(m.weapon)))
 
 
 static func _retext(x, txt: Dictionary) -> void:

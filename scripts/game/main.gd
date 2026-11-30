@@ -1911,7 +1911,7 @@ func _next_goals(won: bool) -> Array:
 	if Onboarding.unlocked(data, Save.profile, "shop"):
 		var best: Dictionary = {}
 		var best_cost := 1 << 30
-		for md in data.meta:
+		for md in GameData.shop_items(data, Save.profile):
 			var c := Progression.meta_next_cost(md, Save.profile.meta_level(str(md.id)))
 			if c > 0 and c < best_cost:
 				best_cost = c
@@ -2098,7 +2098,7 @@ func _show_shop() -> void:
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
 	var shop := MetaShop.new()
-	shop.setup(data.meta, pal, _menu[0], _show_menu)
+	shop.setup(GameData.shop_items(data, Save.profile), pal, _menu[0], _show_menu)
 	col.add_child(shop)
 	UiKit.fade_in(shop)
 

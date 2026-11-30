@@ -13,6 +13,7 @@ const META_KEYS := {
 	"dash_charges": "flagella2", "dash_damage": "lunge", "dash_decoy": "afterimage",
 	"convert": "viral",
 	"evo_bolt": "bolt", "evo_orbit": "orbit", "evo_nova": "nova", "evo_chain": "chain",
+	"evo_lash": "lash", "evo_mines": "mines", "evo_tcells": "tcells", "evo_ray": "ray",
 }
 
 const COLORS := {

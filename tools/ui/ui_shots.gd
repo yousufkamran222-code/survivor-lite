@@ -25,7 +25,9 @@ func _initialize() -> void:
 	root.add_child(main)
 	steps = [
 		["menu", func() -> void: main._show_menu()],
-		["shop", func() -> void: main._show_shop()],
+		["shop", func() -> void:
+			root.get_node("Save").profile.settings["dev_all_weapons"] = true  # every evolution upgrade shows (in memory only)
+			main._show_shop()],
 		["lab", func() -> void: main._show_lab()],
 		["abilities", func() -> void: main._show_abilities()],
 		["arsenal", func() -> void: main._show_arsenal()],

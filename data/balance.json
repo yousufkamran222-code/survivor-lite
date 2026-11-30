@@ -426,6 +426,17 @@
         {"id": "boss", "text": "The Mother Cell! Pop it!", "show_s": 3.0, "max_s": 40, "start": {"boss": true, "ambient": 0.4}, "until": {"boss_killed": 1}},
         {"id": "finale", "text": "INFECTION COMPLETE", "max_s": 2.5, "start": {"clear": true, "ambient": 0.0, "stage_clear": 3}, "until": {"time": 2.5}, "done": {"win": true}}
       ]},
+    "_evolution": "crazygamesv2 balance pass 1 (Yousuf 2026-11-30): every evolution's shop upgrade has 10 tiers to buy; the first free_tiers of the old 12 are given to everyone (added to evolutions.json base_power; Cytotoxic Storm gets 1, so it maxes one tier lower than before). shop = the new weapons' evolution upgrades (same costs), shown once the weapon is bought in ARSENAL ('weapon'). Applied by GameData.apply_overhaul.",
+    "evolution": {
+      "free_tiers": {"default": 2, "bolt": 1},
+      "shop_tiers": 10,
+      "shop": [
+        {"id": "meta_evo_lash", "name": "Maw Hunger", "label": "Engulfing Maw damage", "stat": "evo_lash", "weapon": "lash", "per_level": 0.08, "desc": "Engulfing Maw (evolved Phago Lash) +8% damage", "fmt": "pct", "costs": [45, 55, 70, 90, 115, 140, 180, 225, 280, 355, 445, 560]},
+        {"id": "meta_evo_mines", "name": "Cytokine Surge", "label": "Cytokine Field damage", "stat": "evo_mines", "weapon": "mines", "per_level": 0.08, "desc": "Cytokine Field (evolved Interferon Mines) +8% damage", "fmt": "pct", "costs": [45, 55, 70, 90, 115, 140, 180, 225, 280, 355, 445, 560]},
+        {"id": "meta_evo_tcells", "name": "Squadron Drill", "label": "T-Cell Squadron damage", "stat": "evo_tcells", "weapon": "tcells", "per_level": 0.08, "desc": "T-Cell Squadron (evolved Killer T-Cells) +8% damage", "fmt": "pct", "costs": [45, 55, 70, 90, 115, 140, 180, 225, 280, 355, 445, 560]},
+        {"id": "meta_evo_ray", "name": "Lytic Focus", "label": "Membrane Attack damage", "stat": "evo_ray", "weapon": "ray", "per_level": 0.08, "desc": "Membrane Attack (evolved Complement Ray) +8% damage", "fmt": "pct", "costs": [45, 55, 70, 90, 115, 140, 180, 225, 280, 355, 445, 560]}
+      ]
+    },
     "_prologue": "Patient Zero with the overhaul on (Phase Q, 2026-11-27): overrides / waves_overrides go on top of onboarding.prologue (GameData.apply_prologue), beats are merged into the beat with that id (GameData.prologue_beats; text \"\" = a silent beat). hp_floor stays above juice.lowhp_frac so the red edge + heartbeat never stick; hide_hurt_label drops the 'what hit you' name under the cell.",
     "prologue": {
       "overrides": {"hp_floor": 0.35, "difficulty": {"damage_taken_mult": 0.5}, "player": {"regen": 2.0}},
