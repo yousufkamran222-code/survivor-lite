@@ -97,6 +97,8 @@ func _scrolls(n: Node) -> Array:
 ## One drag at a time: press at the list's middle, move up 300 px, release.
 func _drag(s: ScrollContainer, t: int) -> void:
 	var r := s.get_global_rect()
+	var tf := root.get_final_transform()  # canvas -> window pixels (the stretch scale)
+	r = Rect2(tf * r.position, tf.basis_xform(r.size))
 	var x := r.position.x + r.size.x * 0.5
 	var y0 := r.position.y + r.size.y * 0.7
 	var y := y0 - 300.0 * clampf((t - 1) / 10.0, 0.0, 1.0)
