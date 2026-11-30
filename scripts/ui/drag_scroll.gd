@@ -31,6 +31,28 @@ func _init() -> void:
 		bar.add_theme_stylebox_override(s, grab)
 	bar.add_theme_stylebox_override("scroll", StyleBoxEmpty.new())
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_watch(self)
+
+
+## Cards built from panels (PanelContainer, Panel, icons) stop presses by
+## default, so a finger on them never reached this list (ARSENAL and
+## Abilities couldn't be scrolled on phones). Every non-interactive control
+## added anywhere inside lets presses through; buttons, sliders and text
+## fields keep theirs (buttons already use PASS).
+func _watch(n: Node) -> void:
+	if n != self:
+		_let_through(n)
+	if not n.child_entered_tree.is_connected(_watch):
+		n.child_entered_tree.connect(_watch)
+	for c in n.get_children():
+		_watch(c)
+
+
+static func _let_through(n: Node) -> void:
+	if not (n is Control) or n is BaseButton or n is Range or n is LineEdit or n is TextEdit or n is ScrollContainer:
+		return
+	if n.mouse_filter == Control.MOUSE_FILTER_STOP:
+		n.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 ## True if the current/last press moved far enough to count as a scroll.
