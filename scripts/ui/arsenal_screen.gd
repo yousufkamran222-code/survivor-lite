@@ -117,7 +117,8 @@ func _card(u: Dictionary, deck: Array) -> Control:
 		for x in data.upgrades:
 			if x.id == ev.requires:
 				partner = str(x.name)
-		var evl := UiKit.label("Evolves into %s (max it + %s)" % [str(ev.name), partner], 18, GameData.color(ev.color))
+		var how := "max it" if str(ev.requires) == "" else "max it + %s" % partner
+		var evl := UiKit.label("Evolves into %s (%s)" % [str(ev.name), how], 18, GameData.color(ev.color))
 		evl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		evl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(evl)

@@ -136,6 +136,9 @@ static func _overhaul_evolutions(d: Dictionary, cfg: Dictionary) -> void:
 	for m in cfg.get("shop", []):
 		if not d.meta.any(func(x: Dictionary) -> bool: return x.id == m.id):
 			d.meta.append(m.duplicate(true))
+	if not bool(cfg.get("needs_partner", true)):  # balance pass B2: the maxed weapon alone evolves
+		for ev in d.evolutions:
+			ev["requires"] = ""
 	var free_cfg: Dictionary = cfg.get("free_tiers", {})
 	var tiers := int(cfg.get("shop_tiers", 0))
 	for m in d.meta:

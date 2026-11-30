@@ -304,6 +304,7 @@
     "tagline": "You are the white cell. Pop every germ.",
     "_text": "crazygamesv2 V0 (2026-11-29, Yousuf: one fantasy, the white cell fighting germs; Infection is shown as Disinfection, claimed land is clean land). Exact string -> replacement, applied to every data file and to code-built labels (GameData.text) when the overhaul is on. Mode/record ids stay 'infection'.",
     "text": {
+      "EVOLVED! Max a weapon + its partner": "EVOLVED! Max a weapon, then open an elite chest",
       "Infection": "Disinfection",
       "Best %d%% infected": "Best %d%% clean",
       "A bounded dish. Loop out and back to claim land; your land slows and burns germs.": "A bounded dish. Loop out and back to clean it; clean land slows and burns germs.",
@@ -426,8 +427,9 @@
         {"id": "boss", "text": "The Mother Cell! Pop it!", "show_s": 3.0, "max_s": 40, "start": {"boss": true, "ambient": 0.4}, "until": {"boss_killed": 1}},
         {"id": "finale", "text": "INFECTION COMPLETE", "max_s": 2.5, "start": {"clear": true, "ambient": 0.0, "stage_clear": 3}, "until": {"time": 2.5}, "done": {"win": true}}
       ]},
-    "_evolution": "crazygamesv2 balance pass 1 (Yousuf 2026-11-30): every evolution's shop upgrade has 10 tiers to buy; the first free_tiers of the old 12 are given to everyone (added to evolutions.json base_power; Cytotoxic Storm gets 1, so it maxes one tier lower than before). shop = the new weapons' evolution upgrades (same costs), shown once the weapon is bought in ARSENAL ('weapon'). Applied by GameData.apply_overhaul.",
+    "_evolution": "crazygamesv2 balance pass 1 (Yousuf 2026-11-30): every evolution's shop upgrade has 10 tiers to buy; the first free_tiers of the old 12 are given to everyone (added to evolutions.json base_power; Cytotoxic Storm gets 1, so it maxes one tier lower than before). shop = the new weapons' evolution upgrades (same costs), shown once the weapon is bought in ARSENAL ('weapon'). Applied by GameData.apply_overhaul. B2 (Yousuf 2026-11-30): needs_partner false = a maxed weapon evolves on its own at the next elite chest (evolutions' requires become \"\"; no partner offer bias; Patient Zero offers a spare card instead of the partner).",
     "evolution": {
+      "needs_partner": false,
       "free_tiers": {"default": 2, "bolt": 1},
       "shop_tiers": 10,
       "shop": [

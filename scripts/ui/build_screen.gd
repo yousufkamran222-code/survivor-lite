@@ -92,11 +92,13 @@ func _weapon_row(u: Dictionary, evo_by_weapon: Dictionary) -> Control:
 	var chip := ""
 	if evo_by_weapon.has(u.id):
 		var ev: Dictionary = evo_by_weapon[u.id]
-		var need: String = world.upgrade_defs[ev.requires].name
-		if lvl >= total and world.owned.has(ev.requires):
+		var need: String = world.upgrade_defs[ev.requires].name if str(ev.requires) != "" else ""
+		if lvl >= total and (need == "" or world.owned.has(ev.requires)):
 			chip = "READY: kill an elite for a chest = %s" % ev.name
 		elif lvl >= total:
 			chip = "Evolve: + %s = %s" % [need, ev.name]
+		elif need == "":
+			chip = "Evolves at Lv %d = %s" % [total, ev.name]
 		else:
 			chip = "Evolves at Lv %d + %s" % [total, need]
 	return _row(u.id, false, IconArt.color_for(u), str(u.name), "MAX" if lvl >= total else "LV %d / %d" % [lvl, total], lvl, total, Upgrades.describe(u, 1), chip)

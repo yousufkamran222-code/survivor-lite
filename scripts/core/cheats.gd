@@ -45,7 +45,7 @@ static func evolve(w: World, weapon: String) -> void:
 	var ev: Dictionary = w.evolution_defs[weapon]
 	while int(w.owned.get(weapon, 0)) < Upgrades.max_level(w.upgrade_defs[weapon]):
 		w._apply_level(weapon)
-	if not w.owned.has(str(ev.requires)):
+	if str(ev.requires) != "" and not w.owned.has(str(ev.requires)):
 		w._apply_level(str(ev.requires))
 	w.evolved[weapon] = ev.id
 	w._evo_announced[weapon] = true

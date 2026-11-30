@@ -139,7 +139,8 @@ func _ready() -> void:
 	hud.dash_margin = float(bal.juice.dash_button_margin)
 	hud.elite_color = GameData.color(data.waves.elites.color)
 	for ev in data.evolutions:
-		_evo_by_passive[ev.requires] = ev
+		if str(ev.requires) != "":  # overhaul: the weapon alone evolves
+			_evo_by_passive[ev.requires] = ev
 		_evo_by_weapon[ev.weapon] = ev
 	hud.show_perf = bool(bal.get("debug", {}).get("show_perf", false))
 	hud.juice = bal.juice
@@ -2403,7 +2404,7 @@ func _card_kind(def: Dictionary) -> Array:
 func _completes_evolution(id: String, nl: int) -> bool:
 	if _evo_by_weapon.has(id):
 		var ev: Dictionary = _evo_by_weapon[id]
-		return nl == Upgrades.max_level(world.upgrade_defs[id]) and world.owned.has(ev.requires) and not world.evolved.has(id)
+		return nl == Upgrades.max_level(world.upgrade_defs[id]) and (str(ev.requires) == "" or world.owned.has(ev.requires)) and not world.evolved.has(id)
 	if _evo_by_passive.has(id):
 		var ev: Dictionary = _evo_by_passive[id]
 		var w := str(ev.weapon)
@@ -2619,6 +2620,8 @@ func _evolution_hint(id: String, next_level: int) -> String:
 			return "* Max %s + this = %s" % [world.upgrade_defs[ev.weapon].name, ev.name]
 	if _evo_by_weapon.has(id) and next_level == Upgrades.max_level(world.upgrade_defs[id]):
 		var ev: Dictionary = _evo_by_weapon[id]
+		if str(ev.requires) == "":
+			return "* MAX: evolves into %s" % ev.name
 		return "* MAX: + %s = %s" % [world.upgrade_defs[ev.requires].name, ev.name]
 	return ""
 

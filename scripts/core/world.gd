@@ -741,7 +741,7 @@ func _showcase_chest() -> void:
 		while int(owned.get(showcase, 0)) < wmax:
 			_apply_level(showcase)
 		chest_rewards.append({"kind": "upgrade", "id": showcase, "name": upgrade_defs[showcase].name, "desc": Upgrades.describe(upgrade_defs[showcase], wmax), "level": wmax})
-	if not owned.has(partner):
+	if partner != "" and not owned.has(partner):  # overhaul: no partner
 		_apply_level(partner)
 		chest_rewards.append({"kind": "upgrade", "id": partner, "name": upgrade_defs[partner].name, "desc": Upgrades.describe(upgrade_defs[partner], 1), "level": 1})
 
@@ -808,12 +808,13 @@ func close_chest() -> void:
 		_open_levelup()
 
 
-## Weapons that are maxed and have their paired passive, not yet evolved.
+## Weapons that are maxed and have their paired passive (none with the
+## overhaul: requires ""), not yet evolved.
 func ready_evolutions() -> Array:
 	var out := []
 	for wid in evolution_defs:
 		var ev: Dictionary = evolution_defs[wid]
-		if evolved.has(wid) or not owned.has(ev.requires):
+		if evolved.has(wid) or (str(ev.requires) != "" and not owned.has(ev.requires)):  # "" = the weapon alone (overhaul)
 			continue
 		if int(owned.get(wid, 0)) >= Upgrades.max_level(upgrade_defs[wid]):
 			out.append(wid)
@@ -2228,7 +2229,8 @@ func offer_bias() -> Dictionary:
 			continue
 		out[weapon] = float(out.get(weapon, 1.0)) * (1.0 + float(u.get("evo_offer_bias", 0.0)) * share)
 		var partner := str(evolution_defs[weapon].requires)
-		out[partner] = float(out.get(partner, 1.0)) * (1.0 + float(u.get("evo_partner_bias", 0.0)) * share)
+		if partner != "":
+			out[partner] = float(out.get(partner, 1.0)) * (1.0 + float(u.get("evo_partner_bias", 0.0)) * share)
 	return out
 
 

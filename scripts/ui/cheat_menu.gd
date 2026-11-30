@@ -139,7 +139,7 @@ func _run_sections() -> void:
 	_add(g, "Drop a chest (3 items)", func() -> void: Cheats.chest(w, 3))
 	_add(g, "Drop a chest (1 item)", func() -> void: Cheats.chest(w, 1))
 
-	g = _section("EVOLVE NOW (maxes the weapon, adds its partner)")
+	g = _section("EVOLVE NOW (maxes the weapon, adds a partner if needed)")
 	for ev in data.evolutions:
 		var wid := str(ev.weapon)
 		var done := w.evolved.has(wid)

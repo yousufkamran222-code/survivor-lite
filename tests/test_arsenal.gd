@@ -369,3 +369,24 @@ func test_overhaul_evolution_shop() -> void:
 	GameData.apply_overhaul(off, false)
 	check_eq(off.meta.size(), base.meta.size())
 	check_eq(GameData.shop_items(off, p).size(), base.meta.size())
+
+
+## Balance pass B2 (2026-11-30): with the overhaul a maxed weapon evolves on
+## its own; without it the partner passive is still needed.
+func test_overhaul_evolves_without_partner() -> void:
+	for on in [false, true]:
+		var d := data().duplicate(true)
+		GameData.apply_overhaul(d, on)
+		var w := World.new(d, 3)
+		w.emit_events = false
+		w.owned["orbit"] = Upgrades.max_level(w.upgrade_defs["orbit"])
+		w._recompute_stats()
+		check_eq(w.ready_evolutions().has("orbit"), on, "overhaul %s: maxed Antibodies alone is ready" % on)
+		w.owned["vitality"] = 1
+		check(w.ready_evolutions().has("orbit"), "with the partner it is always ready")
+		var opts := Onboarding.prologue_opts(d, Profile.new())
+		var t := Tutorial.new([], opts)
+		var row: Array = t._resolve(["showcase", "partner", "might"])
+		check(not row.has("") and row.size() == 3, "Patient Zero never offers an empty card: %s" % [row])
+		if on:
+			check(w.offer_bias().is_empty() or not w.offer_bias().has(""), "no partner bias")

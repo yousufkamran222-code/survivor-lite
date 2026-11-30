@@ -192,7 +192,7 @@ func _resolve(row: Array) -> Array:
 	var spare := ["orbit", "nova", "chain", "might", "swift", "haste"]
 	for id in row:
 		var real := showcase if id == "showcase" else (partner if id == "partner" else str(id))
-		if out.has(real):
+		if real == "" or out.has(real):  # no partner (overhaul) or a duplicate
 			for s in spare:
 				if not out.has(s) and not row.has(s):
 					real = s
