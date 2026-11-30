@@ -359,6 +359,9 @@
           {"at": 0.25, "heal": 0.25, "chest": 2, "name": "25% CLEAN", "reward": "A treasure chest"},
           {"at": 0.40, "heal": 1.0, "boss": true, "name": "40% CLEAN", "reward": "The Mother Cell surfaces! Kill it to cure the dish"}]}}}
     },
+    "_default_mode": "2026-11-30 (Yousuf): Disinfection is the featured mode: a fresh player starts in it (GameData.default_mode, Main._current_mode fallback, the hot start's PLAY button), it is open from the start and Classic unlocks later (unlock_patch: {unlock id: {key: value}}, null removes a key).",
+    "default_mode": "infection",
+    "unlock_patch": {"infection": {"runs": 0, "or_wins": null}, "classic": {"runs": 3, "or_wins": 1}},
     "_unlocks": "crazygamesv2 V3: extra staged unlocks (data/onboarding.json format) added only with the overhaul.",
     "unlocks": [{"id": "arsenal", "kind": "tile", "name": "Arsenal", "desc": "Pick which weapons a run can give you.", "runs": 1}],
     "_text_in": "Replacements for one data file only: Pandemic stays the name of Virulence 10 (the germs' side), but the 50,000-kills achievement becomes Eradicator.",
@@ -405,7 +408,7 @@
         "scorch": 0.0, "scorch_col": "#ff6a1a", "inhale_s": 0.3, "fill_a": 0.22, "fill2_a": 0.3,
         "punch": 0.025, "punch2": 0.045, "shake": 4.0, "shake2": 7.0}},
     "_hot_start": "crazygamesv2 V8 (2026-11-30): three short stages (stage/stage_name on a beat start show STAGE n; stage_clear pops every germ and shows STAGE n CLEAR): 1 First Contact (swarms to pop, x2.5 XP), 2 Grow Stronger (Lancer, dash, combo cards, elite chest = evolution), 3 The Purge (streak horde, Immune Surge, a weak Mother Cell). Was R4 (2026-11-27): a first launch with the overhaul on plays these beats (~75-90 s of action: move, upgrade, Lancer dash, surrounded, elite chest -> evolution, streak horde, Outbreak; no boss) instead of the 3-min Patient Zero, then results offer PLAY CLASSIC (a real run). Same beat format as onboarding.prologue.beats (validated the same way); runs on the prologue mode with overhaul.prologue overrides. Patient Zero stays replayable in full from the menu.",
-    "hot_start": {"enabled": true, "beats": [
+    "hot_start": {"enabled": true, "next_text": "Now clean the dish for real: loop out and back to claim land. Upgrades and more modes unlock as you play.", "beats": [
         {"id": "move", "text": "Drag anywhere to move", "target": "move", "min_s": 1.0, "max_s": 3, "start": {"xp_mult": 2.5, "ambient": 1.0, "spawn": [{"id": "swarm", "n": 18, "pattern": "cluster", "dist": 430}, {"id": "swarm", "n": 12, "pattern": "cluster", "dist": 520}]}, "until": {"moved": 150}},
         {"id": "stage1", "max_s": 1.6, "start": {"stage": 1, "stage_name": "FIRST CONTACT", "ambient": 0.6}, "until": {"time": 1.6}},
         {"id": "fire", "max_s": 9, "start": {"ambient": 1.3}, "repeat": {"every_s": 1.4, "spawn": [{"id": "swarm", "n": 12, "pattern": "cluster", "dist": 420}]}, "until": {"kills": 35}},

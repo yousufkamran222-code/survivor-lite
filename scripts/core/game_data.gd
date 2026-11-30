@@ -105,6 +105,17 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 	for u in ov.get("unlocks", []):
 		if not d.onboarding.unlocks.any(func(x: Dictionary) -> bool: return x.id == u.id):
 			d.onboarding.unlocks.append(u.duplicate(true))
+	# Disinfection first (2026-11-30): unlock patches ({id: {key: value}}, null
+	# removes a key) and the mode a fresh player starts in.
+	var up: Dictionary = ov.get("unlock_patch", {})
+	for u in d.onboarding.unlocks:
+		for k in up.get(u.id, {}):
+			if up[u.id][k] == null:
+				u.erase(k)
+			else:
+				u[k] = up[u.id][k]
+	if ov.has("default_mode"):
+		d.balance["default_mode"] = str(ov.default_mode)
 	_overhaul_evolutions(d, ov.get("evolution", {}))
 	# Balance pass B3: weapon numbers ({upgrade id: patch}, {evolution id: patch};
 	# deep-merged, so a "levels" / "desc" list replaces the whole list).
@@ -164,6 +175,12 @@ static func _overhaul_evolutions(d: Dictionary, cfg: Dictionary) -> void:
 
 ## Shop items the player can see: an item tied to a bought weapon ("weapon",
 ## the overhaul's evolution upgrades) shows once that weapon is owned.
+## The mode a fresh player starts in and the fallback while the saved one is
+## locked: Classic, or Disinfection with the overhaul (overhaul.default_mode).
+static func default_mode(d: Dictionary) -> String:
+	return str(d.balance.get("default_mode", "classic"))
+
+
 static func shop_items(d: Dictionary, p: Profile) -> Array:
 	return d.meta.filter(func(m: Dictionary) -> bool:
 		return not m.has("weapon") or Arsenal.owns(d.upgrades, p, str(m.weapon)))

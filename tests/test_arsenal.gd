@@ -409,3 +409,22 @@ func test_overhaul_weapon_tuning() -> void:
 	var off := data().duplicate(true)
 	GameData.apply_overhaul(off, false)
 	check_eq(Arsenal.def_of(off.upgrades, "orbit").levels, Arsenal.def_of(base.upgrades, "orbit").levels, "other builds unchanged")
+
+
+## 2026-11-30: with the overhaul Disinfection is the default and open from
+## the start; Classic unlocks later. Other builds keep Classic first.
+func test_overhaul_disinfection_first() -> void:
+	var p := Profile.new()
+	p.onboarding["prologue_done"] = true
+	var on := data().duplicate(true)
+	GameData.apply_overhaul(on, true)
+	check_eq(GameData.default_mode(on), "infection")
+	check(Onboarding.unlocked(on, p, "infection"), "Disinfection open at 0 runs")
+	check(not Onboarding.unlocked(on, p, "classic"), "Classic waits")
+	p.stats.runs = 3
+	check(Onboarding.unlocked(on, p, "classic"), "Classic after 3 runs")
+	var off := data().duplicate(true)
+	GameData.apply_overhaul(off, false)
+	check_eq(GameData.default_mode(off), "classic")
+	p.stats.runs = 0
+	check(Onboarding.unlocked(off, p, "classic") and not Onboarding.unlocked(off, p, "infection"), "other builds unchanged")

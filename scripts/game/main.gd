@@ -113,6 +113,8 @@ func _ready() -> void:
 	Save.write()
 	if lab_back > 0:
 		Analytics.event("lab_migrated", {"genes": lab_back})
+	if int(Save.profile.stats.runs) == 0:
+		Save.mode = GameData.default_mode(data)  # a fresh player starts in the default mode
 	for k in bal.palette:
 		pal[k] = GameData.color(bal.palette[k])
 	RenderingServer.set_default_clear_color(pal.background)
@@ -2086,8 +2088,8 @@ func _current_mode() -> Dictionary:
 	for m in data.modes:
 		if m.id == Save.mode and Onboarding.unlocked(data, Save.profile, m.id):
 			return m
-	for m in data.modes:  # the saved mode isn't open yet: the first one that is (Classic)
-		if m.id == "classic" or Onboarding.unlocked(data, Save.profile, m.id):
+	for m in data.modes:  # the saved mode isn't open yet: the default (Classic, or Disinfection with the overhaul)
+		if m.id == GameData.default_mode(data) or Onboarding.unlocked(data, Save.profile, m.id):
 			return m
 	return data.modes[0]
 
@@ -3233,11 +3235,13 @@ func _show_prologue_results() -> void:
 	col.add_child(gl)
 	if first and _hot_start:
 		# Overhaul hot start: straight into a real run (the menu is one tap away).
-		col.add_child(UiKit.label("Now survive 5:00 for real. Upgrades and more modes unlock as you play.", 21, Color(pal.text, 0.75)))
-		var go := UiKit.button("PLAY CLASSIC", func() -> void:
+		var dm := GameData.default_mode(data)
+		var dname := str(data.modes.filter(func(m: Dictionary) -> bool: return m.id == dm)[0].name)
+		col.add_child(UiKit.label(str(bal.overhaul.hot_start.get("next_text", "Now survive 5:00 for real. Upgrades and more modes unlock as you play.")), 21, Color(pal.text, 0.75)))
+		var go := UiKit.button("PLAY %s" % dname.to_upper(), func() -> void:
 			_prologue = false
 			_hot_start = false
-			Save.mode = "classic"
+			Save.mode = dm
 			_start_run(false), 120, "primary")
 		KeyNav.first(go)
 		go.add_theme_font_size_override("font_size", 44)
