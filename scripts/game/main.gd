@@ -1025,6 +1025,11 @@ func _start_run(prologue: bool = false) -> void:
 		if Onboarding.coach_due(data, Save.profile, mode_id):
 			world.start_tutorial(data.onboarding.coaches[mode_id])
 			_coached_mode = mode_id
+		var fresh := str(Save.profile.settings.get("fresh_weapon", ""))
+		if overhaul and fresh != "":  # first toy: a just-bought weapon is the first level-up's first card
+			Save.profile.settings.erase("fresh_weapon")
+			if world.upgrade_defs.has(fresh) and not world.owned.has(fresh):
+				world.forced_offers.push_front([fresh])
 	hud.title_t = 0.0 if first_launch else -1.0
 	hud.title_text = str(bal.title).to_upper()
 	hud.title_sub = _tagline()
@@ -1382,7 +1387,12 @@ func _show_menu() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 12)
 	if overhaul:  # crazygamesv2 V3: the weapon deck
-		bottom.add_child(_gated_tile("arsenal", "bolt", Color("#9be7ff"), "ARSENAL", _show_arsenal))
+		var at := _gated_tile("arsenal", "bolt", Color("#9be7ff"), "ARSENAL", _show_arsenal)
+		var toy := Arsenal.next_toy(data.upgrades, Save.profile)
+		if toy != "" and Onboarding.unlocked(data, Save.profile, "arsenal") and not Onboarding.is_new(Save.profile, "arsenal") \
+				and Arsenal.status(data.upgrades, Save.profile, toy) == "buyable" and Save.gold >= Arsenal.price(data.upgrades, toy):
+			_badge(at, "BUY")  # a new weapon is ready to buy
+		bottom.add_child(at)
 	bottom.add_child(_gated_tile("shop", "gold", pal.ui_accent, "UPGRADES", _show_shop))
 	bottom.add_child(_gated_tile("lab", "lab", LabScreen.GENE, "LAB", _show_lab))
 	bottom.add_child(_gated_tile("style", "style", Color("#ff7ac8"), "STYLE", _show_style))
@@ -1783,16 +1793,21 @@ func _gated_tile(id: String, icon_key: String, accent: Color, text: String, on_p
 		Save.write()
 		on_press.call())
 	if Onboarding.is_new(Save.profile, id):
-		var badge := UiKit.chip("NEW", Color("#ff5a7a"), Color.WHITE, 15)
-		badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		badge.position = Vector2(-8, -10)
-		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		t.add_child(badge)
-		badge.resized.connect(func() -> void: badge.position = Vector2(t.size.x - badge.size.x + 6, -10))
-		var tw := badge.create_tween().set_loops()
-		tw.tween_property(badge, "modulate:a", 0.55, 0.5)
-		tw.tween_property(badge, "modulate:a", 1.0, 0.5)
+		_badge(t, "NEW")
 	return t
+
+
+## A pulsing chip on a menu tile's top-right corner (NEW, BUY).
+func _badge(t: Control, text: String) -> void:
+	var badge := UiKit.chip(text, Color("#ff5a7a"), Color.WHITE, 15)
+	badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	badge.position = Vector2(-8, -10)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.add_child(badge)
+	badge.resized.connect(func() -> void: badge.position = Vector2(t.size.x - badge.size.x + 6, -10))
+	var tw := badge.create_tween().set_loops()
+	tw.tween_property(badge, "modulate:a", 0.55, 0.5)
+	tw.tween_property(badge, "modulate:a", 1.0, 0.5)
 
 
 func _menu_toast(text: String, life: float = 1.8, border: Color = Color(0, 0, 0, 0)) -> void:
@@ -1902,6 +1917,19 @@ func _gold_pill(shown: int = -1) -> Control:
 ## close to, or the time to beat.
 func _next_goals(won: bool) -> Array:
 	var out := []
+	# 0. Overhaul: the next weapon to buy in ARSENAL (the first toy comes after 2 runs).
+	if overhaul and Onboarding.unlocked(data, Save.profile, "arsenal"):
+		var toy := Arsenal.next_toy(data.upgrades, Save.profile)
+		if toy != "":
+			var tname := str(Arsenal.def_of(data.upgrades, toy).name)
+			var cost := Arsenal.price(data.upgrades, toy)
+			var pr := Arsenal.progress(data.upgrades, Save.profile, toy)
+			if Arsenal.status(data.upgrades, Save.profile, toy) == "locked":
+				out.append("%s to unlock %s (%d / %d)" % [str(Arsenal.def_of(data.upgrades, toy).arsenal.get("text", "")), tname, pr[0], pr[1]])
+			elif Save.gold >= cost:
+				out.append("NEW WEAPON: buy %s in ARSENAL (%d gold)" % [tname, cost])
+			else:
+				out.append("%d more gold for %s (ARSENAL)" % [cost - Save.gold, tname])
 	# 1. The next locked mode or menu tile.
 	for u in data.onboarding.get("unlocks", []):
 		var id := str(u.id)

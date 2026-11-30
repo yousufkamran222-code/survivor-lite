@@ -48,7 +48,7 @@
      {"damage": 12, "range": 35}
    ],
    "desc": ["A phagocyte sweep in front of you: short reach, big shove.", "+9 damage", "Wider sweep, +4 damage", "Sweeps faster", "+12 damage, longer reach"],
-   "arsenal": {"gold": 1500, "stat": "bosses", "goal": 1, "text": "Defeat the Mother Cell once"}},
+   "arsenal": {"gold": 900, "stat": "bosses", "goal": 1, "text": "Defeat the Mother Cell once"}},
 
   {"id": "mines", "type": "weapon", "name": "Interferon Mines", "weight": 0.9,
    "levels": [
@@ -59,7 +59,7 @@
      {"damage": 18, "count": 2}
    ],
    "desc": ["Drops a mine where you stand; germs that touch it burst and crawl.", "+14 damage", "+2 mines, drops faster", "Bigger bursts, +6 damage", "+18 damage, +2 mines"],
-   "arsenal": {"gold": 2000, "stat": "elites", "goal": 30, "text": "Kill 30 elites"}},
+   "arsenal": {"gold": 200, "stat": "runs", "goal": 2, "text": "Play 2 runs"}},
 
   {"id": "tcells", "type": "weapon", "name": "Killer T-Cells", "weight": 0.9,
    "levels": [
@@ -70,7 +70,7 @@
      {"count": 1, "damage": 12}
    ],
    "desc": ["Helper cells dart at the strongest germ near you.", "+1 T-cell", "+10 damage", "Dart more often", "+1 T-cell, +12 damage"],
-   "arsenal": {"gold": 2500, "stat": "evolutions", "goal": 3, "text": "Evolve 3 weapons"}},
+   "arsenal": {"gold": 500, "stat": "evolutions", "goal": 1, "text": "Evolve a weapon"}},
 
   {"id": "ray", "type": "weapon", "name": "Complement Ray", "weight": 0.9,
    "levels": [
@@ -81,7 +81,7 @@
      {"damage": 22, "beams": 1}
    ],
    "desc": ["Charges, then fires a beam that pierces every germ in a line.", "+16 damage", "Wider beam", "Fires more often", "+22 damage, a second beam"],
-   "arsenal": {"gold": 3000, "stat": "wins", "goal": 1, "text": "Win a run"}},
+   "arsenal": {"gold": 1400, "stat": "wins", "goal": 1, "text": "Win a run"}},
 
   {"id": "might", "type": "passive", "name": "Enzymes", "weight": 1.0,
    "levels": [{"might": 0.12}, {"might": 0.12}, {"might": 0.12}, {"might": 0.12}, {"might": 0.12}],

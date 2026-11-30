@@ -428,3 +428,22 @@ func test_overhaul_disinfection_first() -> void:
 	check_eq(GameData.default_mode(off), "classic")
 	p.stats.runs = 0
 	check(Onboarding.unlocked(off, p, "classic") and not Onboarding.unlocked(off, p, "infection"), "other builds unchanged")
+
+
+## First toy (2026-11-30): the bought weapons form a cheap ladder (Mines after
+## 2 runs for 200 gold first); buying always equips (a full deck swaps out its
+## last weapon, never START) and marks it for the next run's first card.
+func test_first_toy() -> void:
+	var d := data()
+	var p := Profile.new()
+	check_eq(Arsenal.next_toy(d.upgrades, p), "mines", "the cheapest weapon is the first toy")
+	check_eq(Arsenal.status(d.upgrades, p, "mines"), "locked")
+	p.stats.runs = 2
+	p.gold = 250
+	check_eq(Arsenal.status(d.upgrades, p, "mines"), "buyable", "after 2 runs")
+	check(Arsenal.buy(d.upgrades, p, "mines", 4, 5))
+	var deck := Arsenal.deck(d.upgrades, p, "bolt", 4)
+	check_eq(deck.size(), 4)
+	check(deck.has("mines") and deck[0] == "bolt", "swapped in, START kept: %s" % [deck])
+	check_eq(str(p.settings.get("fresh_weapon", "")), "mines")
+	check_eq(Arsenal.next_toy(d.upgrades, p), "tcells", "then the next cheapest")

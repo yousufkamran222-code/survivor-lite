@@ -55,17 +55,31 @@ static func price(ups: Array, id: String) -> int:
 
 
 ## Buys a weapon: needs its challenge met and the gold. The new weapon is
-## equipped too if the deck has room. True on success.
+## always equipped (a full deck swaps out its last weapon, never the START
+## one), and it is offered at the next run's first level-up ("fresh_weapon",
+## Main) so the new toy shows up straight away. True on success.
 static func buy(ups: Array, p: Profile, id: String, slots: int, now: int) -> bool:
 	if status(ups, p, id) != "buyable" or p.gold < price(ups, id):
 		return false
 	p.gold -= price(ups, id)
 	p.weapons[id] = now
 	var d := deck(ups, p, "", slots)
-	if d.size() < slots and not d.has(id):
+	if not d.has(id):
+		if d.size() >= slots and d.size() > 1:
+			d.pop_back()
 		d.append(id)
 		p.settings["deck"] = d
+	p.settings["fresh_weapon"] = id
 	return true
+
+
+## The next weapon to buy (the cheapest one not owned), or "".
+static func next_toy(ups: Array, p: Profile) -> String:
+	var best := ""
+	for u in weapons(ups):
+		if not owns(ups, p, u.id) and not is_free(u) and (best == "" or price(ups, u.id) < price(ups, best)):
+			best = u.id
+	return best
 
 
 ## The equipped deck: settings.deck filtered to owned weapons (order kept), at
