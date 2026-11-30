@@ -31,6 +31,7 @@ Collected 2026-11-05 from an independent "Play Store critic" review of the whole
 - [ ] Shelved Boss Rift code, hints and analytics ship though disabled.
 - [x] Leaderboards/achievements go to a local stub; if their UI is visible at launch it will look broken. (Checked 2026-11-17: there is no leaderboard UI; achievements are tracked locally and work; the Profile line no longer promises "Play Games sync coming soon".)
 - [ ] The package name `com.yousufkamran.petripanic` is permanent once uploaded; confirm it's intended.
+- [ ] Revisit the menu music (Yousuf, 2026-11-30: kept as is for now). Today's `title_screen.ogg` is an 11 s loop. Candidates, both CC0 (checked on their pages): **Stage Select** from Juhani Junkala's [4 Chiptunes (Adventure)](https://opengameart.org/content/4-chiptunes-adventure) (Claude's pick: same composer, ~89 bpm F major like `level_1`, seamless, 21 s, ~5 dB quieter so raise it on encode) and [Short chiptune loop](https://opengameart.org/content/short-chiptune-loop) (32 s, other composer, C minor ~152 bpm, ~60 ms silent gap at the loop point). Gameplay and results music stay.
 
 ## Deferred balance items
 - [ ] Swarm + full Lab wins 100% even at V10 (suspects: Feed/Clotting/Last Stand + allies soaking hits; measure with `--labx feed,clot,last_stand`).
