@@ -296,7 +296,7 @@
   "web": {
     "_doc": "Merged into balance on the web build only (GameData.apply_web_build): slightly lower VISUAL caps (effects, hit sparks, splats); nothing that changes gameplay. Web is the slowest platform (WebAssembly + WebGL).",
     "perf": {"max_effects": 110},
-    "juice": {"hit_sparks_per_frame": 4, "splat_max": 40}
+    "juice": {"hit_sparks_per_frame": 4, "splat_max": 120}
   },
   "overhaul": {
     "_doc": "The CrazyGames overhaul (Phase Q + Phase R, docs/CRAZYGAMES_PLAN.md). ON in the CrazyGames build; all_builds = true turns it on in EVERY build (Android, itch) once CrazyGames approves (Yousuf, 2026-11-27: one simple toggle). GameData.overhaul_on / apply_overhaul; Main reads its `overhaul` flag, never `crazygames`, for anything in here. Portal-only things (landscape layout, key hints, no ads, SKIP TUTORIAL) stay in balance.crazygames.",
@@ -364,7 +364,7 @@
     "text_in": {"online": {"Pandemic": "Eradicator"}},
     "_presentation": "Merged into balance when the overhaul is on (GameData.apply_overhaul): juice + palette only (drawn bolt size, kill flash/burst, colours). Visual, never gameplay (a test checks only juice/palette are touched).",
     "presentation": {
-      "juice": {"bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25},
+      "juice": {"bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25, "splat_max": 160, "splat_s": 14.0, "splat_darken": -0.1, "splat_alpha": 0.32, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5},
       "palette": {"background": "#05070f"}
     },
     "_art": "R1 (2026-11-27): 'darkfield' = the dark-field microscope art (assets/processed/overhaul/, built by tools/build_assets.py --overhaul: rim-lit germ atlas with one row per enemy type, player cell, slide floor with a counting grid; bullets/particles/gems/shots drawn additive). '' = the old art. enemy_colors replace data/enemies.json colours (visual only).",
@@ -516,6 +516,8 @@
     "hit_sparks_per_frame": 6,
     "splat_max": 50,
     "splat_s": 3.0,
+    "splat_darken": 0.15,
+    "splat_alpha": 0.6,
     "num_pop": 0.7,
     "num_merge_s": 0.3,
     "num_big_scale": 0.7,

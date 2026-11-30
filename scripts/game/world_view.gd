@@ -2068,7 +2068,8 @@ func _add_splat(pos: Vector2, size: float, c: Color) -> void:
 	var cap := int(juice.get("splat_max", 0))
 	if cap <= 0:
 		return
-	var col := Color(c.darkened(0.15), 0.6)
+	var dk := float(juice.get("splat_darken", 0.15))  # < 0 = lighter (the overhaul's dark floor hides dark goo)
+	var col := Color(c.darkened(dk) if dk >= 0.0 else c.lightened(-dk), float(juice.get("splat_alpha", 0.6)))
 	if _sp_pos.size() < cap:
 		_sp_pos.append(pos)
 		_sp_size.append(size)
