@@ -628,6 +628,9 @@ func _handle_events(events: Array) -> void:
 					Sfx.vibrate(18)
 				else:
 					Sfx.play("nova")
+			"ray":  # crazygamesv2 V7
+				Sfx.play("chain", 0.04, 0.7 if not ev.get("evolved", false) else 0.6)
+				Sfx.play("thump", 0.05, 1.5)
 			"tcell_hit":  # crazygamesv2 V6
 				Sfx.play("hit", 0.1, 1.35)
 			"mine_boom":  # crazygamesv2 V5

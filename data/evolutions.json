@@ -19,5 +19,8 @@
    "stats": {"damage": 18, "area": 40, "count": 3, "cooldown": -0.2}, "chain": 1},
   {"id": "squadron", "weapon": "tcells", "requires": "multishot", "name": "T-Cell Squadron", "base_power": 0.6,
    "desc": "Two more T-cells that pierce through germs.", "color": "#e4ff7a",
-   "stats": {"damage": 16, "count": 2, "speed": 250, "cooldown": -0.15, "pierce": 2}}
+   "stats": {"damage": 16, "count": 2, "speed": 250, "cooldown": -0.15, "pierce": 2}},
+  {"id": "mac", "weapon": "ray", "requires": "might", "name": "Membrane Attack", "base_power": 0.6,
+   "desc": "Three beams in a fan, wider and harder.", "color": "#ff7a7a",
+   "stats": {"damage": 26, "width": 12, "cooldown": -0.2}, "beams": 3}
 ]

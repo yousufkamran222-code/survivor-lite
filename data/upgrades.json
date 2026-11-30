@@ -72,6 +72,17 @@
    "desc": ["Helper cells dart at the strongest germ near you.", "+1 T-cell", "+10 damage", "Dart more often", "+1 T-cell, +12 damage"],
    "arsenal": {"gold": 2500, "stat": "evolutions", "goal": 3, "text": "Evolve 3 weapons"}},
 
+  {"id": "ray", "type": "weapon", "name": "Complement Ray", "weight": 0.9,
+   "levels": [
+     {"damage": 40, "cooldown": 0.9, "charge_s": 0.25, "range": 620, "width": 42, "knockback": 340, "beams": 1},
+     {"damage": 16},
+     {"width": 16},
+     {"cooldown": -0.25},
+     {"damage": 22, "beams": 1}
+   ],
+   "desc": ["Charges, then fires a beam that pierces every germ in a line.", "+16 damage", "Wider beam", "Fires more often", "+22 damage, a second beam"],
+   "arsenal": {"gold": 3000, "stat": "wins", "goal": 1, "text": "Win a run"}},
+
   {"id": "might", "type": "passive", "name": "Enzymes", "weight": 1.0,
    "levels": [{"might": 0.12}, {"might": 0.12}, {"might": 0.12}, {"might": 0.12}, {"might": 0.12}],
    "desc": ["+12% damage"]},

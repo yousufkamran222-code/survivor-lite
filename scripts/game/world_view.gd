@@ -296,6 +296,10 @@ func consume(events: Array) -> void:
 				_nova_flash = 1.0
 				if not ev.get("tower", false):
 					add_shake(float(juice.shake_nova))
+			"ray":  # crazygamesv2 V7: the beam flashes and narrows away
+				_add_fx({"kind": "beamfx", "pos": ev.from, "dir": ev.dir, "len": float(ev.len), "width": float(ev.width), "life": 0.22,
+					"color": _wcolor("ray", IconArt.COLORS.ray), "evo": ev.get("evolved", false)}, max_fx + 4)
+				add_shake(2.0 if ev.get("evolved", false) else 1.2)
 			"tcell_hit":  # crazygamesv2 V6
 				var tcol := _wcolor("tcells", IconArt.COLORS.tcells)
 				_add_fx({"kind": "pop", "pos": ev.pos, "color": tcol, "r": 22.0 if ev.get("evolved", false) else 16.0, "life": 0.12}, max_fx)
@@ -1475,6 +1479,7 @@ func _draw_top_layer() -> void:
 	_draw_loot(ci, now)
 	_draw_mines(ci, now)
 	_draw_tcells(ci)
+	_draw_ray_charge(ci)
 	# Elite aura: pulsing ring so they read as "big target, big reward".
 	# Ally ring: thin outline in our colour so the swarm reads as ours.
 	# Perf: one tight pass over the packed arrays (no per-germ function
@@ -1608,6 +1613,13 @@ func _draw_top_layer() -> void:
 				ci.draw_polyline(lp, Color(lc, 0.3 * (1.0 - k)), float(f.width) * 2.2)
 				ci.draw_polyline(lp, Color(lc, 1.0 - k), float(f.width) * 0.6)
 				ci.draw_polyline(lp, Color(1, 1, 1, 1.0 - k), 4.0)
+			"beamfx":
+				var bw: float = f.width * (1.0 - 0.7 * k)
+				var a2 := 1.0 - k
+				var end: Vector2 = f.pos + f.dir * f.len
+				ci.draw_line(f.pos, end, Color(f.color, 0.3 * a2), bw * 2.2)
+				ci.draw_line(f.pos, end, Color(f.color, 0.9 * a2), bw)
+				ci.draw_line(f.pos, end, Color(1, 1, 1, 0.9 * a2), maxf(2.0, bw * 0.3))
 			"lash":  # a crescent blade: thick in the middle, thin at the tips
 				var full: bool = f.arc >= 360.0
 				var half := PI if full else deg_to_rad(f.arc) * 0.5
@@ -1880,6 +1892,20 @@ func _draw_clone(ci: CanvasItem) -> void:
 	ci.draw_texture_rect(_disc_tex, Rect2(world.clone_pos - Vector2(r, r) * 1.5, Vector2(r, r) * 3.0), false, Color(col, 0.18 * fade))
 	ci.draw_texture_rect(_cell_tex, Rect2(world.clone_pos - Vector2(q, q), Vector2(q, q) * 2.0), false, Color(pal.player.lerp(col, 0.35), 0.75 * fade))
 	_dot(ci, world.clone_pos, r * 0.3, Color(col, 0.9 * fade))
+
+
+## crazygamesv2 V7: Complement Ray charging: a thin line that thickens.
+func _draw_ray_charge(ci: CanvasItem) -> void:
+	if world.ray_charge < 0.0 or not world.wstats.has("ray"):
+		return
+	var w: Dictionary = world.wstats.ray
+	var k := 1.0 - world.ray_charge / maxf(float(w.charge_s), 0.01)
+	var col := _wcolor("ray", IconArt.COLORS.ray)
+	var n := int(w.get("beams", 1.0))
+	for b in n:
+		var dir := world.ray_dir.rotated(deg_to_rad(float(w.get("fan_deg", 18.0))) * (b - (n - 1) / 2.0))
+		ci.draw_line(world.p_pos, world.p_pos + dir * float(w.range), Color(col, 0.15 + 0.35 * k), 2.0 + 4.0 * k)
+	_dot(ci, world.p_pos + world.ray_dir * world.p_radius, 6.0 + 8.0 * k, Color(1, 1, 1, 0.5 + 0.5 * k))
 
 
 ## crazygamesv2 V6: Killer T-Cells (a few small cells; a streak while darting).

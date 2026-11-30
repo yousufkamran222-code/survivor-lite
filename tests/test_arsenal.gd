@@ -283,3 +283,49 @@ func test_tcells_clone_does_not_double_step() -> void:
 	w._update_weapons(1.0 / 60.0)
 	w._cloning = false
 	check_eq(w.tc_pos, before, "the clone's pass leaves the helpers alone")
+
+
+# ------------------------------------------------ V7: Complement Ray
+
+func _ray_world() -> World:
+	var d := GameData.apply_mode(data(), "classic")
+	GameData.apply_deck(d, ["ray"])
+	var w := World.new(d, 13)
+	w.emit_events = false
+	w.bal.debug["invincible"] = true
+	return w
+
+
+func test_ray_charges_then_pierces_a_line() -> void:
+	var w := _ray_world()
+	for k in 3:
+		w._add_enemy("brute", w.p_pos + Vector2(150 + k * 120, 0))
+	w._add_enemy("brute", w.p_pos + Vector2(250, 200))  # off the line
+	w._rebuild_grid()
+	var hp := w.e_hp.duplicate()
+	w.cooldowns["ray"] = 0.0
+	w._update_weapons(1.0 / 60.0)
+	check(w.ray_charge > 0.0, "charging first")
+	check_eq(w.e_hp, hp, "nothing hit while charging")
+	for k in 40:
+		w._update_weapons(1.0 / 60.0)
+	for k in 3:
+		check(w.e_hp[k] < hp[k], "germ %d on the line was hit" % k)
+	check_eq(w.e_hp[3], hp[3], "the germ off the line was not")
+
+
+func test_membrane_attack_fans_three_beams() -> void:
+	var w := _ray_world()
+	w.owned["ray"] = Upgrades.max_level(w.upgrade_defs.ray)
+	w.owned["might"] = 5
+	w.evolved["ray"] = "mac"
+	w._recompute_stats()
+	var fan := deg_to_rad(float(w.wstats.ray.get("fan_deg", 18.0)))
+	for a in [-fan, 0.0, fan]:
+		w._add_enemy("brute", w.p_pos + Vector2.RIGHT.rotated(a) * 400.0)
+	w._rebuild_grid()
+	var hp := w.e_hp.duplicate()
+	w.ray_dir = Vector2.RIGHT
+	w._fire_ray(w.wstats.ray)
+	for k in 3:
+		check(w.e_hp[k] < hp[k], "beam %d hit its germ" % k)

@@ -274,6 +274,9 @@ var tc_t := PackedFloat32Array()  # hover: seconds to the next dart
 var tc_tgt := PackedVector2Array()  # dart: where it flies (past the germ)
 var tc_hit: Array = []  # dart: uids already hit this dart
 var _cloning := false  # Mitosis is running the weapon code from the clone
+# --- Complement Ray (crazygamesv2 V7): a charged beam that pierces a line ---
+var ray_charge := -1.0  # seconds left charging (-1 = idle)
+var ray_dir := Vector2.RIGHT
 
 # --- Chests (dropped by elites and the boss) ---
 var c_pos := PackedVector2Array()
@@ -918,7 +921,7 @@ func _recompute_stats() -> void:
 			var ev: Dictionary = evolution_defs[id]
 			for k in ev.stats:
 				w[k] = float(w.get(k, 0.0)) + float(ev.stats[k])
-			for k in ["heal_on_hit", "pulses", "forks", "bites", "chain"]:
+			for k in ["heal_on_hit", "pulses", "forks", "bites", "chain", "beams"]:
 				if ev.has(k):
 					w[k] = float(ev[k])
 			# Evolution strength (shop "evo_<weapon>" tiers): the evolved
@@ -1565,6 +1568,25 @@ func _update_weapons(dt: float) -> void:
 					continue
 				cooldowns[id] = w.cooldown
 				_fire_chain(p_pos, tgt, w, evolved.has(id))
+			"ray":  # crazygamesv2 V7: Complement Ray (the clone doesn't get its own)
+				if _cloning:
+					continue
+				if ray_charge >= 0.0:
+					ray_charge -= dt
+					if ray_charge < 0.0:
+						_fire_ray(w)
+						cooldowns[id] = w.cooldown
+					continue
+				cooldowns[id] -= dt
+				if cooldowns[id] > 0.0:
+					continue
+				var tgt := _priority_target(p_pos, float(w.range))
+				if tgt < 0:
+					cooldowns[id] = 0.0
+					continue
+				ray_dir = (e_pos[tgt] - p_pos).normalized()
+				ray_charge = float(w.charge_s)
+				_emit({"type": "ray_charge", "dir": ray_dir, "t": ray_charge})
 			"tcells":  # crazygamesv2 V6: Killer T-Cells (the clone doesn't get its own)
 				if not _cloning:
 					_update_tcells(w, dt)
@@ -1653,6 +1675,31 @@ func _fire_nova(w: Dictionary, from: Vector2 = Vector2.INF, pulse: int = 1) -> v
 			e_slow[i] = maxf(e_slow[i], slow)
 	_emit({"type": "nova", "pos": c, "radius": w.area, "tower": tower, "weapon": true, "pulse": pulse,
 		"pulses": int(w.get("pulses", 1.0))})
+
+
+## Complement Ray: a beam from you along ray_dir, `range` long and `width`
+## wide, hitting every germ it touches (Membrane Attack: `beams` in a fan).
+func _fire_ray(w: Dictionary) -> void:
+	var reach := float(w.range)
+	var half_w := float(w.width) * 0.5
+	var n := int(w.get("beams", 1.0))
+	var spread := deg_to_rad(float(w.get("fan_deg", 18.0)))
+	var hit := {}
+	for b in n:
+		var dir := ray_dir.rotated(spread * (b - (n - 1) / 2.0))
+		var mid := p_pos + dir * reach * 0.5
+		for i: int in query(mid, reach * 0.5 + half_w + 40.0):
+			if hit.has(i):
+				continue
+			var rel := e_pos[i] - p_pos
+			var along := rel.dot(dir)
+			if along < 0.0 or along > reach:
+				continue
+			if absf(rel.cross(dir)) > half_w + e_rad[i]:
+				continue
+			hit[i] = true
+			_damage(i, w.damage, dir * w.knockback)
+		_emit({"type": "ray", "from": p_pos, "dir": dir, "len": reach, "width": half_w * 2.0, "evolved": evolved.has("ray")})
 
 
 ## Killer T-Cells: `count` helpers hover around you; each, when its cooldown
@@ -4212,6 +4259,8 @@ func rift_boss_dps_estimate() -> float:
 				dps += float(w.damage) / cd * 0.7
 			"tcells":
 				dps += float(w.damage) * float(w.count) / (cd + 0.35)
+			"ray":
+				dps += float(w.damage) / (cd + float(w.get("charge_s", 0.0)))
 	return dps
 
 
