@@ -106,6 +106,15 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 		if not d.onboarding.unlocks.any(func(x: Dictionary) -> bool: return x.id == u.id):
 			d.onboarding.unlocks.append(u.duplicate(true))
 	_overhaul_evolutions(d, ov.get("evolution", {}))
+	# Balance pass B3: weapon numbers ({upgrade id: patch}, {evolution id: patch};
+	# deep-merged, so a "levels" / "desc" list replaces the whole list).
+	var wt: Dictionary = ov.get("weapon_tuning", {})
+	for u in d.upgrades:
+		if wt.get("upgrades", {}).has(u.id):
+			_merge(u, wt.upgrades[u.id].duplicate(true))
+	for ev in d.evolutions:
+		if wt.get("evolutions", {}).has(ev.id):
+			_merge(ev, wt.evolutions[ev.id].duplicate(true))
 	var cols: Dictionary = ov.get("enemy_colors", {})
 	for e in d.get("enemies", []):
 		if cols.has(e.id):
@@ -394,7 +403,7 @@ static func validate(d: Dictionary) -> Array:
 				w = u
 		if w == null or w.type != "weapon":
 			errors.append("evolution %s: '%s' is not a weapon" % [ev.id, ev.weapon])
-		if not up_ids.has(ev.requires):
+		if str(ev.requires) != "" and not up_ids.has(ev.requires):  # "" = no partner (overhaul B2)
 			errors.append("evolution %s requires unknown upgrade '%s'" % [ev.id, ev.requires])
 		if evolved_weapons.has(ev.weapon):
 			errors.append("weapon %s has more than one evolution" % ev.weapon)

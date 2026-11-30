@@ -390,3 +390,22 @@ func test_overhaul_evolves_without_partner() -> void:
 		check(not row.has("") and row.size() == 3, "Patient Zero never offers an empty card: %s" % [row])
 		if on:
 			check(w.offer_bias().is_empty() or not w.offer_bias().has(""), "no partner bias")
+
+
+## Balance pass B3 (2026-11-30): overhaul weapon numbers patch upgrades.json /
+## evolutions.json; the patched data still validates and other builds keep theirs.
+func test_overhaul_weapon_tuning() -> void:
+	var base := data()
+	var d := data().duplicate(true)
+	GameData.apply_overhaul(d, true)
+	check_eq(GameData.validate(d), [], "overhaul data validates")
+	var wt: Dictionary = d.balance.overhaul.weapon_tuning
+	for id in wt.upgrades:
+		var u := Arsenal.def_of(d.upgrades, id)
+		check_eq(u.levels, wt.upgrades[id].levels, "%s levels patched" % id)
+		if wt.upgrades[id].has("desc"):
+			check_eq(u.desc.size(), u.levels.size(), "%s: one line per level" % id)
+	check(float(Arsenal.def_of(d.upgrades, "orbit").levels[0].damage) > float(Arsenal.def_of(base.upgrades, "orbit").levels[0].damage), "Antibodies buffed")
+	var off := data().duplicate(true)
+	GameData.apply_overhaul(off, false)
+	check_eq(Arsenal.def_of(off.upgrades, "orbit").levels, Arsenal.def_of(base.upgrades, "orbit").levels, "other builds unchanged")
