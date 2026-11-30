@@ -23,6 +23,7 @@ var screen := "menu"  # menu | playing | levelup | chest | dead | results | paus
 var hitstop := 0.0
 var _claim_chain := 0  # crazygamesv2 V2: claims in quick succession (pitch ladder)
 var _claim_last_t := -99.0
+var _screen_since := 0  # ms when the current screen was set (_key_grace)
 var _neural_stop_t := -100.0  # run time of the last Neural Storm freeze (rate limit)
 const MAX_STEP_DT := 1.0 / 30.0
 
@@ -225,7 +226,7 @@ func _ready() -> void:
 	nav = KeyNav.new()
 	nav.accent = pal.ui_accent
 	nav.esc_back = not crazygames  # Esc leaves fullscreen there
-	nav.enabled_fn = func() -> bool: return screen in ["menu", "results", "paused", "dead", "defense_won", "cheats", "levelup", "chest", "build"] and _evo_seq.is_empty() and not _picking
+	nav.enabled_fn = func() -> bool: return screen in ["menu", "results", "paused", "dead", "defense_won", "cheats", "levelup", "chest", "build"] and _evo_seq.is_empty() and not _picking and not _key_grace()
 	nav.back_fn = _nav_back
 	ui_root.add_child(nav)
 	pause_btn.focus_mode = Control.FOCUS_NONE
@@ -1081,7 +1082,18 @@ func _warm_up_ui() -> void:
 	layer.queue_free()
 
 
+## Keys are ignored for a moment after a run ends (death / results), so a
+## Space still held or spammed for dashes can't press PLAY AGAIN.
+const KEY_GRACE_MS := 900
+
+
+func _key_grace() -> bool:
+	return screen in ["dead", "results"] and Time.get_ticks_msec() - _screen_since < KEY_GRACE_MS
+
+
 func _set_screen(s: String) -> void:
+	if s != screen:
+		_screen_since = Time.get_ticks_msec()
 	screen = s
 	get_viewport().gui_release_focus()  # no clicked button keeps Godot focus (Space/Enter in a run)
 	_apply_fps()

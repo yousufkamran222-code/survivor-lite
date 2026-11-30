@@ -318,6 +318,8 @@ func _select(c: Control, sound: bool = true) -> void:
 	if sound:
 		Sfx.play("click", 0.0, 0.72)
 	_scroll_to(c)
+	if c.has_meta("nav_on_focus"):  # e.g. Style tiles: the ring landing on one previews it
+		(c.get_meta("nav_on_focus") as Callable).call()
 
 
 func _set_kb(on: bool) -> void:

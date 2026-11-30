@@ -48,3 +48,25 @@ func test_right_never_jumps_to_another_row() -> void:
 	check_eq(KeyNav.pick(rects[1], rects, Vector2.RIGHT), -1)
 	check_eq(KeyNav.wrap_pick(rects[1], rects, Vector2.RIGHT), 0)
 	check_eq(KeyNav.pick(rects[1], rects, Vector2.UP), 2, "up still finds it")
+
+
+func test_ring_landing_on_a_button_calls_its_focus_hook() -> void:
+	# Style tiles preview the item the keyboard ring lands on (nav_on_focus).
+	var nav := KeyNav.new()
+	Engine.get_main_loop().root.add_child(nav)
+	var hits := [0]
+	var b := Button.new()
+	b.set_meta("nav_on_focus", func() -> void: hits[0] += 1)
+	nav.add_child(b)
+	nav.kb = true
+	nav._select(b, false)
+	check_eq(hits[0], 1, "called when the ring lands")
+	nav._select(b, false)
+	check_eq(hits[0], 1, "not again while it stays")
+	nav.kb = false
+	var c := Button.new()
+	c.set_meta("nav_on_focus", func() -> void: hits[0] += 1)
+	nav.add_child(c)
+	nav._select(c, false)
+	check_eq(hits[0], 1, "mouse mode (no ring): no preview change")
+	nav.free()

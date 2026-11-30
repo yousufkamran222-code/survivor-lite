@@ -14,6 +14,7 @@ var on_back: Callable
 var _cat := "skin"
 var _sel := ""  # selected (previewed) item id
 var _preview: CosmeticPreview
+var _tile_sb := {}  # item id -> [its tile stylebox, equipped] (keyboard preview restyles in place)
 var _info: VBoxContainer
 var _tabs: HBoxContainer
 var _grid: GridContainer
@@ -110,6 +111,7 @@ func _build_tabs() -> void:
 
 func _build_grid(animate: bool) -> void:
 	UiKit.clear(_grid)
+	_tile_sb.clear()
 	var k := 0
 	for it in Cosmetics.items(cfg, _cat):
 		var t := _tile(it)
@@ -134,6 +136,11 @@ func _tile(it: Dictionary) -> Button:
 	sb.border_color = Color.WHITE if selected else (PINK if equipped else Color(1, 1, 1, 0.12))
 	for st in ["normal", "hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(st, sb)
+	_tile_sb[id] = [sb, equipped]
+	b.set_meta("nav_on_focus", func() -> void:  # keyboard: the ring previews the tile it lands on
+		if _sel != id:
+			_mark_selected(id)
+			_show_selected())
 	b.pressed.connect(func() -> void:
 		if _scroll.was_dragged():
 			return
@@ -179,6 +186,18 @@ func _tile(it: Dictionary) -> Button:
 	v.add_child(sl)
 	b.add_child(v)
 	return b
+
+
+## Moves the white "selected" border to `id` without rebuilding the grid (so
+## the keyboard ring keeps its tile).
+func _mark_selected(id: String) -> void:
+	for k in [_sel, id]:
+		if _tile_sb.has(k):
+			var sb: StyleBoxFlat = _tile_sb[k][0]
+			var sel: bool = k == id
+			sb.set_border_width_all(4 if sel else 2)
+			sb.border_color = Color.WHITE if sel else (PINK if _tile_sb[k][1] else Color(1, 1, 1, 0.12))
+	_sel = id
 
 
 ## The info area for the selected item, and the preview showing it.

@@ -1,7 +1,7 @@
 class_name ArsenalScreen
 extends VBoxContainer
 ## ARSENAL (crazygamesv2 V3): every weapon as a card (icon, name, what it does,
-## its evolution) with EQUIP / REMOVE, SET START, and BUY for weapons that
+## its evolution) with EQUIP / UNEQUIP, SET START, and BUY for weapons that
 ## cost gold (after their challenge). Up to `slots` equipped; a run offers only
 ## equipped weapons and starts with the START one. Rules live in Arsenal;
 ## main.gd only creates this node.
@@ -128,7 +128,7 @@ func _card(u: Dictionary, deck: Array) -> Control:
 		"owned":
 			if on:
 				if deck.size() > 1:
-					row.add_child(_btn("REMOVE", "secondary", func() -> void: _toggle(id)))
+					row.add_child(_btn("UNEQUIP", "secondary", func() -> void: _toggle(id)))
 				if deck[0] != id:
 					row.add_child(_btn("SET START", "secondary", func() -> void:
 						if Arsenal.set_start(data.upgrades, Save.profile, id, _start(), slots):
@@ -136,7 +136,7 @@ func _card(u: Dictionary, deck: Array) -> Control:
 			elif deck.size() < slots:
 				row.add_child(_btn("EQUIP", "positive", func() -> void: _toggle(id)))
 			else:
-				var full := UiKit.label("Deck full: remove one first", 18, Color(pal.text, 0.55))
+				var full := UiKit.label("Deck full: unequip one first", 18, Color(pal.text, 0.55))
 				row.add_child(full)
 		"buyable":
 			var price := Arsenal.price(data.upgrades, id)
