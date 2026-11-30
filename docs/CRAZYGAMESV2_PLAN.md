@@ -96,6 +96,47 @@ Perf: B's outline is rebuilt only on claim/erosion (cached), C reuses existing f
 | bolt + nova | 139 / 230 / 300 s | 17% | 12 | 0.29 |
 **Finding:** a focused 2-weapon deck beats the full deck for the bot (levels go deeper instead of wider). Open question for Yousuf: fine as a strategy, or should a full deck get something back (e.g. Lab Arsenal-style damage per equipped weapon, or more weapon offers)? Revisit when the new weapons land (V4-V7).
 
+### Weapon report (2026-11-30, before the next balance pass)
+Classic, Virulence 1, no shop or Lab, 48 runs per row, seed 600, `balance_sim.gd --deck ... [--loadout id:lv --evolve id]`. The bot fights up close when it has no ranged weapon (`BalanceBot._has_ranged`). Evolution rows start solo with the weapon maxed + its partner at level 1, evolved or not.
+
+### Solo (deck = only this weapon)
+| Weapon | Survival p10 / p50 / p90 | Win | Level | Kills |
+|---|---|---|---|---|
+| Killer T-Cells | 2:43 / 4:04 / 5:00 | 21% | 13 | 724 |
+| Pulse Bolt | 2:19 / 3:56 / 4:37 | 2% | 10 | 590 |
+| Interferon Mines | 2:20 / 3:13 / 4:42 | 4% | 17 | 1139 |
+| Complement Ray | 2:02 / 3:12 / 4:02 | 4% | 19 | 1163 |
+| Phago Lash | 2:05 / 2:55 / 5:00 | 25% | 19 | 1409 |
+| Nerve Spark | 1:58 / 2:44 / 3:58 | 0% | 9 | 392 |
+| Antibodies | 1:24 / 2:11 / 3:57 | 2% | 14 | 572 |
+| Fever Pulse | 1:09 / 1:47 / 2:39 | 0% | 12 | 490 |
+
+### Starting weapon (+ 3 of the original four)
+| Weapon | Survival p10 / p50 / p90 | Win | Level | Kills |
+|---|---|---|---|---|
+| Killer T-Cells | 2:38 / 4:05 / 5:00 | 15% | 16 | 1021 |
+| Phago Lash | 2:47 / 4:02 / 4:42 | 10% | 12 | 675 |
+| Interferon Mines | 2:20 / 3:45 / 5:00 | 21% | 19 | 1591 |
+| Pulse Bolt | 2:06 / 3:11 / 4:25 | 4% | 9 | 537 |
+| Antibodies | 1:57 / 2:57 / 4:12 | 2% | 9 | 396 |
+| Fever Pulse | 1:43 / 2:53 / 4:06 | 0% | 10 | 377 |
+| Complement Ray | 2:05 / 2:51 / 5:00 | 13% | 17 | 1252 |
+| Nerve Spark | 1:37 / 2:51 / 4:19 | 2% | 9 | 392 |
+
+### Evolutions (solo, starting maxed + partner; evolved vs not)
+| Evolution | Maxed: p50 / win / kills | Evolved: p50 / win / kills | Change in kills |
+|---|---|---|---|
+| T-Cell Squadron (Killer T-Cells) | 5:00 / 58% / 2092 | 5:00 / 71% / 2135 | +2% |
+| Engulfing Maw (Phago Lash) | 5:00 / 88% / 2700 | 5:00 / 88% / 2767 | +2% |
+| Cytotoxic Storm (Pulse Bolt) | 4:11 / 17% / 2234 | 4:14 / 35% / 2334 | +4% |
+| Cytokine Field (Interferon Mines) | 4:12 / 40% / 1636 | 4:11 / 31% / 1634 | +0% |
+| Fever Spike (Fever Pulse) | 4:40 / 44% / 2107 | 4:09 / 40% / 2075 | -2% |
+| Immune Wall (Antibodies) | 4:04 / 19% / 1662 | 4:06 / 23% / 1728 | +4% |
+| Membrane Attack (Complement Ray) | 4:06 / 29% / 2022 | 4:02 / 33% / 2119 | +5% |
+| Neural Storm (Nerve Spark) | 3:54 / 17% / 1830 | 4:02 / 23% / 1982 | +8% |
+
+**Findings:** Fever Pulse and Antibodies are the weakest on their own; Nerve Spark is weak too. On a fresh account an evolution adds almost nothing over the maxed weapon (+0-8% kills, Fever Spike/Cytokine Field even slightly worse): evolution damage is scaled by `base_power` 0.44-0.6 until the shop's evolution tiers are bought (by design since 2026-11-06), which also undoes the evolution's own damage bonus. Rerun: `/tmp` script in the session; the commands are above.
+
 ## 4. New-player start: satisfying easy levels
 What we saw on the portal: some new games open with a few very easy, very juicy levels, so the first minute is pure reward.
 - Replace the hot start's lesson feel with **2-3 short "stages"** (about 30-45 s each): lots of weak germs that pop in big chains, generous XP (a level-up every few seconds), a guaranteed evolution in stage 2, then a mini Mother Cell that dies dramatically. Each stage ends with a quick "STAGE CLEAR" plus a star burst and gold counting up. Then straight into the first real run of the flagship mode.
