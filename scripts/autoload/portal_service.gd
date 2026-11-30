@@ -23,7 +23,7 @@ signal cloud_profile(p: Profile)  # the cloud copy, once (null if there is none)
 signal resolved  # the SDK finished starting (active or not)
 
 const KEY := "petri_profile"
-const TIMEOUT_S := 12.0
+const TIMEOUT_S := 6.0  # a slow or blocked SDK never holds the game longer than this
 
 var state := "off"  # off (not this build) / pending / ready / disabled
 var env := ""  # the SDK's environment once ready: crazygames or local
