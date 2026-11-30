@@ -99,6 +99,10 @@ func _shot_cfg(name: String) -> Dictionary:
 			return {"mode": "swarm", "time": 230.0, "vir": 3, "shop": 0.5, "loadout": {"bolt": 4, "nova": 3, "viral": 5, "hive": 5, "incubate": 3, "might": 3}, "evolve": [], "warm": 25.0, "dur": 8.0}
 		"audit_infection":  # crazygamesv2 V1 review: a fresh Disinfection run from 0:00, the bot playing (use --every 60)
 			return {"mode": "infection", "time": 0.0, "vir": 1, "shop": 0.0, "loadout": {}, "evolve": [], "warm": 0.5, "dur": 150.0}
+		"mines":  # crazygamesv2 V5 review: Interferon Mines behind a kiting cell
+			return {"mode": "classic", "time": 150.0, "vir": 2, "shop": 0.5, "loadout": {"mines": 5, "bolt": 1, "might": 2}, "evolve": [], "warm": 6.0, "dur": 4.0}
+		"cytokine":  # crazygamesv2 V5 review: Cytokine Field (evolved mines) chaining
+			return {"mode": "classic", "time": 200.0, "vir": 2, "shop": 0.5, "loadout": {"mines": 5, "swift": 5, "bolt": 1, "might": 3}, "evolve": ["mines"], "warm": 6.0, "dur": 4.0}
 		"lash":  # crazygamesv2 V4 review: Phago Lash in a crowd
 			return {"mode": "classic", "time": 150.0, "vir": 2, "shop": 0.5, "loadout": {"lash": 5, "bolt": 1, "might": 2}, "evolve": [], "warm": 5.0, "dur": 4.0}
 		"maw":  # crazygamesv2 V4 review: Engulfing Maw (evolved Phago Lash)

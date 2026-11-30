@@ -263,6 +263,10 @@ var _nova_echo := -1.0
 var _lash_echo := -1.0  # Engulfing Maw: seconds to the second bite
 var _lash_dir := Vector2.RIGHT  # the last sweep's direction (the second bite reuses it)
 var _clone_lash_echo := -1.0
+# --- Interferon Mines (crazygamesv2 V5): dropped where you stand, burst on touch ---
+var mine_pos := PackedVector2Array()
+var mine_t := PackedFloat32Array()  # seconds since dropped (armed after arm_s, gone after life)
+var _mine_slow := 0.0  # how much a burst slows germs (mines stats "slow")
 
 # --- Chests (dropped by elites and the boss) ---
 var c_pos := PackedVector2Array()
@@ -907,7 +911,7 @@ func _recompute_stats() -> void:
 			var ev: Dictionary = evolution_defs[id]
 			for k in ev.stats:
 				w[k] = float(w.get(k, 0.0)) + float(ev.stats[k])
-			for k in ["heal_on_hit", "pulses", "forks", "bites"]:
+			for k in ["heal_on_hit", "pulses", "forks", "bites", "chain"]:
 				if ev.has(k):
 					w[k] = float(ev[k])
 			# Evolution strength (shop "evo_<weapon>" tiers): the evolved
@@ -1270,9 +1274,9 @@ func _update_enemies(dt: float) -> void:
 				var off := pos - p_pos
 				if off.dot(p_vel) < 0.0 and off.length_squared() < wake_r2:
 					spd *= 1.0 - wake
-			if def_on and e_slow[i] > 0.0:
+			if e_slow[i] > 0.0:  # Nucleus fever towers, or Interferon Mines (only these set it)
 				e_slow[i] -= dt
-				spd *= 1.0 - float(dcfg.fever_slow)
+				spd *= 1.0 - (float(dcfg.fever_slow) if def_on else _mine_slow)
 			if final_minute:
 				spd *= final_speed
 			spd *= sym_enemy_speed  # Symptoms: Fever, Bloom
@@ -1554,6 +1558,18 @@ func _update_weapons(dt: float) -> void:
 					continue
 				cooldowns[id] = w.cooldown
 				_fire_chain(p_pos, tgt, w, evolved.has(id))
+			"mines":  # crazygamesv2 V5: Interferon Mines
+				_update_mines(w, dt)
+				cooldowns[id] -= dt
+				if cooldowns[id] > 0.0:
+					continue
+				cooldowns[id] = w.cooldown
+				if mine_pos.size() >= int(w.count):  # full: the oldest mine makes room
+					mine_pos.remove_at(0)
+					mine_t.remove_at(0)
+				mine_pos.append(p_pos)
+				mine_t.append(0.0)
+				_emit({"type": "mine_drop", "pos": p_pos})
 			"lash":  # crazygamesv2 V4: Phago Lash (a melee sweep toward the nearest threat)
 				if _lash_echo > 0.0:
 					_lash_echo -= dt
@@ -1627,6 +1643,48 @@ func _fire_nova(w: Dictionary, from: Vector2 = Vector2.INF, pulse: int = 1) -> v
 			e_slow[i] = maxf(e_slow[i], slow)
 	_emit({"type": "nova", "pos": c, "radius": w.area, "tower": tower, "weapon": true, "pulse": pulse,
 		"pulses": int(w.get("pulses", 1.0))})
+
+
+## Ages the mines; an armed mine touched by a hostile bursts (damage + shove
+## in `area`). Cytokine Field (`chain`): a burst sets off every mine it covers.
+func _update_mines(w: Dictionary, dt: float) -> void:
+	var arm := float(w.get("arm_s", 0.5))
+	var life := float(w.life)
+	var trig := float(w.trigger)
+	var k := 0
+	while k < mine_pos.size():
+		mine_t[k] += dt
+		if mine_t[k] >= life:
+			mine_pos.remove_at(k)
+			mine_t.remove_at(k)
+			continue
+		if mine_t[k] >= arm and not query(mine_pos[k], trig).is_empty():
+			_mine_burst(w, k)
+			k = 0  # the list changed (chains can remove several)
+			continue
+		k += 1
+
+
+func _mine_burst(w: Dictionary, k: int) -> void:
+	var at := mine_pos[k]
+	mine_pos.remove_at(k)
+	mine_t.remove_at(k)
+	var area := float(w.area)
+	var slow_s := float(w.get("slow_s", 0.0))
+	_mine_slow = float(w.get("slow", 0.0))
+	for i: int in query(at, area):
+		_damage(i, w.damage, (e_pos[i] - at).normalized() * w.knockback)
+		if slow_s > 0.0 and i < e_slow.size():
+			e_slow[i] = maxf(e_slow[i], slow_s)  # interferon: germs caught in a burst crawl for a moment
+	_emit({"type": "mine_boom", "pos": at, "radius": area, "evolved": evolved.has("mines")})
+	if float(w.get("chain", 0.0)) > 0.0:
+		var j := 0
+		while j < mine_pos.size():
+			if mine_pos[j].distance_squared_to(at) <= area * area:
+				_mine_burst(w, j)
+				j = 0
+				continue
+			j += 1
 
 
 ## Phago Lash: every germ within `range` and inside the `arc` (degrees,
@@ -4078,6 +4136,8 @@ func rift_boss_dps_estimate() -> float:
 				dps += float(w.damage) * float(w.get("forks", 1)) / cd
 			"lash":
 				dps += float(w.damage) * float(w.get("bites", 1)) / cd
+			"mines":
+				dps += float(w.damage) / cd * 0.7
 	return dps
 
 

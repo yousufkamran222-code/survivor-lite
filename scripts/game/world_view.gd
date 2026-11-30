@@ -296,6 +296,13 @@ func consume(events: Array) -> void:
 				_nova_flash = 1.0
 				if not ev.get("tower", false):
 					add_shake(float(juice.shake_nova))
+			"mine_boom":  # crazygamesv2 V5
+				var mc := _wcolor("mines", IconArt.COLORS.mines)
+				var me: bool = ev.get("evolved", false)
+				_add_fx({"kind": "pop", "pos": ev.pos, "color": Color.WHITE if me else mc, "r": float(ev.radius) * 0.55, "life": 0.16}, max_fx + 4)
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius), "life": 0.3, "color": mc, "w": 8.0 if me else 6.0}, max_fx + 4)
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius) * 0.6, "life": 0.22, "color": Color.WHITE, "w": 3.0}, max_fx + 4)
+				add_shake(3.0 if me else 1.5)
 			"lash":  # crazygamesv2 V4: the sweep draws itself across, then fades
 				var lc := _wcolor("lash", IconArt.COLORS.lash)
 				_add_fx({"kind": "lash", "pos": ev.pos, "dir": ev.dir, "arc": float(ev.arc), "r": float(ev.range), "life": 0.24,
@@ -1463,6 +1470,7 @@ func _draw_top_layer() -> void:
 	var tp := Prof.t()
 	_draw_trail(ci, now)
 	_draw_loot(ci, now)
+	_draw_mines(ci, now)
 	# Elite aura: pulsing ring so they read as "big target, big reward".
 	# Ally ring: thin outline in our colour so the swarm reads as ours.
 	# Perf: one tight pass over the packed arrays (no per-germ function
@@ -1868,6 +1876,26 @@ func _draw_clone(ci: CanvasItem) -> void:
 	ci.draw_texture_rect(_disc_tex, Rect2(world.clone_pos - Vector2(r, r) * 1.5, Vector2(r, r) * 3.0), false, Color(col, 0.18 * fade))
 	ci.draw_texture_rect(_cell_tex, Rect2(world.clone_pos - Vector2(q, q), Vector2(q, q) * 2.0), false, Color(pal.player.lerp(col, 0.35), 0.75 * fade))
 	_dot(ci, world.clone_pos, r * 0.3, Color(col, 0.9 * fade))
+
+
+## crazygamesv2 V5: Interferon Mines on the floor (a handful): dim while
+## arming, then a pulsing armed core with a ring showing the trigger.
+func _draw_mines(ci: CanvasItem, now: float) -> void:
+	if world.mine_pos.is_empty():
+		return
+	var evo := world.evolved.has("mines")
+	var col := _wcolor("mines", IconArt.COLORS.mines)
+	var w: Dictionary = world.wstats.get("mines", {})
+	var arm := float(w.get("arm_s", 0.5))
+	var life := float(w.get("life", 9.0))
+	for k in world.mine_pos.size():
+		var p := world.mine_pos[k]
+		var t := world.mine_t[k]
+		var armed := t >= arm
+		var blink := 0.5 + 0.5 * sin(now * (14.0 if t > life - 1.5 else 6.0) + k)
+		_dot(ci, p, 20.0 if evo else 16.0, Color(col, 0.16 + 0.1 * blink if armed else 0.08))
+		ci.draw_arc(p, 13.0 if evo else 11.0, 0, TAU, 14, Color(col, 0.9 if armed else 0.35), 3.0)
+		_dot(ci, p, 5.0, Color(1, 1, 1, 0.55 + 0.45 * blink) if armed else Color(col, 0.5))
 
 
 ## Chests (gold, bobbing, glowing) and rare pickups (simple icons).

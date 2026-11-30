@@ -41,14 +41,25 @@
 
   {"id": "lash", "type": "weapon", "name": "Phago Lash", "weight": 0.9,
    "levels": [
-     {"damage": 16, "cooldown": 1.1, "range": 120, "arc": 150, "knockback": 420},
-     {"damage": 6},
-     {"arc": 60},
+     {"damage": 22, "cooldown": 0.9, "range": 135, "arc": 160, "knockback": 420},
+     {"damage": 9},
+     {"arc": 70, "damage": 4},
      {"cooldown": -0.25},
-     {"damage": 8, "range": 30}
+     {"damage": 12, "range": 35}
    ],
-   "desc": ["A phagocyte sweep in front of you: short reach, big shove.", "+6 damage", "Wider sweep", "Sweeps faster", "+8 damage, longer reach"],
+   "desc": ["A phagocyte sweep in front of you: short reach, big shove.", "+9 damage", "Wider sweep, +4 damage", "Sweeps faster", "+12 damage, longer reach"],
    "arsenal": {"gold": 1500, "stat": "bosses", "goal": 1, "text": "Defeat the Mother Cell once"}},
+
+  {"id": "mines", "type": "weapon", "name": "Interferon Mines", "weight": 0.9,
+   "levels": [
+     {"damage": 36, "cooldown": 0.9, "count": 5, "area": 115, "trigger": 60, "life": 9, "arm_s": 0.4, "knockback": 420, "slow": 0.45, "slow_s": 1.5},
+     {"damage": 14},
+     {"count": 2, "cooldown": -0.2},
+     {"area": 30, "damage": 6},
+     {"damage": 18, "count": 2}
+   ],
+   "desc": ["Drops a mine where you stand; germs that touch it burst and crawl.", "+14 damage", "+2 mines, drops faster", "Bigger bursts, +6 damage", "+18 damage, +2 mines"],
+   "arsenal": {"gold": 2000, "stat": "elites", "goal": 30, "text": "Kill 30 elites"}},
 
   {"id": "might", "type": "passive", "name": "Enzymes", "weight": 1.0,
    "levels": [{"might": 0.12}, {"might": 0.12}, {"might": 0.12}, {"might": 0.12}, {"might": 0.12}],

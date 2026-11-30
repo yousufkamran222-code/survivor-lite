@@ -13,5 +13,8 @@
    "stats": {"damage": 12, "jumps": 4, "jump_range": 60}, "forks": 3},
   {"id": "maw",    "weapon": "lash",  "requires": "magnet",    "name": "Engulfing Maw", "base_power": 0.6,
    "desc": "A full-circle bite that snaps twice.", "color": "#ff9de2",
-   "stats": {"damage": 14, "arc": 210, "range": 40, "cooldown": -0.1}, "bites": 2}
+   "stats": {"damage": 20, "arc": 200, "range": 45, "cooldown": -0.1}, "bites": 2},
+  {"id": "cytokine", "weapon": "mines", "requires": "swift",   "name": "Cytokine Field", "base_power": 0.6,
+   "desc": "Bigger bursts that set off every mine nearby.", "color": "#ffd166",
+   "stats": {"damage": 18, "area": 40, "count": 3, "cooldown": -0.2}, "chain": 1}
 ]

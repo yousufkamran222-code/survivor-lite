@@ -168,3 +168,59 @@ func test_maw_bites_all_around_twice() -> void:
 	for k in 12:
 		w._update_weapons(1.0 / 60.0)
 	check(w.e_hp[0] < hp1, "and bitten again (second snap)")
+
+
+# ------------------------------------------------ V5: Interferon Mines
+
+func _mine_world() -> World:
+	var d := GameData.apply_mode(data(), "classic")
+	GameData.apply_deck(d, ["mines"])
+	var w := World.new(d, 7)
+	w.emit_events = false
+	w.bal.debug["invincible"] = true
+	return w
+
+
+func test_mines_drop_arm_and_burst_on_touch() -> void:
+	var w := _mine_world()
+	check(w.owned.has("mines"))
+	w.cooldowns["mines"] = 0.0
+	w._update_weapons(1.0 / 60.0)
+	check_eq(w.mine_pos.size(), 1, "a mine dropped where you stand")
+	var at := w.mine_pos[0]
+	w._add_enemy("brute", at + Vector2(10, 0))
+	w._rebuild_grid()
+	var hp0 := w.e_hp[0]
+	w._update_mines(w.wstats.mines, 0.1)
+	check_eq(w.mine_pos.size(), 1, "not armed yet: no burst")
+	w._update_mines(w.wstats.mines, 0.6)
+	check_eq(w.mine_pos.size(), 0, "armed and touched: burst")
+	check(w.e_hp[0] < hp0, "the germ was hurt")
+
+
+func test_mines_cap_drops_the_oldest() -> void:
+	var w := _mine_world()
+	var cap := int(w.wstats.mines.count)
+	for k in cap + 3:
+		w.p_pos = Vector2(k * 50.0, 0)
+		w.cooldowns["mines"] = 0.0
+		w._update_weapons(1.0 / 60.0)
+	check_eq(w.mine_pos.size(), cap, "never more than count")
+	check(w.mine_pos[0].x > 100.0, "the oldest went first")
+
+
+func test_cytokine_field_chains() -> void:
+	var w := _mine_world()
+	w.owned["mines"] = Upgrades.max_level(w.upgrade_defs.mines)
+	w.owned["swift"] = 5
+	w.evolved["mines"] = "cytokine"
+	w._recompute_stats()
+	var wm: Dictionary = w.wstats.mines
+	for k in 3:
+		w.mine_pos.append(Vector2(k * 60.0, 0))
+		w.mine_t.append(1.0)
+	w.mine_pos.append(Vector2(900, 0))  # far away: stays
+	w.mine_t.append(1.0)
+	w._mine_burst(wm, 0)
+	check_eq(w.mine_pos.size(), 1, "the burst set off the mines it covered, in a chain")
+	check_eq(w.mine_pos[0].x, 900.0)
