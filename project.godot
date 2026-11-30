@@ -28,6 +28,7 @@ Analytics="*res://scripts/autoload/analytics.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
 Ads="*res://scripts/autoload/ad_service.gd"
 Online="*res://scripts/autoload/online_service.gd"
+Portal="*res://scripts/autoload/portal_service.gd"
 
 [display]
 

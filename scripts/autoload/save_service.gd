@@ -13,6 +13,8 @@ const PATH := "user://profile.json"
 const BACKUP := "user://profile.bak"
 const LEGACY := "user://save.cfg"
 
+signal written(json: String)  # after every write (Portal copies it to the CrazyGames Data module)
+
 var profile := Profile.new()
 # Paths are variables so tests can point them at scratch files.
 var path := PATH
@@ -126,7 +128,8 @@ func write() -> void:
 	if f == null:
 		push_error("Save: cannot write %s" % tmp)
 		return
-	f.store_string(JSON.stringify(profile.to_dict()))
+	var json := JSON.stringify(profile.to_dict())
+	f.store_string(json)
 	f.close()
 	# Full paths: DirAccess.copy() fails on bare file names. A corrupt main
 	# file never replaces the backup.
@@ -134,6 +137,7 @@ func write() -> void:
 		DirAccess.copy_absolute(path, backup)
 	DirAccess.rename_absolute(tmp, path)
 	_main_ok = true
+	written.emit(json)
 
 
 func meta_level(id: String) -> int:

@@ -45,7 +45,8 @@ scripts/ui/          UiKit (theme, widgets, icon cards), HudOverlay (HUD, joysti
                      + popup), LabScreen (the Lab tree + popup), AbilitiesScreen (equip a Lab ability), DragScroll (drag-anywhere scrolling lists), KeyNav (keyboard menus: focus ring, arrows/WASD, Enter, Backspace), BuildScreen (in-run paused build overlay),
                      StyleScreen + CosmeticPreview (cosmetics: live preview, buy, equip), ArsenalScreen (weapon deck)
 scripts/autoload/    Save (Profile as versioned JSON), Analytics, Sfx, Ads (AdService + stub),
-                     Online (accounts/leaderboards/achievements/cloud facade + StubOnlineBackend)
+                     Online (accounts/leaderboards/achievements/cloud facade + StubOnlineBackend),
+                     Portal (CrazyGames SDK v3: gameplay start/stop, happytime, Data-module cloud saves; CrazyGames web build only)
 scenes/main.tscn     A single node. Everything else is built in code (hand-editing .tscn is fragile).
 tests/               Headless tests: test_*.gd extends TestCase; the runner finds test_* methods.
 tools/               build_assets.py (SFX synth), build_icon.py (app icon), build_store_art.py (Play screenshots/feature graphic),
@@ -64,7 +65,7 @@ assets/processed/    Generated outputs (committed with their .import files). ass
 ## Rules
 1. **Run the tests before every commit/PR.** Add or extend tests for any logic change. Tests must be seeded and deterministic.
 2. For any balance change, run the sim before and after and quote both in the PR (p10/p50/p90 survival time, win rate, level_p50).
-3. **Ads go only through `Ads` (scripts/autoload/ad_service.gd), and online features only through `Online` (scripts/autoload/online_service.gd).** No SDK calls anywhere else. Web, desktop and tests use the stubs.
+3. **Ads go only through `Ads` (scripts/autoload/ad_service.gd), and online features only through `Online` (scripts/autoload/online_service.gd).** No SDK calls anywhere else. Web, desktop and tests use the stubs. The CrazyGames SDK goes only through `Portal` (scripts/autoload/portal_service.gd).
 3b. **Saves:** never change the save format without bumping `Profile.VERSION` and handling old data in `Profile.from_dict()`. Never lose player progress.
 4. Analytics only through `Analytics.event(name, params)`, with snake_case names of 40 characters or fewer.
 5. **Never commit secrets**: keystores, passwords, service-account JSON, real AdMob IDs. CI injects them from GitHub secrets. Use AdMob **test IDs** in code.

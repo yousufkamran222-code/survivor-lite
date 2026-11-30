@@ -14,6 +14,7 @@ var ui_root: Control
 var pause_btn: Button
 var skip_btn: Button  # CrazyGames build only: SKIP TUTORIAL during a first Patient Zero
 var crazygames := GameData.is_crazygames()  # the CrazyGames web build (docs/CRAZYGAMES_PLAN.md)
+var _cloud_wait: Profile = null  # a CrazyGames cloud save that arrived mid-run (merged at the next menu)
 var _hot_start := false  # this run is the overhaul's hot start (balance.overhaul.hot_start), not Patient Zero
 var overhaul := false  # the CrazyGames overhaul (balance.overhaul): CrazyGames build, or every build with all_builds
 var autopilot := Callable()  # tools/footage/showcase.gd steers the cell (unset in the game)
@@ -115,6 +116,7 @@ func _ready() -> void:
 		Analytics.event("lab_migrated", {"genes": lab_back})
 	if int(Save.profile.stats.runs) == 0:
 		Save.mode = GameData.default_mode(data)  # a fresh player starts in the default mode
+	Portal.cloud_profile.connect(_on_cloud_profile)
 	for k in bal.palette:
 		pal[k] = GameData.color(bal.palette[k])
 	RenderingServer.set_default_clear_color(pal.background)
@@ -234,6 +236,9 @@ func _ready() -> void:
 	nav.back_fn = _nav_back
 	ui_root.add_child(nav)
 	pause_btn.focus_mode = Control.FOCUS_NONE
+	if not Onboarding.prologue_done(Save.profile) and Portal.state == "pending":
+		await Portal.resolved  # CrazyGames: a cloud save may say this isn't a first launch (≤ Portal.TIMEOUT_S, usually < 1 s)
+		_merge_cloud()
 	if Onboarding.prologue_done(Save.profile):
 		_show_menu()
 	else:
@@ -472,6 +477,7 @@ func _notification(what: int) -> void:
 ## steps (which made slow frames slower: the "spiral").
 func _process(delta: float) -> void:
 	if crazygames:
+		Portal.set_playing(screen == "playing" and world != null)  # CrazyGames SDK: gameplayStart / Stop on changes only
 		_fit_overlays()
 		var hand := hud.show_keys and screen == "playing" and hud.hovering_button()
 		if hand != _hud_hand:  # pointing hand over the HUD's drawn buttons
@@ -560,6 +566,7 @@ func _process(delta: float) -> void:
 			if _prologue:
 				_show_prologue_results()
 			else:
+				Portal.happytime()
 				_show_results(true)
 
 
@@ -1330,6 +1337,7 @@ func _show_menu() -> void:
 		_mode_pick[0].visible = false
 	_hide_all()
 	_set_screen("menu")
+	_merge_cloud()  # a CrazyGames cloud save waiting to be merged (Portal)
 	_menu_bg.visible = true
 	_menu_bg.show_hero = true
 	_menu_bg.look = Cosmetics.look(data.cosmetics, Save.profile)
@@ -1795,6 +1803,27 @@ func _gated_tile(id: String, icon_key: String, accent: Color, text: String, on_p
 	if Onboarding.is_new(Save.profile, id):
 		_badge(t, "NEW")
 	return t
+
+
+## CrazyGames SDK cloud save arrived (Portal, once, a few frames after start):
+## merge it with the local save (Profile.merge keeps the most of everything),
+## write, and redraw the menu if it is showing. Never during a run: the merge
+## then waits for the next menu.
+func _on_cloud_profile(cloud: Profile) -> void:
+	if cloud == null:
+		return
+	_cloud_wait = cloud
+	if screen == "menu" and _menu is Array and _menu.size() > 0 and _menu[0].visible:
+		_show_menu()  # merges it
+
+
+func _merge_cloud() -> void:
+	if _cloud_wait == null:
+		return
+	Save.profile = Profile.merge(Save.profile, _cloud_wait, data.lab)
+	_cloud_wait = null
+	Save.write()
+	Analytics.event("cloud_merged", {"runs": int(Save.profile.stats.runs)})
 
 
 ## A pulsing chip on a menu tile's top-right corner (NEW, BUY).
