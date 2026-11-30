@@ -99,6 +99,10 @@ func _shot_cfg(name: String) -> Dictionary:
 			return {"mode": "swarm", "time": 230.0, "vir": 3, "shop": 0.5, "loadout": {"bolt": 4, "nova": 3, "viral": 5, "hive": 5, "incubate": 3, "might": 3}, "evolve": [], "warm": 25.0, "dur": 8.0}
 		"audit_infection":  # crazygamesv2 V1 review: a fresh Disinfection run from 0:00, the bot playing (use --every 60)
 			return {"mode": "infection", "time": 0.0, "vir": 1, "shop": 0.0, "loadout": {}, "evolve": [], "warm": 0.5, "dur": 150.0}
+		"tcells":  # crazygamesv2 V6 review: Killer T-Cells hunting
+			return {"mode": "classic", "time": 150.0, "vir": 2, "shop": 0.5, "loadout": {"tcells": 5, "bolt": 1, "might": 2}, "evolve": [], "warm": 6.0, "dur": 4.0}
+		"squadron":  # crazygamesv2 V6 review: T-Cell Squadron
+			return {"mode": "classic", "time": 220.0, "vir": 2, "shop": 0.5, "loadout": {"tcells": 5, "multishot": 3, "bolt": 1, "might": 3}, "evolve": ["tcells"], "warm": 6.0, "dur": 4.0}
 		"mines":  # crazygamesv2 V5 review: Interferon Mines behind a kiting cell
 			return {"mode": "classic", "time": 150.0, "vir": 2, "shop": 0.5, "loadout": {"mines": 5, "bolt": 1, "might": 2}, "evolve": [], "warm": 6.0, "dur": 4.0}
 		"cytokine":  # crazygamesv2 V5 review: Cytokine Field (evolved mines) chaining

@@ -224,3 +224,62 @@ func test_cytokine_field_chains() -> void:
 	w._mine_burst(wm, 0)
 	check_eq(w.mine_pos.size(), 1, "the burst set off the mines it covered, in a chain")
 	check_eq(w.mine_pos[0].x, 900.0)
+
+
+# ------------------------------------------------ V6: Killer T-Cells
+
+func _tc_world() -> World:
+	var d := GameData.apply_mode(data(), "classic")
+	GameData.apply_deck(d, ["tcells"])
+	var w := World.new(d, 11)
+	w.emit_events = false
+	w.bal.debug["invincible"] = true
+	return w
+
+
+func test_tcells_dart_hit_and_return() -> void:
+	var w := _tc_world()
+	w._add_enemy("brute", w.p_pos + Vector2(250, 0))
+	w._rebuild_grid()
+	var hp0 := w.e_hp[0]
+	var darted := false
+	for k in 90:
+		w._update_tcells(w.wstats.tcells, 1.0 / 60.0)
+		darted = darted or w.tc_state.has(1)
+	check_eq(w.tc_pos.size(), int(w.wstats.tcells.count), "one helper per count")
+	check(darted, "a helper darted")
+	check(w.e_hp[0] < hp0, "and hit the germ")
+	for k in 120:
+		w._update_tcells(w.wstats.tcells, 1.0 / 60.0)
+	check(w.tc_pos[0].distance_to(w.p_pos) < 120.0, "back beside you")
+
+
+func test_squadron_pierces() -> void:
+	var w := _tc_world()
+	w.owned["tcells"] = Upgrades.max_level(w.upgrade_defs.tcells)
+	w.owned["multishot"] = 3
+	w.evolved["tcells"] = "squadron"
+	w._recompute_stats()
+	check(int(w.wstats.tcells.count) >= 6, "more helpers")
+	for k in 3:
+		w._add_enemy("brute", w.p_pos + Vector2(200 + k * 20, 0))
+	w._rebuild_grid()
+	w._update_tcells(w.wstats.tcells, 0.0)
+	w.tc_state[0] = 1
+	w.tc_pos[0] = w.p_pos + Vector2(150, 0)
+	w.tc_tgt[0] = w.p_pos + Vector2(320, 0)
+	for k in 20:
+		w._update_tcells(w.wstats.tcells, 1.0 / 60.0)
+		if w.tc_state[0] != 1:
+			break
+	check((w.tc_hit[0] as Array).size() >= 3, "one dart went through the line (%d)" % (w.tc_hit[0] as Array).size())
+
+
+func test_tcells_clone_does_not_double_step() -> void:
+	var w := _tc_world()
+	w._update_weapons(1.0 / 60.0)
+	var before := w.tc_pos.duplicate()
+	w._cloning = true
+	w._update_weapons(1.0 / 60.0)
+	w._cloning = false
+	check_eq(w.tc_pos, before, "the clone's pass leaves the helpers alone")

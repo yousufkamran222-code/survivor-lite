@@ -267,6 +267,13 @@ var _clone_lash_echo := -1.0
 var mine_pos := PackedVector2Array()
 var mine_t := PackedFloat32Array()  # seconds since dropped (armed after arm_s, gone after life)
 var _mine_slow := 0.0  # how much a burst slows germs (mines stats "slow")
+# --- Killer T-Cells (crazygamesv2 V6): helpers that dart at the strongest germ ---
+var tc_pos := PackedVector2Array()
+var tc_state := PackedInt32Array()  # 0 hover, 1 dart, 2 return
+var tc_t := PackedFloat32Array()  # hover: seconds to the next dart
+var tc_tgt := PackedVector2Array()  # dart: where it flies (past the germ)
+var tc_hit: Array = []  # dart: uids already hit this dart
+var _cloning := false  # Mitosis is running the weapon code from the clone
 
 # --- Chests (dropped by elites and the boss) ---
 var c_pos := PackedVector2Array()
@@ -1558,6 +1565,9 @@ func _update_weapons(dt: float) -> void:
 					continue
 				cooldowns[id] = w.cooldown
 				_fire_chain(p_pos, tgt, w, evolved.has(id))
+			"tcells":  # crazygamesv2 V6: Killer T-Cells (the clone doesn't get its own)
+				if not _cloning:
+					_update_tcells(w, dt)
 			"mines":  # crazygamesv2 V5: Interferon Mines
 				_update_mines(w, dt)
 				cooldowns[id] -= dt
@@ -1643,6 +1653,66 @@ func _fire_nova(w: Dictionary, from: Vector2 = Vector2.INF, pulse: int = 1) -> v
 			e_slow[i] = maxf(e_slow[i], slow)
 	_emit({"type": "nova", "pos": c, "radius": w.area, "tower": tower, "weapon": true, "pulse": pulse,
 		"pulses": int(w.get("pulses", 1.0))})
+
+
+## Killer T-Cells: `count` helpers hover around you; each, when its cooldown
+## is up, darts at the strongest germ in `range` (elites first), hurting what
+## it touches (T-Cell Squadron: up to `pierce` + 1 germs), then flies back.
+func _update_tcells(w: Dictionary, dt: float) -> void:
+	var n := int(w.count)
+	while tc_pos.size() < n:
+		tc_pos.append(p_pos)
+		tc_state.append(0)
+		tc_t.append(0.3 * tc_pos.size())
+		tc_tgt.append(p_pos)
+		tc_hit.append([])
+	while tc_pos.size() > n:
+		tc_pos.resize(n)
+		tc_state.resize(n)
+		tc_t.resize(n)
+		tc_tgt.resize(n)
+		tc_hit.resize(n)
+	var spd := float(w.speed)
+	var size := float(w.size)
+	var pierce := int(w.get("pierce", 0.0))
+	for k in n:
+		var home := p_pos + Vector2.from_angle(time * 1.7 + TAU * k / n) * 56.0
+		match tc_state[k]:
+			0:
+				tc_pos[k] = tc_pos[k].move_toward(home, maxf(600.0, tc_pos[k].distance_to(home) * 8.0) * dt)
+				tc_t[k] -= dt
+				if tc_t[k] <= 0.0:
+					var tgt := _priority_target(p_pos, float(w.range))
+					if tgt < 0:
+						tc_t[k] = 0.1
+						continue
+					var dir := (e_pos[tgt] - tc_pos[k]).normalized()
+					tc_tgt[k] = e_pos[tgt] + dir * 50.0  # fly through, not up to it
+					tc_state[k] = 1
+					(tc_hit[k] as Array).clear()
+					_emit({"type": "tcell_dart", "pos": tc_pos[k]})
+			1:
+				var step := spd * dt
+				var to := tc_tgt[k] - tc_pos[k]
+				var done := to.length() <= step
+				tc_pos[k] = tc_tgt[k] if done else tc_pos[k] + to.normalized() * step
+				var hits: Array = tc_hit[k]
+				for i: int in query(tc_pos[k], size):
+					if hits.has(e_uid[i]):
+						continue
+					hits.append(e_uid[i])
+					_damage(i, w.damage, to.normalized() * w.knockback)
+					_emit({"type": "tcell_hit", "pos": e_pos[i] if i < e_pos.size() else tc_pos[k], "evolved": evolved.has("tcells")})
+					if hits.size() > pierce:
+						done = true
+						break
+				if done:
+					tc_state[k] = 2
+			2:
+				tc_pos[k] = tc_pos[k].move_toward(home, spd * 0.8 * dt)
+				if tc_pos[k].distance_squared_to(home) < 400.0:
+					tc_state[k] = 0
+					tc_t[k] = float(w.cooldown)
 
 
 ## Ages the mines; an armed mine touched by a hostile bursts (damage + shove
@@ -3383,11 +3453,13 @@ func _clone_weapons(dt: float) -> void:
 	_lash_echo = _clone_lash_echo
 	var keep_orbs := orbit_points.duplicate()
 	p_pos = clone_pos
+	_cloning = true
 	cooldowns = _clone_cd
 	wstats = _clone_w
 	orbit_angle = _clone_orbit
 	_nova_echo = _clone_echo
 	_update_weapons(dt)
+	_cloning = false
 	_clone_orbit = orbit_angle
 	_clone_echo = _nova_echo
 	_clone_lash_echo = _lash_echo
@@ -4138,6 +4210,8 @@ func rift_boss_dps_estimate() -> float:
 				dps += float(w.damage) * float(w.get("bites", 1)) / cd
 			"mines":
 				dps += float(w.damage) / cd * 0.7
+			"tcells":
+				dps += float(w.damage) * float(w.count) / (cd + 0.35)
 	return dps
 
 

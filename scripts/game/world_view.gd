@@ -296,6 +296,9 @@ func consume(events: Array) -> void:
 				_nova_flash = 1.0
 				if not ev.get("tower", false):
 					add_shake(float(juice.shake_nova))
+			"tcell_hit":  # crazygamesv2 V6
+				var tcol := _wcolor("tcells", IconArt.COLORS.tcells)
+				_add_fx({"kind": "pop", "pos": ev.pos, "color": tcol, "r": 22.0 if ev.get("evolved", false) else 16.0, "life": 0.12}, max_fx)
 			"mine_boom":  # crazygamesv2 V5
 				var mc := _wcolor("mines", IconArt.COLORS.mines)
 				var me: bool = ev.get("evolved", false)
@@ -1471,6 +1474,7 @@ func _draw_top_layer() -> void:
 	_draw_trail(ci, now)
 	_draw_loot(ci, now)
 	_draw_mines(ci, now)
+	_draw_tcells(ci)
 	# Elite aura: pulsing ring so they read as "big target, big reward".
 	# Ally ring: thin outline in our colour so the swarm reads as ours.
 	# Perf: one tight pass over the packed arrays (no per-germ function
@@ -1876,6 +1880,23 @@ func _draw_clone(ci: CanvasItem) -> void:
 	ci.draw_texture_rect(_disc_tex, Rect2(world.clone_pos - Vector2(r, r) * 1.5, Vector2(r, r) * 3.0), false, Color(col, 0.18 * fade))
 	ci.draw_texture_rect(_cell_tex, Rect2(world.clone_pos - Vector2(q, q), Vector2(q, q) * 2.0), false, Color(pal.player.lerp(col, 0.35), 0.75 * fade))
 	_dot(ci, world.clone_pos, r * 0.3, Color(col, 0.9 * fade))
+
+
+## crazygamesv2 V6: Killer T-Cells (a few small cells; a streak while darting).
+func _draw_tcells(ci: CanvasItem) -> void:
+	if world.tc_pos.is_empty() or not world.wstats.has("tcells"):
+		return
+	var evo := world.evolved.has("tcells")
+	var col := _wcolor("tcells", IconArt.COLORS.tcells)
+	var r := 11.0 if evo else 9.0
+	for k in world.tc_pos.size():
+		var p := world.tc_pos[k]
+		if world.tc_state[k] == 1:
+			var back := (world.tc_tgt[k] - p).normalized() * -34.0
+			ci.draw_line(p + back, p, Color(col, 0.45), r * 1.4)
+		_dot(ci, p, r * 1.9, Color(col, 0.18))
+		_dot(ci, p, r, col)
+		_dot(ci, p + Vector2(r * 0.25, -r * 0.25), r * 0.42, Color(1, 1, 1, 0.9))
 
 
 ## crazygamesv2 V5: Interferon Mines on the floor (a handful): dim while

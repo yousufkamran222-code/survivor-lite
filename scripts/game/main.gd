@@ -628,6 +628,8 @@ func _handle_events(events: Array) -> void:
 					Sfx.vibrate(18)
 				else:
 					Sfx.play("nova")
+			"tcell_hit":  # crazygamesv2 V6
+				Sfx.play("hit", 0.1, 1.35)
 			"mine_boom":  # crazygamesv2 V5
 				Sfx.play("nova", 0.08, 1.45 if not ev.get("evolved", false) else 1.2)
 			"lash":  # crazygamesv2 V4: Phago Lash swish; Engulfing Maw's bites thump

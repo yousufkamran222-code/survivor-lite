@@ -16,5 +16,8 @@
    "stats": {"damage": 20, "arc": 200, "range": 45, "cooldown": -0.1}, "bites": 2},
   {"id": "cytokine", "weapon": "mines", "requires": "swift",   "name": "Cytokine Field", "base_power": 0.6,
    "desc": "Bigger bursts that set off every mine nearby.", "color": "#ffd166",
-   "stats": {"damage": 18, "area": 40, "count": 3, "cooldown": -0.2}, "chain": 1}
+   "stats": {"damage": 18, "area": 40, "count": 3, "cooldown": -0.2}, "chain": 1},
+  {"id": "squadron", "weapon": "tcells", "requires": "multishot", "name": "T-Cell Squadron", "base_power": 0.6,
+   "desc": "Two more T-cells that pierce through germs.", "color": "#e4ff7a",
+   "stats": {"damage": 16, "count": 2, "speed": 250, "cooldown": -0.15, "pierce": 2}}
 ]

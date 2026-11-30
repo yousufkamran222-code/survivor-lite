@@ -16,7 +16,7 @@ const META_KEYS := {
 }
 
 const COLORS := {
-	"bolt": Color("#e8fbff"), "orbit": Color("#9be7ff"), "nova": Color("#7cc6ff"), "chain": Color("#c8a6ff"), "lash": Color("#ffb3dc"), "mines": Color("#8affc1"),
+	"bolt": Color("#e8fbff"), "orbit": Color("#9be7ff"), "nova": Color("#7cc6ff"), "chain": Color("#c8a6ff"), "lash": Color("#ffb3dc"), "mines": Color("#8affc1"), "tcells": Color("#b6ff5c"),
 	"dash": Color("#5ce1e6"), "swarm": Color("#7cff9b"), "passive": Color("#ffd166"), "gold": Color("#ffd166"),
 }
 
@@ -56,6 +56,12 @@ static func draw(ci: CanvasItem, key: String, c: Vector2, size: float, col: Colo
 		"chain":
 			ci.draw_polyline(PackedVector2Array([c + Vector2(-k, -k * 0.6), c + Vector2(-k * 0.2, k * 0.1), c + Vector2(k * 0.1, -k * 0.4), c + Vector2(k, k * 0.6)]), col, lw * 1.2)
 			ci.draw_circle(c + Vector2(k, k * 0.6), k * 0.2, w)
+		"tcells":  # crazygamesv2 V6: three small helper cells darting off
+			for q in 3:
+				var cp := c + Vector2.from_angle(-2.2 + q * 1.2) * k * 0.55
+				ci.draw_line(cp, cp + Vector2.from_angle(-2.2 + q * 1.2) * k * 0.45, Color(col, 0.5), lw)
+				ci.draw_circle(cp, k * 0.24, col)
+			ci.draw_circle(c + Vector2(0, k * 0.35), k * 0.2, w)
 		"mines":  # crazygamesv2 V5: a spiked mine
 			for q in 8:
 				var a := TAU * q / 8.0
