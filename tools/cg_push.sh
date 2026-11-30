@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Export the CrazyGames build and upload it to a private itch.io test page,
+# so Yousuf can play it on PC and phone without downloading the zip
+# (crazygamesv2, 2026-11-30). Same as tools/web_push.sh, but the CrazyGames
+# preset and its own page. The page must exist on itch.io first (kind HTML,
+# Restricted with a password, "Mobile friendly" on).
+# Usage (repo root): tools/cg_push.sh [path/to/butler] [user/game]
+# Needs: the web export templates, butler, and BUTLER_API_KEY in the environment.
+set -euo pipefail
+BUTLER="${1:-butler}"
+TARGET="${2:-light213/petri-cg}:html5"
+tools/crazygames_build.sh
+"$BUTLER" push build/crazygames "$TARGET" --userversion "$(git rev-parse --short=7 HEAD)"
+"$BUTLER" status "$TARGET"
