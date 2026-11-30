@@ -260,6 +260,9 @@ var evolution_defs := {}  # weapon id -> evolution def
 var evolved := {}  # weapon id -> evolution id
 var _evo_announced := {}
 var _nova_echo := -1.0
+var _lash_echo := -1.0  # Engulfing Maw: seconds to the second bite
+var _lash_dir := Vector2.RIGHT  # the last sweep's direction (the second bite reuses it)
+var _clone_lash_echo := -1.0
 
 # --- Chests (dropped by elites and the boss) ---
 var c_pos := PackedVector2Array()
@@ -423,8 +426,8 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	for u in data.upgrades:
 		upgrade_defs[u.id] = u
 		if not u.has("modes") or u.modes.has(mode_id):
-			if u.type == "weapon" and bal.has("deck") and not bal.deck.has(u.id):
-				continue  # the weapon deck (GameData.apply_deck): only equipped weapons are offered
+			if u.type == "weapon" and (not bal.deck.has(u.id) if bal.has("deck") else u.has("arsenal")):
+				continue  # the weapon deck (GameData.apply_deck): only equipped weapons; with no deck, never a bought-only weapon
 			upgrade_list.append(u)
 	conv_on = bal.has("conversion") and bal.conversion.get("enabled", false)
 	rift_on = bal.has("rift") and bal.rift.get("enabled", false)
@@ -904,7 +907,7 @@ func _recompute_stats() -> void:
 			var ev: Dictionary = evolution_defs[id]
 			for k in ev.stats:
 				w[k] = float(w.get(k, 0.0)) + float(ev.stats[k])
-			for k in ["heal_on_hit", "pulses", "forks"]:
+			for k in ["heal_on_hit", "pulses", "forks", "bites"]:
 				if ev.has(k):
 					w[k] = float(ev[k])
 			# Evolution strength (shop "evo_<weapon>" tiers): the evolved
@@ -1551,6 +1554,23 @@ func _update_weapons(dt: float) -> void:
 					continue
 				cooldowns[id] = w.cooldown
 				_fire_chain(p_pos, tgt, w, evolved.has(id))
+			"lash":  # crazygamesv2 V4: Phago Lash (a melee sweep toward the nearest threat)
+				if _lash_echo > 0.0:
+					_lash_echo -= dt
+					if _lash_echo <= 0.0:
+						_fire_lash(w, _lash_dir, 2)
+				cooldowns[id] -= dt
+				if cooldowns[id] > 0.0:
+					continue
+				var tgt := _priority_target(p_pos, float(w.range) + 30.0)
+				if tgt < 0:
+					cooldowns[id] = 0.0
+					continue
+				cooldowns[id] = w.cooldown
+				_lash_dir = (e_pos[tgt] - p_pos).normalized()
+				_fire_lash(w, _lash_dir)
+				if float(w.get("bites", 1.0)) > 1.0:
+					_lash_echo = 0.16
 
 
 ## Chain lightning from `from`, starting at enemy `tgt` (player or Spark Coil).
@@ -1607,6 +1627,20 @@ func _fire_nova(w: Dictionary, from: Vector2 = Vector2.INF, pulse: int = 1) -> v
 			e_slow[i] = maxf(e_slow[i], slow)
 	_emit({"type": "nova", "pos": c, "radius": w.area, "tower": tower, "weapon": true, "pulse": pulse,
 		"pulses": int(w.get("pulses", 1.0))})
+
+
+## Phago Lash: every germ within `range` and inside the `arc` (degrees,
+## 360+ = all around) facing `dir` takes the hit and is shoved away.
+func _fire_lash(w: Dictionary, dir: Vector2, bite: int = 1) -> void:
+	var arc := float(w.arc)
+	var half := deg_to_rad(minf(arc, 360.0)) * 0.5
+	var reach := float(w.range)
+	for i: int in query(p_pos, reach):
+		var to := e_pos[i] - p_pos
+		if arc < 360.0 and to.length_squared() > 1.0 and absf(dir.angle_to(to)) > half:
+			continue
+		_damage(i, w.damage, to.normalized() * w.knockback)
+	_emit({"type": "lash", "pos": p_pos, "dir": dir, "arc": arc, "range": reach, "bite": bite, "evolved": evolved.has("lash")})
 
 
 func _spawn_bullet(vel: Vector2, w: Dictionary, from: Vector2 = Vector2.INF) -> void:
@@ -3287,6 +3321,8 @@ func _clone_weapons(dt: float) -> void:
 	var keep_w := wstats
 	var keep_ang := orbit_angle
 	var keep_echo := _nova_echo
+	var keep_lash := [_lash_echo, _lash_dir]
+	_lash_echo = _clone_lash_echo
 	var keep_orbs := orbit_points.duplicate()
 	p_pos = clone_pos
 	cooldowns = _clone_cd
@@ -3296,6 +3332,9 @@ func _clone_weapons(dt: float) -> void:
 	_update_weapons(dt)
 	_clone_orbit = orbit_angle
 	_clone_echo = _nova_echo
+	_clone_lash_echo = _lash_echo
+	_lash_echo = keep_lash[0]
+	_lash_dir = keep_lash[1]
 	keep_orbs.append_array(orbit_points)
 	p_pos = keep_pos
 	cooldowns = keep_cd
@@ -4037,6 +4076,8 @@ func rift_boss_dps_estimate() -> float:
 				dps += float(w.damage) * float(w.get("pulses", 1)) / cd * 0.6
 			"chain":
 				dps += float(w.damage) * float(w.get("forks", 1)) / cd
+			"lash":
+				dps += float(w.damage) * float(w.get("bites", 1)) / cd
 	return dps
 
 

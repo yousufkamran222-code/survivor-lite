@@ -628,6 +628,10 @@ func _handle_events(events: Array) -> void:
 					Sfx.vibrate(18)
 				else:
 					Sfx.play("nova")
+			"lash":  # crazygamesv2 V4: Phago Lash swish; Engulfing Maw's bites thump
+				Sfx.play("dash", 0.08, 1.35 if int(ev.get("bite", 1)) == 1 else 1.6)
+				if ev.get("evolved", false):
+					Sfx.play("thump", 0.05, 1.25)
 			"chain":
 				if overhaul and ev.get("evolved", false):  # S4: Neural Storm crackles, higher the further it jumps
 					if int(ev.get("fork", 0)) == 0:

@@ -16,7 +16,10 @@ func _max(w: World, id: String) -> void:
 
 
 func test_scope_evolutions() -> void:
-	check(data().evolutions.size() <= 4, "v1 scope: one evolution per weapon")
+	var d := data()
+	check(d.evolutions.size() <= 8, "scope: one evolution per weapon (up to 8 weapons)")
+	for ev in d.evolutions:
+		check(d.evolutions.filter(func(x: Dictionary) -> bool: return x.weapon == ev.weapon).size() == 1, "one evolution for %s" % ev.weapon)
 
 
 func test_director_schedules_elites() -> void:

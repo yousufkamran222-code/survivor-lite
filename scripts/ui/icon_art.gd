@@ -16,7 +16,7 @@ const META_KEYS := {
 }
 
 const COLORS := {
-	"bolt": Color("#e8fbff"), "orbit": Color("#9be7ff"), "nova": Color("#7cc6ff"), "chain": Color("#c8a6ff"),
+	"bolt": Color("#e8fbff"), "orbit": Color("#9be7ff"), "nova": Color("#7cc6ff"), "chain": Color("#c8a6ff"), "lash": Color("#ffb3dc"),
 	"dash": Color("#5ce1e6"), "swarm": Color("#7cff9b"), "passive": Color("#ffd166"), "gold": Color("#ffd166"),
 }
 
@@ -56,6 +56,11 @@ static func draw(ci: CanvasItem, key: String, c: Vector2, size: float, col: Colo
 		"chain":
 			ci.draw_polyline(PackedVector2Array([c + Vector2(-k, -k * 0.6), c + Vector2(-k * 0.2, k * 0.1), c + Vector2(k * 0.1, -k * 0.4), c + Vector2(k, k * 0.6)]), col, lw * 1.2)
 			ci.draw_circle(c + Vector2(k, k * 0.6), k * 0.2, w)
+		"lash":  # crazygamesv2 V4: a sweeping claw-arc in front of a small cell
+			ci.draw_circle(c + Vector2(-k * 0.45, k * 0.35), k * 0.26, w)
+			ci.draw_arc(c + Vector2(-k * 0.45, k * 0.35), k * 1.05, -1.75, 0.15, 18, Color(col, 0.45), lw * 2.4)
+			ci.draw_arc(c + Vector2(-k * 0.45, k * 0.35), k * 1.05, -1.75, 0.15, 18, col, lw)
+			ci.draw_arc(c + Vector2(-k * 0.45, k * 0.35), k * 0.72, -1.55, -0.05, 14, Color(col, 0.7), lw * 0.7)
 		"might":
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -k), c + Vector2(k * 0.75, 0), c + Vector2(-k * 0.75, 0)]), col)
 			ci.draw_rect(Rect2(c + Vector2(-k * 0.3, 0), Vector2(k * 0.6, k * 0.85)), col)

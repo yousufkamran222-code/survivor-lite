@@ -219,6 +219,9 @@ func _account_section() -> void:
 		p.settings["dev_all_virulence"] = not p.dev_all_virulence(), true, "positive" if p.dev_all_virulence() else "secondary")
 	_add(g, "All cosmetics: " + _onoff(p.dev_all_cosmetics()), func() -> void:
 		p.settings["dev_all_cosmetics"] = not p.dev_all_cosmetics(), true, "positive" if p.dev_all_cosmetics() else "secondary")
+	var aw := bool(p.settings.get("dev_all_weapons", false))
+	_add(g, "All weapons (ARSENAL): " + _onoff(aw), func() -> void:
+		p.settings["dev_all_weapons"] = not bool(p.settings.get("dev_all_weapons", false)), true, "positive" if aw else "secondary")
 	_add(g, "Replay new-player start (restart game)", func() -> void: Onboarding.reset(p))
 	_add(g, "Show FPS: " + _onoff(Save.show_fps == 1), func() -> void:
 		Save.show_fps = 0 if Save.show_fps == 1 else 1, true)

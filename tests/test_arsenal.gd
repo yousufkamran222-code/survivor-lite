@@ -18,9 +18,10 @@ func _d() -> Dictionary:
 func test_the_four_weapons_are_free_and_equipped() -> void:
 	var d := data()
 	var p := Profile.new()
-	check_eq(Arsenal.weapons(d.upgrades).size(), 4, "today's four")
+	var free := Arsenal.weapons(d.upgrades).filter(func(u: Dictionary) -> bool: return Arsenal.is_free(u))
+	check_eq(free.size(), 4, "the original four are free")
 	for u in Arsenal.weapons(d.upgrades):
-		check(Arsenal.owns(d.upgrades, p, u.id), "%s owned from the start" % u.id)
+		check(Arsenal.owns(d.upgrades, p, u.id) == Arsenal.is_free(u), "%s owned from the start only if free" % u.id)
 	var deck := Arsenal.deck(d.upgrades, p, str(d.balance.start_weapon), 4)
 	check_eq(deck.size(), 4, "default deck: everything")
 	check_eq(deck[0], str(d.balance.start_weapon), "starting weapon first")
@@ -118,3 +119,52 @@ func test_validation() -> void:
 	var text := str(GameData.validate(d))
 	check(text.contains("gold must be"), text)
 	check(text.contains("challenge needs"), text)
+
+
+# ------------------------------------------------ V4: Phago Lash
+
+func _lash_world() -> World:
+	var d := GameData.apply_mode(data(), "classic")
+	GameData.apply_deck(d, ["lash"])
+	var w := World.new(d, 5)
+	w.emit_events = false
+	w.bal.debug["invincible"] = true
+	return w
+
+
+func test_lash_never_offered_without_a_deck() -> void:
+	var w := World.new(GameData.apply_mode(data(), "classic"), 9)
+	check(not w.upgrade_list.any(func(u: Dictionary) -> bool: return u.id == "lash"), "a bought-only weapon stays out of deckless runs")
+
+
+func test_lash_hits_in_front_not_behind() -> void:
+	var w := _lash_world()
+	check(w.owned.has("lash"), "the deck's first weapon starts")
+	w._add_enemy("brute", w.p_pos + Vector2(80, 0))
+	w._add_enemy("brute", w.p_pos + Vector2(-80, 0))
+	w._rebuild_grid()
+	var hp_front := w.e_hp[0]
+	var hp_back := w.e_hp[1]
+	w._fire_lash(w.wstats.lash, Vector2.RIGHT)
+	check(w.e_hp[0] < hp_front, "front germ hit")
+	check_eq(w.e_hp[1], hp_back, "behind the sweep: untouched")
+	check(w.e_knock[0].x > 0.0, "shoved away")
+
+
+func test_maw_bites_all_around_twice() -> void:
+	var w := _lash_world()
+	w.owned["lash"] = Upgrades.max_level(w.upgrade_defs.lash)
+	w.owned["magnet"] = 5
+	w.evolved["lash"] = "maw"
+	w._recompute_stats()
+	check(float(w.wstats.lash.arc) >= 360.0, "full circle")
+	w._add_enemy("brute", w.p_pos + Vector2(-90, 0))
+	w._rebuild_grid()
+	var hp0 := w.e_hp[0]
+	w.cooldowns["lash"] = 0.0
+	w._update_weapons(1.0 / 60.0)
+	var hp1 := w.e_hp[0]
+	check(hp1 < hp0, "the germ behind is bitten")
+	for k in 12:
+		w._update_weapons(1.0 / 60.0)
+	check(w.e_hp[0] < hp1, "and bitten again (second snap)")

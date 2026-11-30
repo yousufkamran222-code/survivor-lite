@@ -6,6 +6,7 @@ extends RefCounted
 
 var rng := RandomNumberGenerator.new()
 var danger_radius := 230.0
+var melee_radius := 110.0  # danger radius when the only weapons are melee (Phago Lash, crazygamesv2 V4)
 var tangent := 1.0
 var gem_greed := 1.3
 var loop_time := 3.0  # territory: seconds out before heading home to close the loop
@@ -24,6 +25,8 @@ func move(w: World) -> Vector2:
 		return _rift_move(w)
 	var away := Vector2.ZERO
 	var dr2 := danger_radius * danger_radius
+	if w.wstats.has("lash") and not (w.wstats.has("bolt") or w.wstats.has("chain")):
+		dr2 = melee_radius * melee_radius  # melee only (Phago Lash): let germs into reach instead of fleeing them
 	var near := 0
 	for i in w.e_pos.size():
 		if w.e_team[i] == 1:

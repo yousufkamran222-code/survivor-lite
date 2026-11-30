@@ -114,6 +114,7 @@
   "card_hint_runs": 15,
   "card_hints": {
     "bolt": "Single target: melts elites and bosses",
+    "lash": "Melee sweep: shoves crowds away. Get close",
     "orbit": "Close range: blocks shots. Tank builds",
     "nova": "Crowd control: shoves germs back",
     "chain": "Crowd clear: leaps through packed germs",

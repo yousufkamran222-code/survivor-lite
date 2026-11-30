@@ -10,5 +10,8 @@
    "stats": {"damage": 22, "area": 90, "cooldown": -0.5}, "pulses": 2},
   {"id": "neural", "weapon": "chain", "requires": "haste",     "name": "Neural Storm", "base_power": 0.6,
    "desc": "Three sparks at once, jumping further.", "color": "#ffe066",
-   "stats": {"damage": 12, "jumps": 4, "jump_range": 60}, "forks": 3}
+   "stats": {"damage": 12, "jumps": 4, "jump_range": 60}, "forks": 3},
+  {"id": "maw",    "weapon": "lash",  "requires": "magnet",    "name": "Engulfing Maw", "base_power": 0.6,
+   "desc": "A full-circle bite that snaps twice.", "color": "#ff9de2",
+   "stats": {"damage": 14, "arc": 210, "range": 40, "cooldown": -0.1}, "bites": 2}
 ]

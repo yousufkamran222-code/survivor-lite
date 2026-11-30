@@ -40,10 +40,14 @@ func test_scope_caps() -> void:
 	var d := data()
 	check(d.enemies.size() <= 8, "v1 scope: at most 8 enemy types")
 	var general := 0
+	var weapons := 0
 	for u in d.upgrades:
-		if not u.has("modes"):
+		if u.type == "weapon":
+			weapons += 1
+		elif not u.has("modes"):
 			general += 1
-	check(general <= 16, "scope: about 16 upgrades shared by all modes (incl. 5 dash cards)")
+	check(weapons <= 8, "crazygamesv2 scope: at most 8 weapons (4 free + 4 from the weapon deck)")
+	check(general <= 12, "scope: about 16 shared upgrades (4 free weapons + ~12 passives incl. 5 dash cards)")
 
 
 func test_budget_curve_increases() -> void:

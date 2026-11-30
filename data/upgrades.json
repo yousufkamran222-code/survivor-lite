@@ -39,6 +39,17 @@
    ],
    "desc": ["A spark that jumps between nearby germs.", "+2 jumps", "+6 damage", "Sparks faster", "+3 jumps, +6 damage"]},
 
+  {"id": "lash", "type": "weapon", "name": "Phago Lash", "weight": 0.9,
+   "levels": [
+     {"damage": 16, "cooldown": 1.1, "range": 120, "arc": 150, "knockback": 420},
+     {"damage": 6},
+     {"arc": 60},
+     {"cooldown": -0.25},
+     {"damage": 8, "range": 30}
+   ],
+   "desc": ["A phagocyte sweep in front of you: short reach, big shove.", "+6 damage", "Wider sweep", "Sweeps faster", "+8 damage, longer reach"],
+   "arsenal": {"gold": 1500, "stat": "bosses", "goal": 1, "text": "Defeat the Mother Cell once"}},
+
   {"id": "might", "type": "passive", "name": "Enzymes", "weight": 1.0,
    "levels": [{"might": 0.12}, {"might": 0.12}, {"might": 0.12}, {"might": 0.12}, {"might": 0.12}],
    "desc": ["+12% damage"]},

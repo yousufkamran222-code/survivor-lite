@@ -296,6 +296,12 @@ func consume(events: Array) -> void:
 				_nova_flash = 1.0
 				if not ev.get("tower", false):
 					add_shake(float(juice.shake_nova))
+			"lash":  # crazygamesv2 V4: the sweep draws itself across, then fades
+				var lc := _wcolor("lash", IconArt.COLORS.lash)
+				_add_fx({"kind": "lash", "pos": ev.pos, "dir": ev.dir, "arc": float(ev.arc), "r": float(ev.range), "life": 0.24,
+					"color": lc, "evo": ev.get("evolved", false), "flip": int(ev.get("bite", 1)) == 2}, max_fx + 4)
+				if ev.get("evolved", false):
+					add_shake(2.5)
 			"chain":
 				if _wfx.has("neural") and ev.get("evolved", false):
 					_neural_storm(ev, max_fx)
@@ -1590,6 +1596,31 @@ func _draw_top_layer() -> void:
 				ci.draw_polyline(lp, Color(lc, 0.3 * (1.0 - k)), float(f.width) * 2.2)
 				ci.draw_polyline(lp, Color(lc, 1.0 - k), float(f.width) * 0.6)
 				ci.draw_polyline(lp, Color(1, 1, 1, 1.0 - k), 4.0)
+			"lash":  # a crescent blade: thick in the middle, thin at the tips
+				var full: bool = f.arc >= 360.0
+				var half := PI if full else deg_to_rad(f.arc) * 0.5
+				var a0: float = f.dir.angle() - half
+				var sweep := minf(1.0, k / 0.3)  # the blade crosses in the first 30%, then fades
+				var span := 2.0 * half * sweep
+				var fade := 1.0 - maxf(0.0, (k - 0.3) / 0.7)
+				var lr: float = f.r * (0.8 + 0.2 * k)
+				var thick: float = (34.0 if f.evo else 26.0) * (1.0 - 0.4 * k)
+				var from := a0 + 2.0 * half - span if f.flip else a0
+				var n := 24 if full else 14
+				var outer := PackedVector2Array()
+				var inner := PackedVector2Array()
+				for q in n + 1:
+					var t := float(q) / n
+					var ang := from + span * t
+					var dv := Vector2(cos(ang), sin(ang))
+					outer.append(f.pos + dv * lr)
+					inner.append(f.pos + dv * (lr - thick * (sin(PI * t) if not full else 1.0)))
+				var poly := outer.duplicate()
+				inner.reverse()
+				poly.append_array(inner)
+				if span > 0.05:
+					ci.draw_colored_polygon(poly, Color(f.color.lightened(0.3), (0.6 if f.evo else 0.75) * fade))
+					ci.draw_polyline(outer, Color(1, 1, 1, 0.9 * fade), 3.0)
 			"tag":  # crazygamesv2 V2: claim +N% (fixed font size; rises and fades)
 				var tp2: Vector2 = f.pos + Vector2(0, -50.0 * k)
 				var a := 1.0 - maxf(0.0, (k - 0.6) / 0.4)
