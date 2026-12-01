@@ -4,6 +4,15 @@ Branch **`crazygamesv3`** (from `crazygamesv2` at `b311021`, so it has all of V0
 
 **Rules:** the same as v2 unless Yousuf changes them. Gameplay and look changes are gated on `Main.overhaul`, with their numbers in `data/`. Desktop-only layout goes on `landscape`, never on `crazygames`. Balance changes need the sim before and after (CLAUDE.md rule 2). Nothing may cost measurable frame time compared with the S8 numbers (`tools/sim/bench_cost.gd`). Steps are built one at a time, when he says "next".
 
+## Yousuf's decisions (2026-12-01)
+1. **Menu:** Claude's pick, the (A) game hub + Mode Select. Change it if it looks bad in playtests.
+2. **Arsenal:** yes. Slot 1 = start weapon, click-to-swap + drag.
+3. **Virulence:** **don't flatten anything** (the new weapons made us much stronger). Keep every current number and modifier, and **add** the new curveballs **only at V4 and above**. He picks from Claude's candidate list (below).
+4. **Lab: pending.** His view: the first two branches (Toxin, Membrane) are too weak and the last (Genome) is too strong because of Mutation, though he loves the concept. He'll give details when we get there. Claude's input is below.
+5. **Performance:** no specific spot, but frames drop in the **late game with several evolutions stacked** (worse since the new weapons), on mobile and on his laptop, and the laptop heats up in long late-game sessions.
+6. **Polish:** open to Claude's ideas; he decides (list below).
+7. **Tips menu name:** **Handbook**.
+
 ## Yousuf's list (2026-12-01)
 1. Performance
 2. UI/UX
@@ -25,14 +34,19 @@ Branch **`crazygamesv3`** (from `crazygamesv2` at `b311021`, so it has all of V0
 ## Proposals per item (my recommendation first)
 
 ### 1. Performance
-- **P-a: his numbers first.** Run the CrazyGames build locally, press F9 on the menu and send the BENCH + PROF lines from his PC and from the weakest laptop he can borrow. Also tell me *when* it stutters (menu? first seconds? late game? Outbreak? evolution?). Without this I'd be guessing.
+- **Updated after his answer:** the cost is **late game with stacked evolutions**, and he also sees heat. Today's benchmark fight (`bench_cost.gd`) uses the old 4 weapons and no evolutions, so it never measured this. Plan:
+  - **P-0: a new "late game" benchmark.** A fixed-seed fight at 4:00+ with 170 germs and a full deck where all 4 weapons are evolved (plus a variant with the new weapons: Lash/Maw, Mines/Cytokine Field, T-Cells/Squadron, Ray/Membrane Attack). Measure ms per weapon (Prof sections), effects and sounds per second, and draw calls. It's added to `bench_cost.gd` as `--late`, so every later fix is measured on the same fight.
+  - **P-1: fix the top costs it finds,** without any visible downgrade. Likely suspects: the per-frame queries of chains, T-Cells and mines over 170 germs, effects spawned per hit by evolved weapons, and the sound starts (~0.4 ms each on the web).
+  - **P-2: a heat cap.** "Max" frame rate on a 120/144 Hz laptop or phone runs 2-2.4× the work of 60. Check what the web build defaults to, and make 60 the default in runs on web and desktop (60 is already the phone default). This alone can cut the heat roughly in half on high-refresh screens.
+  - **P-3: automatic quality** (P-b below), as the safety net for weak machines.
+- **P-a: his numbers (now optional).** Run the CrazyGames build locally, press F9 on the menu and send the BENCH + PROF lines from his PC and from the weakest laptop he can borrow. Also tell me *when* it stutters (menu? first seconds? late game? Outbreak? evolution?). Without this I'd be guessing.
 - **P-b: automatic quality (my main proposal).** We can't test every laptop, so let the game adapt. If the frame time stays over budget for about 3 s in a run, step down one tier: fewer particles/sparks → web caps (`balance.web`) → render scale (Fast). Step back up when there's headroom. Tiers live in data, the change is never visible as a pop, and it shows in Settings as "Auto". This is what keeps a weak laptop at 60 fps.
 - **P-c: load time and first frame.** Measure the download (`.pck` + `.wasm`) and time to the menu, then compress audio (music as lower-bitrate OGG) and lazy-load the music that isn't needed at start. CrazyGames weighs load time heavily.
 - **P-d: fix what P-a shows** (sounds on the web, effects at Outbreak or evolutions, the menu background's idle cost).
 
 ### 2 + 4. Main menu and UI/UX: a real desktop menu
 **Recommendation: (A) a "game hub" layout, desktop only (portrait/phone keeps today's menu).**
-- **Left:** a vertical list of big display-font buttons: **PLAY**, ARSENAL, UPGRADES, LAB, STYLE, FIELD GUIDE (tips), PROFILE, SETTINGS. It takes more buttons without clutter (that's why most PC games use it). Hover slides the button right and plays a tick. Badges (NEW, BUY, 3 Genes ready) sit on the right edge.
+- **Left:** a vertical list of big display-font buttons: **PLAY**, ARSENAL, UPGRADES, LAB, STYLE, HANDBOOK, PROFILE, SETTINGS. It takes more buttons without clutter (that's why most PC games use it). Hover slides the button right and plays a tick. Badges (NEW, BUY, 3 Genes ready) sit on the right edge.
 - **Right/centre:** a big hero showcase: the title, the cell in its equipped skin **with your equipped weapons orbiting it** (so the Arsenal shows on the menu), and the germs drifting behind.
 - **Top bar:** gold, Genes, DAILY n/3, a small settings gear.
 - **PLAY opens a Mode Select screen**: the modes as large cards side by side (unlocked/locked, best record), Virulence as a row of 10 pips under the chosen card with each level's rule shown, and a big START. This removes the carousel and the +/- buttons from the menu.
@@ -48,68 +62,83 @@ Branch **`crazygamesv3`** (from `crazygamesv2` at `b311021`, so it has all of V0
 - A deck summary line: "3 weapons: you'll evolve sooner."
 - Rules stay in `Arsenal` (add `swap`/`move`, tested). No save change.
 
-### 5. Polish
-A sweep, driven by a checklist instead of guessing:
-- The same transition on every screen (slide + fade), hover states and sounds on every desktop control, count-up numbers wherever currency changes, and consistent fonts (titles in Lilita, item names in Lilita too, not the body font).
-- Empty and locked states always say **why** and **how** ("Win Virulence 1 to earn your first Genes").
-- Results: a "Tip" line from the Field Guide that fits what happened (died early with 4 weapons → the deck tip).
-- Pause menu and level-up layout on desktop (use the width like the other screens).
-- **I'd like his own list:** the 5-10 things that look or feel cheap to him. They matter more than mine.
+### 5. Polish: Claude's ideas (he picks)
+Menus and flow:
+1. **One transition everywhere:** a short slide + fade between screens, and the same pop-in for overlays (today some screens fade, some appear instantly).
+2. **Hover on every desktop control:** a lift, a soft tick sound, and a tooltip after 0.4 s on icons (shop tiles, Lab nodes, weapon tiles).
+3. **Count-up numbers** wherever gold or Genes change (buying, results, missions), with a coin sound per step.
+4. **Locked and empty states always say why and how** ("Win Virulence 1 to earn your first Genes" instead of a 0 balance and grey icons).
+5. **Consistent type:** every title and item name in Lilita; body text in the default font only for sentences.
+6. **A loading screen** with the logo and a Handbook tip, instead of a blank page while the game loads.
 
-### 6. Virulence: new rules, not just numbers
-Each level adds **one rule that changes how you play**, stacking like today. The compounding HP/damage ramp gets **flatter** so the rules carry the difficulty. Every rule uses existing germs, affixes and draw paths (within the 8-enemy cap). Candidates (he picks about 9; the order is a proposal):
+In the run:
+7. **Level-up cards on desktop:** wider cards side by side, with the evolution path shown as icons on the card.
+8. **Evolution moment:** a 0.5 s freeze-frame with the new weapon's name banner (presentation only, no balance change).
+9. **The Mother Cell's entrance:** a short warning, a camera nudge toward her and a name card, so the boss arrives like a boss.
+10. **Pause screen on desktop:** your build (weapons, evolutions, Virulence curveballs) in two panes instead of a narrow column.
 
-| V | Rule | What changes in play |
-|---|---|---|
-| 2 | **Quick germs** (keep) | an easy step in |
-| 3 | **Fragments**: small germs split into 2 tiny ones on death | crowds stay dense, AoE matters |
-| 4 | **Spitters** (keep) | ranged pressure |
-| 5 | **Symptoms** begin (exists) | dish events |
-| 6 | **Twin affixes**: elites get 2 affixes | elites become real fights |
-| 7 | **Regrowth**: germs not hit for 3 s heal | you can't ignore stragglers |
-| 8 | **Toxic pools**: elites leave a short-lived hazard on death | where you kill matters |
-| 9 | **Resistance**: germs slowly adapt to your most-used weapon (up to −25% from it, shown on the HUD) | pushes a varied deck, ties into the Arsenal |
-| 10 | **Pandemic**: the Mother Cell gets a 4th phase and the final minute starts at 3:30 | a final exam |
+After the run:
+11. **The results screen tells a story:** a timeline strip (evolutions, elites, Outbreaks, the death or the win), a best-moment stat ("Biggest MEGA KILL: 41") and a Handbook tip that fits the run.
+12. **Personal-best fanfare:** a new best time or streak gets its own banner and sound.
 
-- Each level's rules appear as icon chips on Mode Select and in the run's pause screen.
-- The bot must handle each rule. Sim every mode before and after, and target today's "full account clears V3-4, barely V5".
-- Nucleus keeps its own ramp; some rules may not apply there (data says which modes).
+Plus his own list whenever something bugs him in a playtest.
 
-### 7. A better Lab
-I need to know what "better" means to him: **the look, the content, or how slowly it opens?** My proposal covers all three, in this order:
-- **Look:** a proper tree with lit connecting lines, branch colour panels, the full 7 tiers on screen (desktop width), a detail panel on hover (what it does at each level, why it's locked, its cost), and a glow on the nodes you can afford now.
-- **Opening:** new players see 0 Genes and a wall of locks. Give a small Gene trickle from **Mother Cell kills** (any Virulence) so the Lab opens in the first few hours, not after the first win. An economy change, so I'd sim it.
-- **Content:** swap the weakest small-stat nodes for rule-changers. For example, Toxin: "Evolved weapons fire a mini-nova every 5 s"; Membrane: "Glass Cell: −40% max HP, +40% damage" (a keystone); Flagella: "Dash through a germ to mark it: marked germs take +50%"; Genome: "Your START weapon begins at Lv 3". Plus the long-planned per-mode **Specialisations** row (fixes Nucleus V10 at 0%). Retired nodes are refunded on load (`Profile.migrate_lab`, already built).
+### 6. Virulence: new curveballs from V4 (his decision: keep every number, add rules)
+Today's ladder stays exactly as it is: V2 Quick germs, V3 Heavy crowd, V4 Swarming, V5 Spitters (+ Symptoms), V6 Thin membrane, V7 Early climax, V8 Mother's wrath, V9 Virulent, V10 Pandemic, plus the HP/damage ramp. **V1-V3 stay byte-identical** (the curveballs never run below V4, so their sims don't move). From V4, each level **adds one curveball** that stacks. All of them use existing germ types (flags and affixes, within the 8-type cap) and existing draw paths. Each one is data in `difficulty.json` (`curveball` per level, numbers in a `curveballs` table), shown as an icon chip on Mode Select and in the pause screen, warned the first time you meet it, and handled by the bot.
 
-### 8. Field Guide (the hints/tips wiki)
-- A new **FIELD GUIDE** screen (name open: Field Guide / Handbook / Lab Notes), driven by `data/guide.json`: categories (Basics, Weapons & Evolutions, The Arsenal, Dash & Skill Moves, Modes, Virulence, The Lab, Gold & Genes), each entry a title, a few lines and an icon.
+**Candidates (he picks 7 for V4-V10; my picks are starred, in a suggested order of difficulty):**
+| # | Curveball | What it does | Why it's interesting |
+|---|---|---|---|
+| ★1 | **Fragments** | small germs burst into 2 tiny fast ones on death | crowds stay dense, AoE and Antibodies matter |
+| ★2 | **Shielded** | some germs spawn inside a bubble that blocks the first hit (bubble visible) | counters spray-everything builds, rewards Ray/Lash/Bolt |
+| ★3 | **Twin affixes** | elites get 2 telegraphed affixes | elites become real fights |
+| ★4 | **Regrowth** | germs that aren't hit for 3 s heal over time | you can't kite forever and leave stragglers |
+| ★5 | **Commander** | one elite per wave buffs nearby germs (speed + armour aura, drawn as a ring) | kill-priority decisions |
+| ★6 | **Resistance** | germs slowly adapt to your most-damaging weapon (up to −25% from it, shown on the HUD) | pushes a varied deck, ties into the Arsenal |
+| ★7 | **Daughter Cell** | the Mother Cell splits off a smaller second boss at 50% HP | a true final exam |
+| 8 | **Toxic pools** | elites leave a short-lived hazard on death | where you kill matters |
+| 9 | **Flankers** | small fast packs spawn behind your movement direction | punishes running in a straight line |
+| 10 | **Mutating elites** | an elite's affix changes at half HP | keeps elite fights unpredictable |
+| 11 | **Spore clouds** | Spitter shots leave a slowing cloud | movement pressure |
+
+Suggested ladder: V4 Fragments, V5 Shielded, V6 Twin affixes, V7 Regrowth, V8 Commander, V9 Resistance, V10 Daughter Cell. Per mode: the data says which modes get each curveball (e.g. Flankers make no sense in Nucleus, whose ramp stays separate). The sim runs before and after for every mode at V4-V10, but nothing is re-tuned to a target unless he asks: harder is the point.
+
+### 7. The Lab: PENDING (his details come later)
+**Status: decisions pending.** He'll say specifically what to do when we reach it. His view so far: Toxin and Membrane are too weak, Genome is too strong because of Mutation (a concept he loves).
+
+**Claude's input, for when we get there:**
+- **Why Genome is too strong:** Mutation gives 2 levels on one card *every* level-up, Lucky Strain adds a 4th card, and the v2 weapon deck already shrinks the pool. Together, a 2-3 weapon deck maxes and evolves about twice as fast, and evolutions are where the power is. It multiplies everything else instead of adding to it.
+- **Keep Mutation, give it a rhythm.** Options: (a) a mutated card shows on every 3rd level-up (a "MUTATION READY" beat), (b) mutations stop once a weapon is evolved, or (c) a mutated card is always one you *don't* own yet, so it speeds up new weapons, not the evolution rush. My pick is (a): it keeps the fun moment and makes it an event. Lucky Strain is probably fine on its own.
+- **Why Toxin and Membrane feel weak:** most of their nodes are flat or situational (Toxic Burst, Overkill, Last Stand, Feed, Clotting) and don't grow with evolutions. Late game, when the build is evolved, they're noise.
+- **Toxin should scale with your build:** e.g. "Evolved weapons hit +X% harder" per level; Lysis bursts that chain; a keystone "Glass Cell: −40% max HP, +40% damage".
+- **Membrane should turn defence into offence:** Recoil deals damage, Biofilm breaking fires a nova, Thick Skin i-frames make you ram germs. Survival nodes that also kill feel stronger than "+HP".
+- **Look (independent of balance):** the whole tree on one screen at desktop width, lit lines between nodes, a detail panel on hover (each level's effect, why it's locked, the cost), and a glow on affordable nodes.
+- **Opening:** a small Gene trickle from Mother Cell kills at any Virulence, so the Lab opens before the first win (an economy change, sim it).
+- **Specialisations** (per mode, long planned) would fix Nucleus V10 at 0%.
+- Every Lab change needs `Profile.migrate_lab` refunds and the `--lab all/alt` sims before and after.
+
+### 8. The Handbook (the hints/tips wiki)
+- A new **HANDBOOK** screen (his name choice), driven by `data/guide.json`: categories (Basics, Weapons & Evolutions, The Arsenal, Dash & Skill Moves, Modes, Virulence, The Lab, Gold & Genes), each entry a title, a few lines and an icon.
 - **Pages built from game data automatically:** every weapon with its evolution path, every germ type and elite affix (a small bestiary, revealed once seen), and every Virulence rule. These stay correct when numbers change.
 - Entries unlock as they become relevant (locked ones show "???", a tease). NEW badges, linked from the results "Tip" line and from the menu.
 - Example entry: *"Fast evolutions: equip only 2-3 weapons in the Arsenal. Fewer weapons in the pool means each level-up is more likely to offer the one you're maxing."*
 - Pure data plus one screen, with tests (every entry valid, every weapon page has an evolution).
 
-## Proposed order (one step per "next")
+## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|
-| W0 | His perf numbers + his polish list + answers below | everything after depends on them |
-| W1 | Desktop menu hub + Mode Select | the frame everything else plugs into |
-| W2 | Two-pane desktop screens (shared widget) + Settings tabs | Arsenal/Lab/Guide reuse it |
-| W3 | Arsenal loadout | his sharpest complaint |
-| W4 | Field Guide | small, plugs into the hub |
-| W5 | Lab look (+ the Gene trickle if he agrees) | |
-| W6 | Lab content (new nodes, Specialisations) | sim |
-| W7 | Virulence rules | biggest gameplay change, sim heavy |
-| W8 | Performance: auto quality + load time + P-a fixes | after the new screens and rules, so they're measured too |
-| W9 | Polish sweep (his list + mine) | |
+| W1 | **Performance: late-game benchmark (P-0) + fixes (P-1) + heat cap (P-2)** | he feels it now; the new screens and curveballs are then built on the cheaper paths and measured against the same fight |
+| W2 | Desktop menu hub + Mode Select | the frame everything else plugs into |
+| W3 | Two-pane desktop screens (shared widget) + Settings tabs | Arsenal, Handbook and Lab reuse it |
+| W4 | Arsenal loadout | his sharpest complaint |
+| W5 | Handbook | small, plugs into the hub |
+| W6 | Virulence curveballs V4-V10 (after he picks from the table) | sim heavy |
+| W7 | Polish (the items he picks) | |
+| W8 | Auto quality (P-3) + re-measure everything | safety net, after all new content exists |
+| W9 | The Lab (after his details) | pending |
 | W10 | Check, cheats off, zip, resubmit | |
 
-About 10-14 cloud sessions. W8 can move first if his numbers show something bad.
-
-## Questions for Yousuf
-1. **Menu:** (A) game hub with a left button list + Mode Select after PLAY (recommended), (B) today's menu with one more tile, or (C) a bottom tab bar?
-2. **Arsenal:** slot 1 = start weapon, click-to-swap + drag. OK?
-3. **Virulence:** are the new rules in the table OK (which ones do you like or hate)? Should the HP/damage ramp get flatter to make room?
-4. **Lab:** what bothers you most: the look, the content or how late it opens? OK to give Genes for Mother Cell kills?
-5. **Performance:** where and on what machine did you see it? Please send the F9 BENCH line.
-6. **Polish:** your list of things that feel cheap.
-7. **Tips menu name:** Field Guide, Handbook, Lab Notes, or your own?
+## Still open for Yousuf
+1. **Virulence:** which 7 curveballs (table in §6), and in what order?
+2. **Polish:** which of the 12 ideas (§5)?
+3. **Lab:** his details when we get to W9 (Claude's input in §7).
