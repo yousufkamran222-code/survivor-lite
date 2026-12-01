@@ -6,8 +6,12 @@ extends VBoxContainer
 ## it (desktop) or under it (phone): the picked weapon's details, its
 ## evolution path and its actions.
 ## - Click an owned weapon: it goes into the first free slot; with a full deck
-##   it is "held" and the next slot you click swaps it in.
-## - Drag a tile onto a slot, or a slot onto another slot (slot 1 = START).
+##   it is "held" (a banner with CANCEL, the tile lifts, every slot pulses
+##   with SWAP HERE, the slot under the mouse previews the swap) and the next
+##   slot you click swaps it in. Right-click, Esc/Backspace or CANCEL drops it.
+## - Drag a tile onto a slot, or a slot onto another slot (slot 1 = START);
+##   drag a slot onto the weapons below to take it out. While dragging, a
+##   card follows the pointer and the slots show what a drop would do.
 ## - The x on a slot takes that weapon out (one always stays).
 ## Rules live in Arsenal; main.gd only creates this node.
 
@@ -18,11 +22,17 @@ var on_gold: Callable  # refreshes the menu gold after a purchase
 var slots := 4
 var _sel := ""  # weapon shown in the detail panel
 var _held := ""  # weapon waiting for a slot (full deck)
+var _drag := ""  # weapon being dragged
+var _drag_from := -1  # slot it was dragged from, -1 = a tile
+var _hover := -1  # slot under the pointer while holding or dragging
+var _msg := ""  # what the last change did ("Lash in, Mines out")
+var _msg_t := 0.0
+var _t := 0.0
 var _slot_row: HBoxContainer
 var _grid: GridContainer
 var _detail: VBoxContainer
 var _count: Label
-var _hint: Label
+var _hint: HBoxContainer
 
 
 func setup(game_data: Dictionary, palette: Dictionary, back: Callable, gold_changed: Callable = Callable()) -> void:
@@ -47,7 +57,10 @@ func setup(game_data: Dictionary, palette: Dictionary, back: Callable, gold_chan
 	_slot_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_slot_row.add_theme_constant_override("separation", 14)
 	add_child(_slot_row)
-	_hint = UiKit.label("", 20, Color(pal.text, 0.65))
+	_hint = HBoxContainer.new()
+	_hint.alignment = BoxContainer.ALIGNMENT_CENTER
+	_hint.add_theme_constant_override("separation", 12)
+	_hint.custom_minimum_size = Vector2(0, 60)  # same height in every state: nothing jumps
 	add_child(_hint)
 	var body: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
 	body.add_theme_constant_override("separation", 24 if wide else 12)
@@ -60,7 +73,7 @@ func setup(game_data: Dictionary, palette: Dictionary, back: Callable, gold_chan
 	_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(_grid)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560 if wide else 640, 0 if wide else 250)
+	panel.custom_minimum_size = Vector2(560 if wide else 640, 372)  # fixed height: the page never jumps
 	var sb := UiKit._box(MetaShop.PANEL_BG, 26, 20)
 	sb.set_border_width_all(2)
 	sb.border_color = Color(1, 1, 1, 0.12)
@@ -108,13 +121,148 @@ func _build(animate: bool) -> void:
 		if animate:
 			UiKit.fade_in(t, 0.15 + 0.03 * k)
 		k += 1
-	if _held != "":
-		_hint.text = "Click a slot to swap in %s" % str(Arsenal.def_of(data.upgrades, _held).name)
-		_hint.add_theme_color_override("font_color", pal.ui_accent)
-	else:
-		_hint.text = "%s a weapon to equip it, or drag it onto a slot. Slot 1 is the one you start with." % ("Click" if UiKit.hover else "Tap")
-		_hint.add_theme_color_override("font_color", Color(pal.text, 0.65))
+	_fill_hint()
 	_fill_detail(deck)
+
+
+## The line under the slots: what to do now (holding: the held weapon + CANCEL;
+## dragging: where to drop; after a change: what it did; else how it works).
+func _fill_hint() -> void:
+	UiKit.clear(_hint)
+	var tap := "Click" if UiKit.hover else "Tap"
+	if _held != "" or _drag != "":
+		var w := _held if _held != "" else _drag
+		var u := Arsenal.def_of(data.upgrades, w)
+		var ic := UpgradeIcon.make(w, IconArt.color_for(u), 44)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_hint.add_child(ic)
+		var t := ""
+		if _held != "":
+			t = "%s a slot to put %s there" % [tap, str(u.name).to_upper()]
+		elif _drag_from >= 0:
+			t = "Drop on a slot to move it, or on the weapons below to take it out"
+		else:
+			t = "Drop %s on a slot" % str(u.name).to_upper()
+		var l := UiKit.label(t, 22, pal.ui_accent)
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.add_theme_font_override("font", UiKit.display_font())
+		_hint.add_child(l)
+		if _held != "":
+			var c := UiKit.button("CANCEL", func() -> void: cancel_hold(), 46, "secondary")
+			c.add_theme_font_size_override("font_size", 18)
+			c.custom_minimum_size.x = 120
+			c.set_meta("nav_id", "ars_cancel")
+			_hint.add_child(c)
+		return
+	var l2: Label
+	if _msg != "":
+		l2 = UiKit.label(_msg, 22, Color("#8ef0a8"))
+		l2.add_theme_font_override("font", UiKit.display_font())
+	else:
+		l2 = UiKit.label("%s a weapon to equip it, or drag it onto a slot. Slot 1 is the one you start with." % tap, 20, Color(pal.text, 0.65))
+	l2.autowrap_mode = TextServer.AUTOWRAP_OFF if UiKit.wide else TextServer.AUTOWRAP_WORD_SMART
+	l2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint.add_child(l2)
+
+
+## Drops a held weapon. True if one was held (Back/Esc then does nothing else).
+func cancel_hold() -> bool:
+	if _held == "":
+		return false
+	_held = ""
+	_hover = -1
+	Sfx.play("click", 0.0, 0.8)
+	_build(false)
+	return true
+
+
+## The weapon being placed (held or dragged), or "".
+func payload() -> String:
+	return _held if _held != "" else _drag
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _msg_t > 0.0:
+		_msg_t -= delta
+		if _msg_t <= 0.0:
+			_msg = ""
+			if payload() == "":
+				_fill_hint()
+	var pay := payload()
+	var hov := -1
+	if pay != "" and UiKit.hover:
+		var m := get_global_mouse_position()
+		for s in _slot_row.get_children():
+			if s is Slot and (s as Control).get_global_rect().has_point(m):
+				hov = (s as Slot).index
+	if hov != _hover:
+		_hover = hov
+		if hov >= 0:
+			Sfx.play("click", 0.0, 1.5)  # a soft tick as the swap preview appears
+	for s in _slot_row.get_children():
+		if s is Slot:
+			(s as Slot).tick(pay, _hover == (s as Slot).index, _t)
+	# Placing something: the rest of the grid steps back, the held tile bobs.
+	for c in _grid.get_children():
+		if c is Tile:
+			var tl := c as Tile
+			var a := 1.0
+			if pay != "":
+				a = 1.0 if tl.id == pay else 0.45
+				if _drag != "" and tl.id == _drag:
+					a = 0.3  # it's in your hand now
+				if _drag_from >= 0 and tl.weapon != "":
+					a = 0.8  # dropping a slot here takes it out
+			tl.modulate.a = lerpf(tl.modulate.a, a, minf(1.0, delta * 14.0)) if tl.modulate.a > 0.05 else tl.modulate.a
+			if _held != "" and tl.id == _held:
+				tl.pivot_offset = tl.size / 2.0
+				var k := 1.06 + 0.02 * sin(_t * 5.0)
+				tl.scale = Vector2(k, k)
+				tl.rotation = 0.03 * sin(_t * 2.5)
+			elif tl.rotation != 0.0:
+				tl.rotation = 0.0
+				tl.scale = Vector2.ONE
+
+
+func _input(e: InputEvent) -> void:
+	if _held == "" or not is_visible_in_tree():
+		return
+	var cancel := false
+	if e is InputEventMouseButton and e.pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+		cancel = true
+	elif e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode in [KEY_ESCAPE, KEY_BACKSPACE]:
+		cancel = true
+	if cancel:
+		get_viewport().set_input_as_handled()
+		cancel_hold()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_BEGIN:
+		var d: Variant = get_viewport().gui_get_drag_data()
+		if d is Dictionary and d.has("arsenal_weapon"):
+			_held = ""
+			_drag = str(d.arsenal_weapon)
+			_drag_from = int(d.get("from_slot", -1))
+			Sfx.play("click", 0.0, 1.25)
+			for c in _grid.get_children():  # the pressed tile never got its release: unsquash it
+				if c is Control:
+					(c as Control).scale = Vector2.ONE
+			_fill_hint()
+	elif what == NOTIFICATION_DRAG_END:
+		if _drag == "":
+			return
+		var ok := get_viewport().gui_is_drag_successful()
+		_drag = ""
+		_drag_from = -1
+		_hover = -1
+		if not ok:
+			Sfx.play("click", 0.0, 0.7)
+			for s in _slot_row.get_children():
+				if s is Control:
+					(s as Control).scale = Vector2.ONE
+			_build(false)
 
 
 # ------------------------------------------------------------------ slots
@@ -125,6 +273,7 @@ func _slot(i: int, deck: Array) -> Button:
 	b.screen = self
 	b.index = i
 	b.weapon = id
+	b.accent = pal.ui_accent
 	var sw := 170.0 if UiKit.wide else 148.0  # phone: 4 slots fit 720 px
 	b.custom_minimum_size = Vector2(sw, 150)
 	b.set_meta("nav_id", "slot_%d" % i)
@@ -132,8 +281,6 @@ func _slot(i: int, deck: Array) -> Button:
 	var chosen := id != "" and id == _sel
 	var sb := UiKit.card(Color("#2c2052") if id != "" else Color("#191230"), col if id != "" else Color(1, 1, 1, 0.12), 22, 10)
 	sb.set_border_width_all(5 if chosen else (3 if id != "" else 2))
-	if _held != "":
-		sb.border_color = pal.ui_accent  # waiting for a slot: every slot lights up
 	var sbh := sb.duplicate()
 	sbh.bg_color = sb.bg_color.lightened(0.08)
 	for st in ["normal", "focus"]:
@@ -150,6 +297,7 @@ func _slot(i: int, deck: Array) -> Button:
 	v.add_theme_constant_override("separation", 4)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
+	b.content = v
 	if id == "":
 		var e := UiKit.label("+", 54, Color(1, 1, 1, 0.3))
 		e.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -166,6 +314,7 @@ func _slot(i: int, deck: Array) -> Button:
 		nm.add_theme_font_override("font", UiKit.display_font())
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(nm)
+		b.name_label = nm
 		if deck.size() > 1:  # the x takes it out (one weapon always stays)
 			var x := Button.new()
 			x.text = "x"
@@ -183,6 +332,12 @@ func _slot(i: int, deck: Array) -> Button:
 		start.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		start.position = Vector2(8, 8)
 		b.add_child(start)
+	var fx := SlotFx.new()  # drawn over everything: the swap preview
+	fx.slot = b
+	fx.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(fx)
+	b.fx = fx
 	return b
 
 
@@ -190,9 +345,8 @@ func _on_slot(i: int, id: String) -> void:
 	if _held != "":
 		var w := _held
 		_held = ""
-		if Arsenal.place(data.upgrades, Save.profile, w, i, _start(), slots):
-			_sel = w
-			_saved("arsenal_equip", w)
+		_hover = -1
+		if _place(w, i):
 			return
 	if id != "":
 		_sel = id
@@ -205,11 +359,69 @@ func _on_slot(i: int, id: String) -> void:
 ## A drop on slot `i` (from a tile or another slot).
 func dropped(id: String, i: int) -> void:
 	_held = ""
-	if Arsenal.place(data.upgrades, Save.profile, id, i, _start(), slots):
+	_drag = ""
+	_drag_from = -1
+	_hover = -1
+	if not _place(id, i):
+		_build(false)
+
+
+## A slot dragged onto the weapon grid: take it out (one always stays).
+func dropped_out(id: String) -> void:
+	_drag = ""
+	_drag_from = -1
+	_hover = -1
+	if _deck().size() > 1 and Arsenal.toggle(data.upgrades, Save.profile, id, _start(), slots):
 		_sel = id
+		_say("%s out" % _name(id))
 		_saved("arsenal_equip", id)
 	else:
+		Sfx.play("deny", 0.0)
 		_build(false)
+
+
+## Puts `w` in slot `i`, says what changed and pops the slot. False if nothing moved.
+func _place(w: String, i: int) -> bool:
+	var before := _deck()
+	if not Arsenal.place(data.upgrades, Save.profile, w, i, _start(), slots):
+		return false
+	var out: String = before[i] if i < before.size() else ""
+	var j := before.find(w)
+	if out == "" or out == w:
+		_say("%s equipped%s" % [_name(w), " as START" if i == 0 else ""])
+	elif j >= 0:
+		_say("%s and %s swapped" % [_name(w), _name(out)])
+	else:
+		_say("%s in, %s out" % [_name(w), _name(out)])
+	_sel = w
+	_saved("arsenal_equip", w)
+	_pop_slot(i)
+	if j >= 0 and j != i:
+		_pop_slot(j)
+	return true
+
+
+func _name(id: String) -> String:
+	return str(Arsenal.def_of(data.upgrades, id).get("name", id))
+
+
+func _say(t: String) -> void:
+	_msg = t
+	_msg_t = 3.0
+
+
+## The slot that just changed springs and flashes.
+func _pop_slot(i: int) -> void:
+	if i >= _slot_row.get_child_count():
+		return
+	var s := _slot_row.get_child(i) as Slot
+	if s == null:
+		return
+	s.flash = 1.0
+	s.pivot_offset = s.custom_minimum_size / 2.0
+	s.scale = Vector2(1.16, 1.16)
+	var tw := s.create_tween()
+	tw.tween_property(s, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 # ------------------------------------------------------------------ tiles
@@ -221,6 +433,8 @@ func _tile(u: Dictionary, deck: Array) -> Button:
 	var on := deck.has(id)
 	var col := IconArt.color_for(u)
 	var b := Tile.new()
+	b.screen = self
+	b.id = id
 	b.weapon = id if owned else ""
 	b.custom_minimum_size = Vector2(150, 156)
 	b.set_meta("nav_id", "tile_" + id)
@@ -228,6 +442,7 @@ func _tile(u: Dictionary, deck: Array) -> Button:
 	var border := col if (on or id == _sel) else Color(col, 0.3 if owned else 0.12)
 	if id == _held:
 		border = pal.ui_accent
+		bg = bg.lightened(0.1)
 	var sb := UiKit.card(bg, border, 20, 8)
 	sb.set_border_width_all(5 if id == _sel else (3 if on else 2))
 	var sbh := sb.duplicate()
@@ -267,6 +482,9 @@ func _tile(u: Dictionary, deck: Array) -> Button:
 			var pr := Arsenal.progress(data.upgrades, Save.profile, id)
 			line = "LOCKED  %d/%d" % [mini(pr[0], pr[1]), pr[1]]
 			lc = Color("#ff9a9a")
+	if id == _held:
+		line = "IN HAND"
+		lc = pal.ui_accent
 	var sl := UiKit.label(line, 15, lc)
 	sl.add_theme_font_override("font", UiKit.display_font())
 	sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -279,12 +497,12 @@ func _on_tile(id: String) -> void:
 	var deck := _deck()
 	if Arsenal.status(data.upgrades, Save.profile, id) == "owned" and not deck.has(id):
 		if deck.size() < slots:
-			if Arsenal.toggle(data.upgrades, Save.profile, id, _start(), slots):
-				_saved("arsenal_equip", id)
+			_held = ""
+			if _place(id, deck.size()):
 				return
 		else:
 			_held = "" if _held == id else id  # full: pick it up, the next slot click swaps it in
-			Sfx.play("click", 0.0, 1.3)
+			Sfx.play("click", 0.0, 1.3 if _held != "" else 0.8)
 			_build(false)
 			return
 	_held = ""
@@ -383,10 +601,10 @@ func _actions(id: String, st: String, deck: Array) -> Control:
 					row.add_child(_note("Your starting weapon. Equip more below.", Color(pal.text, 0.6)))
 			elif deck.size() < slots:
 				row.add_child(_btn("EQUIP", "positive", func() -> void: _on_tile(id)))
+			elif _held == id:
+				row.add_child(_note("Now %s the slot it should replace (above)." % ("click" if UiKit.hover else "tap"), pal.ui_accent))
 			else:
-				row.add_child(_btn("SWAP IN", "positive", func() -> void:
-					_held = id
-					_build(false)))
+				row.add_child(_note("Deck full: %s this weapon, then the slot to replace. Or drag it onto a slot." % ("click" if UiKit.hover else "tap"), Color(pal.text, 0.7)))
 		"buyable":
 			var price := Arsenal.price(data.upgrades, id)
 			var b := _btn("BUY  %d gold" % price, "primary", func() -> void:
@@ -441,17 +659,25 @@ func _saved(event: String, id: String) -> void:
 
 # ------------------------------------------------------------- drag & drop
 
-## A weapon tile: drag it onto a slot (owned weapons only).
+## A weapon tile: drag it onto a slot (owned weapons only); takes a slot
+## dragged out of the deck (removes it).
 class Tile:
 	extends Button
-	var weapon := ""
+	var screen: ArsenalScreen
+	var id := ""
+	var weapon := ""  # "" = not owned: can't be dragged
 
 	func _get_drag_data(_at: Vector2) -> Variant:
 		if weapon == "":
 			return null
-		var ic := UpgradeIcon.make(weapon, Color.WHITE, 64)
-		set_drag_preview(ic)
+		set_drag_preview(DragCard.make(weapon, IconArt.color_for(Arsenal.def_of(screen.data.upgrades, weapon))))
 		return {"arsenal_weapon": weapon}
+
+	func _can_drop_data(_at: Vector2, d: Variant) -> bool:
+		return d is Dictionary and int(d.get("from_slot", -1)) >= 0
+
+	func _drop_data(_at: Vector2, d: Variant) -> void:
+		screen.dropped_out(str(d.arsenal_weapon))
 
 
 ## A deck slot: takes a dropped weapon, and can itself be dragged to another slot.
@@ -460,15 +686,131 @@ class Slot:
 	var screen: ArsenalScreen
 	var index := 0
 	var weapon := ""
+	var accent := Color("#ffd166")
+	var content: Control  # icon + name, dimmed under the swap preview
+	var name_label: Control  # hidden under the SWAP band while placing
+	var fx: Control
+	var pay := ""  # weapon being placed (held/dragged), "" = none
+	var hot := false  # under the pointer
+	var t := 0.0
+	var flash := 0.0  # 1 -> 0 after a change
+
+	func tick(p: String, h: bool, time: float) -> void:
+		var active := p != "" or flash > 0.0 or pay != ""
+		pay = p
+		hot = h
+		t = time
+		flash = maxf(0.0, flash - get_process_delta_time() * 2.5)
+		if content != null:
+			var a := 1.0
+			if hot and p != "" and p != weapon:
+				a = 0.22  # the swap preview is drawn over it
+			elif p != "" and p == weapon and screen._drag != "":
+				a = 0.3  # the one in your hand
+			content.modulate.a = lerpf(content.modulate.a, a, 0.35)
+		if name_label != null:
+			name_label.modulate.a = 0.0 if (p != "" and p != weapon) else 1.0
+		if active and fx != null:
+			fx.queue_redraw()
 
 	func _get_drag_data(_at: Vector2) -> Variant:
 		if weapon == "":
 			return null
-		set_drag_preview(UpgradeIcon.make(weapon, Color.WHITE, 64))
-		return {"arsenal_weapon": weapon}
+		set_drag_preview(DragCard.make(weapon, IconArt.color_for(Arsenal.def_of(screen.data.upgrades, weapon))))
+		return {"arsenal_weapon": weapon, "from_slot": index}
 
 	func _can_drop_data(_at: Vector2, d: Variant) -> bool:
 		return d is Dictionary and d.has("arsenal_weapon")
 
 	func _drop_data(_at: Vector2, d: Variant) -> void:
 		screen.dropped(str(d.arsenal_weapon), index)
+
+
+## Drawn over a slot: a pulsing outline while something is being placed, and
+## on the slot under the pointer a preview of the swap (the incoming weapon
+## over the dimmed current one, with REPLACE / SWAP / EQUIP / START).
+class SlotFx:
+	extends Control
+	var slot: Slot
+	var _sb := StyleBoxFlat.new()
+	var _fill := StyleBoxFlat.new()
+
+	func _init() -> void:
+		for b in [_sb, _fill]:
+			b.set_corner_radius_all(22)
+			b.anti_aliasing = true
+		_sb.draw_center = false
+		_fill.border_width_bottom = 0
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		if slot.flash > 0.0:
+			_fill.bg_color = Color(1, 1, 1, 0.35 * slot.flash)
+			draw_style_box(_fill, r)
+		var p := slot.pay
+		if p == "" or p == slot.weapon:
+			return
+		var pulse := 0.5 + 0.5 * sin(slot.t * 6.0)
+		var font := UiKit.display_font()
+		var act := "EQUIP" if slot.weapon == "" else ("SWAP" if slot.screen._deck().has(p) else "REPLACE")
+		if slot.index == 0:
+			act = "START"
+		if slot.hot:
+			_fill.bg_color = Color(slot.accent, 0.16)
+			draw_style_box(_fill, r)
+			_sb.border_color = slot.accent
+			_sb.set_border_width_all(6)
+			draw_style_box(_sb, r.grow(4))
+			var u := Arsenal.def_of(slot.screen.data.upgrades, p)
+			IconArt.draw(self, p, Vector2(size.x / 2.0, size.y * 0.42), 74 + 4 * pulse, IconArt.color_for(u))
+			_band(font, act, slot.accent, Color(0.1, 0.06, 0.15), 1.0)
+		else:
+			_sb.border_color = Color(slot.accent, 0.35 + 0.55 * pulse)
+			_sb.set_border_width_all(3 + roundi(2.0 * pulse))
+			draw_style_box(_sb, r.grow(2))
+			_band(font, act if UiKit.hover else "TAP: " + act, Color(slot.accent, 0.75 + 0.25 * pulse), Color(0.1, 0.06, 0.15), 1.0)
+
+	func _band(font: Font, text: String, bg: Color, fg: Color, a: float) -> void:
+		var h := 30.0
+		var r := Rect2(10, size.y - h - 8, size.x - 20, h)
+		_fill.bg_color = Color(bg, bg.a * a)
+		_fill.set_corner_radius_all(12)
+		draw_style_box(_fill, r)
+		_fill.set_corner_radius_all(22)
+		draw_string(font, Vector2(r.position.x, r.position.y + 23), text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 19, Color(fg, a))
+
+
+## What follows the pointer while dragging: the weapon on a lifted card,
+## centred on the pointer, popping in with a small tilt.
+class DragCard:
+	extends Control
+
+	static func make(w: String, col: Color) -> Control:
+		var root := DragCard.new()
+		var card := PanelContainer.new()
+		var sb := UiKit.card(Color("#2c2052"), col, 22, 10)
+		sb.set_border_width_all(4)
+		sb.shadow_color = Color(0, 0, 0, 0.5)
+		sb.shadow_size = 16
+		sb.shadow_offset = Vector2(0, 10)
+		card.add_theme_stylebox_override("panel", sb)
+		card.custom_minimum_size = Vector2(120, 120)
+		card.size = Vector2(120, 120)
+		var ic := UpgradeIcon.make(w, col, 84)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		card.add_child(ic)
+		card.position = -card.size / 2.0
+		card.pivot_offset = card.size / 2.0
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(card)
+		root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return root
+
+	func _ready() -> void:
+		var card := get_child(0) as Control
+		card.scale = Vector2(0.6, 0.6)
+		card.rotation = -0.12
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(card, "scale", Vector2(1.08, 1.08), 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(card, "rotation", -0.06, 0.22)

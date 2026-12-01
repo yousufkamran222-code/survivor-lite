@@ -397,6 +397,8 @@ func _menu_back() -> void:
 		_mode_pick[0].visible = false
 	elif _menu_page == "abilities":
 		_show_lab()
+	elif _menu_page == "arsenal" and _arsenal_holding():
+		pass  # Back first drops the weapon in hand
 	elif _menu_page != "home":
 		Save.write()
 		_show_menu()
@@ -2418,6 +2420,13 @@ func _show_arsenal() -> void:
 	scr.setup(data, pal, _show_menu)
 	col.add_child(scr)
 	UiKit.fade_in(scr)
+
+
+func _arsenal_holding() -> bool:
+	for c in _menu[1].get_children():
+		if c is ArsenalScreen:
+			return (c as ArsenalScreen).cancel_hold()
+	return false
 
 
 ## Lab abilities: pick the one to equip (AbilitiesScreen).

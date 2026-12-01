@@ -510,3 +510,8 @@ His notes: (1) the lightning (Neural Storm) is noticeable but lacks weight; (2) 
 - His test: the desktop Lab was "weird and bad to use" → the popup is back (the tree still fits without scrolling); the hub had been stretching every screen opened from it (fixed).
 - Arsenal: 4 deck slots (slot 1 = START, x to remove), 8 weapon tiles, click to equip / hold-and-swap when full, drag to slots, detail panel with the evolution path and actions; `Arsenal.place`. Details: `docs/CRAZYGAMESV3_PLAN.md` "W4 done".
 
+
+### 2026-12-01 Arsenal clarity + drag polish, FPS readout moved (his W1-W4 notes)
+- His notes: picking a weapon up and swapping wasn't clear, dragging felt rough, the SWAP IN button did nothing new, Show FPS was hidden at the phone's bottom edge.
+- Arsenal: holding a weapon now shows a banner (icon + "Click a slot to put X there" + CANCEL; right-click / Esc / Backspace also cancel), the held tile lifts and bobs with IN HAND while the other tiles step back, every slot pulses with a START / REPLACE / SWAP / EQUIP band (TAP: on phones), and the slot under the mouse previews the incoming weapon over the dimmed current one. Dragging: a tilted card centred on the pointer, the source dims, the same slot bands and preview, a slot dragged onto the weapon grid is taken out. After any change the slot(s) spring and flash, and the hint says what happened ("Mines in, Pulse Bolt out"). SWAP IN removed. The page keeps a fixed height, so nothing jumps between states. Check: `tools/ui/arsenal_shots.gd` (idle, held + hover, drag, swapped).
+- Show FPS: two short lines on a dark strip under the top panel (was one long line at the very bottom).

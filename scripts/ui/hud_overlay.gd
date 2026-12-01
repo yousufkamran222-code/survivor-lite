@@ -38,7 +38,8 @@ var _xp_flash := 0.0
 var cpu_ms := 0.0  # CPU ms spent drawing the HUD since Main last read it
 var view_ms := 0.0  # set by Main (smoothed WorldView CPU ms)
 var bench_text := ""  # "BENCHMARK 32" while the benchmark runs
-var _perf_text := ""
+var _perf_text := ""  # line 1: fps, refresh rate, quality tier
+var _perf_text2 := ""  # line 2: CPU ms, draw calls, counts
 var _perf_t := 0.0
 var _perf_worst := 0.0  # longest frame in the current 1 s window
 var _perf_min_fps := 0.0
@@ -372,7 +373,12 @@ func _draw_hud() -> void:
 	Prof.add("hud.text", tp)
 	# Perf readout for playtests (balance.json debug.show_perf).
 	if show_perf:
-		draw_string(font, Vector2(0, size.y - 14), _perf_text, HORIZONTAL_ALIGNMENT_CENTER, w, 20, Color(1, 1, 0.6, 0.85))
+		# Two short lines on a dark strip under the top panel (2026-12-01: at the
+		# very bottom it was too long for a phone and hidden by screen edges).
+		var py := TOP_PANEL.end.y + 76.0
+		draw_rect(Rect2(w / 2.0 - 250.0, py - 4.0, 500.0, 54.0), Color(0, 0, 0, 0.5))
+		draw_string(font, Vector2(0, py + 20.0), _perf_text, HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 0.6))
+		draw_string(font, Vector2(0, py + 44.0), _perf_text2, HORIZONTAL_ALIGNMENT_CENTER, w, 18, Color(1, 1, 0.6, 0.85))
 	if bench_text != "":
 		draw_string_outline(font, Vector2(0, 200), bench_text, HORIZONTAL_ALIGNMENT_CENTER, w, 34, 8, Color(0, 0, 0, 0.6))
 		draw_string(font, Vector2(0, 200), bench_text, HORIZONTAL_ALIGNMENT_CENTER, w, 34, Color(1, 1, 0.6))
@@ -1145,10 +1151,11 @@ func _update_perf(delta: float) -> void:
 	_perf_min_fps = 1.0 / maxf(_perf_worst, 0.001)
 	_perf_worst = 0.0
 	var hz := DisplayServer.screen_get_refresh_rate()
-	_perf_text = "%d fps (min %d) %s | sim %.1f view %.1f hud %.1f ms | dc %d | %d enemies fx %d | Q%d" % [
-		Engine.get_frames_per_second(), roundi(_perf_min_fps), ("%dHz" % roundi(hz)) if hz > 0.0 else "?Hz",
+	_perf_text = "%d fps (min %d)  %s  Q%d" % [
+		Engine.get_frames_per_second(), roundi(_perf_min_fps), ("%dHz" % roundi(hz)) if hz > 0.0 else "?Hz", quality_tier]
+	_perf_text2 = "sim %.1f view %.1f hud %.1f ms | dc %d | %d germs fx %d" % [
 		sim_ms, view_ms, cpu_ms, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
-		world.enemy_count(), fx_count, quality_tier]
+		world.enemy_count(), fx_count]
 
 
 ## Cosmetic kill streak ("x25"), shown from juice.streak_show kills.
