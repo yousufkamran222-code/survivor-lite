@@ -1,5 +1,9 @@
 # The crazygamesv3 overhaul (plan for discussion, 2026-12-01)
 
+> **Resume here (end of the session, 2026-12-01).** Branch `crazygamesv3`, all pushed. **Done: W1 (late-game perf + auto quality), W2 (desktop menu hub + Mode Select), W3 (desktop screens use the width; Lab revised: popup kept on his request), W4 (Arsenal loadout).** **Next on his "next": W5, the Handbook** (§8 below: `data/guide.json` or similar, a HANDBOOK row on the hub (`Main._build_hub`) and a way in on the phone menu, pages generated from data for weapons/evolutions, germs/affixes, Virulence; written tips incl. "equip 2-3 weapons to evolve faster"; entries unlock when relevant, "???" when locked; NEW badges; tests). After that: W6 Virulence curveballs (he still has to pick 7 from the §6 table), W7 polish (his picks: everything in §5 except #8; table of what exists), W8 re-measure, W9 Lab (pending his details), W10 cheats off + zip + resubmit.
+> **Per step:** build it, check it visually (`tools/ui/ui_shots.gd` at 1280x720 with `--crazygames` and at 720x1280; `tools/ui/key_walk.gd`), run the tests (398 at the end of this session), update this file ("Wn done" + the order table) + `docs/PIPELINE.md` + CLAUDE.md "Now", commit, push `crazygamesv3`, then upload the playtest build with `tools/cg_push.sh <butler>` (private itch page light213/petri-cg; `BUTLER_API_KEY` is in the environment; this container had butler at `/opt/butler/butler`, a fresh one needs it downloaded from broth.itch.zone and the web export templates installed) and send him screenshots (SendUserFile).
+> **His feedback so far in this overhaul:** the desktop Lab side panel was "weird and bad to use" → the popup is back (W3 revised). The real cause was a hub bug (fixed). Not yet tried by him: W2 hub, Arsenal drag/drop on a real mouse/phone, auto quality on his devices.
+
 Branch **`crazygamesv3`** (from `crazygamesv2` at `b311021`, so it has all of V0-V9, the balance pass and the CrazyGames SDK). The Play launch still waits for CrazyGames approval. `docs/CRAZYGAMESV2_PLAN.md` is history for this branch.
 
 **Rules:** the same as v2 unless Yousuf changes them. Gameplay and look changes are gated on `Main.overhaul`, with their numbers in `data/`. Desktop-only layout goes on `landscape`, never on `crazygames`. Balance changes need the sim before and after (CLAUDE.md rule 2). Nothing may cost measurable frame time compared with the S8 numbers (`tools/sim/bench_cost.gd`). Steps are built one at a time, when he says "next".
@@ -204,5 +208,6 @@ Checked first: Style and Profile already used the width; Arsenal gets its own re
 | W10 | Check, cheats off, zip, resubmit | |
 
 ## Still open for Yousuf
-1. **Virulence:** which 7 curveballs (table in §6), and in what order?
-3. **Lab:** his details when we get to W9 (Claude's input in §7).
+1. **Virulence:** which 7 curveballs (table in §6), and in what order? Needed before W6.
+2. **Lab:** his details when we get to W9 (Claude's input in §7).
+3. **His playtest of W1-W4** (`light213/petri-cg`): auto quality's `Q` number and fps late in a run (Show FPS on), Shift+F9 / LATE-GAME TEST lines, the hub, Mode Select, the Arsenal with a real mouse and on a phone.
