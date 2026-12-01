@@ -3,7 +3,7 @@ extends RefCounted
 ## Loads the JSON tables in res://data and validates cross-references.
 ## Every tunable number lives in data/, never in code.
 
-const FILES := ["balance", "enemies", "upgrades", "waves", "meta", "evolutions", "modes", "online", "towers", "hints", "difficulty", "lab", "cosmetics", "onboarding", "missions"]
+const FILES := ["balance", "enemies", "upgrades", "waves", "meta", "evolutions", "modes", "online", "towers", "hints", "difficulty", "lab", "cosmetics", "onboarding", "missions", "guide"]
 const VIRULENCE_MODS := ["enemy_speed_mult", "knock_resist_add", "budget_mult", "ranged_weight_mult", "shot_speed_mult", "iframes_mult",
 	"final_minute_s", "breather_mult", "boss_time_s", "boss_burst_mult", "damage_taken_mult", "enemy_hp_mult"]
 
@@ -459,6 +459,7 @@ static func validate(d: Dictionary) -> Array:
 	_validate_cosmetics(d, errors)
 	_validate_onboarding(d, errors)
 	_validate_missions(d, errors)
+	_validate_guide(d, errors)
 	for m in d.get("modes", []):  # per-mode spawn weights name known enemies
 		for k in m.get("spawn_weights", {}):
 			if not d.enemies.any(func(e: Dictionary) -> bool: return e.id == k):
@@ -719,6 +720,49 @@ static func _validate_missions(d: Dictionary, errors: Array) -> void:
 			errors.append("%s: needs a positive n and reward" % where)
 		if m.has("requires") and not mode_ids.has(str(m.requires)):
 			errors.append("%s: requires unknown mode '%s'" % [where, m.requires])
+
+
+## The Handbook (data/guide.json): unique entry ids with a title and body,
+## known auto pages, unlocks that name a Profile stat or an onboarding unlock,
+## and a hand-written line for every germ and elite affix.
+static func _validate_guide(d: Dictionary, errors: Array) -> void:
+	var cfg: Dictionary = d.get("guide", {})
+	if cfg.is_empty():
+		return
+	var ids := {}
+	var features := {}
+	for u in d.get("onboarding", {}).get("unlocks", []):
+		features[str(u.id)] = true
+	var stats := Profile.new().flat()
+	for c in cfg.get("categories", []):
+		var where := "guide %s" % c.get("id", "?")
+		for k in ["id", "name", "icon", "color"]:
+			if not c.has(k):
+				errors.append("%s: missing %s" % [where, k])
+		var autos: Variant = c.get("auto", [])
+		for a in (autos if autos is Array else [autos]):
+			if not Handbook.AUTOS.has(str(a)):
+				errors.append("%s: unknown auto '%s'" % [where, a])
+			if str(a) == "germs":
+				for e in d.enemies:
+					if not c.get("germ_text", {}).has(e.id):
+						errors.append("%s: no germ_text for '%s'" % [where, e.id])
+			if str(a) == "affixes":
+				for k in d.waves.get("elites", {}).get("affixes", {}):
+					if not c.get("affix_text", {}).has(k):
+						errors.append("%s: no affix_text for '%s'" % [where, k])
+		for e in c.get("entries", []):
+			var w := "%s entry %s" % [where, e.get("id", "?")]
+			if ids.has(e.get("id", "")):
+				errors.append("%s: duplicate id" % w)
+			ids[e.get("id", "")] = true
+			if str(e.get("title", "")) == "" or str(e.get("body", "")) == "":
+				errors.append("%s: needs a title and a body" % w)
+			var u: Dictionary = e.get("unlock", {})
+			if u.has("stat") and not stats.has(str(u.stat)):
+				errors.append("%s: unknown stat '%s'" % [w, u.stat])
+			if u.has("feature") and not features.has(str(u.feature)):
+				errors.append("%s: unknown feature '%s'" % [w, u.feature])
 
 
 ## Onboarding (data/onboarding.json): known beat conditions, prompt targets,

@@ -282,6 +282,13 @@ static func draw(ci: CanvasItem, key: String, c: Vector2, size: float, col: Colo
 			ci.draw_circle(c + Vector2(0, -k * 0.1), k * 0.4, col)
 			ci.draw_rect(Rect2(c + Vector2(-k * 0.12, k * 0.2), Vector2(k * 0.24, k * 0.35)), col)
 			ci.draw_rect(Rect2(c + Vector2(-k * 0.45, k * 0.55), Vector2(k * 0.9, k * 0.22)), w)
+		"handbook":  # crazygamesv3 W5: an open book
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 0.85, -k * 0.55), c + Vector2(-k * 0.05, -k * 0.4), c + Vector2(-k * 0.05, k * 0.7), c + Vector2(-k * 0.85, k * 0.55)]), col)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(k * 0.05, -k * 0.4), c + Vector2(k * 0.85, -k * 0.55), c + Vector2(k * 0.85, k * 0.55), c + Vector2(k * 0.05, k * 0.7)]), col)
+			for i in 3:
+				var y := -k * 0.15 + i * k * 0.25
+				ci.draw_line(c + Vector2(-k * 0.7, y - k * 0.08), c + Vector2(-k * 0.22, y), w, lw * 0.6)
+				ci.draw_line(c + Vector2(k * 0.22, y), c + Vector2(k * 0.7, y - k * 0.08), w, lw * 0.6)
 		"sound_on", "sound_off":
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 0.8, -k * 0.3), c + Vector2(-k * 0.4, -k * 0.3), c + Vector2(k * 0.1, -k * 0.75), c + Vector2(k * 0.1, k * 0.75), c + Vector2(-k * 0.4, k * 0.3), c + Vector2(-k * 0.8, k * 0.3)]), w)
 			if key == "sound_on":

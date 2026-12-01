@@ -1,7 +1,7 @@
 # The crazygamesv3 overhaul (plan for discussion, 2026-12-01)
 
-> **Resume here (end of the session, 2026-12-01).** Branch `crazygamesv3`, all pushed. **Done: W1 (late-game perf + auto quality), W2 (desktop menu hub + Mode Select), W3 (desktop screens use the width; Lab revised: popup kept on his request), W4 (Arsenal loadout).** **Next on his "next": W5, the Handbook** (§8 below: `data/guide.json` or similar, a HANDBOOK row on the hub (`Main._build_hub`) and a way in on the phone menu, pages generated from data for weapons/evolutions, germs/affixes, Virulence; written tips incl. "equip 2-3 weapons to evolve faster"; entries unlock when relevant, "???" when locked; NEW badges; tests). After that: W6 Virulence curveballs (he still has to pick 7 from the §6 table), W7 polish (his picks: everything in §5 except #8; table of what exists), W8 re-measure, W9 Lab (pending his details), W10 cheats off + zip + resubmit.
-> **Per step:** build it, check it visually (`tools/ui/ui_shots.gd` at 1280x720 with `--crazygames` and at 720x1280; `tools/ui/key_walk.gd`), run the tests (398 at the end of this session), update this file ("Wn done" + the order table) + `docs/PIPELINE.md` + CLAUDE.md "Now", commit, push `crazygamesv3`, then upload the playtest build with `tools/cg_push.sh <butler>` (private itch page light213/petri-cg; `BUTLER_API_KEY` is in the environment; this container had butler at `/opt/butler/butler`, a fresh one needs it downloaded from broth.itch.zone and the web export templates installed) and send him screenshots (SendUserFile).
+> **Resume here (end of the session, 2026-12-01).** Branch `crazygamesv3`, all pushed. **Done: W1 (late-game perf + auto quality), W2 (desktop menu hub + Mode Select), W3 (desktop screens use the width; Lab revised: popup kept on his request), W4 (Arsenal loadout, revised after his notes), W5 (the Handbook).** **Next on his "next": W6 Virulence curveballs: he must first pick 7 of the §6 candidates.** After that: Virulence curveballs (he still has to pick 7 from the §6 table), W7 polish (his picks: everything in §5 except #8; table of what exists), W8 re-measure, W9 Lab (pending his details), W10 cheats off + zip + resubmit.
+> **Per step:** build it, check it visually (`tools/ui/ui_shots.gd` at 1280x720 with `--crazygames` and at 720x1280; `tools/ui/key_walk.gd`), run the tests (405 after W5), update this file ("Wn done" + the order table) + `docs/PIPELINE.md` + CLAUDE.md "Now", commit, push `crazygamesv3`, then upload the playtest build with `tools/cg_push.sh <butler>` (private itch page light213/petri-cg; `BUTLER_API_KEY` is in the environment; this container had butler at `/opt/butler/butler`, a fresh one needs it downloaded from broth.itch.zone and the web export templates installed) and send him screenshots (SendUserFile).
 > **His feedback so far in this overhaul:** Arsenal hold/drag unclear + SWAP IN useless, Show FPS hidden on his phone (both fixed, "W4 revised"); the desktop Lab side panel was "weird and bad to use" → the popup is back (W3 revised). The real cause was a hub bug (fixed). Not yet tried by him: W2 hub, Arsenal drag/drop on a real mouse/phone, auto quality on his devices.
 
 Branch **`crazygamesv3`** (from `crazygamesv2` at `b311021`, so it has all of V0-V9, the balance pass and the CrazyGames SDK). The Play launch still waits for CrazyGames approval. `docs/CRAZYGAMESV2_PLAN.md` is history for this branch.
@@ -195,6 +195,14 @@ Checked first: Style and Profile already used the width; Arsenal gets its own re
 
 **W4 revised after his notes (2026-12-01):** "not clear what's happening" when a weapon is held, dragging not smooth, SWAP IN useless → hold banner with CANCEL (+ right-click/Esc/Backspace), lifted IN HAND tile, pulsing slot bands (START/REPLACE/SWAP/EQUIP), a swap preview on the slot under the mouse, a tilted drag card centred on the pointer, drag a slot onto the grid to remove it, spring + flash + "X in, Y out" after each change, fixed page height; SWAP IN removed. Show FPS moved under the top panel in two lines (it was cut off at the phone's bottom edge). Screenshot tool: `tools/ui/arsenal_shots.gd`.
 
+## W5 done (2026-12-01): the Handbook
+- `data/guide.json` (8 categories: Basics, Weapons, Arsenal (overhaul only), Dash & Skill, Germs, Modes, Virulence, Gold & Genes) + `Handbook` (pure: categories, unlocks, NEW, tokens) + `HandbookScreen`.
+- Hand-written tips (incl. "Evolve faster: 2-3 weapons in the deck") plus pages **built from the game data**: every weapon with its evolution path and how to get it, every germ (unlocks when you've killed one; shows the count), every elite affix (after your first elite), every mode (locked ones say how to unlock), every Virulence level (up to the next one you can play). Wording follows the build (Immune Surge on the overhaul), and "click"/"tap", keys/buttons follow the device.
+- Locked entries show ??? with how to unlock them. The first open counts everything so far as read; after that newly unlocked entries get NEW, categories a count, the HANDBOOK button a count (NEW before the first open).
+- Ways in: a HANDBOOK row on the desktop hub (rows 72 → 64 px so it fits), a book button beside the gear on the phone menu (overhaul builds, after Patient Zero).
+- Desktop: categories | list | page side by side; phone: category chips, the list, the page under it. `ui_shots` (`handbook`) and `key_walk` cover it; `GameData._validate_guide`; `tests/test_handbook.gd` (7 tests).
+- Not done (W7 #11): a results-screen tip that links into the Handbook.
+
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|
@@ -202,7 +210,7 @@ Checked first: Style and Profile already used the width; Arsenal gets its own re
 | W2 ✅ | Desktop menu hub + Mode Select | the frame everything else plugs into |
 | W3 ✅ | Two-pane desktop screens + Settings in two columns (Lab, Upgrades, Settings) | Arsenal, Handbook and Lab reuse it |
 | W4 ✅ | Arsenal loadout | his sharpest complaint |
-| W5 | Handbook | small, plugs into the hub |
+| W5 ✅ | Handbook | small, plugs into the hub |
 | W6 | Virulence curveballs V4-V10 (after he picks from the table) | sim heavy |
 | W7 | Polish (the items he picks) | |
 | W8 | Re-measure everything (auto quality is already built in W1) | safety net, after all new content exists |

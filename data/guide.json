@@ -1,0 +1,113 @@
+{
+  "_doc": "The Handbook (crazygamesv3 W5; Handbook + HandbookScreen). Categories in order. An entry: id (unique), title, icon (an IconArt key), body (tokens: {tap} = click/tap, {Tap}, {dash} = the dash key or button, {move} = how to move, {slots} = deck slots, {outbreak} / {OUTBREAK} = the Outbreak name in this build), optional unlock: {\"stat\": a Profile.flat() key, \"min\": N} or {\"feature\": an onboarding unlock id}, optional locked: what to do to unlock it, optional overhaul: true (only when the overhaul is on). A category with auto (weapons | germs | affixes | modes | virulence) also lists pages built from the game data; germ_text / affix_text hold the hand-written lines for those pages. Locked entries show as ??? with their locked line. Seen ids live in settings.handbook_seen (no save bump).",
+  "categories": [
+    {
+      "id": "basics",
+      "name": "Basics",
+      "icon": "handbook",
+      "color": "#9be7ff",
+      "entries": [
+        {"id": "move", "title": "Move and fire", "icon": "swift", "body": "{move} to move. Your weapons fire on their own: your job is to stay alive and keep moving."},
+        {"id": "levels", "title": "Level up", "icon": "growth", "body": "Germs drop XP gems. Fill the bar to level up and pick 1 of 3 cards. Cards you don't want to pick yet stay banked: {tap} UPGRADE when it's safe."},
+        {"id": "win", "title": "Winning a run", "icon": "trophy", "body": "Survive until 5:00. From 4:00 the final minute starts: germs speed up and elites arrive more often. The Mother Cell shows up near the end; she has to be beaten or outlasted."},
+        {"id": "chests", "title": "Elites and chests", "icon": "keystone", "body": "Elites are big glowing germs with a health bar and one special trick (see Germs). They drop a chest with a free level, or an evolution when a weapon is ready.", "unlock": {"stat": "elites", "min": 1}, "locked": "Defeat your first elite."},
+        {"id": "outbreak", "title": "Outbreak", "icon": "outbreak", "body": "Kills fill the {outbreak} meter. When it's full, {tap} {OUTBREAK} for a 5 s frenzy: weapons fire faster, hit harder, you take half damage and earn more XP. Nearby germs turn gold and drop extra gold.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run."},
+        {"id": "streaks", "title": "Kill streaks", "icon": "might", "body": "Kills less than a second apart build a streak. Higher streak tiers give extra damage, speed and fire rate while they last. Getting hit restarts the bonus from that point.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run."},
+        {"id": "side_effects", "title": "Side Effects", "icon": "viral", "body": "From level 6 a level-up can offer a Side Effect: a big boost with a drawback (faster germs, tougher germs or more damage taken). At most 2 per run. Take them when your build can handle the drawback.", "unlock": {"stat": "runs", "min": 3}, "locked": "Play 3 runs."}
+      ]
+    },
+    {
+      "id": "weapons",
+      "name": "Weapons",
+      "icon": "bolt",
+      "color": "#ff6bd6",
+      "auto": "weapons",
+      "entries": [
+        {"id": "evolve", "title": "How evolutions work", "icon": "evo_bolt", "body": "Level a weapon to MAX. The next chest (elites drop them) turns it into its evolution: a much stronger version with a new look. The weapon pages below show each path."},
+        {"id": "evolve_fast", "title": "Evolve faster", "icon": "multishot", "body": "Every level-up offers cards from the weapons in your deck. Fewer weapons in the deck means each one comes up more often, so it maxes and evolves sooner. 2-3 weapons evolve fastest; 4 gives more variety.", "overhaul": true},
+        {"id": "evo_shop", "title": "Stronger evolutions", "icon": "gold", "body": "The Upgrades shop sells evolution tiers for each weapon. Every tier makes that weapon's evolution hit harder and makes the weapon show up a bit more often in level-ups.", "unlock": {"stat": "runs", "min": 2}, "locked": "Play 2 runs."}
+      ]
+    },
+    {
+      "id": "arsenal",
+      "name": "Arsenal",
+      "icon": "orbit",
+      "color": "#9be7ff",
+      "overhaul": true,
+      "entries": [
+        {"id": "deck", "title": "Your deck", "icon": "orbit", "body": "Your deck holds up to {slots} weapons. Only those can appear in a run. Slot 1 is the weapon you start with."},
+        {"id": "deck_swap", "title": "Swapping weapons", "icon": "chain", "body": "In the Arsenal, {tap} a weapon to put it in the first free slot. With a full deck it's picked up: {tap} the slot it should replace. You can also drag weapons onto slots, or drag a slot back down to take it out."},
+        {"id": "deck_buy", "title": "New weapons", "icon": "gold", "body": "Four weapons are free. The others unlock through a challenge (shown on the tile), then cost gold. Each one plays differently, so try a new one in a short deck."}
+      ]
+    },
+    {
+      "id": "skill",
+      "name": "Dash & Skill",
+      "icon": "lunge",
+      "color": "#5ce1e6",
+      "entries": [
+        {"id": "dash", "title": "Dash", "icon": "dash", "body": "{dash} to dash: a quick burst in the direction you're moving, and for a moment nothing can hurt you. Use it to slip through a gap in the crowd. The charge refills after 2 s."},
+        {"id": "perfect_dodge", "title": "Perfect Dodge", "icon": "afterimage", "body": "Dash just before a hit lands (a shot, a germ, a charging elite, the boss slam). You get the charge back, nearby germs are shoved away, and you deal more damage and fire faster for a few seconds.", "unlock": {"stat": "dashes", "min": 10}, "locked": "Dash 10 times."},
+        {"id": "overdrive", "title": "Overdrive", "icon": "lunge", "body": "Dash 4 times in a row, each one right after the dash is ready again. You go into Overdrive: double speed and no damage for a short time.", "unlock": {"stat": "dashes", "min": 30}, "locked": "Dash 30 times."},
+        {"id": "dash_cards", "title": "Dash cards", "icon": "flagella2", "body": "Some level-up cards change your dash: a second charge, Lunge (germs you dash through take damage), Afterimage (a decoy that draws germs, then bursts) and more. A dash build is a real alternative to standing and shooting.", "unlock": {"stat": "runs", "min": 2}, "locked": "Play 2 runs."}
+      ]
+    },
+    {
+      "id": "germs",
+      "name": "Germs",
+      "icon": "viral",
+      "color": "#7bd389",
+      "auto": ["germs", "affixes"],
+      "germ_text": {
+        "grunt": "The basic germ. Slow, but it comes in numbers.",
+        "swarm": "Tiny and quick, arrives in packs. Dies to anything.",
+        "runner": "Very fast. It closes the gap while you're busy with the rest.",
+        "brute": "Big, tough and hard to push back. Hits hard; kite it.",
+        "spitter": "Keeps its distance and shoots. Its shots can be dodged or dashed through.",
+        "charger": "Winds up, then charges in a straight line. Step sideways or dash.",
+        "splitter": "Splits into two germs when it dies.",
+        "boss": "The Mother Cell. She hunts you, pulls you in, fires spreads, and in later phases slams the ground (watch the circle) and spins out a spiral."
+      },
+      "affix_text": {
+        "charge": "This elite charges at you down a marked lane.",
+        "brood": "This elite keeps spawning small germs. Kill it fast.",
+        "volley": "This elite fires a fan of spikes after a short warning.",
+        "magnet": "This elite pulls you toward it. Move against the pull."
+      }
+    },
+    {
+      "id": "modes",
+      "name": "Modes",
+      "icon": "mode_classic",
+      "color": "#ffd166",
+      "auto": "modes",
+      "entries": [
+        {"id": "missions", "title": "Daily missions", "icon": "trophy", "body": "Three new missions every day, easy to hard. They pay gold, plus a bonus when all three are done. Find them under DAILY on the menu.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run."}
+      ]
+    },
+    {
+      "id": "virulence",
+      "name": "Virulence",
+      "icon": "outbreak",
+      "color": "#ff5a7a",
+      "auto": "virulence",
+      "entries": [
+        {"id": "virulence", "title": "Virulence", "icon": "outbreak", "body": "Win a mode to unlock its next Virulence level. Each level adds a rule and makes germs tougher, and pays more gold. You can replay any level you've unlocked from Mode Select.", "unlock": {"feature": "virulence"}, "locked": "Win a run."},
+        {"id": "symptoms", "title": "Symptoms", "icon": "regen", "body": "From Virulence 5 the dish has Symptoms: timed events with a 4 s warning, such as Fever (everything faster), Antibiotics (a sweeping beam that hurts germs and you), Swarm Burst and Nutrient Bloom (free XP).", "unlock": {"stat": "best_virulence", "min": 4}, "locked": "Clear Virulence 4."}
+      ]
+    },
+    {
+      "id": "progress",
+      "name": "Gold & Genes",
+      "icon": "gold",
+      "color": "#ffd166",
+      "entries": [
+        {"id": "gold", "title": "Gold", "icon": "gold", "body": "Every run pays gold for time, kills and the result. Spend it in Upgrades on permanent boosts, and in the Arsenal on new weapons."},
+        {"id": "genes", "title": "Genes", "icon": "gene", "body": "Genes come from Virulence: the first clear of each level pays the most, a repeat win pays a little, and from higher levels even a loss pays a few per minute survived. Spend them in the Lab.", "unlock": {"feature": "virulence"}, "locked": "Win a run."},
+        {"id": "lab", "title": "The Lab", "icon": "lab", "body": "A skill tree of 4 branches. Nodes change how you play rather than adding plain stats. Fork pairs make you choose one side; each branch ends in a keystone and an ability. RESPEC refunds every Gene for some gold.", "unlock": {"feature": "lab"}, "locked": "Earn your first Genes."},
+        {"id": "abilities", "title": "Abilities", "icon": "stasis", "body": "The last node of each Lab branch unlocks an ability (Stasis, Engulf, Cloak, Mitosis). Equip one; it gets its own button and charges up with kills.", "unlock": {"feature": "lab"}, "locked": "Earn your first Genes."},
+        {"id": "style", "title": "Style", "icon": "style", "body": "Skins, weapon styles, kill pops and dash trails. They only change the look, never your stats.", "unlock": {"feature": "style"}, "locked": "Play 2 runs."}
+      ]
+    }
+  ]
+}

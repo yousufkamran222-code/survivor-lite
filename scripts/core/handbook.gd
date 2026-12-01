@@ -1,0 +1,179 @@
+class_name Handbook
+extends RefCounted
+## The Handbook (crazygamesv3 W5): a small in-game wiki. Hand-written entries
+## come from data/guide.json; pages for weapons, germs, elite affixes, modes
+## and Virulence levels are built from the game data, so they stay right when
+## numbers or names change. Entries unlock as they become relevant (a
+## Profile.flat() stat or an onboarding unlock); locked ones show as ???.
+## Seen ids live in settings.handbook_seen (no save bump). Pure logic: no Nodes.
+
+const AUTOS := ["weapons", "germs", "affixes", "modes", "virulence"]
+const SEEN := "handbook_seen"
+
+
+## [{id, name, icon, color, entries: [{id, title, icon, body, locked,
+## locked_text, kind, color?, weapon?, evo?}]}] for this profile.
+static func categories(d: Dictionary, p: Profile, overhaul: bool) -> Array:
+	var out := []
+	var flat := p.flat()
+	for c in d.get("guide", {}).get("categories", []):
+		if bool(c.get("overhaul", false)) and not overhaul:
+			continue
+		var entries := []
+		for e in c.get("entries", []):
+			if bool(e.get("overhaul", false)) and not overhaul:
+				continue
+			var open := _open(d, p, flat, e.get("unlock", {}))
+			entries.append({"id": str(e.id), "title": str(e.title), "icon": str(e.get("icon", c.icon)), "body": str(e.body),
+				"locked": not open, "locked_text": str(e.get("locked", "Keep playing to unlock this.")), "kind": "tip"})
+		var autos: Variant = c.get("auto", [])
+		for a in (autos if autos is Array else [autos]):
+			entries.append_array(_auto(d, p, flat, str(a), c, overhaul))
+		out.append({"id": str(c.id), "name": str(c.name), "icon": str(c.icon), "color": str(c.color), "entries": entries})
+	return out
+
+
+static func _open(d: Dictionary, p: Profile, flat: Dictionary, u: Dictionary) -> bool:
+	if u.has("stat"):
+		return float(flat.get(str(u.stat), 0)) >= float(u.get("min", 1))
+	if u.has("feature"):
+		return Onboarding.unlocked(d, p, str(u.feature))
+	return true
+
+
+static func _auto(d: Dictionary, p: Profile, flat: Dictionary, kind: String, c: Dictionary, overhaul: bool) -> Array:
+	var out := []
+	match kind:
+		"weapons":
+			for u in d.upgrades:
+				if str(u.get("type", "")) != "weapon" or (u.has("arsenal") and not overhaul):
+					continue
+				var ev := {}
+				for x in d.evolutions:
+					if x.weapon == u.id:
+						ev = x
+				var body := str(u.desc[0])
+				body += "\nMax level: %d." % (u.desc as Array).size()
+				var e := {"id": "w_" + str(u.id), "title": str(u.name), "icon": str(u.id), "body": body,
+					"locked": false, "locked_text": "", "kind": "weapon", "weapon": str(u.id)}
+				if not ev.is_empty():
+					var partner := ""
+					if str(ev.requires) != "":
+						for x in d.upgrades:
+							if x.id == ev.requires:
+								partner = str(x.name)
+					e.evo = {"name": str(ev.name), "desc": str(ev.desc), "color": str(ev.color), "partner": partner, "partner_id": str(ev.requires),
+						"done": (p.stats.get("evolved_ids", {}) as Dictionary).has(str(ev.id))}
+				if overhaul:
+					e.status = _weapon_status(d, p, u)
+				out.append(e)
+		"germs":
+			var txt: Dictionary = c.get("germ_text", {})
+			for g in d.enemies:
+				var n := int(flat.get("kills_" + str(g.id), 0))
+				if str(g.id) == "boss":
+					n = maxi(n, int(flat.get("bosses", 0)))
+				out.append({"id": "g_" + str(g.id), "title": str(g.name), "icon": "germ", "color": str(g.color),
+					"body": str(txt.get(g.id, "")) + ("\nDefeated: %d" % n if n > 0 else ""),
+					"locked": n <= 0, "locked_text": "Defeat one to learn about it.", "kind": "germ", "germ": str(g.id)})
+		"affixes":
+			var txt2: Dictionary = c.get("affix_text", {})
+			var affixes: Dictionary = d.waves.get("elites", {}).get("affixes", {})
+			for k in affixes:
+				out.append({"id": "a_" + str(k), "title": "Elite: %s" % str(affixes[k].get("name", k)), "icon": "keystone", "color": "#ffd166",
+					"body": str(txt2.get(k, "")), "locked": int(flat.get("elites", 0)) <= 0,
+					"locked_text": "Defeat your first elite.", "kind": "affix"})
+		"modes":
+			for m in d.modes:
+				var open := Onboarding.unlocked(d, p, str(m.id))
+				var w := int(flat.get("wins_" + str(m.id), 0))
+				var r := int(flat.get("runs_" + str(m.id), 0))
+				out.append({"id": "m_" + str(m.id), "title": str(m.name), "icon": str(m.get("icon", "mode_classic")),
+					"body": str(m.get("desc", "")) + ("\nRuns: %d  ·  Wins: %d" % [r, w] if r > 0 else ""),
+					"locked": not open, "locked_text": Onboarding.unlock_text(d, p, str(m.id)) + ".", "kind": "mode"})
+		"virulence":
+			if not Onboarding.unlocked(d, p, "virulence"):
+				return out
+			var best := int(flat.get("best_virulence", 0))
+			var levels: Array = d.difficulty.get("levels", [])
+			for i in levels.size():
+				var lv: Dictionary = levels[i]
+				out.append({"id": "v_%d" % (i + 1), "title": "%s %d: %s" % [str(d.difficulty.name), i + 1, str(lv.name)], "icon": "outbreak",
+					"body": str(lv.get("desc", "")) + ("." if not str(lv.get("desc", "")).ends_with(".") else "") + ("\nEvery level also makes germs tougher." if i > 0 else ""),
+					"locked": i + 1 > best + 1, "locked_text": "Clear %s %d to see this level." % [str(d.difficulty.name), i], "kind": "virulence"})
+	return out
+
+
+static func _weapon_status(d: Dictionary, p: Profile, u: Dictionary) -> String:
+	var st := Arsenal.status(d.upgrades, p, str(u.id))
+	match st:
+		"owned":
+			return "Owned"
+		"buyable":
+			return "Unlocked: buy it in the Arsenal for %d gold" % Arsenal.price(d.upgrades, str(u.id))
+		"locked":
+			var pr := Arsenal.progress(d.upgrades, p, str(u.id))
+			return "%s (%d/%d)" % [str(u.get("arsenal", {}).get("text", "Locked")), mini(pr[0], pr[1]), pr[1]]
+	return ""
+
+
+## Replaces {tap} {Tap} {dash} {move} {slots} {outbreak} {OUTBREAK} in a body
+## for this device and build.
+static func fill(text: String, opts: Dictionary) -> String:
+	var tap := str(opts.get("tap", "Tap"))
+	return text.replace("{tap}", tap.to_lower()).replace("{Tap}", tap) \
+		.replace("{dash}", str(opts.get("dash", "Tap DASH"))).replace("{slots}", str(opts.get("slots", 4))) \
+		.replace("{move}", str(opts.get("move", "Drag anywhere"))) \
+		.replace("{outbreak}", str(opts.get("outbreak", "Outbreak"))).replace("{OUTBREAK}", str(opts.get("outbreak", "Outbreak")).to_upper())
+
+
+# ------------------------------------------------------------------ seen / NEW
+
+## True once the Handbook has been opened (before that the whole book is new).
+static func opened(p: Profile) -> bool:
+	return p.settings.has(SEEN)
+
+
+## First open: everything unlocked so far counts as seen, so NEW marks only
+## what unlocks later.
+static func open_book(p: Profile, cats: Array) -> void:
+	if opened(p):
+		return
+	var ids := []
+	for c in cats:
+		for e in c.entries:
+			if not e.locked:
+				ids.append(e.id)
+	p.settings[SEEN] = ids
+
+
+static func is_new(p: Profile, e: Dictionary) -> bool:
+	return opened(p) and not e.locked and not (p.settings[SEEN] as Array).has(e.id)
+
+
+static func mark_seen(p: Profile, id: String) -> void:
+	if not opened(p):
+		p.settings[SEEN] = []
+	if not (p.settings[SEEN] as Array).has(id):
+		(p.settings[SEEN] as Array).append(id)
+
+
+static func new_count(p: Profile, cats: Array) -> int:
+	var n := 0
+	for c in cats:
+		for e in c.entries:
+			if is_new(p, e):
+				n += 1
+	return n
+
+
+## [unlocked, total] over every entry.
+static func found(cats: Array) -> Array:
+	var a := 0
+	var t := 0
+	for c in cats:
+		for e in c.entries:
+			t += 1
+			if not e.locked:
+				a += 1
+	return [a, t]

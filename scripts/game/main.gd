@@ -1384,7 +1384,13 @@ func _show_menu() -> void:
 		return
 	# Top bar: settings (gear) left, gold right.
 	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
 	top.add_child(_icon_button("settings", pal.player_nucleus, _show_settings))
+	if overhaul and Onboarding.prologue_done(Save.profile):  # W5: the Handbook beside the gear
+		var hb := _icon_button("handbook", HANDBOOK_COL, _show_handbook)
+		hb.set_meta("nav_id", "handbook")
+		_handbook_badge(hb)
+		top.add_child(hb)
 	if Onboarding.prologue_done(Save.profile):
 		top.add_child(_missions_pill())
 	var gap := Control.new()
@@ -1515,6 +1521,10 @@ func _build_hub(menu_col: VBoxContainer) -> void:
 	left.add_child(_hub_gated("shop", "gold", pal.ui_accent, "UPGRADES", _show_shop))
 	left.add_child(_hub_gated("lab", "lab", LabScreen.GENE, "LAB", _show_lab))
 	left.add_child(_hub_gated("style", "style", Color("#ff7ac8"), "STYLE", _show_style))
+	if Onboarding.prologue_done(Save.profile):  # W5: the tips wiki
+		var hb := _hub_button("handbook", HANDBOOK_COL, "HANDBOOK", _show_handbook)
+		_handbook_badge(hb)
+		left.add_child(hb)
 	left.add_child(_hub_button("trophy", pal.ui_accent, "PROFILE", _show_profile))
 	left.add_child(_hub_button("settings", pal.player_nucleus, "SETTINGS", _show_settings))
 	var build := UiKit.label(_build_label(), 15, Color(pal.text, 0.3))
@@ -1540,7 +1550,7 @@ func _build_hub(menu_col: VBoxContainer) -> void:
 ## slides the content right with a soft tick.
 func _hub_button(icon_key: String, accent: Color, text: String, on_press: Callable, kind: String = "secondary", sub: String = "") -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 118 if sub != "" else 72)
+	b.custom_minimum_size = Vector2(0, 118 if sub != "" else 64)  # 64 (was 72): HANDBOOK fits (W5)
 	UiKit.style_button(b, kind)
 	UiKit.press_feedback(b)
 	b.set_meta("nav_id", "hub_" + text.to_lower())
@@ -2427,6 +2437,31 @@ func _arsenal_holding() -> bool:
 		if c is ArsenalScreen:
 			return (c as ArsenalScreen).cancel_hold()
 	return false
+
+
+## crazygamesv3 W5: the Handbook (HandbookScreen, data/guide.json).
+const HANDBOOK_COL := Color("#8ef0a8")
+
+
+func _show_handbook() -> void:
+	_menu_page = "handbook"
+	_menu_bg.show_hero = false
+	var col: VBoxContainer = _menu[1]
+	UiKit.clear(col)
+	var scr := HandbookScreen.new()
+	scr.setup(data, pal, _show_menu, overhaul)
+	col.add_child(scr)
+	UiKit.fade_in(scr)
+
+
+## NEW before the first open, then the number of new entries.
+func _handbook_badge(b: Control) -> void:
+	if not Handbook.opened(Save.profile):
+		_badge(b, "NEW")
+		return
+	var n := Handbook.new_count(Save.profile, Handbook.categories(data, Save.profile, overhaul))
+	if n > 0:
+		_badge(b, str(n))
 
 
 ## Lab abilities: pick the one to equip (AbilitiesScreen).

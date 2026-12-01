@@ -44,6 +44,7 @@ func _initialize() -> void:
 		["abilities", func() -> void: main._show_abilities(), true],
 		["arsenal", func() -> void: main._show_arsenal(), true],
 		["style", func() -> void: main._show_style(), true],
+		["handbook", func() -> void: main._show_handbook(), true],
 		["profile", func() -> void: main._show_profile(), true],
 		["missions", func() -> void: main._show_missions(), true],
 		["settings", func() -> void: main._show_settings(), true],
