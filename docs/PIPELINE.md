@@ -503,3 +503,6 @@ His notes: (1) the lightning (Neural Storm) is noticeable but lacks weight; (2) 
 ### 2026-12-01 crazygamesv3 W2: desktop menu hub + Mode Select
 - Landscape + overhaul only: left column of big buttons (PLAY shows mode + Virulence), hero cell with the equipped weapons orbiting, top bar DAILY / Genes / gold; PLAY opens Mode Select (`ModeSelect`: mode cards side by side, 10 Virulence level buttons, START). Phone menu unchanged. Details: `docs/CRAZYGAMESV3_PLAN.md` "W2 done".
 
+### 2026-12-01 crazygamesv3 W3: desktop screens use the width
+- Lab: whole tree on screen + detail panel instead of the popup (desktop); Upgrades: 7 columns, no scrolling; Settings: two columns on desktop, and two-choice rows on one line so the phone screen fits again. Details: `docs/CRAZYGAMESV3_PLAN.md` "W3 done".
+

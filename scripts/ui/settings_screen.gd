@@ -45,6 +45,7 @@ func _build() -> void:
 	add_child(_choice_row("Screen shake", ["Off", "Low", "Normal", "High"], maxi(shakes.find(Save.shake), 0), func(i: int) -> void:
 		Save.shake = shakes[i]))
 	var caps := [30, 60, 0]
+	var gfx_from := get_child_count()  # W3 desktop: from here to the note goes in the right column
 	add_child(_choice_row("Frame rate", ["Battery 30", "60", "Max"], maxi(caps.find(Save.fps_cap), 0), func(i: int) -> void:
 		Save.fps_cap = caps[i]))
 	add_child(_choice_row("Graphics", ["Sharp", "Fast"], Save.graphics, func(i: int) -> void:
@@ -55,6 +56,8 @@ func _build() -> void:
 	add_child(_choice_row("Show FPS", ["Off", "On"], 1 if fps_on else 0, func(i: int) -> void:
 		Save.show_fps = i))
 	add_child(UiKit.label("Max uses your screen's full refresh rate (smoothest). Battery 30 saves the most power. Fast graphics draws at a lower resolution: smoother on slower phones and browsers. Auto quality trims effects when the game can't keep up.", 19, Color(pal.text, 0.55)))
+	for i in range(gfx_from, get_child_count()):
+		get_child(i).set_meta("right", true)
 	var tips := UiKit.button("Show tips again", func() -> void: pass, 70)
 	tips.add_theme_font_size_override("font_size", 22)
 	tips.pressed.connect(func() -> void:
@@ -72,13 +75,38 @@ func _build() -> void:
 		pol.add_theme_font_size_override("font_size", 22)
 		add_child(pol)
 	if not dev_meta.is_empty():
+		var dev_from := get_child_count()
 		if dev_unlocked or dev_password == "":
 			_dev_rows()
 		else:
 			_dev_lock()
+		for i in range(dev_from, get_child_count()):
+			get_child(i).set_meta("right", true)
 	add_child(UiKit.button("BACK", func() -> void:
 		Save.write()
 		on_back.call(), 90))
+	if UiKit.wide:
+		_two_columns()
+
+
+## W3 desktop: the rows side by side (sound and feel left; graphics and the
+## developer tools right), title above and BACK below, so it fits the screen.
+func _two_columns() -> void:
+	custom_minimum_size.x = 1240
+	var kids := get_children()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 48)
+	var l := VBoxContainer.new()
+	var r := VBoxContainer.new()
+	for c: VBoxContainer in [l, r]:
+		c.add_theme_constant_override("separation", 16)
+		c.custom_minimum_size.x = 596
+		row.add_child(c)
+	for i in range(1, kids.size() - 1):
+		remove_child(kids[i])
+		(r if kids[i].has_meta("right") else l).add_child(kids[i])
+	add_child(row)
+	move_child(row, 1)
 
 
 ## The Developer section is locked behind a short code, typed on an
@@ -90,10 +118,11 @@ func _dev_lock() -> void:
 	add_child(open)
 	open.pressed.connect(func() -> void:
 		var at := open.get_index()
+		var parent := open.get_parent()  # this screen, or its right column on desktop
 		open.queue_free()
 		var pad := _keypad()
-		add_child(pad)
-		move_child(pad, at))
+		parent.add_child(pad)
+		parent.move_child(pad, at))
 
 
 func _keypad() -> Control:
@@ -237,10 +266,17 @@ func _slider_row(text: String, value: float, set_value: Callable) -> Control:
 
 
 func _choice_row(text: String, options: Array, selected: int, pick: Callable) -> Control:
-	var v := VBoxContainer.new()
+	# Two choices (Off/On, Sharp/Fast): label and buttons on one line, so the
+	# whole screen fits a 16:9 phone (W3); three or more keep their own line.
+	var v: BoxContainer = HBoxContainer.new() if options.size() <= 2 else VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
-	v.add_child(_row_label(text))
+	var lab := _row_label(text)
+	if options.size() <= 2:
+		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lab.size_flags_stretch_ratio = 0.8
+	v.add_child(lab)
 	var h := HBoxContainer.new()
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_theme_constant_override("separation", 8)
 	var buttons: Array[Button] = []
 	for i in options.size():

@@ -170,12 +170,19 @@ Landscape + overhaul only (`Main._build_hub`); the phone menu is unchanged.
 - **Mode Select** (`ModeSelect`, `_show_mode_select`): every mode as a big card side by side (icon, name, line, best record or what unlocks it, NEW chip), Patient Zero last; clicking a card picks it (saved), clicking it again starts. Under it, once Virulence is unlocked: the **10 levels as buttons** (locked ones dim with a lock) and what the chosen level adds. BACK / START.
 - Checked: `ui_shots` (new `mode_select` shot) and `key_walk` (menu 8 buttons, ring starts on PLAY; mode_select 17, ring on START), all screens ok. The HANDBOOK row arrives in W5.
 
+## W3 done (2026-12-01): desktop screens use the width
+Checked first: Style and Profile already used the width; Arsenal gets its own redesign in W4. So W3 did:
+- **Lab** (`LabScreen._setup_wide`, desktop only): the **whole tree on one screen** (rows ×0.72, icons ×0.7, no scrolling) on the left, and a **detail panel on the right in place of the popup** (what the node does now/next, EVOLVE, RESPEC / ABILITIES / BACK). Clicking a node shows it in the panel and rings it in the tree. It starts on the first node you can afford. The keyboard ring starts on that node.
+- **Upgrades:** 7 columns with slightly shorter tiles, so all 21 upgrades fit without scrolling (the hint line is dropped on desktop).
+- **Settings:** two columns on desktop (sound and feel left; frame rate, graphics, auto quality, FPS and the developer tools right) instead of a too-tall column scaled to 83%. **Phone too:** two-choice rows (Vibration, Graphics, Auto quality, Show FPS) put the label and buttons on one line, so BACK is back on a 16:9 screen (it was already pushed off by Privacy policy + Developer, and W1's Auto quality row made it worse).
+- Every landscape screen fits (`ui_shots`: tallest 953 of 960); `key_walk` passes. The shared list + detail widget is deferred to W4 (Arsenal), where it gets its first real second user.
+
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|
 | W1 ✅ | **Performance: late-game benchmark (P-0) + fixes (P-1) + heat cap (P-2)** (+ auto quality pulled forward from W8) | he feels it now; the new screens and curveballs are then built on the cheaper paths and measured against the same fight |
 | W2 ✅ | Desktop menu hub + Mode Select | the frame everything else plugs into |
-| W3 | Two-pane desktop screens (shared widget) + Settings tabs | Arsenal, Handbook and Lab reuse it |
+| W3 ✅ | Two-pane desktop screens + Settings in two columns (Lab, Upgrades, Settings) | Arsenal, Handbook and Lab reuse it |
 | W4 | Arsenal loadout | his sharpest complaint |
 | W5 | Handbook | small, plugs into the hub |
 | W6 | Virulence curveballs V4-V10 (after he picks from the table) | sim heavy |

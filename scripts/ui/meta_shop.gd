@@ -35,7 +35,7 @@ func setup(meta_defs: Array, palette: Dictionary, layer: Control, back: Callable
 	popup_layer = layer
 	on_back = back
 	_shown_gold = Save.gold
-	custom_minimum_size = Vector2(1080 if UiKit.wide else 640, 0)
+	custom_minimum_size = Vector2(1440 if UiKit.wide else 640, 0)  # W3 desktop: 7 columns, almost no scrolling
 	add_theme_constant_override("separation", 14)
 	var head := HBoxContainer.new()
 	var title := UiKit.label("UPGRADES", 50, pal.ui_accent)
@@ -46,11 +46,12 @@ func setup(meta_defs: Array, palette: Dictionary, layer: Control, back: Callable
 	add_child(head)
 	var hint := UiKit.label("Permanent boosts for every run. Tap one to upgrade it.", 21, Color(pal.text, 0.6))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	add_child(hint)
+	if not UiKit.wide:  # desktop: the room goes to the third row
+		add_child(hint)
 	_scroll = DragScroll.new()
-	_scroll.custom_minimum_size = Vector2(1080 if UiKit.wide else 640, UiKit.tall(870))
+	_scroll.custom_minimum_size = Vector2(1440, 3 * 246 + 2 * 12 + 4) if UiKit.wide else Vector2(640, UiKit.tall(870))
 	_grid = GridContainer.new()
-	_grid.columns = 5 if UiKit.wide else COLUMNS  # desktop layout (R3): a wider grid
+	_grid.columns = 7 if UiKit.wide else COLUMNS  # desktop layout (R3, W3): a wider grid
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 12)
 	_grid.add_theme_constant_override("v_separation", 12)
@@ -83,7 +84,7 @@ func _tile(m: Dictionary) -> Button:
 	var can_buy := not maxed and Save.gold >= cost
 	var col := _icon_color(m)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 282)
+	b.custom_minimum_size = Vector2(0, 246 if UiKit.wide else 282)  # W3 desktop: 3 rows of 7 fit without scrolling
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.mouse_filter = Control.MOUSE_FILTER_PASS  # lets DragScroll see the drag
 	b.focus_mode = Control.FOCUS_NONE
@@ -110,12 +111,12 @@ func _tile(m: Dictionary) -> Button:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 6)
 	b.add_child(v)
-	var ic := UpgradeIcon.make(_icon_key(m), col, 84, str(m.stat).begins_with("evo_"))
+	var ic := UpgradeIcon.make(_icon_key(m), col, 68 if UiKit.wide else 84, str(m.stat).begins_with("evo_"))
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
 	var name := UiKit.label(m.name, 21, Color.WHITE)
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name.custom_minimum_size = Vector2(0, 50)
+	name.custom_minimum_size = Vector2(0, 42 if UiKit.wide else 50)
 	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	v.add_child(name)
 	# What one level gives, so tiles read without opening the popup.

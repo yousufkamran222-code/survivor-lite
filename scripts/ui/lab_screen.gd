@@ -29,6 +29,12 @@ var _respec_armed := false
 
 
 var on_abilities: Callable
+## W3 desktop (UiKit.wide): the whole tree on screen (rows and icons
+## squeezed) and a detail panel on the right in place of the popup.
+var _wide := false
+var _k_row := 1.0
+var _k_size := 1.0
+var _detail_box: Control  # the right panel (holds the burst too)
 
 
 func setup(lab_cfg: Dictionary, palette: Dictionary, layer: Control, back: Callable, abilities: Callable = Callable()) -> void:
@@ -39,6 +45,9 @@ func setup(lab_cfg: Dictionary, palette: Dictionary, layer: Control, back: Calla
 	on_back = back
 	custom_minimum_size = Vector2(640, 0)
 	add_theme_constant_override("separation", 12)
+	if UiKit.wide:
+		_setup_wide()
+		return
 	var head := HBoxContainer.new()
 	var title := UiKit.label("THE LAB", 50, GENE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -84,6 +93,98 @@ func setup(lab_cfg: Dictionary, palette: Dictionary, layer: Control, back: Calla
 	_build(true)
 
 
+# ------------------------------------------------------------ desktop (W3)
+
+func _setup_wide() -> void:
+	_wide = true
+	_k_row = 0.72
+	_k_size = 0.7
+	custom_minimum_size = Vector2(1240, 0)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 40)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(row)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 6)
+	row.add_child(left)
+	var head := HBoxContainer.new()
+	var title := UiKit.label("THE LAB", 50, GENE)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(_genes_pill())
+	left.add_child(head)
+	var scroll := DragScroll.new()  # kept for was_dragged(); the tree fits, so it never scrolls
+	_scroll = scroll
+	scroll.custom_minimum_size = Vector2(COL_W * cfg.branches.size() + 10.0 * (cfg.branches.size() - 1) + 8.0, _ry(ROW_Y.size() - 1) + 50.0 + _sz(SIZES.size() - 1) / 2.0 + 60.0)
+	_cols = HBoxContainer.new()
+	_cols.add_theme_constant_override("separation", 10)
+	_cols.alignment = BoxContainer.ALIGNMENT_CENTER
+	scroll.add_child(_cols)
+	left.add_child(scroll)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(560, 0)
+	var sb := UiKit._box(MetaShop.PANEL_BG, 30, 24)
+	sb.set_border_width_all(3)
+	sb.border_color = Color(GENE, 0.5)
+	panel.add_theme_stylebox_override("panel", sb)
+	row.add_child(panel)
+	_detail_box = panel
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 12)
+	panel.add_child(pv)
+	_popup_body = VBoxContainer.new()
+	_popup_body.add_theme_constant_override("separation", 12)
+	_popup_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pv.add_child(_popup_body)
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 10)
+	var respec := UiKit.button(_respec_text(), func() -> void: pass, 76)
+	respec.add_theme_font_size_override("font_size", 16)
+	respec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	respec.pressed.connect(_respec.bind(respec))
+	bottom.add_child(respec)
+	if on_abilities.is_valid():
+		var abl := UiKit.button("ABILITIES", func() -> void: on_abilities.call(), 76)
+		abl.add_theme_font_size_override("font_size", 20)
+		abl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bottom.add_child(abl)
+	var back_b := UiKit.button("BACK", func() -> void: on_back.call(), 76)
+	back_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(back_b)
+	pv.add_child(bottom)
+	_burst = MetaShop.Burst.new()
+	_burst.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popup_layer.add_child(_burst)
+	tree_exiting.connect(func() -> void:
+		if is_instance_valid(_burst):
+			_burst.queue_free())
+	_node = _first_node()
+	_popup = panel  # "a node is shown" for _try_buy / _stamp
+	_fill_popup(-1)
+	_build(true)
+
+
+## The node the panel starts on: the first one you can buy, else the first.
+func _first_node() -> Dictionary:
+	var owned: Dictionary = Save.profile.lab
+	for t in range(1, 8):
+		for b in cfg.branches:
+			for n in b.nodes:
+				if int(n.tier) == t and Lab.can_buy(cfg, n, owned, Save.profile.genes):
+					return n
+	return cfg.branches[0].nodes[0]
+
+
+func _ry(i: int) -> float:
+	return ROW_Y[mini(i, ROW_Y.size() - 1)] * _k_row
+
+
+func _sz(i: int) -> float:
+	return SIZES[mini(i, SIZES.size() - 1)] * _k_size
+
+
 # ---------------------------------------------------------------- columns
 
 func _build(animate: bool) -> void:
@@ -102,7 +203,7 @@ func _column(b: Dictionary) -> Control:
 	var col := Column.new()
 	col.mouse_filter = Control.MOUSE_FILTER_PASS  # a STOP column swallowed drags: the Lab only scrolled in the gaps
 	col.color = GameData.color(b.color)
-	col.custom_minimum_size = Vector2(COL_W, ROW_Y[ROW_Y.size() - 1] + 50.0 + SIZES[SIZES.size() - 1] / 2.0 + 56.0)
+	col.custom_minimum_size = Vector2(COL_W, _ry(ROW_Y.size() - 1) + 50.0 + _sz(SIZES.size() - 1) / 2.0 + 56.0)
 	var name := UiKit.label(str(b.name).to_upper(), 24, col.color)
 	name.position = Vector2(0, -6)
 	name.size = Vector2(COL_W, 30)
@@ -119,8 +220,8 @@ func _column(b: Dictionary) -> Control:
 		tiers[int(n.tier)].append(n)
 	for t in tiers:
 		var row: Array = tiers[t]
-		var y: float = ROW_Y[mini(t - 1, ROW_Y.size() - 1)] + 50.0
-		var px: float = SIZES[mini(t - 1, SIZES.size() - 1)]
+		var y: float = _ry(t - 1) + 50.0
+		var px: float = _sz(t - 1)
 		var xs := []
 		for i in row.size():
 			xs.append(COL_W * (0.5 if row.size() == 1 else (0.25 + 0.5 * i)))
@@ -160,6 +261,10 @@ func _node_button(n: Dictionary, b: Dictionary, at: Vector2, px: float) -> Butto
 	ic.state = 3 if maxed else (2 if lv > 0 else (1 if open and not blocked else 0))
 	ic.keystone = bool(n.get("keystone", false))
 	ic.can_buy = can
+	ic.selected = _wide and not _node.is_empty() and str(_node.id) == str(n.id)
+	if ic.selected:
+		KeyNav.first(btn)  # keyboard: the ring starts on the node the panel shows
+	btn.set_meta("nav_id", "lab_" + str(n.id))
 	ic.position = Vector2((w - px) / 2.0, 4.0)
 	ic.size = Vector2(px, px)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -185,6 +290,11 @@ func _node_button(n: Dictionary, b: Dictionary, at: Vector2, px: float) -> Butto
 # ------------------------------------------------------------------ popup
 
 func _open(n: Dictionary, b: Dictionary) -> void:
+	if _wide:  # the panel shows it; the tree marks it
+		_node = n
+		_fill_popup(-1)
+		_build(false)
+		return
 	_close_popup()
 	_node = n
 	_popup = Control.new()
@@ -244,15 +354,17 @@ func _fill_popup(flash: int) -> void:
 	var keystone := bool(n.get("keystone", false))
 	var col: Color = pal.ui_accent if keystone else GameData.color(b.color)
 	var top := HBoxContainer.new()
-	top.add_child(_genes_pill())
+	if not _wide:
+		top.add_child(_genes_pill())
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(sp)
-	var x := UiKit.button("X", func() -> void: _close_popup(true), 64)
-	x.custom_minimum_size = Vector2(64, 64)
-	x.focus_mode = Control.FOCUS_NONE
-	top.add_child(x)
-	body.add_child(top)
+	if not _wide:
+		var x := UiKit.button("X", func() -> void: _close_popup(true), 64)
+		x.custom_minimum_size = Vector2(64, 64)
+		x.focus_mode = Control.FOCUS_NONE
+		top.add_child(x)
+		body.add_child(top)
 	var halo := MetaShop.Halo.new()
 	halo.name = "Halo"
 	halo.color = col
@@ -390,6 +502,8 @@ func _try_buy(b: Button) -> void:
 	Sfx.vibrate(120 if big else 35)
 	_fill_popup(lv - 1)
 	_set_genes_text(Save.profile.genes)
+	if _wide:
+		_build(false)  # node states, lines and costs change
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if not is_instance_valid(_popup) or _popup_body == null:
@@ -418,7 +532,9 @@ func _stamp(text: String) -> void:
 	l.rotation = -0.12
 	l.scale = Vector2(2.2, 2.2)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_popup.add_child(l)
+	(popup_layer if _wide else _popup).add_child(l)
+	if _wide:
+		tree_exiting.connect(l.queue_free)
 	var tw := l.create_tween()
 	tw.tween_property(l, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(0.7)
@@ -427,6 +543,10 @@ func _stamp(text: String) -> void:
 
 
 func _close_popup(refresh: bool = false) -> void:
+	if _wide:  # no popup on desktop: the panel stays
+		if refresh and is_inside_tree():
+			_build(false)
+		return
 	if _popup == null:
 		return
 	var p := _popup
@@ -558,6 +678,7 @@ class NodeIcon:
 	var state := 0
 	var keystone := false
 	var can_buy := false
+	var selected := false  # W3 desktop: the node shown in the panel
 	var _t := 0.0
 
 	func _process(delta: float) -> void:
@@ -568,6 +689,9 @@ class NodeIcon:
 	func _draw() -> void:
 		var c := size / 2.0
 		var r := minf(size.x, size.y) / 2.0
+		if selected:
+			draw_circle(c, r + 7.0, Color(1, 1, 1, 0.12))
+			draw_arc(c, r + 7.0, 0, TAU, 48, Color(1, 1, 1, 0.85), 3.0)
 		if can_buy:
 			draw_circle(c, r + 6.0 + sin(_t * 4.0) * 2.0, Color(LabScreen.GENE, 0.25))
 		var col := color if state >= 1 else Color(0.45, 0.42, 0.55)
