@@ -1460,9 +1460,13 @@ func _show_menu() -> void:
 ## a game-style hub. Left: the title and a list of big buttons (PLAY opens
 ## Mode Select). Right: the hero cell with your equipped weapons orbiting
 ## it. Top: daily missions, gold, Genes.
-func _build_hub(col: VBoxContainer) -> void:
+func _build_hub(menu_col: VBoxContainer) -> void:
+	# Its own wide box: setting the shared menu column's width here leaked into
+	# every screen opened from the hub (the Lab came out stretched).
+	var col := VBoxContainer.new()
 	col.custom_minimum_size.x = minf(get_viewport().get_visible_rect().size.x - 120.0, 1480.0)
 	col.add_theme_constant_override("separation", 6)
+	menu_col.add_child(col)
 	# Top bar.
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
