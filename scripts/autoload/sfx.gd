@@ -87,6 +87,13 @@ var _players: Array[AudioStreamPlayer] = []
 var _last := {}
 var _next := 0
 var plays := 0  # sounds actually started (perf tools count them: each costs ~0.4 ms on the web)
+## W1 auto quality: hit / pickup / shoot share one minimum gap (0 = off,
+## today's sound). The tier's sound_gap_ms; the other sounds are untouched.
+const BUDGET_GROUPS := {"hit": true, "pickup": true, "shoot": true}
+var budget_ms := 0
+var _budget_last := -100000
+var count_names := false  # perf tools: also count plays per sound group in `by_name`
+var by_name := {}
 var _music_a: AudioStreamPlayer  # the current track (menu, run level, ending)
 var _music_b: AudioStreamPlayer  # the boss track, cross-faded in during a run
 var _track := ""
@@ -194,8 +201,14 @@ func play(name: String, pitch_jitter: float = 0.08, pitch: float = 1.0) -> void:
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(key, -100000)) < int(MIN_GAP_MS.get(key, 0)):
 		return
+	if budget_ms > 0 and BUDGET_GROUPS.has(key):
+		if now - _budget_last < budget_ms:
+			return
+		_budget_last = now
 	_last[key] = now
 	plays += 1
+	if count_names:
+		by_name[key] = int(by_name.get(key, 0)) + 1
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = SOUNDS[name]

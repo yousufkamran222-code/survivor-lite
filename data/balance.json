@@ -496,7 +496,22 @@
     "spawn_max_distance": 860,
     "max_enemy_radius": 72,
     "menu_max_fps": 0,
-    "pause_max_fps": 30
+    "pause_max_fps": 30,
+    "auto_quality": {
+      "_doc": "crazygamesv3 W1 (AutoQuality, Main feeds it in runs; Settings, Graphics, Auto quality). When the smoothed frame time stays over `over` x the budget (1000 / frame cap) for `down_s`, step one tier down; under `under` x for `up_s`, one up. Frames over ignore_ms (hitches, background tabs) are skipped. Tier 0 = the full look. Knobs: fx = share of max_effects, sparks = share of hit sparks per frame, bolt_tail = share of bolt tail discs (a shorter tail), sound_gap_ms = one shared minimum gap for hit/pickup/shoot sounds (0 = off), glow false = skip the faint wide under-glow of chains, Neural Storm, Fever rings, the Lash and the Ray. Presentation only.",
+      "enabled": true,
+      "ema": 0.05,
+      "over": 1.2,
+      "under": 0.85,
+      "down_s": 2.0,
+      "up_s": 10.0,
+      "ignore_ms": 100,
+      "tiers": [
+        {},
+        {"fx": 0.7, "sparks": 0.5, "bolt_tail": 0.6, "sound_gap_ms": 30},
+        {"fx": 0.45, "sparks": 0.34, "bolt_tail": 0.35, "sound_gap_ms": 50, "glow": false}
+      ]
+    }
   },
   "links": {
     "_doc": "Settings shows a Privacy policy button that opens privacy_url (site/privacy.html, published by pages.yml). Hidden on the CrazyGames build (no outside links there).",

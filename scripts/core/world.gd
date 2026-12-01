@@ -1510,7 +1510,14 @@ func _nearest_enemy(from: Vector2, max_range: float, exclude: Dictionary = {}) -
 func _update_weapons(dt: float) -> void:
 	orbit_points.clear()
 	dt *= _frenzy_speed()  # Outbreak: weapons recharge (and orbit) faster
+	var tw0 := Prof.t()  # per-weapon section timers (benchmark only; one bool check when off)
+	var prev := ""
 	for id in wstats:
+		if Prof.on:
+			if prev != "":
+				Prof.add("w." + prev, tw0)
+			tw0 = Prof.t()
+			prev = id
 		var w: Dictionary = wstats[id]
 		_src = id
 		match id:
@@ -1620,6 +1627,8 @@ func _update_weapons(dt: float) -> void:
 				_fire_lash(w, _lash_dir)
 				if float(w.get("bites", 1.0)) > 1.0:
 					_lash_echo = 0.16
+	if Prof.on and prev != "":
+		Prof.add("w." + prev, tw0)
 
 
 ## Chain lightning from `from`, starting at enemy `tgt` (player or Spark Coil).

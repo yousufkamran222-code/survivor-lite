@@ -46,3 +46,22 @@ func test_empty_benchmark_is_safe() -> void:
 	check_eq(int(s.frames), 0)
 	check_eq(float(s.frame_avg), 0.0)
 	check_eq(float(s.fps), 0.0, "no frames, no fps (not a huge number)")
+
+
+func test_late_scenarios_are_real_weapons_with_evolutions() -> void:
+	var d := data()
+	for key in Benchmark.LATE:
+		var ids: Array = Benchmark.LATE[key]
+		check(ids.size() <= int(d.balance.upgrades.max_weapons), "%s fits a deck" % key)
+		for wid in ids:
+			check(Arsenal.def_of(d.upgrades, wid).get("type", "") == "weapon", "%s is a weapon" % wid)
+			check(d.evolutions.any(func(ev: Dictionary) -> bool: return ev.weapon == wid), "%s has an evolution" % wid)
+	for pid in Benchmark.LATE_PASSIVES:
+		check(d.upgrades.any(func(u: Dictionary) -> bool: return u.id == pid and u.get("type", "") == "passive"), "%s is a passive" % pid)
+
+
+func test_late_line_is_tagged() -> void:
+	var b := Benchmark.new()
+	b.scenario = "classic"
+	b.add(16.7, 1.0, 1.0, 1.0, 50, 100, 10)
+	check(b.line().begins_with("BENCH v%d late-classic" % Benchmark.VERSION), b.line())

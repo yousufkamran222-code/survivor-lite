@@ -10,6 +10,8 @@ extends SceneTree
 ##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 ##     --fixed-fps 60 -s res://tools/sim/bench_cost.gd -- --crazygames
 ## Options after --: --frames N (measured frames, default 1200);
+## --late classic|new runs the late-game fight (maxed, evolved deck; W1);
+## --quality N measures auto-quality tier N (balance.perf.auto_quality);
 ## --shots DIR saves a screenshot every 300 measured frames (identical fight,
 ## so before/after shots of a look-neutral change must match pixel for pixel).
 
@@ -29,6 +31,11 @@ var hudms := 0.0
 var plays0 := 0
 var labels := {}
 var shots := ""
+var late := ""
+var qtier := 0
+var bullets := 0.0
+var fxn := 0.0
+var enemies := 0.0
 
 
 func _initialize() -> void:
@@ -36,6 +43,12 @@ func _initialize() -> void:
 	var i := args.find("--frames")
 	if i >= 0 and i + 1 < args.size():
 		frames = int(args[i + 1])
+	i = args.find("--late")
+	if i >= 0 and i + 1 < args.size():
+		late = args[i + 1]
+	i = args.find("--quality")
+	if i >= 0 and i + 1 < args.size():
+		qtier = int(args[i + 1])
 	i = args.find("--shots")
 	if i >= 0 and i + 1 < args.size():
 		shots = args[i + 1]
@@ -48,7 +61,12 @@ func _process(_d: float) -> bool:
 	f += 1
 	if f == 5:
 		seed(77)  # the view's own effects use the global RNG
-		main.start_benchmark()
+		main.start_benchmark(late)
+		if qtier > 0:
+			var tiers: Array = main.bal.perf.auto_quality.tiers
+			var k: Dictionary = tiers[mini(qtier, tiers.size() - 1)]
+			main.view.set_quality(k)
+			root.get_node("Sfx").budget_ms = int(k.get("sound_gap_ms", 0))
 		wv = main.view
 		hud = main.hud
 		for k in ["_splats", "_plague", "_gems", "_shots", "_enemies", "_allies", "_bullets", "_bolt_heads", "_dots", "_pops", "_trails", "_rings"]:
@@ -57,6 +75,7 @@ func _process(_d: float) -> bool:
 	if f > 5 + int(Benchmark.WARMUP_S * 60) + 30 and n < frames:
 		if n == 0:
 			plays0 = root.get_node("Sfx").plays
+			root.get_node("Sfx").count_names = true
 			Prof.reset()
 		n += 1
 		_sample()
@@ -82,6 +101,9 @@ func _sample() -> void:
 	fill["floor"] = fill.get("floor", 0.0) + screen.x * screen.y
 	var bl: BakedLayer = hud._bars_layer
 	fill["hud_panel"] = fill.get("hud_panel", 0.0) + bl.region.get_area() * stretch * stretch
+	bullets += main.world.b_pos.size()
+	fxn += wv.fx.size()
+	enemies += main.world.enemy_count()
 	dc += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 	objs += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 	prims += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
@@ -105,3 +127,10 @@ func _report() -> void:
 		parts.append("%s %.2f" % [k, fill[k] / n / screen])
 	print("FILL x screen (quads; immediate draws not counted) total %.2f | %s" % [tot / screen, " ".join(parts)])
 	print(Prof.line(24))
+	var sn: Dictionary = root.get_node("Sfx").by_name
+	var names := sn.keys()
+	names.sort_custom(func(a, c): return sn[a] > sn[c])
+	var sp := []
+	for k in names:
+		sp.append("%s %.1f" % [k, sn[k] / (n / 60.0)])
+	print("COUNTS enemies %.0f bullets %.0f fx %.0f | sounds/s %s" % [enemies / n, bullets / n, fxn / n, " ".join(sp)])

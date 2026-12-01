@@ -494,3 +494,9 @@ His notes: (1) the lightning (Neural Storm) is noticeable but lacks weight; (2) 
 - S1: measured (`tools/sim/bench_cost.gd`: identical fight via `--fixed-fps`, fill per layer, sounds/s; `Sfx.plays`). Fill ~1.5× screen (not a problem); our code ~2.2 ms/frame; the stock web engine 39.5 MB.
 - S2: slim web engine (`tools/web_engine/`: Godot 4.7.2 built without 3D/physics/net etc.; presets Web + CrazyGames): wasm 39.5 → 25.4 MB (6.4 MB gzipped), zip 16.6 → 12.9 MB, half the JS heap; HUD key chips on a cached layer. (The itch build was pushed from this branch after S2, against the handoff's rule; it shows no overhaul there but uses the slim engine.)
 - S3: Fever Spike (heat fronts, inhale, white-hot second pulse, embers, hot germs; sounds `fever`/`fever2`). S4: Neural Storm (jagged crackling bolts that linger, staggered forks, hit flashes, crackling germs, static aura; sound `neural`). S5: own sounds for Storm (`storm`) and Wall (`wall`), per-weapon kill marks, the reveal shows the new effect; `hit`/`kill`/`nova`/`chain` events carry presentation fields (`src`, `pulse`, `uids`, `fork`). Bot sim byte-identical throughout. 346 tests. `build/crazygames.zip` rebuilt for his playtest. Next: S6 (keyboard menus).
+
+### 2026-12-01 crazygamesv3 W1: late-game performance (branch `crazygamesv3`)
+- His note: frames drop late in a run with stacked evolutions (worse since the new weapons), on phone and laptop; the laptop heats up.
+- Late-game benchmark (`Benchmark.LATE`, Shift+F9 / LATE-GAME TEST, `bench_cost.gd --late classic|new --quality N`): ~1.6× the old benchmark (our code 4.2 vs 2.6 ms native); Cytotoxic Storm comets, evolved-weapon effects and ~90 sounds/s are the cost. Frame rate already defaults to 60.
+- Auto quality (`AutoQuality`, `balance.perf.auto_quality`, Settings → Graphics): 3 tiers, presentation only; tier 2 = our code −18% (view −26%). Numbers and screenshots in `docs/CRAZYGAMESV3_PLAN.md` "W1 done".
+

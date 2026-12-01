@@ -83,6 +83,22 @@ After the run:
 
 Plus his own list whenever something bugs him in a playtest.
 
+**His picks (2026-12-01): all except 8.** Checked against the code:
+| # | Already there | Still to build |
+|---|---|---|
+| 1 | `UiKit.fade_in` / `reveal` pop children in | a shared slide + fade between screens |
+| 2 | buttons grow and brighten on hover (`UiKit.hover`) | a tick sound on hover, tooltips on icon tiles (none today) |
+| 3 | results score and gold count up (`UiKit.count_up`) | the menu gold/Genes pill, shop/Lab/Arsenal purchases, mission payouts |
+| 4 | some locked tiles show a goal | every locked/empty state says why and how |
+| 5 | titles in Lilita | item names (weapon, shop, Lab) still in the body font |
+| 6 | nothing (the browser shows a blank page, then Godot's boot screen) | a branded loading screen with a tip |
+| 7 | (check the landscape level-up at W7) | wide side-by-side cards with the evolution path |
+| 8 | **already built** (S5 evolution reveal panel + sound); not picked | - |
+| 9 | "MOTHER CELL INCOMING" banner + toasts | camera nudge + name card |
+| 10 | pause screen (narrow column) | two-pane build view on desktop |
+| 11 | stat tiles, score, NEW BEST chip | timeline strip, best-moment stat, a fitting Handbook tip |
+| 12 | "NEW BEST!" chip, "NEW BEST STREAK!" toast | a proper banner + sound |
+
 ### 6. Virulence: new curveballs from V4 (his decision: keep every number, add rules)
 Today's ladder stays exactly as it is: V2 Quick germs, V3 Heavy crowd, V4 Swarming, V5 Spitters (+ Symptoms), V6 Thin membrane, V7 Early climax, V8 Mother's wrath, V9 Virulent, V10 Pandemic, plus the HP/damage ramp. **V1-V3 stay byte-identical** (the curveballs never run below V4, so their sims don't move). From V4, each level **adds one curveball** that stacks. All of them use existing germ types (flags and affixes, within the 8-type cap) and existing draw paths. Each one is data in `difficulty.json` (`curveball` per level, numbers in a `curveballs` table), shown as an icon chip on Mode Select and in the pause screen, warned the first time you meet it, and handled by the bot.
 
@@ -124,21 +140,44 @@ Suggested ladder: V4 Fragments, V5 Shielded, V6 Twin affixes, V7 Regrowth, V8 Co
 - Example entry: *"Fast evolutions: equip only 2-3 weapons in the Arsenal. Fewer weapons in the pool means each level-up is more likely to offer the one you're maxing."*
 - Pure data plus one screen, with tests (every entry valid, every weapon page has an evolution).
 
+## W1 done (2026-12-01): late-game performance
+**Measured first.** New late-game benchmark: the final minute (4:05) with a maxed deck where all 4 weapons are evolved and 4 passives are maxed (`Benchmark.LATE`). Shift+F9 on the menu, the LATE-GAME TEST button after a benchmark, or `bench_cost.gd --late classic|new [--quality N]`. It adds per-weapon Prof sections (`w.<id>`) and sounds per group (`Sfx.count_names`). Desktop native, 1280x720, the identical fight each run (our code only; the sandbox has no real GPU):
+
+| Fight | sim | view | HUD | total | draw calls | sounds/s* |
+|---|---|---|---|---|---|---|
+| old benchmark (2:50, 4 weapons, no evolutions) | 0.80 | 1.28 | 0.56 | 2.6 ms | 90 | 24 |
+| **late, the 4 free weapons evolved** | 1.43 | 2.27 | 0.52 | **4.2 ms** | 136 | 66-89 |
+| late, the 4 bought weapons evolved | 1.26 | 1.83 | 0.56 | 3.7 ms | 136 | 54 |
+*the sound counter runs on wall-clock gaps while the bench runs slower than real time, so read sounds/s as a trend only.
+
+**What costs:** late game is ~1.6× the old benchmark. Evolved Pulse Bolt (Cytotoxic Storm) is the biggest single cost: ~80 bolts on screen, each a comet of ~11 sprites (`view.bullets_dots` 0.7 ms), and its hits and kills (`sim.bullets` 0.45 ms, mostly damage and kill processing, which is gameplay). Then the evolved weapons' effects (rings, Neural Storm bolts, glow lines: `view.fx_draw`/`fx_update` ~0.7 ms), up to ~90 sounds a second (each ~0.4 ms on the web), and +46 draw calls (more icons in the HUD strip, the evolved weapons' lines). On a phone's browser this is roughly 3.5-6× slower: ~15-25 ms, over a 60 fps frame. That matches what he feels.
+
+**Heat cap:** already in place. Frame rate defaults to 60 in runs on every build (Settings → Frame rate). Only "Max" on a 120/144 Hz screen does more frames. Nothing to change.
+
+**Built: auto quality** (`AutoQuality`, `balance.perf.auto_quality`, Settings → Graphics → Auto quality, on by default). When a run can't hold its frame cap for ~2 s it steps down a tier; after ~10 s of headroom it steps back up. Tier 0 is the full look, so a machine that keeps up sees no change (and the standard benchmark is unchanged). The tiers:
+- 1: effects ×0.7, hit sparks ×0.5, bolt tails 60% as long, one shared gap of 30 ms for hit/pickup/shoot sounds.
+- 2: effects ×0.45, sparks ×0.34, bolt tails 35% as long, sound gap 50 ms, and the faint wide under-glow of chains, Neural Storm, Fever rings, the Lash and the Ray skipped (the bright lines stay).
+
+Late classic fight, same machine, one after the other: tier 0 4.22 ms → tier 1 3.87 → tier 2 3.47 (view 2.27 → 2.00 → 1.68, −26%). Tier 2 screenshot checked: evolved bolts are shorter comets. (A first try that spread fewer discs over the same length read as beads, so it was dropped.) The perf readout (Show FPS) ends with `Q<tier>`.
+
+**What's left:** the sim's share (kills, damage, gems) is gameplay and stays. If his phone still drops at tier 2, next levers would be a cap on evolved bolts on screen (a gameplay change: sim it) or a cheaper evolved-bolt look for everyone (one stretched sprite instead of a disc chain).
+
+**His check:** play a late run with several evolutions with Show FPS on (Settings) and watch the `Q` number and the fps; or run Shift+F9 / LATE-GAME TEST and send the two lines.
+
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|
-| W1 | **Performance: late-game benchmark (P-0) + fixes (P-1) + heat cap (P-2)** | he feels it now; the new screens and curveballs are then built on the cheaper paths and measured against the same fight |
+| W1 ✅ | **Performance: late-game benchmark (P-0) + fixes (P-1) + heat cap (P-2)** (+ auto quality pulled forward from W8) | he feels it now; the new screens and curveballs are then built on the cheaper paths and measured against the same fight |
 | W2 | Desktop menu hub + Mode Select | the frame everything else plugs into |
 | W3 | Two-pane desktop screens (shared widget) + Settings tabs | Arsenal, Handbook and Lab reuse it |
 | W4 | Arsenal loadout | his sharpest complaint |
 | W5 | Handbook | small, plugs into the hub |
 | W6 | Virulence curveballs V4-V10 (after he picks from the table) | sim heavy |
 | W7 | Polish (the items he picks) | |
-| W8 | Auto quality (P-3) + re-measure everything | safety net, after all new content exists |
+| W8 | Re-measure everything (auto quality is already built in W1) | safety net, after all new content exists |
 | W9 | The Lab (after his details) | pending |
 | W10 | Check, cheats off, zip, resubmit | |
 
 ## Still open for Yousuf
 1. **Virulence:** which 7 curveballs (table in §6), and in what order?
-2. **Polish:** which of the 12 ideas (§5)?
 3. **Lab:** his details when we get to W9 (Claude's input in §7).

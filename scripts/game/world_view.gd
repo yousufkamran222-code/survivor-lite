@@ -115,6 +115,10 @@ var _heat: Array = []  # S3 Fever Spike: [pos, radius², time left, life] per pu
 var _inhale := 0.0  # S3: seconds left of the heat drawn back in between Fever Spike's pulses
 var _inhale_r := 0.0
 var _wfx := {}  # R5 weapon spectacle on the dark slide (balance.overhaul.weapon_fx; empty = old look)
+var q_fx := 1.0  # W1 auto quality (AutoQuality tier knobs, set by Main): share of perf.max_effects
+var q_sparks := 1.0  # share of juice.hit_sparks_per_frame
+var q_tail := 1.0  # share of the bolt tail discs (a shorter tail)
+var q_glow := true  # false: skip the faint wide glow under chains, Neural Storm, Fever rings, the Lash and the Ray
 
 
 func setup(game_data: Dictionary) -> void:
@@ -241,13 +245,26 @@ func set_look(look: Dictionary) -> void:
 	_bolt_heads.setup(CosmeticArt.tex(CosmeticArt.weapon_shape(_wstyle)), int(bal.perf.max_projectiles))
 
 
+## W1: the effect cap at the current quality tier.
+func _fx_cap() -> int:
+	return int(float(bal.perf.max_effects) * q_fx)
+
+
+## W1 auto quality: a tier's knobs (missing = full look).
+func set_quality(k: Dictionary) -> void:
+	q_fx = float(k.get("fx", 1.0))
+	q_sparks = float(k.get("sparks", 1.0))
+	q_tail = float(k.get("bolt_tail", 1.0))
+	q_glow = bool(k.get("glow", true))
+
+
 func add_shake(amount: float) -> void:
 	shake = maxf(shake, amount)
 
 
 ## Turns simulation events into effects. Called by Main after every step.
 func consume(events: Array) -> void:
-	var max_fx := int(bal.perf.max_effects)
+	var max_fx := _fx_cap()
 	_kills_this_frame = 0
 	_kill_sum = Vector2.ZERO
 	_forks_now = 0
@@ -623,7 +640,7 @@ func evolution_seq(t: float, s: Dictionary) -> void:
 			var d := randf_range(170.0, 260.0)
 			var from := p + Vector2(cos(a), sin(a)) * d
 			var life := 0.22
-			_add_fx({"kind": "dot", "pos": from, "vel": (p - from) / life, "color": _seq_color if n == 0 else Color.WHITE, "r": 4.0, "life": life}, int(bal.perf.max_effects) + 40)
+			_add_fx({"kind": "dot", "pos": from, "vel": (p - from) / life, "color": _seq_color if n == 0 else Color.WHITE, "r": 4.0, "life": life}, _fx_cap() + 40)
 		add_shake(1.5 * k)
 	else:
 		var k := clampf((t - burst) / maxf(dur - burst, 0.01), 0.0, 1.0)
@@ -638,7 +655,7 @@ func evolution_seq(t: float, s: Dictionary) -> void:
 ## a big zoom punch.
 func evolution_moment(weapon: String) -> void:
 	var c := _wcolor(weapon, pal.ui_accent)
-	var max_fx := int(bal.perf.max_effects) + 40
+	var max_fx := _fx_cap() + 40
 	var p := world.p_pos
 	_add_fx({"kind": "dot", "pos": p, "vel": Vector2.ZERO, "color": Color(1, 1, 1, 0.9), "r": 90.0, "life": 0.25}, max_fx)
 	_add_fx({"kind": "ring", "pos": p, "r": 150.0, "life": 0.45, "color": Color.WHITE, "w": 8.0}, max_fx)
@@ -712,7 +729,7 @@ func _draw_claim_wave(ci: CanvasItem) -> void:
 ## MEGA KILL (Main decides when): a white flash where the crowd died and a
 ## shockwave racing out across the screen (outline rings only: no big fills).
 func mega_kill(at: Vector2) -> void:
-	var max_fx := int(bal.perf.max_effects) + 10
+	var max_fx := _fx_cap() + 10
 	add_shake(float(juice.get("mega_shake", 12.0)))
 	add_zoom_punch(float(juice.get("cam_punch_mega", 0.0)))
 	_add_fx({"kind": "pop", "pos": at, "color": Color.WHITE, "r": 70.0, "life": 0.3}, max_fx)
@@ -723,7 +740,7 @@ func mega_kill(at: Vector2) -> void:
 ## crazygamesv2 V2: a Disinfection milestone (or the Mother Cell called):
 ## two expanding rings from the player (outline rings only).
 func milestone(at: Vector2, boss: bool) -> void:
-	var max_fx := int(bal.perf.max_effects) + 10
+	var max_fx := _fx_cap() + 10
 	var c: Color = pal.player_hurt if boss else pal.player_nucleus
 	_add_fx({"kind": "ring", "pos": at, "r": 520.0, "life": 0.7, "color": c, "w": 12.0}, max_fx)
 	_add_fx({"kind": "ring", "pos": at, "r": 300.0, "life": 0.5, "color": Color.WHITE, "w": 6.0}, max_fx)
@@ -963,10 +980,10 @@ func _process_view(delta: float) -> void:
 	if world.p_dash_t > 0.0 or world.overdrive_t > 0.0:  # dash trail (Cosmetics: afterimage and/or particles); Overdrive keeps it on
 		var bc := CosmeticArt.body_color(_skin, pal.player, _cell_t)
 		if _trail.is_empty() or _trail.get("afterimage", false):
-			_add_fx({"kind": "dot", "pos": world.p_pos, "vel": Vector2.ZERO, "color": Color(bc, 0.6), "r": world.p_radius, "life": 0.22}, int(bal.perf.max_effects) + 8)
+			_add_fx({"kind": "dot", "pos": world.p_pos, "vel": Vector2.ZERO, "color": Color(bc, 0.6), "r": world.p_radius, "life": 0.22}, _fx_cap() + 8)
 		for f in CosmeticArt.trail_burst(_trail, world.p_pos, bc, _cell_t, delta):
-			_add_fx(f, int(bal.perf.max_effects) + 30)
-	_sparks_left = int(juice.get("hit_sparks_per_frame", 6))
+			_add_fx(f, _fx_cap() + 30)
+	_sparks_left = int(float(juice.get("hit_sparks_per_frame", 6)) * q_sparks)
 	_age_splats(delta)
 	# Smooth shake: layered sines instead of a new random offset every frame
 	# (which buzzes at 90/120 fps), scaled by the shake setting.
@@ -1384,7 +1401,8 @@ func _fill_bullets() -> void:
 ## additive discs behind a white-hot core; evolved bolts are bigger with a
 ## longer tail and a soft glow. Numbers in balance.overhaul.weapon_fx.bolt.
 func _fill_bolts_df(fx_cfg: Dictionary, bc: Color, evo: bool) -> void:
-	var n := int(fx_cfg.get("tail_evo" if evo else "tail", 3))
+	var n0 := int(fx_cfg.get("tail_evo" if evo else "tail", 3))
+	var n := maxi(1, roundi(n0 * q_tail)) if q_tail < 1.0 else n0  # W1 auto quality: fewer discs = a shorter tail (spreading them out reads as beads)
 	var scale := float(fx_cfg.get("evo_scale", 1.3)) if evo else 1.0
 	var gap := float(fx_cfg.get("tail_gap_evo" if evo else "tail_gap", 1.3))  # evolved: close discs = a smooth streak, not beads
 	var tail_a := float(fx_cfg.get("tail_alpha", 0.45))
@@ -1570,7 +1588,8 @@ func _draw_top_layer() -> void:
 				var zc: Color = f.color
 				var zcore := GameData.color(str(nc.get("core", "#ffffff")))
 				var jagp: PackedVector2Array = f.jag
-				ci.draw_polyline(jagp, Color(zc, float(nc.get("glow_a", 0.28)) * za), float(nc.get("glow_w", 18.0)))
+				if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
+					ci.draw_polyline(jagp, Color(zc, float(nc.get("glow_a", 0.28)) * za), float(nc.get("glow_w", 18.0)))
 				ci.draw_polyline(jagp, Color(zc, za), float(nc.get("body_w", 5.0)))
 				ci.draw_polyline(jagp, Color(zcore, za), float(nc.get("core_w", 2.2)))
 				var fs := float(nc.get("flash_s", 0.0))
@@ -1584,7 +1603,8 @@ func _draw_top_layer() -> void:
 				var hw: float = f.w
 				var hc: Color = f.color
 				var fade := 1.0 - k
-				ci.draw_arc(f.pos, hr - hw * 0.7, 0, TAU, 64, Color(hc, 0.08 * fade), hw * 2.4)
+				if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
+					ci.draw_arc(f.pos, hr - hw * 0.7, 0, TAU, 64, Color(hc, 0.08 * fade), hw * 2.4)
 				ci.draw_arc(f.pos, hr * 0.8, 0, TAU, 56, Color(hc, 0.3 * fade), hw * 0.45)
 				ci.draw_arc(f.pos, hr, 0, TAU, 64, Color(hc, 0.9 * (1.0 - k * k)), hw)
 				ci.draw_arc(f.pos, hr + hw * 0.3, 0, TAU, 64, Color(f.core, fade), maxf(2.0, hw * 0.3))
@@ -1598,11 +1618,13 @@ func _draw_top_layer() -> void:
 					var seg := PackedVector2Array([a, mid, b])
 					if not _wfx.is_empty() and _wfx.has("chain"):  # R5: every arc glows, evolved ones are thicker
 						var cw := float(_wfx.chain.get("evo_width" if f.get("evo", false) else "width", 1.0))
-						ci.draw_polyline(seg, Color(c, 0.22 * (1.0 - k)), 14.0 * cw)
+						if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
+							ci.draw_polyline(seg, Color(c, 0.22 * (1.0 - k)), 14.0 * cw)
 						ci.draw_polyline(seg, Color(c, 1.0 - k), 4.5 * cw)
 						ci.draw_polyline(seg, Color(1, 1, 1, 1.0 - k), 1.8 * cw)
 					elif f.get("evo", false):  # evolved: wide glow + white-hot core
-						ci.draw_polyline(seg, Color(c, 0.3 * (1.0 - k)), 12.0)
+						if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
+							ci.draw_polyline(seg, Color(c, 0.3 * (1.0 - k)), 12.0)
 						ci.draw_polyline(seg, Color(c, 1.0 - k), 5.0)
 						ci.draw_polyline(seg, Color(1, 1, 1, 1.0 - k), 2.0)
 					else:
@@ -1610,14 +1632,16 @@ func _draw_top_layer() -> void:
 			"lance":
 				var lp: PackedVector2Array = f.points
 				var lc: Color = f.color
-				ci.draw_polyline(lp, Color(lc, 0.3 * (1.0 - k)), float(f.width) * 2.2)
+				if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
+					ci.draw_polyline(lp, Color(lc, 0.3 * (1.0 - k)), float(f.width) * 2.2)
 				ci.draw_polyline(lp, Color(lc, 1.0 - k), float(f.width) * 0.6)
 				ci.draw_polyline(lp, Color(1, 1, 1, 1.0 - k), 4.0)
 			"beamfx":
 				var bw: float = f.width * (1.0 - 0.7 * k)
 				var a2 := 1.0 - k
 				var end: Vector2 = f.pos + f.dir * f.len
-				ci.draw_line(f.pos, end, Color(f.color, 0.3 * a2), bw * 2.2)
+				if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
+					ci.draw_line(f.pos, end, Color(f.color, 0.3 * a2), bw * 2.2)
 				ci.draw_line(f.pos, end, Color(f.color, 0.9 * a2), bw)
 				ci.draw_line(f.pos, end, Color(1, 1, 1, 0.9 * a2), maxf(2.0, bw * 0.3))
 			"lash":  # a crescent blade: thick in the middle, thin at the tips

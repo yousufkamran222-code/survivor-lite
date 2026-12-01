@@ -71,6 +71,7 @@ var _prologue := false  # this run is the Patient Zero prologue (data/onboarding
 var _ui_warm := false  # the level-up/chest widgets were drawn once this session (first-open hitch)
 var _coached_mode := ""  # this run carries a mode's first-run coach (marked done when it finishes)
 var _new_best := false
+var _quality: AutoQuality  # W1 automatic quality (created on the first run frame)
 var _virulence_cleared := 0  # results: the Virulence level this win cleared for the first time (0 = none)
 var _touch_index := -1
 var _evo_moments: Array = []  # evolutions from the open chest, celebrated on close
@@ -262,7 +263,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _cheat_menu != null:
 		return
 	if screen == "menu" and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F9:
-		start_benchmark()
+		start_benchmark("classic" if event.shift_pressed else "")  # Shift+F9: the late-game fight (W1)
 		return
 	if screen == "levelup" and event is InputEventKey and event.pressed and not event.echo:
 		_levelup_key(event.physical_keycode)
@@ -507,6 +508,7 @@ func _process(delta: float) -> void:
 	if hitstop > 0.0:
 		hitstop -= delta
 		return
+	_feed_quality(delta)
 	var t0 := Time.get_ticks_usec()
 	var dt := minf(delta, MAX_STEP_DT)
 	if _slowmo > 0.0:
@@ -1174,6 +1176,32 @@ func _apply_settings() -> void:
 	view.shake_setting = Save.shake
 	_apply_fps()
 	_apply_graphics()
+
+
+## W1 auto quality: real frame times in a run (never the benchmark, so its
+## numbers stay comparable); a tier change sets the view's and Sfx's knobs.
+func _feed_quality(delta: float) -> void:
+	if _quality == null:
+		_quality = AutoQuality.new(bal.perf.get("auto_quality", {"enabled": false}))
+	if _bench != null or not Save.auto_quality:
+		if _quality.tier != 0:
+			_quality.reset()
+			_apply_quality()
+		return
+	var cap := Engine.max_fps
+	if cap <= 0:
+		var hz := DisplayServer.screen_get_refresh_rate()
+		cap = roundi(hz) if hz > 0.0 else 60
+	if _quality.feed(delta * 1000.0, 1000.0 / float(cap)):
+		_apply_quality()
+		Analytics.event("auto_quality", {"tier": _quality.tier})
+
+
+func _apply_quality() -> void:
+	var k := _quality.knobs()
+	view.set_quality(k)
+	hud.quality_tier = _quality.tier
+	Sfx.budget_ms = int(k.get("sound_gap_ms", 0))
 
 
 ## Settings → Graphics. Sharp draws at the screen's own resolution
@@ -3719,19 +3747,29 @@ func _on_build_label_input(e: InputEvent) -> void:
 
 ## Fixed, bot-driven, invincible Classic fight at a high-load moment, 45 s.
 ## Nothing is saved or reported as a run. See Benchmark and docs/POLISH_PLAN.md.
-func start_benchmark() -> void:
+func start_benchmark(late: String = "") -> void:
 	var d := GameData.apply_mode(data, Benchmark.MODE)
 	d.balance.debug.invincible = true
 	world = World.new(d, Benchmark.SEED, {})
 	world.time = Benchmark.START_TIME
-	for id in Benchmark.LOADOUT:
-		world.owned[id] = int(Benchmark.LOADOUT[id])
+	if late == "":
+		for id in Benchmark.LOADOUT:
+			world.owned[id] = int(Benchmark.LOADOUT[id])
+	else:  # W1: final minute, maxed + evolved deck, maxed passives
+		world.time = Benchmark.LATE_START_TIME
+		for u in d.upgrades:
+			if Benchmark.LATE[late].has(u.id) or Benchmark.LATE_PASSIVES.has(u.id):
+				world.owned[u.id] = Upgrades.max_level(u)
+		for wid in Benchmark.LATE[late]:
+			if world.evolution_defs.has(wid):
+				world.evolved[wid] = world.evolution_defs[wid].id
 	world._recompute_stats()
 	world.p_hp = world.p_max_hp
 	view.set_world(world)
 	hud.world = world
 	hitstop = 0.0
 	_bench = Benchmark.new()
+	_bench.scenario = late
 	_bench.platform = OS.get_name().to_lower()
 	_bench.build = _build_label().replace("build ", "")
 	_bench.refresh = DisplayServer.screen_get_refresh_rate()
@@ -3783,6 +3821,7 @@ func _finish_benchmark() -> void:
 	print(bench_result)
 	var s := _bench.summary()
 	Analytics.event("benchmark", {"v": s.version, "fps": s.fps, "p95": s.frame_p95, "slow": s.slow_pct, "refresh": s.refresh, "sim": s.sim, "view": s.view})
+	var was_late := _bench.scenario != ""
 	_bench = null
 	hud.show_perf = _bench_perf
 	hud.bench_text = ""
@@ -3806,6 +3845,8 @@ func _finish_benchmark() -> void:
 		var ok := _copy_text(bench_result)
 		box.select_all()
 		hud.toast("Copied" if ok else "Select the text and copy it", pal.ui_accent, 1.6), 100))
+	if not was_late:  # W1: phones can't press Shift+F9
+		col.add_child(UiKit.button("LATE-GAME TEST", func() -> void: start_benchmark("classic"), 80))
 	col.add_child(UiKit.button("DONE", _show_menu, 80))
 	_results[0].visible = true
 

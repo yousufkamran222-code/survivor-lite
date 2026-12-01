@@ -17,6 +17,18 @@ const MEASURE_S := 40.0
 ## Mid/late-run loadout so kills, particles and damage numbers are as busy
 ## as a real late run while the crowd stays near the cap.
 const LOADOUT := {"bolt": 4, "orbit": 3, "nova": 3, "chain": 3, "might": 2, "multishot": 1}
+## crazygamesv3 W1: the LATE scenarios (Shift+F9, bench_cost --late ID): the
+## final minute with a full deck of maxed, EVOLVED weapons and maxed passives,
+## the case Yousuf feels (stacked evolutions late in a run). "classic" = the 4
+## free weapons, "new" = the 4 bought ones. Line tag "late-<id>".
+const LATE_START_TIME := 245.0  # in the final minute (elites every 20 s, faster germs)
+const LATE := {
+	"classic": ["bolt", "orbit", "nova", "chain"],
+	"new": ["lash", "mines", "tcells", "ray"],
+}
+const LATE_PASSIVES := ["might", "multishot", "haste", "swift"]
+
+var scenario := ""  # "" = the standard fight, else a LATE key
 
 var t := 0.0
 var platform := ""
@@ -101,6 +113,6 @@ func summary() -> Dictionary:
 func line() -> String:
 	var s := summary()
 	var hz := ("%dHz" % s.refresh) if s.refresh > 0 else "?Hz"
-	return "BENCH v%d %s %s | %.1f fps avg %.2f p95 %.2f worst %.1f ms, slow %.1f%% | sim %.2f view %.2f hud %.2f ms | dc %d enemies %d fx %d | %s" % [
-		s.version, s.platform, hz, s.fps, s.frame_avg, s.frame_p95, s.frame_worst, s.slow_pct,
+	return "BENCH v%d%s %s %s | %.1f fps avg %.2f p95 %.2f worst %.1f ms, slow %.1f%% | sim %.2f view %.2f hud %.2f ms | dc %d enemies %d fx %d | %s" % [
+		s.version, (" late-" + scenario) if scenario != "" else "", s.platform, hz, s.fps, s.frame_avg, s.frame_p95, s.frame_worst, s.slow_pct,
 		s.sim, s.view, s.hud, s.draw_calls, s.enemies, s.fx, s.build]

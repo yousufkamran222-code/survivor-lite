@@ -12,6 +12,7 @@ var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
 var stick_radius := 90.0
 var show_perf := false
+var quality_tier := 0  # W1 auto quality tier (Main), shown in the perf readout
 var sim_ms := 0.0
 var fx_count := 0
 var cam_pos := Vector2.ZERO  # world position at the screen centre
@@ -1144,10 +1145,10 @@ func _update_perf(delta: float) -> void:
 	_perf_min_fps = 1.0 / maxf(_perf_worst, 0.001)
 	_perf_worst = 0.0
 	var hz := DisplayServer.screen_get_refresh_rate()
-	_perf_text = "%d fps (min %d) %s | sim %.1f view %.1f hud %.1f ms | dc %d | %d enemies fx %d" % [
+	_perf_text = "%d fps (min %d) %s | sim %.1f view %.1f hud %.1f ms | dc %d | %d enemies fx %d | Q%d" % [
 		Engine.get_frames_per_second(), roundi(_perf_min_fps), ("%dHz" % roundi(hz)) if hz > 0.0 else "?Hz",
 		sim_ms, view_ms, cpu_ms, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
-		world.enemy_count(), fx_count]
+		world.enemy_count(), fx_count, quality_tier]
 
 
 ## Cosmetic kill streak ("x25"), shown from juice.streak_show kills.

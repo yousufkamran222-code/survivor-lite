@@ -50,6 +50,9 @@ var shake: float:  # screen-shake strength: 0, 0.5, 1, 1.5
 var fps_cap: int:  # 0 = the screen's max, else 60 or 30 (default 60: cooler phones, longer battery)
 	get: return int(profile.settings.get("fps_cap", 60))
 	set(v): profile.settings["fps_cap"] = v
+var auto_quality: bool:  # W1: step effects down when the game can't keep its frame rate (default on)
+	get: return bool(profile.settings.get("auto_quality", true))
+	set(v): profile.settings["auto_quality"] = v
 var graphics: int:  # 0 = Sharp (draw at the screen's resolution), 1 = Fast (draw at 720x1280, scaled up); default Fast on web, Sharp elsewhere
 	get: return int(profile.settings.get("graphics", 1 if OS.has_feature("web") else 0))
 	set(v): profile.settings["graphics"] = v
