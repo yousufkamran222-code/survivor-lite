@@ -179,13 +179,23 @@ Checked first: Style and Profile already used the width; Arsenal gets its own re
 - **Settings:** two columns on desktop (sound and feel left; frame rate, graphics, auto quality, FPS and the developer tools right) instead of a too-tall column scaled to 83%. **Phone too:** two-choice rows (Vibration, Graphics, Auto quality, Show FPS) put the label and buttons on one line, so BACK is back on a 16:9 screen (it was already pushed off by Privacy policy + Developer, and W1's Auto quality row made it worse).
 - Every landscape screen fits (`ui_shots`: tallest 953 of 960); `key_walk` passes. The shared list + detail widget is deferred to W4 (Arsenal), where it gets its first real second user.
 
+## W4 done (2026-12-01): Arsenal loadout
+`ArsenalScreen` rewritten (desktop and phone; it is overhaul-only anyway):
+- **Top: the deck as 4 big slots**, slot 1 marked START (no separate SET START any more). A small x on a slot takes that weapon out (one always stays).
+- **Below: all 8 weapons as tiles** (EQUIPPED / OWNED / BUY price / LOCKED n/goal).
+- **Click (or tap) an owned weapon:** it goes into the first free slot. With a full deck it is *held* (every slot lights up, "Click a slot to swap in X") and the next slot you click swaps it in: no more "unequip one first".
+- **Drag** a tile onto a slot, or a slot onto another slot; whatever lands on slot 1 becomes the START weapon.
+- **Detail panel** (beside the grid on desktop, below it on phones): big icon, name, what it does, the **evolution path as icons** (weapon at MAX → evolved weapon, with the partner if a build needs one), the actions (MAKE START, REMOVE, EQUIP, SWAP IN, BUY with "need N more gold", or the challenge), and the deck tip ("3 weapons in your deck: you evolve sooner").
+- Rules: new `Arsenal.place(id, slot)` (move/swap within the deck, replace a slot, or take a free one), with a test; no save change.
+- Checked: screenshots at 1280x720 and 720x1280 (both fit), a scripted run of equip / hold-and-swap / drop / slot-to-slot drag, `key_walk`, 398 tests.
+
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|
 | W1 ✅ | **Performance: late-game benchmark (P-0) + fixes (P-1) + heat cap (P-2)** (+ auto quality pulled forward from W8) | he feels it now; the new screens and curveballs are then built on the cheaper paths and measured against the same fight |
 | W2 ✅ | Desktop menu hub + Mode Select | the frame everything else plugs into |
 | W3 ✅ | Two-pane desktop screens + Settings in two columns (Lab, Upgrades, Settings) | Arsenal, Handbook and Lab reuse it |
-| W4 | Arsenal loadout | his sharpest complaint |
+| W4 ✅ | Arsenal loadout | his sharpest complaint |
 | W5 | Handbook | small, plugs into the hub |
 | W6 | Virulence curveballs V4-V10 (after he picks from the table) | sim heavy |
 | W7 | Polish (the items he picks) | |

@@ -506,3 +506,7 @@ His notes: (1) the lightning (Neural Storm) is noticeable but lacks weight; (2) 
 ### 2026-12-01 crazygamesv3 W3: desktop screens use the width
 - Lab: whole tree on screen + detail panel instead of the popup (desktop); Upgrades: 7 columns, no scrolling; Settings: two columns on desktop, and two-choice rows on one line so the phone screen fits again. Details: `docs/CRAZYGAMESV3_PLAN.md` "W3 done".
 
+### 2026-12-01 Lab popup back on desktop + crazygamesv3 W4: Arsenal loadout
+- His test: the desktop Lab was "weird and bad to use" → the popup is back (the tree still fits without scrolling); the hub had been stretching every screen opened from it (fixed).
+- Arsenal: 4 deck slots (slot 1 = START, x to remove), 8 weapon tiles, click to equip / hold-and-swap when full, drag to slots, detail panel with the evolution path and actions; `Arsenal.place`. Details: `docs/CRAZYGAMESV3_PLAN.md` "W4 done".
+

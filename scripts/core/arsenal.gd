@@ -126,3 +126,29 @@ static func set_start(ups: Array, p: Profile, id: String, start: String, slots: 
 	d.push_front(id)
 	p.settings["deck"] = d
 	return true
+
+
+## crazygamesv3 W4 (the loadout screen): puts an owned weapon into deck slot
+## `slot` (0 = START). Already equipped: it moves there and the two swap.
+## Not equipped: it replaces that slot's weapon (which leaves the deck), or
+## takes the first free slot when `slot` is past the end. True if changed.
+static func place(ups: Array, p: Profile, id: String, slot: int, start: String, slots: int) -> bool:
+	if not owns(ups, p, id) or slot < 0 or slot >= slots:
+		return false
+	var d := deck(ups, p, start, slots)
+	var at := d.find(id)
+	if at == slot:
+		return false
+	if at >= 0:
+		if slot >= d.size():
+			slot = d.size() - 1  # dropped on an empty slot: moves to the end
+			if at == slot:
+				return false
+		d[at] = d[slot]
+		d[slot] = id
+	elif slot < d.size():
+		d[slot] = id
+	else:
+		d.append(id)
+	p.settings["deck"] = d
+	return true

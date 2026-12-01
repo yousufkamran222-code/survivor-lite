@@ -43,6 +43,27 @@ func test_toggle_keeps_one_to_four() -> void:
 	check(not Arsenal.toggle(d.upgrades, p, "nope", s, 4), "unknown weapon")
 
 
+func test_place_swaps_moves_and_replaces() -> void:
+	var d := _d()
+	var p := Profile.new()
+	p.weapons["testgun"] = 1
+	var s := "bolt"
+	check_eq(Arsenal.deck(d.upgrades, p, s, 4), ["bolt", "orbit", "nova", "chain"])
+	check(Arsenal.place(d.upgrades, p, "chain", 0, s, 4), "equipped: moves to START")
+	check_eq(Arsenal.deck(d.upgrades, p, s, 4), ["chain", "orbit", "nova", "bolt"], "the two swap")
+	check(Arsenal.place(d.upgrades, p, "testgun", 1, s, 4), "full deck: replaces that slot")
+	check_eq(Arsenal.deck(d.upgrades, p, s, 4), ["chain", "testgun", "nova", "bolt"], "orbit left the deck")
+	check(not Arsenal.place(d.upgrades, p, "chain", 0, s, 4), "already there")
+	check(Arsenal.toggle(d.upgrades, p, "nova", s, 4))
+	check(Arsenal.place(d.upgrades, p, "orbit", 3, s, 4), "an empty slot past the end: appended")
+	check_eq(Arsenal.deck(d.upgrades, p, s, 4), ["chain", "testgun", "bolt", "orbit"])
+	check(Arsenal.toggle(d.upgrades, p, "orbit", s, 4))
+	check(Arsenal.place(d.upgrades, p, "chain", 3, s, 4), "equipped onto an empty slot: moves to the end")
+	check_eq(Arsenal.deck(d.upgrades, p, s, 4), ["bolt", "testgun", "chain"])
+	check(not Arsenal.place(d.upgrades, p, "lash", 0, s, 4), "not owned")
+	check(not Arsenal.place(d.upgrades, p, "bolt", 4, s, 4), "no such slot")
+
+
 func test_slots_cap() -> void:
 	var d := _d()
 	var p := Profile.new()
