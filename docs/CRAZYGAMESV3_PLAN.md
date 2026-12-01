@@ -164,11 +164,17 @@ Late classic fight, same machine, one after the other: tier 0 4.22 ms → tier 1
 
 **His check:** play a late run with several evolutions with Show FPS on (Settings) and watch the `Q` number and the fps; or run Shift+F9 / LATE-GAME TEST and send the two lines.
 
+## W2 done (2026-12-01): desktop menu hub + Mode Select
+Landscape + overhaul only (`Main._build_hub`); the phone menu is unchanged.
+- **Hub:** the title and tagline top-left, then a column of big buttons: **PLAY** (yellow, showing the current mode and Virulence), ARSENAL (BUY badge), UPGRADES, LAB, STYLE, PROFILE, SETTINGS. Locked ones are dim with a lock and say why on press. Hover slides the row's content right with a soft tick. Top bar: DAILY, Genes, gold. Right: the hero cell, bigger, with **one orbiting disc per equipped weapon in its colour** (`MenuBackground.deck_colors`).
+- **Mode Select** (`ModeSelect`, `_show_mode_select`): every mode as a big card side by side (icon, name, line, best record or what unlocks it, NEW chip), Patient Zero last; clicking a card picks it (saved), clicking it again starts. Under it, once Virulence is unlocked: the **10 levels as buttons** (locked ones dim with a lock) and what the chosen level adds. BACK / START.
+- Checked: `ui_shots` (new `mode_select` shot) and `key_walk` (menu 8 buttons, ring starts on PLAY; mode_select 17, ring on START), all screens ok. The HANDBOOK row arrives in W5.
+
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|
 | W1 ✅ | **Performance: late-game benchmark (P-0) + fixes (P-1) + heat cap (P-2)** (+ auto quality pulled forward from W8) | he feels it now; the new screens and curveballs are then built on the cheaper paths and measured against the same fight |
-| W2 | Desktop menu hub + Mode Select | the frame everything else plugs into |
+| W2 ✅ | Desktop menu hub + Mode Select | the frame everything else plugs into |
 | W3 | Two-pane desktop screens (shared widget) + Settings tabs | Arsenal, Handbook and Lab reuse it |
 | W4 | Arsenal loadout | his sharpest complaint |
 | W5 | Handbook | small, plugs into the hub |

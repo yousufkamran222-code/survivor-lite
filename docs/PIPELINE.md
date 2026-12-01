@@ -500,3 +500,6 @@ His notes: (1) the lightning (Neural Storm) is noticeable but lacks weight; (2) 
 - Late-game benchmark (`Benchmark.LATE`, Shift+F9 / LATE-GAME TEST, `bench_cost.gd --late classic|new --quality N`): ~1.6× the old benchmark (our code 4.2 vs 2.6 ms native); Cytotoxic Storm comets, evolved-weapon effects and ~90 sounds/s are the cost. Frame rate already defaults to 60.
 - Auto quality (`AutoQuality`, `balance.perf.auto_quality`, Settings → Graphics): 3 tiers, presentation only; tier 2 = our code −18% (view −26%). Numbers and screenshots in `docs/CRAZYGAMESV3_PLAN.md` "W1 done".
 
+### 2026-12-01 crazygamesv3 W2: desktop menu hub + Mode Select
+- Landscape + overhaul only: left column of big buttons (PLAY shows mode + Virulence), hero cell with the equipped weapons orbiting, top bar DAILY / Genes / gold; PLAY opens Mode Select (`ModeSelect`: mode cards side by side, 10 Virulence level buttons, START). Phone menu unchanged. Details: `docs/CRAZYGAMESV3_PLAN.md` "W2 done".
+

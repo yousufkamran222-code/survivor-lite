@@ -26,6 +26,7 @@ var _df_germs: Texture2D
 var _df_cell: Texture2D
 var _germ_rows := 1
 var show_hero := true
+var deck_colors: Array = []  # W2 desktop hub: one orbiting disc per equipped weapon, in its colour (empty = 3 antibodies)
 var look := {}  # equipped cosmetics (Cosmetics.look): the hero wears your skin colours and weapon style
 
 
@@ -153,6 +154,16 @@ func _draw_hero() -> void:
 		_disc_at(hc, hr + 6.0 * hk, Color(body, 0.25 * body.a))
 		_disc_at(hc, hr, body)
 	_disc_at(hc + Vector2(cos(_t * 0.7), sin(_t * 0.9)) * 6.0 * hk, hr * 0.42, nuc)
+	if not deck_colors.is_empty():  # your deck, each weapon on its own ring
+		var n := deck_colors.size()
+		for k in n:
+			var c: Color = deck_colors[k]
+			var a := _t * (1.1 + 0.25 * k) * (1.0 if k % 2 == 0 else -1.0) + TAU * k / float(n)
+			var op := hc + Vector2(cos(a), sin(a) * 0.92) * (hr + (40.0 + 26.0 * k) * hk)
+			draw_texture_rect(_glow, Rect2(op - Vector2(26, 26) * hk, Vector2(52, 52) * hk), false, Color(c, 0.35))
+			_disc_at(op, 12.0 * hk, Color(c, 0.45))
+			_disc_at(op, 8.5 * hk, c)
+		return
 	for k in 3:
 		var a := _t * 1.6 + TAU * k / 3.0
 		var op := hc + Vector2(cos(a), sin(a)) * (hr + 46.0 * hk)

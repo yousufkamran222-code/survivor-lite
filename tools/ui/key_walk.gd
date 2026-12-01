@@ -33,9 +33,10 @@ func _initialize() -> void:
 	steps = [
 		["menu", func() -> void: main._show_menu(), true],
 		["modes", func() -> void: main._open_mode_picker(), true],
-		["shop", func() -> void:
+		["mode_select", func() -> void:  # W2: the desktop Mode Select
 			main._mode_pick[0].visible = false
-			main._show_shop(), true],
+			main._show_mode_select(), true],
+		["shop", func() -> void: main._show_shop(), true],
 		["shop_popup", func() -> void: _open_first_shop_item(), true],
 		["lab", func() -> void:
 			nav._back()  # Backspace closes the shop popup

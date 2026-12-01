@@ -38,6 +38,9 @@ func _initialize() -> void:
 		["modes", func() -> void:
 			main._show_menu()
 			main._open_mode_picker()],
+		["mode_select", func() -> void:  # W2: the desktop Mode Select (PLAY on the hub)
+			main._show_menu()
+			main._show_mode_select()],
 		["run", func() -> void:
 			if main._mode_pick != null:
 				main._mode_pick[0].visible = false

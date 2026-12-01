@@ -1241,7 +1241,7 @@ func _apply_orientation() -> void:
 	hud.show_keys = landscape and UiKit.hover  # a wide window with a real mouse (a sideways tablet keeps touch hints)
 	if UiKit.wide != landscape:
 		UiKit.wide = landscape
-		if screen == "menu" and _menu_page == "home" and _menu is Array and _menu.size() > 0 and _menu[0].visible:
+		if screen == "menu" and _menu_page in ["home", "modes"] and _menu is Array and _menu.size() > 0 and _menu[0].visible:
 			_show_menu.call_deferred()  # the menu has its own landscape layout (R3)
 	if pause_btn != null and pause_btn.has_node("Key"):
 		pause_btn.get_node("Key").visible = landscape
@@ -1373,6 +1373,13 @@ func _show_menu() -> void:
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
 	col.add_theme_constant_override("separation", 14 if UiKit.trim <= 0.0 else 8)
+	_menu_bg.deck_colors = []
+	if landscape and overhaul:  # crazygamesv3 W2: the desktop menu hub
+		_build_hub(col)
+		_menu[0].visible = true
+		UiKit.fade_in(col)
+		_announce_next()
+		return
 	# Top bar: settings (gear) left, gold right.
 	var top := HBoxContainer.new()
 	top.add_child(_icon_button("settings", pal.player_nucleus, _show_settings))
@@ -1445,6 +1452,186 @@ func _show_menu() -> void:
 	_menu[0].visible = true
 	UiKit.fade_in(col)
 	_announce_next()
+
+
+# ------------------------------------------- desktop menu hub (W2)
+
+## crazygamesv3 W2 (landscape + overhaul only; phones keep the carousel):
+## a game-style hub. Left: the title and a list of big buttons (PLAY opens
+## Mode Select). Right: the hero cell with your equipped weapons orbiting
+## it. Top: daily missions, gold, Genes.
+func _build_hub(col: VBoxContainer) -> void:
+	col.custom_minimum_size.x = minf(get_viewport().get_visible_rect().size.x - 120.0, 1480.0)
+	col.add_theme_constant_override("separation", 6)
+	# Top bar.
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	if Onboarding.prologue_done(Save.profile):
+		top.add_child(_missions_pill())
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(gap)
+	if Onboarding.unlocked(data, Save.profile, "lab"):
+		top.add_child(_genes_pill())
+	top.add_child(_gold_pill())
+	col.add_child(top)
+	# Body: menu list left, hero right.
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 40)
+	col.add_child(body)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = 470
+	left.add_theme_constant_override("separation", 10)
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_child(left)
+	var title := UiKit.display(UiKit.label(str(bal.title).to_upper(), 92, pal.ui_accent), 14)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	left.add_child(title)
+	var tag := UiKit.label(_tagline(), 24, Color(pal.text, 0.7))
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	left.add_child(tag)
+	var pad := Control.new()
+	pad.custom_minimum_size.y = 14
+	left.add_child(pad)
+	var m := _current_mode()
+	var sub := str(m.get("name", ""))
+	if Onboarding.unlocked(data, Save.profile, "virulence"):
+		sub += "  ·  %s %d" % [str(data.difficulty.name), Save.profile.virulence_selected(str(m.id))]
+	var play := _hub_button(str(m.get("icon", "mode_classic")), Color("#3a2a00"), "PLAY", _show_mode_select, "primary", sub)
+	left.add_child(KeyNav.first(play))
+	var at := _hub_gated("arsenal", "bolt", Color("#9be7ff"), "ARSENAL", _show_arsenal)
+	var toy := Arsenal.next_toy(data.upgrades, Save.profile)
+	if toy != "" and Onboarding.unlocked(data, Save.profile, "arsenal") and not Onboarding.is_new(Save.profile, "arsenal") \
+			and Arsenal.status(data.upgrades, Save.profile, toy) == "buyable" and Save.gold >= Arsenal.price(data.upgrades, toy):
+		_badge(at, "BUY")
+	left.add_child(at)
+	left.add_child(_hub_gated("shop", "gold", pal.ui_accent, "UPGRADES", _show_shop))
+	left.add_child(_hub_gated("lab", "lab", LabScreen.GENE, "LAB", _show_lab))
+	left.add_child(_hub_gated("style", "style", Color("#ff7ac8"), "STYLE", _show_style))
+	left.add_child(_hub_button("trophy", pal.ui_accent, "PROFILE", _show_profile))
+	left.add_child(_hub_button("settings", pal.player_nucleus, "SETTINGS", _show_settings))
+	var build := UiKit.label(_build_label(), 15, Color(pal.text, 0.3))
+	build.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	build.mouse_filter = Control.MOUSE_FILTER_STOP
+	build.gui_input.connect(_on_build_label_input)
+	left.add_child(build)
+	# The hero's slot: MenuBackground draws the cell where this sits.
+	var hero := Control.new()
+	hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero.custom_minimum_size.y = 720
+	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_hero = hero
+	body.add_child(hero)
+	_menu_bg.hero_scale = 2.1
+	var cols := []
+	for wid in Arsenal.deck(data.upgrades, Save.profile, str(bal.start_weapon), int(bal.upgrades.max_weapons)):
+		cols.append(IconArt.color_for(Arsenal.def_of(data.upgrades, wid)))
+	_menu_bg.deck_colors = cols
+
+
+## A big hub row: icon, label (and an optional small line under it). Hover
+## slides the content right with a soft tick.
+func _hub_button(icon_key: String, accent: Color, text: String, on_press: Callable, kind: String = "secondary", sub: String = "") -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 118 if sub != "" else 72)
+	UiKit.style_button(b, kind)
+	UiKit.press_feedback(b)
+	b.set_meta("nav_id", "hub_" + text.to_lower())
+	b.pressed.connect(func() -> void:
+		Sfx.play("click", 0.0)
+		on_press.call())
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 22.0
+	h.offset_bottom = -6.0  # above the 3D edge
+	h.add_theme_constant_override("separation", 18)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var ic := UpgradeIcon.make(icon_key, accent, 56 if sub != "" else 44)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(ic)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var primary := kind == "primary"
+	var l := UiKit.display(UiKit.label(text, 52 if primary else 34, Color("#2a1a00") if primary else Color.WHITE), 0 if primary else 7)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(l)
+	if sub != "":
+		var sl := UiKit.label(sub, 20, Color(0.16, 0.1, 0.0, 0.8) if primary else Color(1, 1, 1, 0.6))
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		sl.autowrap_mode = TextServer.AUTOWRAP_OFF  # in an HBox it has no width of its own: wrapping broke every word
+		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(sl)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.mouse_entered.connect(func() -> void:
+		if b.disabled:
+			return
+		Sfx.play("click", 0.0, 1.8)
+		h.create_tween().tween_property(h, "offset_left", 36.0, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+	b.mouse_exited.connect(func() -> void:
+		h.create_tween().tween_property(h, "offset_left", 22.0, 0.14).set_trans(Tween.TRANS_SINE))
+	b.set_meta("_hover_fb", true)  # the slide replaces the generic grow
+	return b
+
+
+## A hub row that unlocks with play (locked: dim + lock, says why on press).
+func _hub_gated(id: String, icon_key: String, accent: Color, text: String, on_press: Callable) -> Button:
+	if not Onboarding.unlocked(data, Save.profile, id):
+		var why := Onboarding.unlock_text(data, Save.profile, id)
+		var b := _hub_button("lock", Color(0.6, 0.55, 0.75), text, func() -> void:
+			Sfx.play("deny", 0.0)
+			_menu_toast(why))
+		b.modulate = Color(1, 1, 1, 0.5)
+		return b
+	var t := _hub_button(icon_key, accent, text, func() -> void:
+		Onboarding.mark_opened(Save.profile, id)
+		Save.write()
+		on_press.call())
+	if Onboarding.is_new(Save.profile, id):
+		_badge(t, "NEW")
+	return t
+
+
+func _genes_pill() -> Control:
+	var pill := PanelContainer.new()
+	var sb := UiKit._box(Color(0.04, 0.1, 0.08, 0.9), 26, 14)
+	sb.set_border_width_all(2)
+	sb.border_color = Color(LabScreen.GENE, 0.7)
+	pill.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.add_child(UpgradeIcon.make("gene", LabScreen.GENE, 36))
+	var amount := UiKit.display(UiKit.label(str(Save.profile.genes), 28, LabScreen.GENE))
+	amount.autowrap_mode = TextServer.AUTOWRAP_OFF
+	h.add_child(amount)
+	pill.add_child(h)
+	return pill
+
+
+## PLAY on the hub: every mode side by side + Virulence levels (ModeSelect).
+func _show_mode_select() -> void:
+	_menu_page = "modes"
+	_menu_bg.show_hero = false
+	var col: VBoxContainer = _menu[1]
+	UiKit.clear(col)
+	var ms := ModeSelect.new()
+	var chosen := str(_current_mode().id)
+	ms.setup(data, pal, _carousel(), chosen, _show_menu, func(id: String) -> void:
+		Sfx.play("click", 0.0)
+		if id == "prologue":
+			_start_run(true)
+		elif Onboarding.unlocked(data, Save.profile, id):
+			Save.mode = id
+			_start_run())
+	col.add_child(ms)
+	UiKit.fade_in(ms)
 
 
 ## Carousel pages: the modes in the order they unlock, then Patient Zero

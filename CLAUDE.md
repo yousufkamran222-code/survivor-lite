@@ -43,7 +43,7 @@ scripts/game/        main.gd (screen flow + UI wiring), world_view.gd (draws Wor
 scripts/ui/          UiKit (theme, widgets, icon cards), HudOverlay (HUD, joystick, buttons), BakedLayer (HUD panel rendered to a texture),
                      IconArt (vector icons), UpgradeIcon, MenuBackground, MetaShop (upgrades shop
                      + popup), LabScreen (the Lab tree + popup), AbilitiesScreen (equip a Lab ability), DragScroll (drag-anywhere scrolling lists), KeyNav (keyboard menus: focus ring, arrows/WASD, Enter, Backspace), BuildScreen (in-run paused build overlay),
-                     StyleScreen + CosmeticPreview (cosmetics: live preview, buy, equip), ArsenalScreen (weapon deck)
+                     StyleScreen + CosmeticPreview (cosmetics: live preview, buy, equip), ArsenalScreen (weapon deck), ModeSelect (desktop Mode Select: mode cards + Virulence levels; the landscape menu hub is `Main._build_hub`)
 scripts/autoload/    Save (Profile as versioned JSON), Analytics, Sfx, Ads (AdService + stub),
                      Online (accounts/leaderboards/achievements/cloud facade + StubOnlineBackend),
                      Portal (CrazyGames SDK v3: gameplay start/stop, happytime, Data-module cloud saves; CrazyGames web build only)
