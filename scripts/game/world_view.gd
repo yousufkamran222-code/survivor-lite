@@ -26,6 +26,9 @@ var cam: Camera2D
 var cam_zoom := 1.0  # current zoom (HUD arrows need it)
 var base_zoom := 1.0  # landscape (CrazyGames build): keeps the portrait view's diagonal of dish on screen
 var _look := Vector2.ZERO  # camera look-ahead offset (juice.cam_lead_s)
+var _glance_at := Vector2.ZERO  # W7: the camera glances toward a point (the Mother Cell's entrance)
+var _glance_t := 0.0
+const GLANCE_S := 1.4
 var _zoom_crowd := 1.0  # eases out as the crowd grows (juice.cam_crowd_zoom)
 var _zoom_punch := 0.0  # short zoom-in on big moments
 var _nova_flash := 0.0  # weapon auras: brief flashes when the weapon fires
@@ -754,6 +757,13 @@ func milestone(at: Vector2, boss: bool) -> void:
 	add_zoom_punch(float(juice.get("cam_punch_level", 0.0)) * 1.5)
 
 
+## W7: the camera drifts a little toward `at` and back over GLANCE_S
+## (presentation only: the Mother Cell's entrance).
+func glance(at: Vector2) -> void:
+	_glance_at = at
+	_glance_t = GLANCE_S
+
+
 ## Short zoom-in for a big moment (decays at juice.cam_punch_decay per s).
 func add_zoom_punch(amount: float) -> void:
 	_zoom_punch = maxf(_zoom_punch, amount * float(juice.get("cam_punch_mult", 1.0)))
@@ -1008,6 +1018,11 @@ func _process_view(delta: float) -> void:
 	cam_zoom = base_zoom * _zoom_crowd * (1.0 + _zoom_punch) * (1.0 + _seq_zoom)
 	cam.zoom = Vector2.ONE * cam_zoom
 	var focus := world.core_pos if world.p_down > 0.0 else world.p_pos + _look
+	if _glance_t > 0.0:
+		_glance_t = maxf(0.0, _glance_t - delta)
+		var gk := sin(PI * (1.0 - _glance_t / GLANCE_S))  # out and back
+		var to := _glance_at - focus
+		focus += to.limit_length(minf(to.length() * 0.45, 260.0)) * gk
 	cam.position = focus + off
 	var vp := get_viewport_rect().size / cam_zoom
 	var view := Rect2(cam.position - vp / 2.0, vp).grow(80)

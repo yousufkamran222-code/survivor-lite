@@ -1,7 +1,7 @@
 # The crazygamesv3 overhaul (plan for discussion, 2026-12-01)
 
-> **Resume here (end of the session, 2026-12-01).** Branch `crazygamesv3`, all pushed. **Done: W1 (late-game perf + auto quality), W2 (desktop menu hub + Mode Select), W3 (desktop screens use the width; Lab revised: popup kept on his request), W4 (Arsenal loadout, revised after his notes), W5 (the Handbook), W6 (Virulence curveballs, Claude's 7 picks, stacking, with a damage offset at V7-V10).** **Next on his "next": W7 polish** (his picks: everything in §5 except #8; table of what exists) (his picks: everything in §5 except #8; table of what exists), W8 re-measure, W9 Lab (pending his details), W10 cheats off + zip + resubmit.
-> **Per step:** build it, check it visually (`tools/ui/ui_shots.gd` at 1280x720 with `--crazygames` and at 720x1280; `tools/ui/key_walk.gd`), run the tests (418 after W6), update this file ("Wn done" + the order table) + `docs/PIPELINE.md` + CLAUDE.md "Now", commit, push `crazygamesv3`, then upload the playtest build with `tools/cg_push.sh <butler>` (private itch page light213/petri-cg; `BUTLER_API_KEY` is in the environment; this container had butler at `/opt/butler/butler`, a fresh one needs it downloaded from broth.itch.zone and the web export templates installed) and send him screenshots (SendUserFile).
+> **Resume here (end of the session, 2026-12-01).** Branch `crazygamesv3`, all pushed. **Done: W1 (late-game perf + auto quality), W2 (desktop menu hub + Mode Select), W3 (desktop screens use the width; Lab revised: popup kept on his request), W4 (Arsenal loadout, revised after his notes), W5 (the Handbook), W6 (Virulence curveballs, Claude's 7 picks, stacking, with a damage offset at V7-V10), W7 (polish: his 11 picks).** **Next on his "next": W8 re-measure** (perf of everything new against the W1 late-game bench) (his picks: everything in §5 except #8; table of what exists), W8 re-measure, W9 Lab (pending his details), W10 cheats off + zip + resubmit.
+> **Per step:** build it, check it visually (`tools/ui/ui_shots.gd` at 1280x720 with `--crazygames` and at 720x1280; `tools/ui/key_walk.gd`), run the tests (419 after W7), update this file ("Wn done" + the order table) + `docs/PIPELINE.md` + CLAUDE.md "Now", commit, push `crazygamesv3`, then upload the playtest build with `tools/cg_push.sh <butler>` (private itch page light213/petri-cg; `BUTLER_API_KEY` is in the environment; this container had butler at `/opt/butler/butler`, a fresh one needs it downloaded from broth.itch.zone and the web export templates installed) and send him screenshots (SendUserFile).
 > **His feedback so far in this overhaul:** Arsenal hold/drag unclear + SWAP IN useless, Show FPS hidden on his phone (both fixed, "W4 revised"); the desktop Lab side panel was "weird and bad to use" → the popup is back (W3 revised). The real cause was a hub bug (fixed). Not yet tried by him: W2 hub, Arsenal drag/drop on a real mouse/phone, auto quality on his devices.
 
 Branch **`crazygamesv3`** (from `crazygamesv2` at `b311021`, so it has all of V0-V9, the balance pass and the CrazyGames SDK). The Play launch still waits for CrazyGames approval. `docs/CRAZYGAMESV2_PLAN.md` is history for this branch.
@@ -213,6 +213,21 @@ Checked first: Style and Profile already used the width; Arsenal gets its own re
 - **Half / low accounts (2026-12-02, `--meta-frac 0.5 / 0.2`, no Lab, 8 runs):** the curveballs barely move Classic/Infection/Swarm (half: V4 25/13/50% → 25/88/75%; everyone 0% from V6 either way: the HP ramp is the wall); Nucleus ends about twice as fast from V4 at every account level. **His call: balancing and a full human playtest evaluation go on the pre-launch list** (`docs/LAUNCH_READINESS.md` "Deferred balance items"), nothing changed now.
 - Not done: a permanent HUD chip for Resistance (it's a toast + the pause card); the bot has no special play for any curveball (none needs one).
 
+## W7 done (2026-12-02): polish (his picks: all of §5 except #8)
+All overhaul-only (`UiKit.motion` = `Main.overhaul`; desktop-only parts also need `UiKit.wide`), presentation only (no sim change).
+1. **Screen transitions:** `UiKit.screen_in(c, key)` = the pop-in plus a short slide from the right when the menu screen changes (rebuilding the same screen only pops); overlays (`reveal`) rise 26 px. The slide moves the overlay's CenterContainer by an offset only (its rest position isn't 0: a column taller than the screen grows it both ways, see `_fit_overlays`).
+2. **Hover:** a quiet tick (`Sfx` "tick" = the click at −20 dB, pitched up) on every hovered control; desktop tooltips (`UiKit.tip`, theme `TooltipPanel`) on shop tiles, Lab nodes (incl. why a node is locked) and Arsenal tiles.
+3. **Count-ups:** `UiKit.roll_to(label, to)` rolls numbers both ways with ticks: the menu gold pill counts from what it last showed (purchases anywhere; the results screen already counts run gold), Lab Genes, Style purchases.
+4. **Says why:** the Lab with 0 Genes says exactly where Genes come from (next first clear and its payout, repeat wins, losses from V3); on desktop it sits beside the title.
+5. **Type:** item names (shop, Arsenal, Lab) in Lilita (`UiKit.item_name`).
+6. **Loading screen** (CrazyGames preset `html/head_include`): the app icon, PETRI PANIC, a gold progress bar and a random tip on a dark-violet field, replacing Godot's splash (checked in Chromium with a throttled wasm).
+7. **Desktop level-up:** three tall cards side by side (`_tall_cards`), each with its evolution path as icons (weapon + partner → evolution, owned parts lit; `_evo_path`).
+9. **The Mother Cell:** timed modes warn 5 s before ("The dish trembles..."); on arrival the camera glances toward her (`WorldView.glance`), a shake and a THE MOTHER CELL name card with what she does (`boss_spawn` now carries `pos`).
+10. **Desktop pause:** two panes: YOUR BUILD (time, level, kills, every weapon/passive with its level, evolved ones glowing) + the Virulence rules | the buttons.
+11. **Results story:** a card with a timeline strip (`RunTimeline`: evolutions, elites, Outbreaks, the Mother Cell, the end; desktop only), the best moment (biggest MEGA KILL, else best streak, else biggest hit) and a Handbook tip picked for the run (`Handbook.run_tip`: early death without dashing → Dash, no evolution with a full deck → Evolve faster, ... ; tested).
+12. **Personal bests:** a green NEW PERSONAL BEST ribbon stamps in under the banner with a fanfare (best score, longest run, best streak; not on a mode's first run).
+- Checked: `ui_shots` at 1280x720 and 720x1280 (CrazyGames, V6), `key_walk`, a scripted 2-minute run's results. Not done: mission payouts have no extra count-up (they show as chips on the results screen, which already counts the run's gold).
+
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|
@@ -222,7 +237,7 @@ Checked first: Style and Profile already used the width; Arsenal gets its own re
 | W4 ✅ | Arsenal loadout | his sharpest complaint |
 | W5 ✅ | Handbook | small, plugs into the hub |
 | W6 ✅ | Virulence curveballs V4-V10 (Claude's picks, stacking + damage offset) | sim heavy |
-| W7 | Polish (the items he picks) | |
+| W7 ✅ | Polish (his 11 picks) | |
 | W8 | Re-measure everything (auto quality is already built in W1) | safety net, after all new content exists |
 | W9 | The Lab (after his details) | pending |
 | W10 | Check, cheats off, zip, resubmit | |

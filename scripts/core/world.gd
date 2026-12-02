@@ -1141,7 +1141,7 @@ func _spawn(dt: float) -> void:
 				if elite:
 					_emit({"type": "elite_spawn", "id": order.id, "affix": affix_id(e_pos.size() - 1), "affix2": affix2_id(e_pos.size() - 1)})
 				elif enemy_defs[enemy_idx[order.id]].behavior == "boss":
-					_emit({"type": "boss_spawn"})
+					_emit({"type": "boss_spawn", "pos": e_pos[e_pos.size() - 1]})
 			_:
 				var c := _spawn_point()
 				for k in n:
@@ -2597,7 +2597,7 @@ func _check_objective() -> void:
 			boss_called = true
 			called = true
 			_add_enemy("boss", _spawn_point())
-			_emit({"type": "boss_spawn"})
+			_emit({"type": "boss_spawn", "pos": e_pos[e_pos.size() - 1]})
 		_emit({"type": "clean_milestone", "index": clean_goal - 1, "at": float(m.at), "boss": called, "chest": int(m.get("chest", 0))})
 		if int(m.get("chest", 0)) > 0:
 			_drop_chest((p_pos + Vector2(0, -90)).limit_length(terr.radius - 80.0), int(m.chest))
@@ -3909,7 +3909,7 @@ func _start_wave() -> void:
 		_emit({"type": "elite_spawn", "id": id, "affix": affix_id(e_pos.size() - 1), "affix2": affix2_id(e_pos.size() - 1)})
 	if def.get("boss", false):
 		_add_enemy("boss", _vent_point())
-		_emit({"type": "boss_spawn"})
+		_emit({"type": "boss_spawn", "pos": e_pos[e_pos.size() - 1]})
 	_emit({"type": "wave_start", "wave": wave, "of": wave_count, "boss": def.get("boss", false)})
 
 

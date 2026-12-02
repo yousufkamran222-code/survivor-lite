@@ -126,6 +126,33 @@ static func _weapon_status(d: Dictionary, p: Profile, u: Dictionary) -> String:
 	return ""
 
 
+## W7: the Handbook entry id that best fits how a run went (results screen).
+## `r`: time, won, dashes, evolutions, chests, outbreaks, deck (weapons in the
+## deck), level. First match wins; "" when nothing fits.
+static func run_tip(r: Dictionary) -> String:
+	var t := float(r.get("time", 0.0))
+	if not bool(r.get("won", false)) and t < 90.0 and int(r.get("dashes", 0)) < 3:
+		return "dash"
+	if int(r.get("evolutions", 0)) == 0 and t >= 150.0:
+		if int(r.get("deck", 0)) >= 3:
+			return "evolve_fast"
+		return "evolve" if int(r.get("chests", 0)) > 0 else "chests"
+	if int(r.get("outbreaks", 0)) == 0 and t >= 120.0:
+		return "outbreak"
+	if bool(r.get("won", false)):
+		return "virulence"
+	return "perfect_dodge"
+
+
+## The entry with that id (any category), or {}.
+static func entry(d: Dictionary, id: String) -> Dictionary:
+	for c in d.get("guide", {}).get("categories", []):
+		for e in c.get("entries", []):
+			if str(e.get("id", "")) == id:
+				return e
+	return {}
+
+
 ## Replaces {tap} {Tap} {dash} {move} {slots} {outbreak} {OUTBREAK} in a body
 ## for this device and build.
 static func fill(text: String, opts: Dictionary) -> String:

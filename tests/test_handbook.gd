@@ -110,3 +110,13 @@ func test_fill_tokens() -> void:
 		for e in c.get("entries", []):
 			var b := Handbook.fill(str(e.body), {})
 			check(not b.contains("{"), "unknown token in " + str(e.id))
+
+
+func test_run_tip_fits_the_run() -> void:
+	check_eq(Handbook.run_tip({"time": 40.0, "won": false, "dashes": 0}), "dash", "an early death without dashing")
+	check_eq(Handbook.run_tip({"time": 200.0, "dashes": 20, "evolutions": 0, "deck": 4}), "evolve_fast", "a full deck and no evolution")
+	check_eq(Handbook.run_tip({"time": 200.0, "dashes": 20, "evolutions": 0, "deck": 1, "chests": 0}), "chests")
+	check_eq(Handbook.run_tip({"time": 200.0, "dashes": 20, "evolutions": 1, "outbreaks": 0}), "outbreak")
+	check_eq(Handbook.run_tip({"time": 300.0, "won": true, "dashes": 20, "evolutions": 2, "outbreaks": 3}), "virulence")
+	for id in ["dash", "evolve_fast", "evolve", "chests", "outbreak", "virulence", "perfect_dodge"]:
+		check(not Handbook.entry(data(), id).is_empty(), "entry %s exists" % id)

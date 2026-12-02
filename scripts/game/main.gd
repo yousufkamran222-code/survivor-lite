@@ -79,6 +79,10 @@ var _evo_seq: Dictionary = {}  # the evolution sequence playing now (empty = non
 var _results_wallet: Control  # results: wallet pill the gold flies into
 var _results_gold_icon: Control
 var _results_gold_label: Label
+var _pbs: Array = []  # W7: personal bests set this run (results fanfare)
+var _moments: Array = []  # W7: [run time, kind] for the results timeline
+var _mega_best := 0  # W7: biggest MEGA KILL this run
+var _boss_warn_at := -1.0  # W7: run time of the Mother Cell warning (-1 = none / done)
 var _menu_gold_seen := -1  # W7: the gold the menu pill last showed (it counts from here)
 var _results_gold_tween: Tween
 var _collecting := false
@@ -559,6 +563,7 @@ func _process(delta: float) -> void:
 	if world.def_on:
 		_tick_countdown()
 	_update_hints()
+	_boss_warning()
 	match world.state:
 		"defense_won":
 			_show_defense_won()
@@ -718,9 +723,17 @@ func _handle_events(events: Array) -> void:
 				var def: Dictionary = world.upgrade_defs[ev.id]
 				hud.notice("%s  Lv %d" % [def.name, ev.level])
 			"boss_spawn":
+				_moments.append([world.time, "boss"])
 				Sfx.play("boss", 0.0)
 				Analytics.event("boss_spawn", {"t": int(world.time)})
+				if overhaul and not _prologue:  # W7: she arrives like a boss (name card + the camera glances at her)
+					view.glance(ev.get("pos", world.p_pos))
+					view.add_shake(8.0)
+					Sfx.vibrate(120)
+					hud.toast("THE MOTHER CELL", pal.player_hurt, 2.6, 64.0)
+					hud.toast("Boss  ·  hunts you, pulls you in, slams where you stand", Color(pal.text, 0.85), 2.6, 24.0)
 			"boss_killed":
+				_moments.append([world.time, "boss_down"])
 				Sfx.play("boss", 0.0)
 				hitstop = maxf(hitstop, float(bal.juice.hitstop_boss_kill_s))
 				_start_slowmo(float(bal.juice.get("slowmo_boss_s", 0.0)), float(bal.juice.get("slowmo_scale", 1.0)))
@@ -881,11 +894,13 @@ func _handle_events(events: Array) -> void:
 				Sfx.vibrate(80)
 				hud.toast("SURGE!", pal.player_hurt, 1.8)
 			"elite_killed":
+				_moments.append([world.time, "elite"])
 				Sfx.play("crunch", 0.06)
 				Sfx.vibrate(60)
 				hitstop = maxf(hitstop, float(bal.juice.get("hitstop_elite_s", 0.0)))
 			"evolution":
 				_evo_moments.append(ev)  # played when the chest closes
+				_moments.append([world.time, "evolution"])
 			"evolution_ready":
 				hud.toast("EVOLUTION READY", pal.ui_accent, 2.4)
 				hud.toast("Kill an elite for a chest", Color(pal.text, 0.9), 2.4)
@@ -894,6 +909,7 @@ func _handle_events(events: Array) -> void:
 				Sfx.vibrate(40)
 				hud.toast(GameData.text(bal, "OUTBREAK READY"), pal.outbreak, 1.6)
 			"outbreak_start":
+				_moments.append([world.time, "outbreak"])
 				Sfx.play("evolve", 0.0)
 				Sfx.vibrate(120)
 				hud.toast(GameData.text(bal, "OUTBREAK!  %d GILDED") % int(ev.get("gilded", 0)), pal.ui_accent, 1.6)
@@ -970,6 +986,7 @@ func _on_kills(n: int, at: Vector2) -> void:
 		return
 	var count := _mega_kills.size()
 	_mega_kills.clear()
+	_mega_best = maxi(_mega_best, count)
 	_mega_ready_t = now + float(j.get("mega_kill_cooldown_s", 8.0))
 	_start_slowmo(float(j.get("mega_slowmo_s", 0.0)), float(j.get("mega_slowmo_scale", 1.0)))
 	hitstop = maxf(hitstop, float(j.get("mega_hitstop_s", 0.0)))
@@ -1079,6 +1096,13 @@ func _start_run(prologue: bool = false) -> void:
 	_streak_best_called = false
 	Analytics.event("run_start", {"run": Save.runs + 1, "mode": mode_id})
 	_load_hints(mode_id)
+	_moments = []
+	_mega_best = 0
+	_boss_warn_at = -1.0
+	if overhaul and not prologue:  # W7: timed modes warn a few seconds before the Mother Cell
+		for e in world.data.waves.events:
+			if str(e.enemy) == "boss":
+				_boss_warn_at = float(e.t) - 5.0
 	if cheats_on:
 		Cheats.apply_flags(world)
 	_hide_all()
@@ -3322,6 +3346,8 @@ func _show_results(won: bool) -> void:
 	# leaderboard submissions (local stub until Play Games is connected).
 	var mid: String = _current_mode().id
 	var prev_best := int(Save.profile.record(mid).get("best_score", 0))
+	var prev_time := float(Save.profile.record(mid).get("best_time", 0.0))
+	var prev_runs := int(Save.profile.record(mid).get("runs", 0))
 	var prev_cleared := Save.profile.virulence_cleared(mid)
 	_summary = Progression.run_summary(world, won, mid, data.online.score)
 	var had_cosmetics := Cosmetics.earned_ids(data.cosmetics, Save.profile)
@@ -3336,6 +3362,15 @@ func _show_results(won: bool) -> void:
 		_virulence_cleared = Save.profile.virulence_cleared(mid)
 		Save.profile.set_virulence(mid, _virulence_cleared + 1)  # next run defaults to the new level
 	_new_best = int(_summary.score) > prev_best
+	# W7: personal bests worth a fanfare (not on a mode's very first run: everything is a best then).
+	_pbs = []
+	if overhaul and prev_runs > 0:
+		if _new_best:
+			_pbs.append("BEST SCORE")
+		if not world.def_on and world.time > prev_time + 0.5 and not won:
+			_pbs.append("LONGEST RUN")
+		if world.best_streak > _life_best_streak and world.best_streak >= 10:
+			_pbs.append("BEST STREAK x%d" % world.best_streak)
 	Online.report_run(_summary, data.online.leaderboards, _new_achievements)
 	# The run's gold is credited and saved right away (the coin animation
 	# later is only for show), so a killed app or an ad can't lose it.
@@ -3370,6 +3405,8 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	bv.add_child(sub)
 	banner.add_child(bv)
 	col.add_child(banner)
+	if animate and not _pbs.is_empty():  # W7: personal-best fanfare
+		col.add_child(_pb_ribbon(t + 0.5))
 	# Stat tiles: big numbers that count up.
 	var tiles := [["TIME", world.time, "time"], ["KILLS", world.kills, "int"], ["LEVEL", world.level, "int"]]
 	if world.terr != null:
@@ -3392,6 +3429,8 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		ti += 1
 	col.add_child(grid)
 	col.add_child(_highlights_card(animate))
+	if overhaul:
+		col.add_child(_story_card(won, animate))
 	# Score (counts up), NEW BEST stamp.
 	var score_row := HBoxContainer.new()
 	score_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -3816,6 +3855,70 @@ func _dmg_label(src: String) -> Array:
 	return [GameData.text(bal, l[0]), l[1], false]
 
 
+## W7: "NEW PERSONAL BEST" ribbon: stamps in with a fanfare after `delay`.
+func _pb_ribbon(delay: float) -> Control:
+	var rib := PanelContainer.new()
+	rib.add_theme_stylebox_override("panel", UiKit.gloss(Color("#7cff9b")))
+	rib.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var l := UiKit.label("NEW PERSONAL BEST  ·  " + "  ·  ".join(_pbs), 26, Color("#0b2a14"))
+	l.add_theme_font_override("font", UiKit.display_font())
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	rib.add_child(l)
+	rib.modulate.a = 0.0
+	rib.resized.connect(func() -> void: rib.pivot_offset = rib.size / 2.0)
+	var tw := rib.create_tween()
+	tw.tween_interval(delay)
+	tw.tween_callback(func() -> void:
+		rib.modulate.a = 1.0
+		rib.scale = Vector2(1.6, 1.6)
+		rib.rotation = 0.08
+		Sfx.play("evolve", 0.0, 1.15)
+		Sfx.vibrate(80))
+	tw.tween_property(rib, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(rib, "rotation", 0.0, 0.3)
+	return rib
+
+
+## W7: the run as a story: a timeline of its moments, the best moment, and
+## a Handbook tip that fits how it went.
+func _story_card(won: bool, animate: bool) -> Control:
+	var card := UiKit.panel(Color("#2a1f4a"), Color(pal.ui_accent, 0.25), 22, 14)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	card.add_child(v)
+	if UiKit.wide:  # the strip needs the width (and portrait results are already tall)
+		var tl := RunTimeline.new()
+		tl.moments = _moments + [[world.time, "end_win" if won else "end_loss"]]
+		tl.length = maxf(world.time, 1.0)
+		v.add_child(tl)
+		if animate:
+			tl.play(0.6)
+	var best := ""
+	if _mega_best > 0:
+		best = "Biggest MEGA KILL: %d germs at once" % _mega_best
+	elif world.best_streak >= 10:
+		best = "Best streak: x%d" % world.best_streak
+	elif world.biggest_hit > 0.0:
+		best = "Biggest hit: %d" % roundi(world.biggest_hit)
+	if best != "":
+		var bl := UiKit.display(UiKit.label(best, 22, Color.WHITE), 4)
+		v.add_child(bl)
+	var tip := Handbook.entry(data, Handbook.run_tip({"time": world.time, "won": won, "dashes": world.dashes,
+		"evolutions": world.evolved.size(), "chests": world.chests_opened, "outbreaks": world.outbreaks,
+		"deck": world.bal.get("deck", []).size(), "level": world.level}))
+	if not tip.is_empty():
+		var opts := {"tap": "Click" if UiKit.hover else "Tap", "dash": "Press SPACE" if UiKit.hover else "Tap DASH",
+			"outbreak": GameData.text(bal, "Outbreak"), "move": "Use WASD or the arrow keys" if UiKit.hover else "Drag anywhere",
+			"slots": int(bal.upgrades.max_weapons)}
+		var tt := UiKit.label("HANDBOOK TIP: %s" % str(tip.title).to_upper(), 16, Color("#c8b8ff"))
+		tt.add_theme_font_override("font", UiKit.display_font())
+		v.add_child(tt)
+		var body := UiKit.label(Handbook.fill(str(tip.body), opts), 17, Color(pal.text, 0.8))
+		body.custom_minimum_size.x = 520
+		v.add_child(body)
+	return card
+
+
 func _highlights_card(animate: bool) -> Control:
 	var card := UiKit.panel(Color("#2a1f4a"), Color(pal.ui_accent, 0.25), 22, 16)
 	var v := VBoxContainer.new()
@@ -3948,6 +4051,26 @@ func _build_pause() -> void:
 	var col: VBoxContainer = _pause[1]
 	UiKit.clear(col)
 	col.add_child(UiKit.label("PAUSED", 56, pal.ui_accent))
+	# W7 desktop (overhaul): two panes, your build and the rules | the buttons.
+	var panes := overhaul and UiKit.wide and world != null and not _prologue
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 14)
+	var btns := VBoxContainer.new()
+	btns.add_theme_constant_override("separation", 18)
+	if panes:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 32)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		info.custom_minimum_size.x = 560
+		btns.custom_minimum_size.x = 420
+		btns.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(info)
+		row.add_child(btns)
+		col.add_child(row)
+		info.add_child(_pause_build_card())
+	else:
+		col.add_child(info)
+		col.add_child(btns)
 	if world != null and not world.cb.is_empty():  # crazygamesv3 W6: this run's Virulence curveballs
 		var panel := PanelContainer.new()
 		panel.add_theme_stylebox_override("panel", UiKit.card(Color("#1f1738", 0.95), Color("#ff5a7a", 0.5), 18, 14))
@@ -3962,21 +4085,59 @@ func _build_pause() -> void:
 		rl.custom_minimum_size = Vector2(500, 0)
 		box.add_child(rl)
 		panel.add_child(box)
-		col.add_child(panel)
-	col.add_child(KeyNav.first(UiKit.button("RESUME", _resume, 120)))
+		info.add_child(panel)
+	btns.add_child(KeyNav.first(UiKit.button("RESUME", _resume, 120)))
 	if cheats_on:
-		col.add_child(UiKit.button("CHEATS", _open_cheats, 80, "danger"))
-	col.add_child(UiKit.button("SETTINGS", func() -> void:
+		btns.add_child(UiKit.button("CHEATS", _open_cheats, 80, "danger"))
+	btns.add_child(UiKit.button("SETTINGS", func() -> void:
 		UiKit.clear(col)
 		col.add_child(_settings_screen(_build_pause)), 90))
 	if _prologue:
-		col.add_child(UiKit.button("Quit to menu", _quit_prologue, 80))
+		btns.add_child(UiKit.button("Quit to menu", _quit_prologue, 80))
 	else:
-		col.add_child(UiKit.button("Quit run", func() -> void: _show_results(false), 80))
+		btns.add_child(UiKit.button("Quit run", func() -> void: _show_results(false), 80))
 	if not _pause[0].visible:
 		UiKit.reveal(_pause)
 	else:
 		UiKit.fade_in(col)
+
+
+## W7: the pause screen's build card (desktop): the run so far and every
+## weapon and passive you own, evolved ones glowing.
+func _pause_build_card() -> Control:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.card(Color("#1f1738", 0.95), Color(pal.ui_accent, 0.45), 18, 14))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	panel.add_child(box)
+	box.add_child(UiKit.label("YOUR BUILD", 22, pal.ui_accent))
+	box.add_child(UiKit.label("%s  ·  Level %d  ·  %d kills" % [UiKit.fmt_time(world.time), world.level, world.kills], 18, Color(pal.text, 0.8)))
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 8)
+	var ids: Array = world.owned.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		var wa := str(world.upgrade_defs.get(a, {}).get("type", "")) == "weapon"
+		var wb := str(world.upgrade_defs.get(b, {}).get("type", "")) == "weapon"
+		return wa and not wb)
+	for id in ids:
+		var def: Dictionary = world.upgrade_defs.get(id, {})
+		if def.is_empty():
+			continue
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 0)
+		var evolved := world.evolved.has(id)
+		var ic := UiKit.glow_icon(id, _card_kind(def)[1], 58, evolved)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cell.add_child(ic)
+		var lv := UiKit.label("EVOLVED" if evolved else "Lv %d" % int(world.owned[id]), 14, pal.ui_accent if evolved else Color(pal.text, 0.75))
+		lv.autowrap_mode = TextServer.AUTOWRAP_OFF
+		cell.add_child(lv)
+		UiKit.tip(cell, str(def.name))
+		grid.add_child(cell)
+	box.add_child(grid)
+	return panel
 
 
 func _settings_screen(back: Callable) -> SettingsScreen:
@@ -4232,6 +4393,19 @@ func _hint_event(type: String) -> void:
 	for hint in _hints.duplicate():
 		if hint.get("event", "") == type:
 			_queue_hint(hint)
+
+
+## W7: "something big is coming" a few seconds before the Mother Cell
+## (timed modes; Nucleus has its own MOTHER CELL INCOMING).
+func _boss_warning() -> void:
+	if _boss_warn_at < 0.0 or world.def_on or world.state != "playing" or world.time < _boss_warn_at:
+		return
+	_boss_warn_at = -1.0
+	if world.boss_index >= 0 or world.boss_killed:
+		return
+	Sfx.play("boss", 0.0, 1.3)
+	Sfx.vibrate(60)
+	hud.toast("The dish trembles... something big is coming", pal.player_hurt, 3.0, 30.0)
 
 
 ## Timed hints, and one hint on screen at a time (each shown once, ever).
