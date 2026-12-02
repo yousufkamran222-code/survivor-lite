@@ -485,9 +485,9 @@ func _notification(what: int) -> void:
 ## can't keep up, the game slows slightly instead of running extra catch-up
 ## steps (which made slow frames slower: the "spiral").
 func _process(delta: float) -> void:
+	_fit_overlays()  # every build: a long results screen on a phone must still show its buttons
 	if crazygames:
 		Portal.set_playing(screen == "playing" and world != null)  # CrazyGames SDK: gameplayStart / Stop on changes only
-		_fit_overlays()
 		var hand := hud.show_keys and screen == "playing" and hud.hovering_button()
 		if hand != _hud_hand:  # pointing hand over the HUD's drawn buttons
 			_hud_hand = hand
@@ -1299,9 +1299,9 @@ func _apply_orientation() -> void:
 	_apply_graphics()
 
 
-## CrazyGames landscape layout: an overlay whose column is taller than the
-## canvas (screens built for 1280 px) is shrunk around its centre until it
-## fits; everything else stays at scale 1. Scales the CenterContainer, not the
+## An overlay whose column is taller than the canvas (landscape: screens
+## built for 1280 px; phones: a long results screen) is shrunk around its
+## centre until it fits; everything else stays at scale 1. Scales the CenterContainer, not the
 ## column, so entrance tweens (which animate the column's children) still work.
 func _fit_overlays() -> void:
 	var all := [_menu, _levelup, _dead, _results, _pause, _chest, _victory, _build]
@@ -1317,7 +1317,7 @@ func _fit_overlays() -> void:
 		var need_v: Vector2 = o[1].get_combined_minimum_size()
 		var need: float = need_v.y
 		var full: float = o[0].size.y
-		if landscape and o[0].visible and need > full - 24.0:
+		if o[0].visible and need > full - 24.0:
 			s = (full - 24.0) / need
 		if landscape and o[0].visible and need_v.x > o[0].size.x - 24.0:
 			s = minf(s, (o[0].size.x - 24.0) / need_v.x)  # a two-column screen in a narrow window
