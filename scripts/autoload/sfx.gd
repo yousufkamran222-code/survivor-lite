@@ -34,6 +34,7 @@ const SOUNDS := {
 	"death": preload("res://assets/processed/sfx/death.wav"),
 	"boss": preload("res://assets/processed/sfx/boss.wav"),
 	"click": preload("res://assets/processed/sfx/click.wav"),
+	"tick": preload("res://assets/processed/sfx/click.wav"),  # W7 hover tick: the click, quiet and high
 	"dash": preload("res://assets/processed/sfx/dash.wav"),
 	"elite": preload("res://assets/processed/sfx/elite.wav"),
 	"vacuum": preload("res://assets/processed/sfx/vacuum.wav"),
@@ -64,9 +65,9 @@ const GROUP := {"kill1": "kill", "kill2": "kill", "kill3": "kill", "kill4": "kil
 	"pop_bubble": "kill", "pop_blip": "kill", "pop_coin": "kill", "pop_spark": "kill", "pop_party": "kill",
 	"pop_glass": "kill", "pop_chime": "kill", "pop_zap": "kill", "pop_slime": "kill", "pop_boom": "kill", "pop_squeak": "kill"}
 const KILLS := ["kill1", "kill2", "kill3", "kill4", "kill5", "kill6"]
-const MIN_GAP_MS := {"shoot": 70, "hit": 45, "kill": 40, "pickup": 35, "chain": 80, "click": 40, "convert": 90, "nova": 60,
+const MIN_GAP_MS := {"shoot": 70, "hit": 45, "kill": 40, "pickup": 35, "chain": 80, "click": 40, "tick": 70, "convert": 90, "nova": 60,
 	"thump": 120, "crit": 60, "crunch": 60, "mega": 500, "fever": 150, "fever2": 150, "neural": 110, "storm": 70, "wall": 90}
-const VOLUME_DB := {"shoot": -14.0, "hit": -13.0, "kill": -8.0, "pickup": -13.0, "chain": -10.0,
+const VOLUME_DB := {"tick": -20.0, "shoot": -14.0, "hit": -13.0, "kill": -8.0, "pickup": -13.0, "chain": -10.0,
 	"thump": -5.0, "crunch": -4.0, "crit": -7.0, "mega": -2.0, "fever": -4.0, "fever2": -5.0, "neural": -6.0, "storm": -9.0, "wall": -11.0}
 
 ## Music: Juhani Junkala's "5 Chiptunes (Action)" (CC0, OpenGameArt; see

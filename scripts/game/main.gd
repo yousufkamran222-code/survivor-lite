@@ -79,6 +79,7 @@ var _evo_seq: Dictionary = {}  # the evolution sequence playing now (empty = non
 var _results_wallet: Control  # results: wallet pill the gold flies into
 var _results_gold_icon: Control
 var _results_gold_label: Label
+var _menu_gold_seen := -1  # W7: the gold the menu pill last showed (it counts from here)
 var _results_gold_tween: Tween
 var _collecting := false
 var _pickup_chain := 0  # gems collected in quick succession (pitch ladder)
@@ -108,6 +109,7 @@ func _ready() -> void:
 	GameData.apply_store_build(data, OS.has_feature("store"))
 	GameData.apply_crazygames_build(data, crazygames)
 	overhaul = GameData.overhaul_on(data, crazygames)
+	UiKit.motion = overhaul  # W7 polish: screen slides, hover ticks, display-font item names
 	GameData.apply_overhaul(data, overhaul)
 	GameData.apply_web_build(data, OS.has_feature("web"))
 	# The Lab was reshaped (2026-11-05): refund Genes for removed/repriced nodes.
@@ -1394,7 +1396,7 @@ func _show_menu() -> void:
 	if landscape and overhaul:  # crazygamesv3 W2: the desktop menu hub
 		_build_hub(col)
 		_menu[0].visible = true
-		UiKit.fade_in(col)
+		UiKit.screen_in(col, "menu")
 		_announce_next()
 		return
 	# Top bar: settings (gear) left, gold right.
@@ -1473,7 +1475,7 @@ func _show_menu() -> void:
 	# card, PLAY and the tiles right.
 	_two_columns(col, col.get_children().find(_mode_box), 1, 600.0, 600.0)
 	_menu[0].visible = true
-	UiKit.fade_in(col)
+	UiKit.screen_in(col, "menu")
 	_announce_next()
 
 
@@ -1662,7 +1664,7 @@ func _show_mode_select() -> void:
 			Save.mode = id
 			_start_run())
 	col.add_child(ms)
-	UiKit.fade_in(ms)
+	UiKit.screen_in(ms, "mode_select")
 
 
 ## Carousel pages: the modes in the order they unlock, then Patient Zero
@@ -2184,10 +2186,15 @@ func _gold_pill(shown: int = -1) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	h.add_child(UpgradeIcon.make("gold", pal.ui_accent, 36))
-	var amount := UiKit.display(UiKit.label(str(Save.gold if shown < 0 else shown), 28, pal.ui_accent))
+	var start := Save.gold if shown >= 0 or _menu_gold_seen < 0 or not overhaul else _menu_gold_seen
+	var amount := UiKit.display(UiKit.label(str(start if shown < 0 else shown), 28, pal.ui_accent))
 	amount.autowrap_mode = TextServer.AUTOWRAP_OFF
 	h.add_child(amount)
 	pill.add_child(h)
+	if shown < 0:
+		if start != Save.gold:  # W7: gold spent or earned since the menu last showed it counts to the new total
+			amount.ready.connect(func() -> void: UiKit.roll_to(amount, Save.gold, false, 0.6), CONNECT_ONE_SHOT)
+		_menu_gold_seen = Save.gold
 	return pill
 
 
@@ -2348,7 +2355,7 @@ func _show_missions() -> void:
 		page.add_child(UiKit.label(("Bonus collected: +%d gold" if bool(st.get("bonus", false)) else "Finish all three for +%d bonus gold") % bonus, 22, Color("#7cff9b")))
 	page.add_child(UiKit.button("BACK", _show_menu, 96))
 	col.add_child(page)
-	UiKit.fade_in(page)
+	UiKit.screen_in(page, "missions")
 
 
 ## Square-ish button with an icon over a label (menu bottom row).
@@ -2388,7 +2395,7 @@ func _show_profile() -> void:
 	var ps := ProfileScreen.new()
 	ps.setup(pal, data, _show_menu)
 	col.add_child(ps)
-	UiKit.fade_in(ps)
+	UiKit.screen_in(ps, "profile")
 
 
 func _current_mode() -> Dictionary:
@@ -2410,7 +2417,7 @@ func _show_shop() -> void:
 	var shop := MetaShop.new()
 	shop.setup(GameData.shop_items(data, Save.profile), pal, _menu[0], _show_menu)
 	col.add_child(shop)
-	UiKit.fade_in(shop)
+	UiKit.screen_in(shop, "shop")
 
 
 ## The Lab: Genes-paid skill tree (LabScreen).
@@ -2422,7 +2429,7 @@ func _show_lab() -> void:
 	var lab := LabScreen.new()
 	lab.setup(data.lab, pal, _menu[0], _show_menu, _show_abilities)
 	col.add_child(lab)
-	UiKit.fade_in(lab)
+	UiKit.screen_in(lab, "lab")
 
 
 ## Cosmetics: preview, buy and equip skins, weapon styles and pops (StyleScreen).
@@ -2436,7 +2443,7 @@ func _show_style() -> void:
 	StyleScreen.enemy_defs = data.enemies  # overhaul germ colours
 	scr.setup(data.cosmetics, pal, _show_menu)
 	col.add_child(scr)
-	UiKit.fade_in(scr)
+	UiKit.screen_in(scr, "style")
 
 
 ## crazygamesv2 V3: the weapon deck (ArsenalScreen).
@@ -2448,7 +2455,7 @@ func _show_arsenal() -> void:
 	var scr := ArsenalScreen.new()
 	scr.setup(data, pal, _show_menu)
 	col.add_child(scr)
-	UiKit.fade_in(scr)
+	UiKit.screen_in(scr, "arsenal")
 
 
 func _arsenal_holding() -> bool:
@@ -2470,7 +2477,7 @@ func _show_handbook() -> void:
 	var scr := HandbookScreen.new()
 	scr.setup(data, pal, _show_menu, overhaul)
 	col.add_child(scr)
-	UiKit.fade_in(scr)
+	UiKit.screen_in(scr, "handbook")
 
 
 ## NEW before the first open, then the number of new entries.
@@ -2492,7 +2499,7 @@ func _show_abilities() -> void:
 	var scr := AbilitiesScreen.new()
 	scr.setup(data.lab, pal, _show_lab)
 	col.add_child(scr)
-	UiKit.fade_in(scr)
+	UiKit.screen_in(scr, "abilities")
 
 
 ## "build abc1234 #12" from data/build_info.json (written by CI), else "dev build".
@@ -2531,9 +2538,20 @@ func _show_levelup() -> void:
 	_cards = []
 	_pick_keys = []
 	var k := 0
+	var row_box: HBoxContainer = null
+	if _tall_cards():  # W7 desktop: cards side by side
+		row_box = HBoxContainer.new()
+		row_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		row_box.add_theme_constant_override("separation", 22)
+		col.add_child(row_box)
 	for id in world.offers:
 		var b := _upgrade_card(id)
-		col.add_child(_card_slot(b))
+		var slot := _card_slot(b)
+		if row_box != null:
+			slot.custom_minimum_size.x = 330
+			row_box.add_child(slot)
+		else:
+			col.add_child(slot)
 		buttons.append(b)
 		_cards.append(b)
 		_pick_keys.append(b)
@@ -2798,12 +2816,16 @@ func _upgrade_card(id: String) -> Button:
 	var evo_ready := _completes_evolution(id, nl)
 	var mutated: bool = id == world.mutated_offer
 	var frame: Color = pal.ui_accent if evo_ready else (LabScreen.GENE if mutated else accent)
+	var tall := _tall_cards()  # W7 desktop: three tall cards side by side
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 176)
 	b.focus_mode = Control.FOCUS_NONE
 	var sb := UiKit.card(Color("#2b2158"), frame, 22, 12)
 	sb.set_border_width_all(5 if (evo_ready or mutated) else 4)
-	sb.border_width_left = 12
+	if tall:
+		sb.border_width_top = 12
+	else:
+		sb.border_width_left = 12
 	var sbp := sb.duplicate()
 	sbp.bg_color = Color("#3c2f7a")
 	b.add_theme_stylebox_override("normal", sb)
@@ -2819,15 +2841,16 @@ func _upgrade_card(id: String) -> Button:
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right", "top", "bottom"]:
 		m.add_theme_constant_override("margin_" + side, 14)
-	m.add_theme_constant_override("margin_left", 22)
+	m.add_theme_constant_override("margin_left", 14 if tall else 22)
 	b.add_child(m)
-	var h := HBoxContainer.new()
+	var h: BoxContainer = VBoxContainer.new() if tall else HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_theme_constant_override("separation", 16)
+	h.add_theme_constant_override("separation", 10 if tall else 16)
 	m.add_child(h)
-	var ic := UiKit.glow_icon(id, accent, 100)
+	var ic := UiKit.glow_icon(id, accent, 110 if tall else 100)
 	ic.name = "Icon"
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	h.add_child(ic)
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2872,18 +2895,23 @@ func _upgrade_card(id: String) -> Button:
 		bar.custom_minimum_size = Vector2(0, 10)
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(bar)
+	var align := HORIZONTAL_ALIGNMENT_CENTER if tall else HORIZONTAL_ALIGNMENT_LEFT
 	var lines := _stat_lines(def, nl)
 	if lines.is_empty():
 		var body := UiKit.label(Upgrades.describe(def, nl), 20, Color(1, 1, 1, 0.85))
-		body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		body.horizontal_alignment = align
 		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(body)
 	else:
 		for line in lines:
 			var l := UiKit.label(line, 22, Color("#9dffc4"))
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			l.horizontal_alignment = align
 			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			v.add_child(l)
+	if tall:
+		var path := _evo_path(id, accent)
+		if path != null:
+			v.add_child(path)
 	if evo_ready:
 		var ev: Dictionary = _evo_by_weapon.get(id, _evo_by_passive.get(id, {}))
 		var chip := UiKit.chip("EVOLUTION READY: %s" % str(ev.get("name", "")).to_upper(), pal.ui_accent, Color(0.1, 0.06, 0.15), 17)
@@ -2905,7 +2933,54 @@ func _upgrade_card(id: String) -> Button:
 				hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				v.add_child(hl)
 	m.name = "Content"  # _card_slot grows the card to fit this once it knows its width
+	if tall:
+		top.alignment = BoxContainer.ALIGNMENT_CENTER
+		sp.visible = false
+		for c in v.get_children():
+			if c is PanelContainer:
+				c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return b
+
+
+## W7: overhaul desktop level-ups lay the cards side by side as tall cards.
+func _tall_cards() -> bool:
+	return overhaul and UiKit.wide
+
+
+## W7: a card's evolution path as icons: weapon (+ partner) -> evolution, the
+## pieces you already own lit (null if the card isn't part of one).
+func _evo_path(id: String, accent: Color) -> Control:
+	var ev: Dictionary = _evo_by_weapon.get(id, _evo_by_passive.get(id, {}))
+	if ev.is_empty():
+		return null
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 4)
+	var parts := [str(ev.weapon)]
+	if str(ev.get("requires", "")) != "":
+		parts.append(str(ev.requires))
+	for k in parts.size():
+		var pid: String = parts[k]
+		var pdef: Dictionary = world.upgrade_defs.get(pid, {})
+		var got := world.owned.has(pid) or pid == id
+		var ic := UiKit.glow_icon(pid, _card_kind(pdef)[1] if not pdef.is_empty() else accent, 40)
+		ic.modulate.a = 1.0 if got else 0.4
+		row.add_child(ic)
+		var sep := UiKit.label("+" if k + 1 < parts.size() else ">", 22, Color(1, 1, 1, 0.6))
+		sep.autowrap_mode = TextServer.AUTOWRAP_OFF
+		sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(sep)
+	var eic := UiKit.glow_icon(str(ev.weapon), GameData.color(str(ev.get("color", "#ffd166"))), 46, true)
+	row.add_child(eic)
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 0)
+	box.add_child(row)
+	var nm := UiKit.label("Evolves into %s" % str(ev.name), 15, Color(pal.ui_accent, 0.85))
+	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(nm)
+	return box
 
 
 ## The pick: the chosen card pops, the others drop away, and its icon flies
@@ -3448,6 +3523,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	if is_instance_valid(_results_wallet):
 		_results_wallet.queue_free()
 	var wallet := _gold_pill(Save.gold - _results_gold)  # shows the wallet before this run's gold flies in
+	_menu_gold_seen = Save.gold  # the results screen already counts this run's gold in
 	wallet.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	wallet.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	wallet.offset_left = -28.0
@@ -3917,7 +3993,7 @@ func _show_settings() -> void:
 	UiKit.clear(col)
 	var st := _settings_screen(_show_menu)
 	col.add_child(st)
-	UiKit.fade_in(st)
+	UiKit.screen_in(st, "settings")
 
 
 ## The BUILD overlay: everything you own, paused (BuildScreen).

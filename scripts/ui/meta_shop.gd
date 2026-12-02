@@ -97,6 +97,7 @@ func _tile(m: Dictionary) -> Button:
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", sb)
 	b.add_theme_stylebox_override("pressed", sbp)
+	UiKit.tip(b, "%s: %s" % [str(m.name), str(m.get("desc", ""))])
 	b.pressed.connect(func() -> void:
 		if _scroll.was_dragged():
 			return
@@ -114,7 +115,7 @@ func _tile(m: Dictionary) -> Button:
 	var ic := UpgradeIcon.make(_icon_key(m), col, 68 if UiKit.wide else 84, str(m.stat).begins_with("evo_"))
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
-	var name := UiKit.label(m.name, 21, Color.WHITE)
+	var name := UiKit.item_name(UiKit.label(m.name, 21, Color.WHITE))
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name.custom_minimum_size = Vector2(0, 42 if UiKit.wide else 50)
 	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

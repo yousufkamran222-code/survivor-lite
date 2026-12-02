@@ -31,6 +31,10 @@ static var wide := false
 ## Desktop hover feedback (CrazyGames build without a touchscreen; set by Main):
 ## every button grows a little and brightens under the mouse (`hover_feedback`).
 static var hover := false
+## crazygamesv3 W7 polish (overhaul builds; set by Main): screens slide in,
+## hovered controls tick, item names use the display font.
+static var motion := false
+static var _last_screen := ""
 static var _gloss := {}
 
 
@@ -62,7 +66,23 @@ static func make_theme(pal: Dictionary) -> Theme:
 	t.set_color("font_disabled_color", "Button", Color(pal.text, 0.5))
 	t.set_stylebox("panel", "PanelContainer", card(pal.ui_panel))
 	t.set_color("font_color", "Label", pal.text)
+	# W7: desktop tooltips on icon tiles (shop, Lab, Arsenal) look like our cards.
+	t.set_stylebox("panel", "TooltipPanel", card(Color("#1f1738", 0.97), Color(1, 1, 1, 0.25), 12, 10))
+	t.set_color("font_color", "TooltipLabel", pal.text)
+	t.set_font_size("font_size", "TooltipLabel", 20)
 	return t
+
+
+## W7: an item name (weapon, shop upgrade, Lab node) in the display font with
+## a thin outline, like the titles (body font outside the overhaul).
+static func item_name(l: Label) -> Label:
+	return display(l, 4) if motion else l
+
+
+## W7: a hover tooltip on desktop (overhaul builds with a mouse); nothing on touch.
+static func tip(c: Control, text: String) -> void:
+	if motion and hover and text != "":
+		c.tooltip_text = text
 
 
 ## A card surface: lighter than the background, a thin light border, a soft
@@ -187,6 +207,7 @@ static func overlay(parent: Node, dim: float = 0.72) -> Array:
 	col.add_theme_constant_override("separation", 18)
 	col.custom_minimum_size = Vector2(600, 0)
 	center.add_child(col)
+	col.set_meta("_ov_center", center)  # W7: screen_in slides this (its parent is no container)
 	KeyNav.register(root)  # keyboard menus: its buttons form one scope
 	return [root, col]
 
@@ -263,6 +284,8 @@ static func hover_feedback(c: Control, no_scale: bool = false) -> void:
 	c.mouse_entered.connect(func() -> void:
 		if c is BaseButton and c.disabled:
 			return
+		if motion:
+			Sfx.play("tick", 0.03, 1.5)  # W7: a soft tick under the mouse
 		var g := 1.0 if no_scale else 1.0 + clampf(10.0 / maxf(maxf(c.size.x, c.size.y), 1.0), 0.015, 0.06)
 		c.set_meta("_hover_s", g)
 		c.pivot_offset = c.size / 2.0
@@ -279,7 +302,7 @@ static func hover_feedback(c: Control, no_scale: bool = false) -> void:
 
 
 ## Shows an overlay with a short fade; its column's parts pop in one after
-## another.
+## another (and, with `motion`, the column rises into place).
 static func reveal(overlay: Array) -> void:
 	var root: Control = overlay[0]
 	var col: Control = overlay[1]
@@ -287,6 +310,47 @@ static func reveal(overlay: Array) -> void:
 	root.modulate.a = 0.0
 	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.16)
 	fade_in(col)
+	_last_screen = ""  # the next menu screen after an overlay slides in again
+	if motion:
+		_slide(col, Vector2(0, 26))
+
+
+## W7: a menu screen's entrance: the usual pop-in, plus (with `motion`) a short
+## slide from the right when the screen changed (`key`), so moving between
+## screens always looks the same. Rebuilding the same screen only pops.
+static func screen_in(c: Control, key: String) -> void:
+	fade_in(c)
+	if motion and key != _last_screen:
+		_slide(c, Vector2(44, 0))
+	_last_screen = key
+
+
+## Slides the overlay's centring box (found from `c` up) from `off` to rest.
+static func _slide(c: Node, off: Vector2) -> void:
+	var n := c
+	for k in 4:
+		if n == null:
+			return
+		if n.has_meta("_ov_center"):
+			var center: Control = n.get_meta("_ov_center")
+			# Its rest position isn't (0, 0): a column taller than the screen grows
+			# it both ways. Slide by an offset only (x/y separately), so layout keeps y.
+			if center.has_meta("_slide_tw"):
+				var old: Tween = center.get_meta("_slide_tw")
+				if old != null and old.is_valid():
+					old.kill()
+					center.position -= center.get_meta("_slide_off")
+			center.set_meta("_slide_off", Vector2.ZERO)
+			var last := [Vector2.ZERO]
+			var tw := center.create_tween()
+			tw.tween_method(func(k: float) -> void:
+				var cur: Vector2 = off * (1.0 - k)
+				center.position += cur - last[0]
+				last[0] = cur
+				center.set_meta("_slide_off", cur), 0.0, 1.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			center.set_meta("_slide_tw", tw)
+			return
+		n = n.get_parent()
 
 
 ## Entrance for a screen built in place (menu, shop, Lab, settings ...): a
@@ -370,6 +434,23 @@ static func count_up(l: Label, from: int, to: int, dur: float, fmt: String, dela
 			l.text = fmt % v
 			Sfx.play("pickup", 0.0, tick_pitch + 0.5 * (f - from) / maxf(to - from, 1.0)), float(from), float(to), dur).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	return tw
+
+## W7: rolls a number label from what it shows now to `to` (either way), with
+## soft ticks; `thousands` formats 12,345. Without `motion` it just sets it.
+static func roll_to(l: Label, to: int, thousands: bool = false, dur: float = 0.45) -> void:
+	var fmt := func(v: int) -> String: return Cosmetics._thousands(v) if thousands else str(v)
+	var from := int(l.text.replace(",", "")) if l.text.replace(",", "").is_valid_int() else to
+	if not motion or from == to or not l.is_inside_tree():
+		l.text = fmt.call(to)
+		return
+	var last := [from]
+	l.create_tween().tween_method(func(f: float) -> void:
+		var v := roundi(f)
+		if v != last[0]:
+			last[0] = v
+			l.text = fmt.call(v)
+			Sfx.play("tick", 0.0, 1.3 + 0.4 * absf(f - from) / maxf(absf(to - from), 1.0)), float(from), float(to), dur).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+
 
 static func clear(node: Node) -> void:
 	for c in node.get_children():

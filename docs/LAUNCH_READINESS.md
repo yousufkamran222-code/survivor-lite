@@ -37,6 +37,7 @@ Collected 2026-11-05 from an independent "Play Store critic" review of the whole
 - [ ] Swarm + full Lab wins 100% even at V10 (suspects: Feed/Clotting/Last Stand + allies soaking hits; measure with `--labx feed,clot,last_stand`).
 - [ ] Nucleus V10 is 0% even fully upgraded; the new Lab is weaker there (V8 83% → 42%). Nucleus-only Lab nodes ("Specialisations") or a lower Nucleus `ramp_scale`.
 - [ ] The economy overshoots after the 2026-11-05 fixes (see above).
+- [ ] **Before launch (Yousuf, 2026-12-02): a full balance pass + a complete human playtest evaluation** of the crazygamesv3 build (Virulence ladder with the W6 curveballs, all modes, fresh / half / maxed accounts). Sim findings to start from (`balance_sim --overhaul --meta-frac F`, 8 runs, `docs/CRAZYGAMESV3_PLAN.md` "W6 done"): a maxed account wins Classic/Infection/Swarm at V4-V10, but a half-upgraded one (no Lab) can't win V6+ (the ×1.5/level HP ramp is the wall, curveballs or not) → the ladder jumps from "breezes" to "walled". **Nucleus** ends about twice as fast with the curveballs from V4 at every account level (germs that walk past you to the nucleus; its damage never used the Virulence damage ramp). Candidate fixes: turn Fragments + Regrowth off in Nucleus (`modes` on those curveballs); soften the HP ramp from V6 (he said "don't flatten" for now).
 
 ## Critic's "fix first" order
 1. Confirm the account holder's age; create the accounts and recruit testers.

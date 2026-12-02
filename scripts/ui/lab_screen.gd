@@ -46,12 +46,21 @@ func setup(lab_cfg: Dictionary, palette: Dictionary, layer: Control, back: Calla
 	var head := HBoxContainer.new()
 	var title := UiKit.label("THE LAB", 50, GENE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	var hint := UiKit.label(_genes_hint(), 20, Color(pal.text, 0.6))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if UiKit.wide and UiKit.motion and Save.profile.genes <= 0:  # W7 desktop, no Genes yet: say how, beside the title (the tree keeps its room)
+		var g: Dictionary = cfg.get("genes", {})
+		hint.text = "Earn Genes: first win of a Virulence level, +%d per repeat win, +%d per minute on a loss from V%d." % [int(g.get("repeat_win", 0)), int(g.get("per_minute", 0)), int(g.get("per_minute_from_v", 0))]
+		hint.add_theme_font_size_override("font_size", 15)
+		hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hint.custom_minimum_size.x = 400
+		head.add_child(hint)
 	head.add_child(_genes_pill())
 	add_child(head)
-	var hint := UiKit.label("Win Virulence levels to earn Genes. Tap a node.", 20, Color(pal.text, 0.6))
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if not UiKit.wide:  # desktop: the room goes to the tree
 		add_child(hint)
 	var scroll := DragScroll.new()
@@ -166,6 +175,7 @@ func _node_button(n: Dictionary, b: Dictionary, at: Vector2, px: float) -> Butto
 	var empty := StyleBoxEmpty.new()
 	for s in ["normal", "hover", "pressed", "focus"]:
 		btn.add_theme_stylebox_override(s, empty)
+	UiKit.tip(btn, "%s: %s" % [str(n.name), str(n.get("label", ""))] + ("" if open else "\nLocked: own something in every lower tier of this branch first."))
 	btn.pressed.connect(func() -> void:
 		if _scroll.was_dragged():
 			return  # it was a scroll, not a tap
@@ -181,7 +191,7 @@ func _node_button(n: Dictionary, b: Dictionary, at: Vector2, px: float) -> Butto
 	ic.size = Vector2(px, px)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(ic)
-	var name := UiKit.label(str(n.name).replace(" ", "\n") if fork else str(n.name), 14 if fork else 17, Color.WHITE if (open and not blocked) else Color(1, 1, 1, 0.4))
+	var name := UiKit.item_name(UiKit.label(str(n.name).replace(" ", "\n") if fork else str(n.name), 14 if fork else 17, Color.WHITE if (open and not blocked) else Color(1, 1, 1, 0.4)))
 	name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name.add_theme_constant_override("line_spacing", -4)
 	name.position = Vector2(0, px + 6.0)
@@ -509,11 +519,23 @@ func _genes_pill() -> Control:
 	return pill
 
 
+## W7: says exactly where the next Genes come from (an empty balance says how to fill it).
+func _genes_hint() -> String:
+	if not UiKit.motion:
+		return "Win Virulence levels to earn Genes. Tap a node."
+	var g: Dictionary = cfg.get("genes", {})
+	var fc: Array = g.get("first_clear", [])
+	var nv := clampi(int(Save.profile.flat().get("best_virulence", 0)) + 1, 1, maxi(fc.size(), 1))
+	var how := "Genes: win Virulence %d for the first time (+%d)" % [nv, int(fc[nv - 1]) if nv <= fc.size() else 0]
+	how += ", win again (+%d), or on a loss from Virulence %d, +%d per minute survived." % [int(g.get("repeat_win", 0)), int(g.get("per_minute_from_v", 0)), int(g.get("per_minute", 0))]
+	return how + (" Then tap a node." if Save.profile.genes <= 0 else " Tap a node.")
+
+
 func _set_genes_text(v: int) -> void:
 	var live: Array[Label] = []
 	for l in _genes_labels:
 		if is_instance_valid(l):
-			l.text = str(v)
+			UiKit.roll_to(l, v)  # W7: counts to the new balance (sets it outside the overhaul)
 			live.append(l)
 	_genes_labels = live
 

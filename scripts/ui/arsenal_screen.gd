@@ -454,6 +454,7 @@ func _tile(u: Dictionary, deck: Array) -> Button:
 	UiKit.press_feedback(b)
 	if UiKit.hover:
 		UiKit.hover_feedback(b)
+	UiKit.tip(b, "%s: %s" % [GameData.text(data.balance, str(u.name)), str(u.desc[0]) if u.get("desc") is Array else str(u.get("desc", ""))])
 	b.pressed.connect(func() -> void: _on_tile(id))
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -464,7 +465,7 @@ func _tile(u: Dictionary, deck: Array) -> Button:
 	var ic := UpgradeIcon.make(id if st != "locked" else "lock", col if owned else Color(0.55, 0.5, 0.7), 64)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
-	var nm := UiKit.label(str(u.name), 18, Color.WHITE if owned else Color(1, 1, 1, 0.55))
+	var nm := UiKit.item_name(UiKit.label(str(u.name), 18, Color.WHITE if owned else Color(1, 1, 1, 0.55)))
 	nm.autowrap_mode = TextServer.AUTOWRAP_OFF
 	nm.add_theme_font_override("font", UiKit.display_font())
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE

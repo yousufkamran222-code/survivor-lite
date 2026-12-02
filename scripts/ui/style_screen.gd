@@ -299,7 +299,7 @@ func _buy() -> void:
 	Sfx.play("upgrade", 0.0)
 	Sfx.vibrate(60)
 	Analytics.event("cosmetic_buy", {"id": _sel, "cost": spent})
-	_gold.text = Cosmetics._thousands(Save.gold)
+	UiKit.roll_to(_gold, Save.gold, true)
 	_build_grid(false)
 	_show_selected()
 
