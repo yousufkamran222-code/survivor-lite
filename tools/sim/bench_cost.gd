@@ -22,6 +22,7 @@ var frames := 1200
 var wv: WorldView
 var hud: Control
 var fill := {}  # layer -> summed pixels
+var cnt := {}  # layer -> summed sprites (W8)
 var dc := 0.0
 var objs := 0.0
 var prims := 0.0
@@ -69,7 +70,7 @@ func _process(_d: float) -> bool:
 			root.get_node("Sfx").budget_ms = int(k.get("sound_gap_ms", 0))
 		wv = main.view
 		hud = main.hud
-		for k in ["_splats", "_plague", "_gems", "_shots", "_enemies", "_allies", "_streaks", "_bullets", "_bolt_heads", "_dots", "_pops", "_trails", "_rings"]:
+		for k in ["_splats", "_plague", "_gems", "_shots", "_enemies", "_allies", "_streaks", "_bullets", "_bolt_core", "_bolt_heads", "_dots", "_pops", "_trails", "_rings"]:
 			labels[wv.get(k)] = k.trim_prefix("_")
 	# Measure once the warm-up is over (Benchmark.WARMUP_S at a fixed 60 fps).
 	if f > 5 + int(Benchmark.WARMUP_S * 60) + 30 and n < frames:
@@ -98,6 +99,7 @@ func _sample() -> void:
 			var s: float = sb._size[i] * zs
 			px += s * s  # aspect keeps the area
 		fill[labels[b]] = fill.get(labels[b], 0.0) + px
+		cnt[labels[b]] = cnt.get(labels[b], 0.0) + sb.count()
 	fill["floor"] = fill.get("floor", 0.0) + screen.x * screen.y
 	var bl: BakedLayer = hud._bars_layer
 	fill["hud_panel"] = fill.get("hud_panel", 0.0) + bl.region.get_area() * stretch * stretch
@@ -126,6 +128,12 @@ func _report() -> void:
 		tot += fill[k] / n
 		parts.append("%s %.2f" % [k, fill[k] / n / screen])
 	print("FILL x screen (quads; immediate draws not counted) total %.2f | %s" % [tot / screen, " ".join(parts)])
+	var cparts := []
+	var ctot := 0.0
+	for k in cnt:
+		ctot += cnt[k] / maxf(n, 1)
+		cparts.append("%s %d" % [k, roundi(cnt[k] / maxf(n, 1))])
+	print("SPRITES per frame (batched layers) total %d | %s" % [roundi(ctot), " ".join(cparts)])
 	print(Prof.line(24))
 	var sn: Dictionary = root.get_node("Sfx").by_name
 	var names := sn.keys()

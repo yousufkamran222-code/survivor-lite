@@ -1623,7 +1623,7 @@ func _draw_top_layer() -> void:
 		if not ofx.is_empty() and not orbit_evo:
 			_dot(ci, p, world.orbit_size * float(ofx.get("halo", 1.9)), Color(oc, float(ofx.get("halo_alpha", 0.16))))
 		if orbit_evo:  # evolved: a wide soft halo and a white core
-			ci.draw_texture_rect(_disc_tex, Rect2(p - Vector2.ONE * (world.orbit_size + 12.0), Vector2.ONE * (world.orbit_size + 12.0) * 2.0), false, Color(oc, 0.3))
+			_dot(ci, p, world.orbit_size + 12.0, Color(oc, 0.3))  # W8: same texture as the orb's own discs, so they batch (was a second texture per orb)
 		_dot(ci, p, world.orbit_size + 3.0, Color(oc, 0.35))
 		if orb_tex != null:  # weapon style shape
 			var os := world.orbit_size * 1.5
