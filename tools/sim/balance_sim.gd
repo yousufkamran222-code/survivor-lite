@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## Usage:
 ##   godot --headless --path . -s res://tools/sim/balance_sim.gd -- --runs 40 --seed 1000
-## Options: --runs N, --seed S, --meta (use maxed meta upgrades),
+## Options: --runs N, --seed S, --meta (use maxed meta upgrades), --meta-frac F (each shop upgrade at share F of its tiers),
 ## --mode ID (data/modes.json, default: first mode), --classic (= --mode classic),
 ## --json PATH, --free (Nucleus: keep going into Free Mode after the win),
 ## --order guard|hunt|harvest (Swarm: the bot keeps that order),
@@ -55,10 +55,11 @@ func _initialize() -> void:
 	force_order = World.ORDER_IDS.find(str(args.get("order", "")))
 	nobait = args.has("nobait")
 	var meta := {}
-	if args.has("meta"):
+	if args.has("meta") or args.has("meta-frac"):
+		var frac := clampf(float(args.get("meta-frac", 1.0)), 0.0, 1.0)  # --meta-frac 0.5: every shop upgrade at half its tiers
 		var levels := {}
 		for m in d.meta:
-			levels[m.id] = m.costs.size()
+			levels[m.id] = roundi(m.costs.size() * frac)
 		meta = Progression.meta_bonus(d.meta, levels)
 	if args.has("lab"):
 		var owned := Lab.full_owned(d.lab)
