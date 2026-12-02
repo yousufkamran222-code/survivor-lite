@@ -333,21 +333,22 @@ static func _slide(c: Node, off: Vector2) -> void:
 			return
 		if n.has_meta("_ov_center"):
 			var center: Control = n.get_meta("_ov_center")
-			# Its rest position isn't (0, 0): a column taller than the screen grows
-			# it both ways. Slide by an offset only (x/y separately), so layout keeps y.
+			# Slide by shifting both offsets of each axis equally: that moves the
+			# full-rect box without fixing its size. (Writing `position` froze the
+			# size of the moment into the offsets, so a column caught mid-rebuild,
+			# e.g. a label wrapping at zero width, left the box thousands of px tall
+			# and the menu off-screen after a run.)
 			if center.has_meta("_slide_tw"):
 				var old: Tween = center.get_meta("_slide_tw")
 				if old != null and old.is_valid():
 					old.kill()
-					center.position -= center.get_meta("_slide_off")
-			center.set_meta("_slide_off", Vector2.ZERO)
-			var last := [Vector2.ZERO]
 			var tw := center.create_tween()
 			tw.tween_method(func(k: float) -> void:
 				var cur: Vector2 = off * (1.0 - k)
-				center.position += cur - last[0]
-				last[0] = cur
-				center.set_meta("_slide_off", cur), 0.0, 1.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				center.offset_left = cur.x
+				center.offset_right = cur.x
+				center.offset_top = cur.y
+				center.offset_bottom = cur.y, 0.0, 1.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			center.set_meta("_slide_tw", tw)
 			return
 		n = n.get_parent()
