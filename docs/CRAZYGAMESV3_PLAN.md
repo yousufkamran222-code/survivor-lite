@@ -228,6 +228,23 @@ All overhaul-only (`UiKit.motion` = `Main.overhaul`; desktop-only parts also nee
 12. **Personal bests:** a green NEW PERSONAL BEST ribbon stamps in under the banner with a fanfare (best score, longest run, best streak; not on a mode's first run).
 - Checked: `ui_shots` at 1280x720 and 720x1280 (CrazyGames, V6), `key_walk`, a scripted 2-minute run's results. Not done: mission payouts have no extra count-up (they show as chips on the results screen, which already counts the run's gold).
 
+## W8 (2026-12-02, in progress): performance for real phones
+His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on his low-end phone, **in the browser** (petri-cg; the overhaul is only in the CrazyGames build). He wants a smooth 60, ideally the phone's 90/120.
+
+**How it's measured now (new):** the web build in Chromium with the CPU throttled 4x via the DevTools protocol (about a cheap phone), launched straight into the late fight with the new `--bench` / `--bench=late` launch flag (the export's `args`); the log gets every Prof section (`PROFALL`). Harness: a Playwright script (scratchpad; recipe in SESSION_HANDOFF). Swiftshader (software GPU) sets the fps there, so read **our code's ms**, not the fps; rate-limited work (sounds, rebakes) is inflated at its ~11 fps.
+
+**Found (4x throttled browser, late classic fight, per frame):** our code ~26 ms (sim 12.4 incl. events, view 9.7, HUD 4.4), and the engine's own drawing work about as much again. Biggest items: **sound starts** (`sfx.play` 4.2 ms: each `AudioStreamPlayer.play()` crosses into JavaScript, ~0.5-0.8 ms each, ~60 a second late game; natively it's free), evolved Pulse Bolt drawing (2.5 ms: ~12 sprites per bolt), the HUD panel rebake (1.8 ms: kills/gold change every frame), then ~30 sections of 0.3-1.5 ms.
+
+**Done (part 1, commits 64159aa, a6c4435; no gameplay change):**
+- Web sound budget (`balance.web.sfx`, `Sfx.configure`): hit/pickup/shoot/storm/wall/crit share one 55 ms gap, other per-sound gaps x1.5; boss/level-up/hurt etc. untouched. ~60 -> ~35 starts a second. Native builds unchanged (test).
+- HUD panel: kills/gold/XP/time rebake at most every 0.15 s; HP, level, boss, Outbreak and nucleus within 0.05 s.
+- Bolt tails: one streak quad (`SpriteBatch.add_streak`, own `_streaks` batch so it doesn't break batching) instead of ~9 discs; own bolts' glow + head + core baked into one sprite per run (`_bake_bolt_core`). Screenshots compared: same look, smoother tail.
+- Immune Wall orb halos use the orbs' texture (batch together).
+- Late classic fight: canvas items 1248 -> 962, draw calls 115 -> 98, batched sprites now 535 (stains 150, particles 107, bolts 128, shots 67, gems 57). Throttled browser: our code 26.5 -> 23.6 ms per frame (at an inflated 11-12 fps).
+- Engine: our slim web engine is compiled for size (`optimize` in `custom.py` is ignored by scons, like `target`; the web default is `size`). A speed build (`optimize=speed` on the command line) is being measured.
+
+**Still to do in W8:** the speed engine (if it's clearly faster and the download stays reasonable), his phone's own numbers (tap the build label 5x on the menu → benchmark → LATE-GAME TEST → COPY), then the next cuts by what his phone shows (HUD text/buttons, effect particles, the top layer's immediate draws, stains on the web).
+
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|
@@ -238,7 +255,7 @@ All overhaul-only (`UiKit.motion` = `Main.overhaul`; desktop-only parts also nee
 | W5 ✅ | Handbook | small, plugs into the hub |
 | W6 ✅ | Virulence curveballs V4-V10 (Claude's picks, stacking + damage offset) | sim heavy |
 | W7 ✅ | Polish (his 11 picks) | |
-| W8 | Re-measure everything (auto quality is already built in W1) | safety net, after all new content exists |
+| W8 🔧 | Re-measure everything → a real phone performance pass (in progress, see W8) | his phone drops to ~30 fps late game |
 | W9 | The Lab (after his details) | pending |
 | W10 | Check, cheats off, zip, resubmit | |
 
