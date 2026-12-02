@@ -524,3 +524,7 @@ His notes: (1) the lightning (Neural Storm) is noticeable but lacks weight; (2) 
 
 ### 2026-12-02 crazygamesv3 W7: polish (overhaul builds)
 - Screen slides (`UiKit.screen_in`), hover tick + desktop tooltips, number roll-ups (`UiKit.roll_to`), the Lab says where Genes come from, item names in Lilita, a branded web loading screen (CrazyGames `head_include`), desktop level-up as three tall cards with the evolution path, the Mother Cell's warning + entrance (camera glance, name card), desktop pause in two panes (your build | buttons), a results story card (timeline `RunTimeline`, best moment, `Handbook.run_tip`), a personal-best ribbon. Details: `docs/CRAZYGAMESV3_PLAN.md` "W7 done".
+
+### 2026-12-02 crazygamesv3 W8 part 2: his phone numbers, packed particles
+- His phone (web, a6c4435): standard fight 49 fps, late fight 38 fps (avg 26 ms; our code 11.7 ms, the rest engine/browser drawing). Top late sections: sim.bullets, main.events (sfx.play 0.70), fx_draw, bullets_dots.
+- Plain particles (`"dot"` effects, ~80% of effects late game) now live in packed arrays in `WorldView` (`_pd_*`, `fx_count()`), so the effects loops skip them: late view 1.50 -> 1.25 ms desktop, 10.05 -> 8.59 ms in the throttled browser. Same look (no gameplay change). Sound-player reuse was measured and dropped (no gain). Details: CRAZYGAMESV3_PLAN "W8".

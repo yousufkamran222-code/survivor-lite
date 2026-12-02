@@ -35,6 +35,7 @@ var shots := ""
 var late := ""
 var qtier := 0
 var bullets := 0.0
+var fx_kinds := {}  # W8: effects alive per frame, by kind
 var fxn := 0.0
 var enemies := 0.0
 
@@ -104,7 +105,10 @@ func _sample() -> void:
 	var bl: BakedLayer = hud._bars_layer
 	fill["hud_panel"] = fill.get("hud_panel", 0.0) + bl.region.get_area() * stretch * stretch
 	bullets += main.world.b_pos.size()
-	fxn += wv.fx.size()
+	fxn += wv.fx_count()
+	fx_kinds["dot"] = int(fx_kinds.get("dot", 0)) + wv._pd_pos.size()
+	for f in wv.fx:
+		fx_kinds[f.kind] = int(fx_kinds.get(f.kind, 0)) + 1
 	enemies += main.world.enemy_count()
 	dc += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 	objs += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
@@ -141,4 +145,10 @@ func _report() -> void:
 	var sp := []
 	for k in names:
 		sp.append("%s %.1f" % [k, sn[k] / (n / 60.0)])
+	var fk: Array = fx_kinds.keys()
+	fk.sort_custom(func(a, b): return fx_kinds[a] > fx_kinds[b])
+	var fs := PackedStringArray()
+	for k in fk:
+		fs.append("%s %.1f" % [k, fx_kinds[k] / n])
+	print("FX per frame " + " ".join(fs))
 	print("COUNTS enemies %.0f bullets %.0f fx %.0f | sounds/s %s" % [enemies / n, bullets / n, fxn / n, " ".join(sp)])

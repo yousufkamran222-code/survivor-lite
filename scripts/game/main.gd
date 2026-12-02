@@ -559,7 +559,7 @@ func _process(delta: float) -> void:
 	hud.sim_ms = lerpf(hud.sim_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.1)
 	hud.cam_pos = view.cam.position
 	hud.cam_zoom = view.cam_zoom
-	hud.fx_count = view.fx.size()
+	hud.fx_count = view.fx_count()
 	var te := Prof.t()
 	_handle_events(world.events)
 	Prof.add("ev.handle", te)
@@ -4323,7 +4323,7 @@ func _bench_frame(delta: float, sim_ms: float) -> void:
 	if measuring:
 		Prof.frame()
 		_bench.add(delta * 1000.0, sim_ms, view.cpu_ms, hud.cpu_ms,
-			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), world.enemy_count(), view.fx.size())
+			int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), world.enemy_count(), view.fx_count())
 	hud.bench_text = "BENCHMARK  %d" % _bench.seconds_left() if _bench.t > Benchmark.WARMUP_S else "BENCHMARK  warming up"
 	if _bench.is_done():
 		_finish_benchmark()

@@ -40,6 +40,17 @@ var _spark_ang := 0.0  # where the Nerve Spark crackle shows on the rim
 var _spark_t := 0.0
 var font: Font
 var fx: Array = []
+## W8: plain "dot" particles (most effects late game: ~100 a frame) live in
+## packed arrays instead of `fx` dictionaries: same motion and look, but the
+## effects loops no longer walk them. `fx_count()` = both.
+var _pd_pos := PackedVector2Array()
+var _pd_vel := PackedVector2Array()
+var _pd_col := PackedColorArray()
+var _pd_r := PackedFloat32Array()
+var _pd_t := PackedFloat32Array()
+var _pd_life := PackedFloat32Array()
+var _pd_grav := PackedFloat32Array()
+var _pd_drag := PackedFloat32Array()  # 0 = no drag
 var shake := 0.0
 var _damage_numbers := 0
 
@@ -230,6 +241,7 @@ func set_world(w: World) -> void:
 		_terr_tex = ImageTexture.create_from_image(_terr_img)
 		w.terr.dirty.clear()
 	fx.clear()
+	_pd_clear()
 	shake = 0.0
 	_num_by_uid.clear()
 	_damage_numbers = 0
@@ -933,10 +945,71 @@ func _fever_pulse(ev: Dictionary, max_fx: int) -> void:
 
 
 func _add_fx(f: Dictionary, cap: int) -> void:
-	if fx.size() >= cap:
+	if fx.size() + _pd_pos.size() >= cap:
+		return
+	if f.kind == "dot":
+		_pd_pos.append(f.pos)
+		_pd_vel.append(f.vel)
+		_pd_col.append(f.color)
+		_pd_r.append(f.r)
+		_pd_t.append(0.0)
+		_pd_life.append(f.life)
+		_pd_grav.append(float(f.get("grav", 0.0)))
+		_pd_drag.append(float(f.get("drag", 0.0)))
 		return
 	f["t"] = 0.0
 	fx.append(f)
+
+
+## Effects alive (dictionaries + packed dots).
+func fx_count() -> int:
+	return fx.size() + _pd_pos.size()
+
+
+func _pd_clear() -> void:
+	_pd_resize(0)
+
+
+func _pd_resize(n: int) -> void:  # (packed arrays are values: resize each one itself)
+	_pd_pos.resize(n)
+	_pd_vel.resize(n)
+	_pd_col.resize(n)
+	_pd_r.resize(n)
+	_pd_t.resize(n)
+	_pd_life.resize(n)
+	_pd_grav.resize(n)
+	_pd_drag.resize(n)
+
+
+## Ages and moves the packed dots (swap-remove: they draw additively on the
+## overhaul, so order doesn't change the picture).
+func _update_dots(delta: float) -> void:
+	var n := _pd_pos.size()
+	var i := 0
+	while i < n:
+		var t := _pd_t[i] + delta
+		if t >= _pd_life[i]:
+			n -= 1
+			_pd_pos[i] = _pd_pos[n]
+			_pd_vel[i] = _pd_vel[n]
+			_pd_col[i] = _pd_col[n]
+			_pd_r[i] = _pd_r[n]
+			_pd_t[i] = _pd_t[n]
+			_pd_life[i] = _pd_life[n]
+			_pd_grav[i] = _pd_grav[n]
+			_pd_drag[i] = _pd_drag[n]
+			continue
+		_pd_t[i] = t
+		var v := _pd_vel[i]
+		if _pd_grav[i] != 0.0:
+			v.y += _pd_grav[i] * delta
+		if _pd_drag[i] != 0.0:
+			v *= exp(-_pd_drag[i] * delta)
+		_pd_vel[i] = v
+		_pd_pos[i] += v * delta
+		i += 1
+	if n != _pd_pos.size():
+		_pd_resize(n)
 
 
 func _process(delta: float) -> void:
@@ -967,6 +1040,7 @@ func _process_view(delta: float) -> void:
 				f.vel *= exp(-float(f.drag) * delta)
 			f.pos += f.vel * delta
 		i += 1
+	_update_dots(delta)
 	Prof.add("view.fx_update", tf)
 	tf = Prof.t()
 	_hurt_t = maxf(0.0, _hurt_t - delta)
@@ -1536,11 +1610,11 @@ func _fill_dots() -> void:
 	_pops.begin()
 	_trails.begin()
 	_rings.begin()
+	for j in _pd_pos.size():
+		var k := _pd_t[j] / _pd_life[j]
+		_dots.add(_pd_pos[j], _pd_r[j] * 2.0 * (1.0 - k), Color(_pd_col[j], 1.0 - k))
 	for f in fx:
 		match f.kind:
-			"dot":
-				var k: float = f.t / f.life
-				_dots.add(f.pos, f.r * 2.0 * (1.0 - k), Color(f.color, 1.0 - k))
 			"pop":
 				var k: float = f.t / f.life
 				_dots.add(f.pos, f.r * 2.0 * (1.0 + k), Color(f.color, 0.45 * (1.0 - k)))
@@ -2128,7 +2202,7 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 			old.frac += float(ev.get("frac", 0.0))
 			old.t = 0.0
 			old.vel = Vector2(old.vel.x * 0.5, -float(juice.get("num_rise", 0.0)) * 0.6)  # hop again
-		elif _damage_numbers < int(bal.perf.max_damage_numbers) and fx.size() < max_fx:  # a refused number must not be registered
+		elif _damage_numbers < int(bal.perf.max_damage_numbers) and fx_count() < max_fx:  # a refused number must not be registered
 			_damage_numbers += 1
 			# Numbers hop out sideways and fall back under gravity (instead of
 			# a straight rise), so a burst of hits sprays instead of stacking.
