@@ -48,6 +48,9 @@ var _shots: SpriteBatch
 var _enemies: SpriteBatch
 var _allies: SpriteBatch
 var _bullets: SpriteBatch
+var _bolt_core: SpriteBatch  # W8: own bolts' glow + head + core baked into one sprite (darkfield, disc style)
+var _bolt_core_key := ""
+var _streaks: SpriteBatch  # W8: bolt tails as one quad each, drawn under _bullets (own batch: mixing quads into _bullets broke its batching)
 var _dots: SpriteBatch
 var _top: Node2D
 var _view_rect := Rect2()  # the visible dish this frame (+80 px), for culling
@@ -172,7 +175,9 @@ func setup(game_data: Dictionary) -> void:
 	else:
 		_enemies = _batch(ShapeTextures.blob(64, ENEMY_DIRS), int(game_data.waves.max_alive) + 120, ENEMY_DIRS)
 	_allies = _batch(ShapeTextures.ally_cell(), 64)
+	_streaks = _batch(disc, int(perf.max_projectiles))
 	_bullets = _batch(disc, int(perf.max_projectiles) * 2)
+	_bolt_core = _batch(disc, int(perf.max_projectiles))
 	_bolt_heads = _batch(disc, int(perf.max_projectiles))
 	_dots = _batch(disc, int(perf.max_effects) + 40)
 	_pops = _batch(disc, int(perf.max_effects) + 40)
@@ -185,7 +190,7 @@ func setup(game_data: Dictionary) -> void:
 		# Light on a dark slide: shots, particles, rings and gems add up and glow.
 		var glow_mat := CanvasItemMaterial.new()
 		glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-		for b in [_bullets, _bolt_heads, _dots, _pops, _rings, _shots, _gems, _trails]:
+		for b in [_streaks, _bullets, _bolt_core, _bolt_heads, _dots, _pops, _rings, _shots, _gems, _trails]:
 			b.material = glow_mat
 	_disc_tex = disc
 	_glow_tex = ShapeTextures.glow(64)
@@ -1402,6 +1407,8 @@ func _fill_enemies(view: Rect2) -> void:
 
 func _fill_bullets() -> void:
 	_bullets.begin()
+	_streaks.begin()
+	_bolt_core.begin()
 	_bolt_heads.begin()
 	var bc: Color = _wcolor("bolt", pal.bolt)
 	var trail := Color(bc, 0.35)
@@ -1462,6 +1469,8 @@ func _fill_bolts_df(fx_cfg: Dictionary, bc: Color, evo: bool) -> void:
 	var life0 := float(bw.get("range", 0.0)) / maxf(float(bw.get("speed", 1.0)), 1.0) + 0.15 if not bw.is_empty() else -1.0
 	var fade_s := float(fx_cfg.get("fade_in_s", 0.0))
 	var glow_k := float(fx_cfg.get("glow_r_evo", 3.2))
+	var streak_k := float(fx_cfg.get("streak_alpha_k", 1.8))  # the old overlapping discs added up brighter than one disc
+	var core_out := _bake_bolt_core(bc, evo, glow_k, glow.a, core.a)
 	for i in b_pos.size():
 		var p := b_pos[i]
 		var own := b_ally[i] == 0
@@ -1473,18 +1482,51 @@ func _fill_bolts_df(fx_cfg: Dictionary, bc: Color, evo: bool) -> void:
 			var flown := maxf(life0 - b_life[i], 0.0) * b_vel[i].length()
 			nt = mini(n, int(flown / maxf(r * gap, 0.01)))
 			fin = clampf((life0 - b_life[i]) / fade_s, 0.0, 1.0)
+		if own and not _shaped:  # W8: glow + head + core as one baked sprite (was three)
+			if nt > 0:
+				_streaks.add_streak(p, p - back * (gap * float(nt) + 1.0), r * 2.0 * 0.95, Color(bc, minf(tail_a * streak_k, 1.0)))
+			_bolt_core.add(p, r * 2.0 * core_out, Color.WHITE)
+			continue
 		if own and evo:
 			_bullets.add(p, r * glow_k, Color(glow, glow.a * fin))
-		for k in nt:
-			var f := 1.0 - float(k + 1) / float(n + 1)
-			_bullets.add(p - back * gap * float(k + 1), r * 2.0 * (0.35 + 0.6 * f), Color(bc, tail_a * f))
+		if nt > 0:  # W8: one streak quad instead of nt overlapping discs (same length and taper)
+			_streaks.add_streak(p, p - back * (gap * float(nt) + 1.0), r * 2.0 * 0.95, Color(bc, minf(tail_a * streak_k, 1.0)))
 		if _shaped and own:
 			_bolt_heads.add(p, r * 3.0, bc)
 		else:
 			_bullets.add(p, r * 2.0, bc)
 			_bullets.add(p, r * (1.0 if evo and own else 0.8), core if own else white)
+	_bolt_core.commit()
+	_streaks.commit()
 	_bullets.commit()
 	_bolt_heads.commit()
+
+
+## W8: bakes an own bolt's look (additive: a soft glow, the coloured head and
+## the white-hot core, as _fill_bolts_df used to draw them as three discs)
+## into one texture, rebuilt only when the colour or evolution changes.
+## Returns the texture's outer radius in head radii (the quad's size factor).
+func _bake_bolt_core(bc: Color, evo: bool, glow_k: float, glow_a: float, core_a: float) -> float:
+	var out := maxf(glow_k * 0.5, 1.0) if evo else 1.0
+	var key := "%s|%s|%.3f|%.3f|%.3f" % [bc.to_html(), evo, glow_k, glow_a, core_a]
+	if key == _bolt_core_key:
+		return out
+	_bolt_core_key = key
+	var n := 64
+	var h := n / 2.0
+	var edge := h / out  # texture pixels per head radius
+	var core_r := 0.5 if evo else 0.4
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5 - h, y + 0.5 - h).length() / edge  # in head radii
+			var head := clampf((1.0 - d) * edge + 0.5, 0.0, 1.0)  # ~1 px soft edges
+			var cw := core_a * clampf((core_r - d) * edge + 0.5, 0.0, 1.0)
+			var gw := glow_a * clampf((glow_k * 0.5 - d) * edge + 0.5, 0.0, 1.0) if evo else 0.0
+			var k := head + gw
+			img.set_pixel(x, y, Color(minf(bc.r * k + cw, 1.0), minf(bc.g * k + cw, 1.0), minf(bc.b * k + cw, 1.0), 1.0))
+	_bolt_core.setup(ImageTexture.create_from_image(img), int(bal.perf.max_projectiles))
+	return out
 
 
 func _fill_dots() -> void:

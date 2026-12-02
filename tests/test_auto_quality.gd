@@ -66,3 +66,25 @@ func test_disabled_does_nothing() -> void:
 	var q := AutoQuality.new(c)
 	_run(q, 40.0, 30.0)
 	check_eq(q.tier, 0)
+
+
+## W8: the web build's sound budget: the frequent sounds share one gap, so a
+## burst of hits and pickups in the same moment starts one sound, not several.
+func test_sound_budget_shares_one_gap() -> void:
+	var sfx: Node = Engine.get_main_loop().root.get_node_or_null("Sfx")
+	if sfx == null:
+		return  # no autoloads in this runner
+	var web: Dictionary = data().balance.web.sfx
+	sfx.configure(web)
+	sfx._last.clear()
+	sfx._budget_last = -100000
+	var p0: int = sfx.plays
+	sfx.play("hit")
+	sfx.play("pickup")
+	sfx.play("storm")
+	check_eq(sfx.plays - p0, 1, "one start for three frequent sounds at once")
+	sfx.play("boss")
+	check_eq(sfx.plays - p0, 2, "rare sounds are never budgeted")
+	sfx.configure({})
+	check_eq(sfx.base_budget_ms, 0, "native: no shared gap")
+	check_eq(sfx.gap_mult, 1.0, "native: today's per-sound gaps")

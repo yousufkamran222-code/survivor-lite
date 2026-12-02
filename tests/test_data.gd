@@ -209,7 +209,8 @@ func test_crazygames_preset_is_separate() -> void:
 ## never a gameplay number (perf 2026-11-14).
 func test_web_overrides_are_visual_only() -> void:
 	var d := data().duplicate(true)
-	var allowed := {"perf": ["max_effects", "max_damage_numbers"], "juice": ["hit_sparks_per_frame", "splat_max"]}
+	var allowed := {"perf": ["max_effects", "max_damage_numbers"], "juice": ["hit_sparks_per_frame", "splat_max"],
+		"sfx": ["_doc", "budget_ms", "budget_groups", "gap_mult"]}  # W8: fewer sound starts (presentation only)
 	for sec in d.balance.web:
 		if str(sec).begins_with("_"):
 			continue
@@ -223,6 +224,8 @@ func test_web_overrides_are_visual_only() -> void:
 	var d2 := data().duplicate(true)
 	GameData.apply_web_build(d2, false)
 	check_eq(int(d2.balance.perf.max_effects), int(before.max_effects), "native builds unchanged")
+	check(not d2.balance.has("sfx"), "native builds keep today's sound budget")
+	check(int(d.balance.sfx.budget_ms) > 0, "web shares one gap for the frequent sounds")
 
 
 ## Web builds have no system-font fallback: a character missing from both

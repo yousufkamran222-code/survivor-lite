@@ -116,6 +116,7 @@ func _ready() -> void:
 	UiKit.motion = overhaul  # W7 polish: screen slides, hover ticks, display-font item names
 	GameData.apply_overhaul(data, overhaul)
 	GameData.apply_web_build(data, OS.has_feature("web"))
+	Sfx.configure(data.balance.get("sfx", {}))  # W8: the web starts fewer frequent sounds (balance.web.sfx)
 	# The Lab was reshaped (2026-11-05): refund Genes for removed/repriced nodes.
 	var lab_back := Save.profile.migrate_lab(data.lab, Save.now())
 	Save.write()
@@ -243,6 +244,10 @@ func _ready() -> void:
 	nav.back_fn = _nav_back
 	ui_root.add_child(nav)
 	pause_btn.focus_mode = Control.FOCUS_NONE
+	var auto_bench := _bench_arg()
+	if auto_bench != "-":  # W8: `--bench` / `--bench=late` (also the web export's args) runs the benchmark at once
+		start_benchmark(auto_bench)
+		return
 	if not Onboarding.prologue_done(Save.profile) and Portal.state == "pending":
 		await Portal.resolved  # CrazyGames: a cloud save may say this isn't a first launch (≤ Portal.TIMEOUT_S, usually < 1 s)
 		_merge_cloud()
@@ -250,6 +255,18 @@ func _ready() -> void:
 		_show_menu()
 	else:
 		_start_run(true)  # first launch: straight into the prologue, no menu
+
+
+## W8: "-" unless the game was launched with --bench ("" = the standard
+## fight) or --bench=late (the late-game fight). For measuring builds from a
+## script (e.g. the web build in a throttled browser).
+func _bench_arg() -> String:
+	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+		if a == "--bench":
+			return ""
+		if a == "--bench=late":
+			return "classic"
+	return "-"
 
 
 # ------------------------------------------------------------------ input
@@ -545,7 +562,10 @@ func _process(delta: float) -> void:
 	hud.fx_count = view.fx.size()
 	var te := Prof.t()
 	_handle_events(world.events)
+	Prof.add("ev.handle", te)
+	var tc := Prof.t()
 	view.consume(world.events)
+	Prof.add("ev.consume", tc)
 	world.events.clear()
 	Sfx.set_boss(world.boss_index >= 0)
 	Prof.add("main.events", te)
@@ -4324,6 +4344,7 @@ func _copy_text(text: String) -> bool:
 func _finish_benchmark() -> void:
 	Prof.on = false
 	bench_result = _bench.line() + "\n" + Prof.line()
+	print("PROFALL ", Prof.line(80))  # W8: every section in the log (the screen shows the top ones)
 	print(bench_result)
 	var s := _bench.summary()
 	Analytics.event("benchmark", {"v": s.version, "fps": s.fps, "p95": s.frame_p95, "slow": s.slow_pct, "refresh": s.refresh, "sim": s.sim, "view": s.view})

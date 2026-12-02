@@ -1,0 +1,54 @@
+# Bug sweep and quality control plan (crazygamesv3, 2026-12-02)
+
+**Why:** Yousuf keeps running into bugs during normal play: the menu came back empty after a run (W7 slide), and a long Nucleus results screen pushed Menu off a phone screen. Our 419 tests check **game logic** (World, Profile, data) well, but **nothing drives the real screens**: Main's flow (menu → run → level-up/chest → death/win → results → menu), overlays, layout at different screen sizes, input. Both bugs lived exactly there. This plan closes that gap first with tools that run on every change, then does a structured manual pass on his devices.
+
+Built on branch `crazygamesv3`, one step per "next", like the W steps. Each step: build, run it, fix what it finds (one commit per fix or small group), tests green, push, upload to light213/petri-cg, log results here.
+
+## Severity (every bug gets one)
+- **S1 Blocker:** crash/script error, softlock (no way forward), lost progress/gold/Genes, a run that can't end, an empty or unusable screen.
+- **S2 Major:** a feature doesn't work, a control is unreachable (off-screen, hidden, can't scroll), wrong reward/number, a wrong state after a transition.
+- **S3 Minor:** visual glitch, overlap, clipped text, wrong colour/icon, a missing sound.
+- **S4 Polish:** feels off, unclear wording, small layout nits.
+
+Bugs go into **`docs/BUGS.md`** (one line each: id, severity, where, steps, build SHA, status). S1/S2 are fixed before anything else; S3/S4 in batches.
+
+## Q1. Automated screen sweep (layout at every size)
+Extend `tools/ui/ui_shots.gd` into a checker (`tools/qa/layout_check.gd`) that opens **every screen and overlay** at a set of window sizes and **fails** on problems instead of just saving pictures:
+- Sizes: phones 720x1280 (16:9), 720x1560 (19.5:9), 720x1600 (20:9), a short 720x1100, tablet 900x1200 (4:3); desktop 1280x720, 1920x1080, 1280x800 (16:10), a small 1024x600 window; each in the CrazyGames build and the plain build.
+- Screens: menu (phone carousel + desktop hub), Mode Select, Upgrades, Lab (+ popup), Abilities, Arsenal (+ hold/drag states), Style, Handbook (each category), Profile, Daily missions, Settings (+ Developer), cheat menu, level-up (3 and 4+ cards, evolution card), chest, pause, build, death, results (**worst case: personal bests, story, achievements, missions, new styles, Virulence cleared, NEXT goals, double-gold button**, every mode), Nucleus defended / Free Mode, prologue results with medals, benchmark result.
+- Checks (per screen): every visible Button is fully inside the window and at least 44 px tall on phones; no two visible buttons overlap; no Label clips its text (`get_line_count` vs `max_lines`, autowrap width 0); the overlay column fits (or is shrunk by `_fit_overlays` to no less than ~0.7, else flagged); screen not empty (at least one visible, clickable control); the keyboard ring has a start (`KeyNav.first`).
+- Output: a table (screen × size → ok / problem) + screenshots of failures only.
+
+## Q2. Flow monkey (random clicking through the real game)
+`tools/qa/monkey.gd`: launches Main and, for N thousand steps with a fixed seed, clicks a random visible, enabled button (or presses a random key / drags the stick in runs), shortening runs with the cheat speed. After every step it asserts:
+- no `SCRIPT ERROR` / engine `ERROR:` in the log (captured; the run fails on the first one),
+- the current screen has something visible and clickable (catches "empty menu"),
+- `screen` and the visible overlays agree (one overlay at a time; the HUD only in runs),
+- within M steps of choosing "Menu" you are on the menu.
+Every failure prints the seed + step list so it replays exactly. Runs in a few minutes; added to CI as a short smoke (200 steps) and run long (20k steps) per sweep.
+
+## Q3. Full-run soak through Main (not just World)
+`tools/qa/soak.gd`: the BalanceBot plays **through Main** (real level-up/chest/evolution overlays, results, back to menu, next run) for every mode × Virulence 1/5/10 × deck variants (free 4, bought 4, mixed), plus Patient Zero first-time and replay. Checks: run ends correctly (death, 5:00 win, Nucleus defended → COLLECT / Free Mode), rewards land once (gold/Genes/missions not doubled or lost: Profile before/after), records/unlocks update, no node/ObjectDB growth across 20 runs (leaks), frame-time drift, no errors.
+
+## Q4. Saves, migration and edge states
+- Load every save version (v1-v9 fixtures + today's), a corrupted/half-written file, an empty file, a save from a newer version: never crash, never lose progress (Profile tests exist; add fixtures for v8/v9 and the deck).
+- CrazyGames cloud merge (Portal): local newer, cloud newer, both changed, cloud missing.
+- Edge states: quitting mid level-up/chest/evolution reveal, pausing during an Outbreak/boss entrance/slow-mo, the app going to background (web tab hidden, phone lock) mid run, resize/rotate mid run and on every overlay, double-tapping buttons (double rewards/double screens), dev tools on/off.
+
+## Q5. Input and device behaviour
+- Touch: joystick + a button at the same time, a drag that starts on a button, two fingers, very fast taps on CONTINUE/COLLECT.
+- Keyboard/mouse (desktop): `tools/ui/key_walk.gd` exists; add mouse-only paths, hover tooltips never covering the button, Esc/Backspace back on every screen.
+- Web: audio unlock on first tap, focus loss and fullscreen on CrazyGames, slow-load behaviour, memory over a long session.
+
+## Q6. Performance guard
+`bench_cost.gd --late` numbers saved per commit in a small CSV; CI fails if our code's ms or draw calls rise more than ~10% vs the last accepted numbers (the perf twin of the tests). The web build gets the same check in a throttled Chromium (W8 harness: `--bench=late` launch flag).
+
+## Q7. Manual pass on his devices (what tools can't judge)
+A one-page checklist per device (his phone in the browser, his laptop; later the APK): first launch → Patient Zero → each mode once → each menu screen → a long run → results → Upgrades/Lab/Arsenal buys → settings changes survive a reload. For each: does it look right, can you reach everything, does it feel smooth (Show FPS on), anything confusing. He reports with the template:
+`[S1-S4] Where (screen/mode) · What happened · What should happen · Steps · Build (menu label) · Screenshot`.
+
+## Q8. Fix rounds and exit criteria
+Fix S1/S2 as found; S3/S4 in batches. **Exit (ready for W10 resubmission):** Q1 all green at every size, Q2 20k steps clean, Q3 every mode × Virulence clean with no leaks, zero S1/S2 open, his manual pass done on phone + laptop with no S1/S2.
+
+## Order
+Q1 (layout) and Q2 (monkey) first: they would have caught both bugs he hit, and they keep guarding every later change. Then Q3 (soak), Q4 (saves/edges), Q5 (input), Q6 (perf guard), with his Q7 pass alongside once Q1-Q2 are green.

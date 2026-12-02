@@ -92,6 +92,13 @@ var plays := 0  # sounds actually started (perf tools count them: each costs ~0.
 ## today's sound). The tier's sound_gap_ms; the other sounds are untouched.
 const BUDGET_GROUPS := {"hit": true, "pickup": true, "shoot": true}
 var budget_ms := 0
+## W8: the build's own sound budget (balance.sfx, set by `configure`; the web
+## build's comes from balance.web.sfx): starting a sound costs ~0.4-0.8 ms on
+## a phone's browser, so the web starts fewer of the frequent ones. The
+## shared gap is max(base_budget_ms, the auto-quality tier's budget_ms).
+var base_budget_ms := 0
+var budget_groups: Dictionary = BUDGET_GROUPS
+var gap_mult := 1.0
 var _budget_last := -100000
 var count_names := false  # perf tools: also count plays per sound group in `by_name`
 var by_name := {}
@@ -105,6 +112,18 @@ var _sfx_db := 0.0  # from the Effects volume
 var _music_db := 0.0  # from the Music volume (+ MUSIC_DB)
 var _sfx_on := true
 var _music_on := true
+
+
+## W8: the build's sound budget from balance.sfx ({budget_ms, budget_groups,
+## gap_mult}); an empty dict restores the defaults.
+func configure(cfg: Dictionary) -> void:
+	base_budget_ms = int(cfg.get("budget_ms", 0))
+	gap_mult = float(cfg.get("gap_mult", 1.0))
+	budget_groups = BUDGET_GROUPS
+	if cfg.has("budget_groups"):
+		budget_groups = {}
+		for g in cfg.budget_groups:
+			budget_groups[str(g)] = true
 
 
 func _ready() -> void:
@@ -200,19 +219,22 @@ func play(name: String, pitch_jitter: float = 0.08, pitch: float = 1.0) -> void:
 		duck()
 	var key: String = GROUP.get(name, name)
 	var now := Time.get_ticks_msec()
-	if now - int(_last.get(key, -100000)) < int(MIN_GAP_MS.get(key, 0)):
+	if now - int(_last.get(key, -100000)) < int(float(MIN_GAP_MS.get(key, 0)) * gap_mult):
 		return
-	if budget_ms > 0 and BUDGET_GROUPS.has(key):
-		if now - _budget_last < budget_ms:
+	var budget := maxi(budget_ms, base_budget_ms)
+	if budget > 0 and budget_groups.has(key):
+		if now - _budget_last < budget:
 			return
 		_budget_last = now
 	_last[key] = now
 	plays += 1
 	if count_names:
 		by_name[key] = int(by_name.get(key, 0)) + 1
+	var tp := Prof.t()
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = SOUNDS[name]
 	p.volume_db = float(VOLUME_DB.get(key, -6.0)) + _sfx_db
 	p.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 	p.play()
+	Prof.add("sfx.play", tp)

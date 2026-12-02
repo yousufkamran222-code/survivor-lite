@@ -69,7 +69,7 @@ func _process(_d: float) -> bool:
 			root.get_node("Sfx").budget_ms = int(k.get("sound_gap_ms", 0))
 		wv = main.view
 		hud = main.hud
-		for k in ["_splats", "_plague", "_gems", "_shots", "_enemies", "_allies", "_bullets", "_bolt_heads", "_dots", "_pops", "_trails", "_rings"]:
+		for k in ["_splats", "_plague", "_gems", "_shots", "_enemies", "_allies", "_streaks", "_bullets", "_bolt_heads", "_dots", "_pops", "_trails", "_rings"]:
 			labels[wv.get(k)] = k.trim_prefix("_")
 	# Measure once the warm-up is over (Benchmark.WARMUP_S at a fixed 60 fps).
 	if f > 5 + int(Benchmark.WARMUP_S * 60) + 30 and n < frames:

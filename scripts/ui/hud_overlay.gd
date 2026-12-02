@@ -885,10 +885,20 @@ func _update_layers(delta: float) -> void:
 		_sig_bars[11] = int(world.core_hp / maxf(world.core_max, 1.0) * w)
 		_sig_bars[12] = int(fmod(Time.get_ticks_msec() / 1000.0, 0.5) < 0.25) if world.core_hp < world.core_max * 0.3 else 0
 	_bars_wait -= delta
-	if fresh or (_bars_wait <= 0.0 and _sig_bars != _sig_bars_drawn):
+	if fresh or (_bars_wait <= -0.1 and _sig_bars != _sig_bars_drawn) or (_bars_wait <= 0.0 and _bars_urgent()):
 		_sig_bars_drawn = _sig_bars.duplicate()
 		_bars_wait = 0.05
 		_bars_layer.refresh()
+
+
+## W8: a rebake re-renders the whole panel (a texture pass), and late in a run
+## kills, gold and XP change every frame. Those counters refresh at most every
+## 0.15 s; HP, level, the boss bar, Outbreak and the nucleus within 0.05 s.
+func _bars_urgent() -> bool:
+	for k in [2, 7, 11, 12, 14, 15, 16]:
+		if _sig_bars[k] != _sig_bars_drawn[k]:
+			return true
+	return false
 
 
 ## Arrows at the screen edge pointing to off-screen chests, elites and boss.
