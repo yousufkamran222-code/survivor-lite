@@ -241,9 +241,9 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 - Bolt tails: one streak quad (`SpriteBatch.add_streak`, own `_streaks` batch so it doesn't break batching) instead of ~9 discs; own bolts' glow + head + core baked into one sprite per run (`_bake_bolt_core`). Screenshots compared: same look, smoother tail.
 - Immune Wall orb halos use the orbs' texture (batch together).
 - Late classic fight: canvas items 1248 -> 962, draw calls 115 -> 98, batched sprites now 535 (stains 150, particles 107, bolts 128, shots 67, gems 57). Throttled browser: our code 26.5 -> 23.6 ms per frame (at an inflated 11-12 fps).
-- Engine: our slim web engine is compiled for size (`optimize` in `custom.py` is ignored by scons, like `target`; the web default is `size`). A speed build (`optimize=speed` on the command line) is being measured.
+- Engine: our slim web engine is compiled for size (`optimize` in `custom.py` is ignored by scons, like `target`; the web default is `size`). **A speed build (`optimize=speed` on the command line) was measured and rejected:** wasm 25.4 -> 36.2 MB (+1.8 MB gzipped download) for only ~3% less time in our code (4 alternating runs, within noise). The GDScript VM, not compiler flags, is the cost; the gains have to come from doing less work.
 
-**Still to do in W8:** the speed engine (if it's clearly faster and the download stays reasonable), his phone's own numbers (tap the build label 5x on the menu → benchmark → LATE-GAME TEST → COPY), then the next cuts by what his phone shows (HUD text/buttons, effect particles, the top layer's immediate draws, stains on the web).
+**Still to do in W8:** his phone's own numbers (tap the build label 5x on the menu → benchmark → LATE-GAME TEST → COPY), then the next cuts by what his phone shows (HUD text/buttons, effect particles, the top layer's immediate draws, stains on the web).
 
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
