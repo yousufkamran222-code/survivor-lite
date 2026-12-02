@@ -138,7 +138,7 @@ func _report() -> void:
 		ctot += cnt[k] / maxf(n, 1)
 		cparts.append("%s %d" % [k, roundi(cnt[k] / maxf(n, 1))])
 	print("SPRITES per frame (batched layers) total %d | %s" % [roundi(ctot), " ".join(cparts)])
-	print(Prof.line(24))
+	print(Prof.line(60))
 	var sn: Dictionary = root.get_node("Sfx").by_name
 	var names := sn.keys()
 	names.sort_custom(func(a, c): return sn[a] > sn[c])

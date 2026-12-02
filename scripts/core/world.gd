@@ -920,8 +920,9 @@ func query(center: Vector2, radius: float, team: int = 0) -> Array:
 	var y0 := floori((center.y - r) / CELL)
 	var y1 := floori((center.y + r) / CELL)
 	for cx in range(x0, x1 + 1):
+		var kx := (cx + 32768) * 65536 + 32768  # _key() inlined (W8)
 		for cy in range(y0, y1 + 1):
-			var cell: Variant = _grid.get(_key(cx, cy))
+			var cell: Variant = _grid.get(kx + cy)
 			if cell == null:
 				continue
 			for i: int in cell:
@@ -1394,7 +1395,7 @@ func _update_enemies(dt: float) -> void:
 			# All 9 cells: a 2x2 search was ~20% faster but let crowds clump,
 			# which made Classic much easier (bot win 33% -> 54%).
 			for k in 9:
-				var cell: Variant = _grid.get(_key(cx + k / 3 - 1, cy + k % 3 - 1))
+				var cell: Variant = _grid.get((cx + k / 3 - 1 + 32768) * 65536 + (cy + k % 3 - 1 + 32768))  # _key() inlined (W8)
 				if cell == null:
 					continue
 				for j: int in cell:
@@ -1985,8 +1986,9 @@ func _bullet_hits(i: int) -> bool:
 	var y0 := floori((center.y - r) / CELL)
 	var y1 := floori((center.y + r) / CELL)
 	for cx in range(x0, x1 + 1):
+		var kx := (cx + 32768) * 65536 + 32768  # _key() inlined (W8: ~1000 calls a frame late game)
 		for cy in range(y0, y1 + 1):
-			var cell: Variant = _grid.get(_key(cx, cy))
+			var cell: Variant = _grid.get(kx + cy)
 			if cell == null:
 				continue
 			for j: int in cell:
