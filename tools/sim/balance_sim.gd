@@ -30,6 +30,8 @@ func _initialize() -> void:
 		GameData.apply_deck(d, Array(str(args.deck).split(",")))
 	if args.has("overhaul"):  # the overhaul's gameplay (balance.overhaul.mode_overrides)
 		GameData.apply_overhaul(d, true)
+		if args.has("no-curveballs"):  # W6: the overhaul without the Virulence curveballs (before/after)
+			d.difficulty["curveballs_on"] = false
 	d = GameData.apply_mode(d, mode_id)
 	if args.has("level"):  # Virulence level (data/difficulty.json)
 		d = GameData.apply_virulence(d, int(args.level))

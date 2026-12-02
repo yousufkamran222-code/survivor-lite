@@ -72,6 +72,7 @@ var digits: DigitAtlas  # set by Main; baked digits for damage numbers
 var _splats: SpriteBatch  # goo left on the floor by kills (under everything)
 var _plague: SpriteBatch  # Outbreak's toxic trail
 var _rings: SpriteBatch  # kill rings (batched ring texture)
+var _bubbles: SpriteBatch  # W6 Shielded curveball: one bubble ring per shielded germ
 var _sp_pos := PackedVector2Array()
 var _sp_size := PackedFloat32Array()
 var _sp_col := PackedColorArray()
@@ -174,6 +175,7 @@ func setup(game_data: Dictionary) -> void:
 	_pops = _batch(disc, int(perf.max_effects) + 40)
 	_trails = _batch(disc, 120)
 	_rings = _batch(ShapeTextures.ring(), 48)
+	_bubbles = _batch(ShapeTextures.ring(), int(game_data.waves.max_alive) + 120)
 	_blob_scale = 2.0 / (DF_BODY if _darkfield else ShapeTextures.BLOB_BODY)  # body radius -> quad width
 	_cell_tex = load("res://assets/processed/overhaul/player_df.png") if _darkfield else ShapeTextures.player_cell()
 	if _darkfield:
@@ -366,6 +368,11 @@ func consume(events: Array) -> void:
 				add_shake(7.0)
 			"perfect_loop":
 				_add_fx({"kind": "ring", "pos": world.p_pos, "r": 220.0, "life": 0.45, "color": pal.ui_accent, "w": 8.0}, max_fx + 6)
+			"shield_pop":  # W6 Shielded: the bubble bursts
+				_add_fx({"kind": "kring", "pos": ev.pos, "r": float(ev.radius) * 1.3, "life": 0.25, "color": GameData.color(str(world.cb.get("shielded", {}).get("color", "#8fd8ff")))}, max_fx)
+			"daughter_spawn":
+				add_shake(12.0)
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": 180.0, "life": 0.5, "color": pal.player_hurt, "w": 8.0}, max_fx + 6)
 			"elite_killed":
 				add_shake(10.0)
 				add_zoom_punch(float(juice.get("cam_punch_elite", 0.0)))
@@ -1305,6 +1312,16 @@ func _fill_enemies(view: Rect2) -> void:
 	var vy0 := view.position.y
 	var vx1 := view.end.x
 	var vy1 := view.end.y
+	# W6 Virulence curveballs (empty dictionaries below V4: nothing extra per germ).
+	_bubbles.begin()
+	var cbs := world.cb
+	var cb_on := not cbs.is_empty()
+	var e_cb := world.e_cb
+	var shield_col := GameData.color(str(cbs.get("shielded", {}).get("color", "#8fd8ff")))
+	var cmd_col := GameData.color(str(cbs.get("commander", {}).get("color", "#ffb347")))
+	var regrow := cbs.has("regrowth")
+	var regrow_col := GameData.color(str(cbs.get("regrowth", {}).get("color", "#7dff9a")))
+	var regrow_after := world.time - float(cbs.get("regrowth", {}).get("delay_s", 3.0))
 	for i in e_pos.size():
 		var p := e_pos[i]
 		var r := e_rad[i]
@@ -1312,6 +1329,14 @@ func _fill_enemies(view: Rect2) -> void:
 			continue
 		var t := e_type[i]
 		var c: Color = enemy_colors[t]
+		if cb_on and e_team[i] == 0:
+			var fl := e_cb[i]
+			if fl & World.CB_SHIELD:
+				_bubbles.add(p, r * 2.7, Color(shield_col, 0.75 + 0.2 * sin(_view_t * 5.0 + float(i))))
+			if fl & World.CB_CMD:
+				c = c.lerp(cmd_col, 0.35)
+			if regrow and world.e_hp[i] < world.e_maxhp[i] and world.e_hit_t[i] < regrow_after:
+				c = c.lerp(regrow_col, 0.3 + 0.2 * sin(_view_t * 8.0 + float(i)))
 		if rift_uid >= 0 and world.e_uid[i] == rift_uid:
 			c = GameData.color(world.bal.rift.boss.color)  # the Phage Carrier
 			if world.rb_stun > 0.0:
@@ -1357,6 +1382,7 @@ func _fill_enemies(view: Rect2) -> void:
 		_enemies.add(p, r * _blob_scale * pulse, c, (pp - p).angle(), asp, t if _darkfield else 0)
 	_enemies.commit()
 	_allies.commit()
+	_bubbles.commit()
 
 
 func _fill_bullets() -> void:
@@ -1865,6 +1891,8 @@ func _draw_threats(ci: CanvasItem) -> void:
 	var aff: Dictionary = world.elite_cfg.get("affixes", {})
 	var elite := world.e_elite
 	var team := world.e_team
+	var cmd_r := float(world.cb.get("commander", {}).get("radius", 0.0))
+	var cmd_col := GameData.color(str(world.cb.get("commander", {}).get("color", "#ffb347")))
 	# Only elites carry affixes and health bars: one cheap pass finds them.
 	for i in elite.size():
 		if elite[i] != 1 or team[i] != 0:
@@ -1877,6 +1905,10 @@ func _draw_threats(ci: CanvasItem) -> void:
 		var at := p + Vector2(-bw / 2.0, -r - 16.0)
 		ci.draw_rect(Rect2(at - Vector2(2, 2), Vector2(bw + 4, 10)), Color(0, 0, 0, 0.6))
 		ci.draw_rect(Rect2(at, Vector2(bw * f, 6)), elite_color)
+		if cmd_r > 0.0:  # W6 Commander: the aura it rallies germs in
+			ci.draw_arc(p, cmd_r, 0, TAU, 48, Color(cmd_col, 0.2 + 0.08 * sin(t * 3.0)), 3.0)
+		if world.affix2_id(i) == "magnet":  # W6 Twin affixes: a passive second affix
+			ci.draw_arc(p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
 		if world.e_affix[i] == World.AFFIX_NONE:
 			continue
 		match world.affix_id(i):

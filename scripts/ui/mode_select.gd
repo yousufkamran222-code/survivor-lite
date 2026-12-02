@@ -225,8 +225,30 @@ func _virulence() -> Control:
 		row.add_child(b)
 	box.add_child(row)
 	var info := UiKit.label(virulence_info(data, sel, cur, top), 20, Color(pal.text, 0.75))
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # W6: the curveball line can be long
+	info.custom_minimum_size = Vector2(560, 0)
 	box.add_child(info)
 	return box
+
+
+## crazygamesv3 W6: the curveball this level adds and how many stack ("" when none).
+static func curveball_text(d: Dictionary, mode_id: String, sel: int) -> String:
+	if not bool(d.difficulty.get("curveballs_on", false)):
+		return ""
+	var ids := GameData.curveballs_at(d, sel, mode_id)
+	if ids.is_empty():
+		return ""
+	var lv_id := str(d.difficulty.levels[sel - 1].get("curveball", ""))
+	var out := ""
+	if ids.has(lv_id):
+		out = "\nNew rule: %s (%s)" % [str(d.difficulty.curveballs[lv_id].name), str(d.difficulty.curveballs[lv_id].desc)]
+	if ids.size() > 1:
+		var names := []
+		for id in ids:
+			if id != lv_id:
+				names.append(str(d.difficulty.curveballs[id].name))
+		out += "  ·  also: " + ", ".join(names)
+	return out
 
 
 ## One line on what a Virulence level adds (the phone pill has its own shorter line).
@@ -237,6 +259,7 @@ static func virulence_info(d: Dictionary, mode_id: String, sel: int, top: int) -
 		var base_dd: Dictionary = GameData.apply_mode(d, mode_id).balance.get("difficulty", {})
 		var dd: Dictionary = GameData.apply_virulence(GameData.apply_mode(d, mode_id), sel).balance.difficulty
 		info = "%s: %s  ·  germs x%.1f HP  ·  +%d%% gold" % [str(lv.name), str(lv.get("desc", "")), float(dd.enemy_hp_mult) / float(base_dd.get("enemy_hp_mult", 1.0)), roundi((float(dd.gold_mult) - 1.0) * 100.0)]
+		info += curveball_text(d, mode_id, sel)
 	if sel == top and top < Profile.MAX_VIRULENCE and Save.profile.virulence_cleared(mode_id) < top:
 		info += "  ·  win to unlock %d" % (top + 1)
 	return info

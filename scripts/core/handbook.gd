@@ -99,9 +99,18 @@ static func _auto(d: Dictionary, p: Profile, flat: Dictionary, kind: String, c: 
 			for i in levels.size():
 				var lv: Dictionary = levels[i]
 				out.append({"id": "v_%d" % (i + 1), "title": "%s %d: %s" % [str(d.difficulty.name), i + 1, str(lv.name)], "icon": "outbreak",
-					"body": str(lv.get("desc", "")) + ("." if not str(lv.get("desc", "")).ends_with(".") else "") + ("\nEvery level also makes germs tougher." if i > 0 else ""),
+					"body": str(lv.get("desc", "")) + ("." if not str(lv.get("desc", "")).ends_with(".") else "") + _curveball_line(d, lv) + ("\nEvery level also makes germs tougher." if i > 0 else ""),
 					"locked": i + 1 > best + 1, "locked_text": "Clear %s %d to see this level." % [str(d.difficulty.name), i], "kind": "virulence"})
 	return out
+
+
+## crazygamesv3 W6: the level's curveball (overhaul builds), kept for every level above.
+static func _curveball_line(d: Dictionary, lv: Dictionary) -> String:
+	var id := str(lv.get("curveball", ""))
+	if id == "" or not bool(d.difficulty.get("curveballs_on", false)):
+		return ""
+	var c: Dictionary = d.difficulty.curveballs.get(id, {})
+	return "\nNew rule: %s. %s. It stays on at every level above." % [str(c.get("name", id)), str(c.get("desc", ""))]
 
 
 static func _weapon_status(d: Dictionary, p: Profile, u: Dictionary) -> String:

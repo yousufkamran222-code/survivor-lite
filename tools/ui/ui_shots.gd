@@ -4,7 +4,8 @@ extends SceneTree
 ##   xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -s res://tools/ui/ui_shots.gd -- --crazygames --out /tmp/shots
 ## Prints one line per screen with the overlay column's height vs the canvas
 ## ("OVERFLOW" when it doesn't fit). Uses the local save (onboarding.all is
-## set in memory so every tile is open).
+## set in memory so every tile is open). `--virulence N` picks that level in
+## every mode (in memory), e.g. to see the curveballs on Mode Select and in a run.
 
 var main: Node
 var f := 0
@@ -69,6 +70,14 @@ func _process(_delta: float) -> bool:
 		var sv := root.get_node("Save")
 		sv.profile.onboarding["all"] = true
 		sv.profile.onboarding["prologue_done"] = true
+		var vat := OS.get_cmdline_user_args().find("--virulence")  # W6: shoot a run at that Virulence (curveballs)
+		if vat >= 0:
+			var vl := int(OS.get_cmdline_user_args()[vat + 1])
+			for m in ["classic", "infection", "swarm", "nucleus"]:
+				if not sv.profile.records.has(m):
+					sv.profile.records[m] = {}
+				sv.profile.records[m]["virulence"] = maxi(int(sv.profile.records[m].get("virulence", 0)), vl - 1)
+				sv.profile.set_virulence(m, vl)
 	if f < 10:
 		return false
 	if _wait > 0:

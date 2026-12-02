@@ -90,6 +90,8 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 	d.balance["overhaul_on"] = on
 	if not on:
 		return
+	if d.has("difficulty"):
+		d.difficulty["curveballs_on"] = true  # crazygamesv3 W6: Virulence curveballs (apply_virulence)
 	var ov: Dictionary = d.balance.get("overhaul", {})
 	_merge(d.balance, ov.get("presentation", {}).duplicate(true))
 	# crazygamesv2 V2: gameplay changes per mode (merged into that mode's
@@ -346,6 +348,35 @@ static func apply_virulence(d: Dictionary, level: int) -> Dictionary:
 		for e in out.enemies:
 			if e.behavior == "boss":
 				e["burst_count"] = int(round(float(e.burst_count) * float(m.boss_burst_mult)))
+	# crazygamesv3 W6: curveballs (new rules from V4, stacking; overhaul only).
+	# balance.curveballs = {id: config} is what World reads; each level's
+	# curveball_dmg_mult eases the germ damage ramp to offset the stack.
+	if bool(d.difficulty.get("curveballs_on", false)):
+		var cb := {}
+		for id in curveballs_at(d, level, str(b.get("mode_id", ""))):
+			cb[id] = d.difficulty.curveballs[id].duplicate(true)
+		b["curveballs"] = cb
+		for k in range(1, level):
+			var cm := float(levels[k].get("curveball_dmg_mult", 1.0))
+			if cm != 1.0:
+				diff["damage_taken_mult"] = float(diff.get("damage_taken_mult", 1.0)) * cm
+	return out
+
+
+static func elite_cfg_has(d: Dictionary, affix: String) -> bool:
+	return d.waves.get("elites", {}).get("affixes", {}).has(affix)
+
+
+## The curveball ids active at a Virulence level in a mode (levels 2..level
+## that name one; a curveball with "modes" only runs there).
+static func curveballs_at(d: Dictionary, level: int, mode_id: String) -> Array:
+	var out := []
+	var levels: Array = d.get("difficulty", {}).get("levels", [])
+	var table: Dictionary = d.get("difficulty", {}).get("curveballs", {})
+	for k in range(1, mini(level, levels.size())):
+		var id := str(levels[k].get("curveball", ""))
+		if id != "" and table.has(id) and (not table[id].has("modes") or table[id].modes.has(mode_id)):
+			out.append(id)
 	return out
 
 
@@ -481,6 +512,18 @@ static func validate(d: Dictionary) -> Array:
 		for key in lv.get("mods", {}):
 			if not (key in VIRULENCE_MODS):
 				errors.append("difficulty level '%s': unknown modifier '%s'" % [lv.get("name", "?"), key])
+		var cbid := str(lv.get("curveball", ""))
+		if cbid != "" and not (cbid in World.CURVEBALLS and diffd.get("curveballs", {}).has(cbid)):
+			errors.append("difficulty level '%s': unknown curveball '%s'" % [lv.get("name", "?"), cbid])
+	for cbid in diffd.get("curveballs", {}):
+		var cbc: Dictionary = diffd.curveballs[cbid]
+		if not (cbc.has("name") and cbc.has("desc")):
+			errors.append("curveball %s needs name and desc" % cbid)
+		for key in ["spawn", "enemy"]:
+			if cbc.has(key) and not d.enemies.any(func(e: Dictionary) -> bool: return e.id == cbc[key]):
+				errors.append("curveball %s: unknown enemy '%s'" % [cbid, cbc[key]])
+		if cbc.has("affix") and not elite_cfg_has(d, str(cbc.affix)):
+			errors.append("curveball %s: unknown affix '%s'" % [cbid, cbc.affix])
 	# Boss Rift: every weapon maps to a known power with its numbers.
 	var rift: Dictionary = d.balance.get("rift", {})
 	if rift.get("enabled", false):

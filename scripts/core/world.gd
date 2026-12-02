@@ -27,6 +27,12 @@ const BEHAVIORS := {"chase": BEH_CHASE, "ranged": BEH_RANGED, "dash": BEH_DASH, 
 ## Elite affixes (waves.elites.affixes): each elite gets one extra threat.
 const AFFIX_NONE := 0
 const AFFIX_IDS := ["", "charge", "brood", "volley", "magnet"]
+## Virulence curveballs (crazygamesv3 W6; difficulty.json, GameData.apply_virulence).
+const CURVEBALLS := ["fragments", "shielded", "twin", "regrowth", "commander", "resistance", "daughter"]
+const CB_FRAG := 1  # e_cb flags: a fragment (no XP, never fragments again)
+const CB_SHIELD := 2  # wears a bubble that blocks the next hit
+const CB_CMD := 4  # inside a Commander's aura this step
+const CB_DAUGHTER := 8  # the Daughter Cell
 var _frame := 0
 const SEP_EVERY := 3  # separation: each pass handles 1/SEP_EVERY of the enemies
 ## Separation passes per second. Time-based, not per rendered frame: at 30
@@ -116,6 +122,23 @@ var _kept_mutated := ""
 var head_start_weapon := ""
 var crits := 0
 var lysis_bursts := 0
+
+# --- Virulence curveballs (crazygamesv3 W6): balance.curveballs = {id: config},
+# empty below V4 and outside the overhaul (so those runs are byte-identical) ---
+var cb: Dictionary = {}
+var _cb_frag: Dictionary = {}
+var _cb_shield: Dictionary = {}
+var _cb_regrow: Dictionary = {}
+var _cb_cmd: Dictionary = {}
+var _cb_resist: Dictionary = {}
+var _cb_daughter: Dictionary = {}
+var _cmd_pos := PackedVector2Array()  # Commander elites this step
+var resist: Dictionary = {}  # Resistance: weapon id -> share of its damage germs shrug off
+var resist_top := ""  # the weapon germs resist most ("" = none yet)
+var _resist_t := 0.0
+var _resist_prev: Dictionary = {}  # damage_by at the last check
+var daughter_spawned := false
+var shields_popped := 0
 
 # --- Elite and boss threats (waves.elites.affixes, enemies.json boss) ---
 var elite_cfg: Dictionary = {}
@@ -320,6 +343,10 @@ var e_slow := PackedFloat32Array()  # seconds of Fever Node slow left
 var e_stun := PackedFloat32Array()  # seconds stunned (Clutch Claim): no moving, attacking or contact damage
 var e_plague := PackedFloat32Array()  # seconds of Outbreak plague left
 var e_gild := PackedByteArray()  # 1 = coated in gold by an Outbreak (pays gild_gold when killed)
+var e_cb := PackedByteArray()  # curveball flags (CB_*)
+var e_affix2 := PackedByteArray()  # Twin affixes: a second (passive or only active) affix
+var e_atimer2 := PackedFloat32Array()  # its timer
+var e_hit_t := PackedFloat32Array()  # run time of the last hit (Regrowth)
 var _next_uid := 1
 var _dead := {}
 
@@ -475,6 +502,13 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 		if e.behavior == "boss":
 			boss_def = e
 	_boss_slam_cd = float(boss_def.get("slam_every_s", 6.5))
+	cb = bal.get("curveballs", {})
+	_cb_frag = cb.get("fragments", {})
+	_cb_shield = cb.get("shielded", {})
+	_cb_regrow = cb.get("regrowth", {})
+	_cb_cmd = cb.get("commander", {})
+	_cb_resist = cb.get("resistance", {})
+	_cb_daughter = cb.get("daughter", {})
 	_recompute_stats()
 	_apply_outbreak_tiers()
 	var sc: Dictionary = bal.get("symptoms", {})
@@ -585,6 +619,8 @@ func step(dt: float, move: Vector2) -> void:
 	_src = "outbreak"
 	_update_plague(dt)
 	_src = "other"
+	if not _cb_resist.is_empty():
+		_update_resist(dt)
 	if p_down <= 0.0:
 		var tw := Prof.t()
 		_update_weapons(dt)
@@ -1103,7 +1139,7 @@ func _spawn(dt: float) -> void:
 				var elite: bool = order.get("elite", false)
 				_add_enemy(order.id, _spawn_point(), elite)
 				if elite:
-					_emit({"type": "elite_spawn", "id": order.id, "affix": affix_id(e_pos.size() - 1)})
+					_emit({"type": "elite_spawn", "id": order.id, "affix": affix_id(e_pos.size() - 1), "affix2": affix2_id(e_pos.size() - 1)})
 				elif enemy_defs[enemy_idx[order.id]].behavior == "boss":
 					_emit({"type": "boss_spawn"})
 			_:
@@ -1160,6 +1196,15 @@ func _add_enemy(id: String, pos: Vector2, elite: bool = false) -> void:
 	e_atimer.append(rng.randf_range(1.0, 2.0) if elite else 0.0)
 	e_aphase.append(0)
 	e_adir.append(Vector2.ZERO)
+	var fl := 0
+	if not _cb_shield.is_empty() and not elite and d.behavior != "boss" and rng.randf() < float(_cb_shield.chance):
+		fl |= CB_SHIELD
+	e_cb.append(fl)
+	e_affix2.append(AFFIX_NONE)
+	e_atimer2.append(0.0)
+	e_hit_t.append(time)
+	if elite and cb.has("twin"):
+		_twin_affix(e_pos.size() - 1)
 
 
 func _remove_enemy(i: int) -> void:
@@ -1189,6 +1234,14 @@ func _remove_enemy(i: int) -> void:
 		e_stun[i] = e_stun[last]
 		e_plague[i] = e_plague[last]
 		e_gild[i] = e_gild[last]
+		e_cb[i] = e_cb[last]
+		e_affix2[i] = e_affix2[last]
+		e_atimer2[i] = e_atimer2[last]
+		e_hit_t[i] = e_hit_t[last]
+	e_cb.resize(last)
+	e_affix2.resize(last)
+	e_atimer2.resize(last)
+	e_hit_t.resize(last)
 	e_team.resize(last)
 	e_life.resize(last)
 	e_slow.resize(last)
@@ -1253,6 +1306,15 @@ func _update_enemies(dt: float) -> void:
 	var moving := p_vel.length_squared() > 400.0
 	var wake_r2 := float(lab_cfg.get("wake_radius", 170.0)) ** 2
 	var mill_r := float(ab.get("mill_radius", 80.0))
+	var cmd_on := not _cb_cmd.is_empty()
+	var cmd_r2 := 0.0
+	if cmd_on:
+		_cmd_pos.clear()
+		for k in e_pos.size():
+			if e_elite[k] == 1 and e_team[k] == 0:
+				_cmd_pos.append(e_pos[k])
+		cmd_r2 = float(_cb_cmd.radius) ** 2
+	var regrow := not _cb_regrow.is_empty()
 	for i in e_pos.size():
 		var t := e_type[i]
 		var beh := _tbeh[t]
@@ -1291,6 +1353,17 @@ func _update_enemies(dt: float) -> void:
 			if final_minute:
 				spd *= final_speed
 			spd *= sym_enemy_speed  # Symptoms: Fever, Bloom
+			if cmd_on and e_elite[i] == 0 and beh != BEH_BOSS:  # Commander: elites rally the germs near them
+				var near := false
+				for cp in _cmd_pos:
+					if pos.distance_squared_to(cp) < cmd_r2:
+						near = true
+						break
+				if near:
+					e_cb[i] |= CB_CMD
+					spd *= float(_cb_cmd.speed_mult)
+				else:
+					e_cb[i] &= ~CB_CMD
 			if (e_elite[i] == 1 or beh == BEH_BOSS) and e_uid[i] != rift_uid:
 				# Elites and bosses hunt you down: far away they close in fast,
 				# so keeping your distance isn't a free win.
@@ -1306,6 +1379,10 @@ func _update_enemies(dt: float) -> void:
 					vel = _special_behavior(i, t, beh, pos, dir, dist, spd, vel, dt)
 				if e_affix[i] != AFFIX_NONE and not cloaked:
 					vel = _elite_affix(i, pos, dir, dist, vel, dt)
+				if e_affix2[i] != AFFIX_NONE and not cloaked:  # Twin affixes
+					vel = _elite_affix(i, pos, dir, dist, vel, dt, 1)
+			if regrow and beh != BEH_BOSS and e_hp[i] > 0.0 and e_hp[i] < e_maxhp[i] and time - e_hit_t[i] > float(_cb_regrow.delay_s):
+				e_hp[i] = minf(e_maxhp[i], e_hp[i] + e_maxhp[i] * float(_cb_regrow.rate) * dt)  # Regrowth
 		# Soft separation so swarms read as a crowd, not one blob. Each enemy
 		# resolves overlaps every SEP_EVERY passes, with a matching push strength.
 		var sep := Vector2.ZERO
@@ -1402,6 +1479,8 @@ func _special_behavior(i: int, t: int, beh: int, pos: Vector2, dir: Vector2, dis
 					_enemy_shot(pos, Vector2(cos(a), sin(a)), float(d.shot_speed), float(d.shot_damage))
 			if e_uid[i] != rift_uid and d.has("phase_at"):
 				vel = _boss_threat(i, d, pos, dir, dist, vel, dt)
+			if not _cb_daughter.is_empty() and not daughter_spawned and e_uid[i] != rift_uid and e_hp[i] <= e_maxhp[i] * float(_cb_daughter.at):
+				_spawn_daughter(i)
 	return vel
 
 
@@ -1419,6 +1498,13 @@ func _enemy_shot(pos: Vector2, dir: Vector2, speed: float, dmg: float) -> void:
 func _damage(i: int, amount: float, knock: Vector2, show: bool = true, flash: bool = true) -> void:
 	if e_hp[i] <= 0.0:
 		return
+	if e_cb[i] & CB_SHIELD and amount < 1.0e5 and e_team[i] == 0:  # Shielded: the bubble takes this hit
+		e_cb[i] &= ~CB_SHIELD
+		shields_popped += 1
+		e_flash[i] = float(bal.juice.flash_s)
+		_emit({"type": "shield_pop", "pos": e_pos[i], "radius": e_rad[i]})
+		return
+	e_hit_t[i] = time
 	var d: Dictionary = enemy_defs[e_type[i]]
 	if p_on_land:
 		amount *= 1.0 + float(bal.territory.player_damage_bonus)
@@ -1430,6 +1516,11 @@ func _damage(i: int, amount: float, knock: Vector2, show: bool = true, flash: bo
 		amount *= cheat_dmg
 	if amount < 1.0e5 and e_team[i] == 0 and _src != "allies" and _src != "towers":
 		amount *= skill_damage_mult()  # Perfect Dodge buff, streak buffs
+	if amount < 1.0e5 and e_team[i] == 0:
+		if e_cb[i] & CB_CMD:  # Commander: armoured by a nearby elite
+			amount *= 1.0 - float(_cb_cmd.armor)
+		if not resist.is_empty() and resist.has(_src):  # Resistance: adapted to this weapon
+			amount *= 1.0 - float(resist[_src])
 	var crit := false
 	if amount < 1.0e5 and e_team[i] == 0:
 		var ed := float(stats.get("elite_damage", 0.0))  # Lab: Precision
@@ -2028,14 +2119,18 @@ func _process_dead() -> void:
 			_drop_chest(pos, int(bal.chests.boss_items))
 			_emit({"type": "boss_killed", "pos": pos})
 		else:
-			_drop_gem(pos, float(d.xp))
-			_roll_pickup(pos)
+			if e_cb[i] & CB_FRAG == 0:  # fragments drop nothing
+				_drop_gem(pos, float(d.xp))
+				_roll_pickup(pos)
 			if _try_convert(i, d):
 				continue
+		var frag: bool = not _cb_frag.is_empty() and not elite and d.behavior != "boss" and e_cb[i] & CB_FRAG == 0 and not d.has("split_into") and e_rad[i] <= float(_cb_frag.max_radius)
 		_remove_enemy(i)
 		if d.has("split_into"):
 			for k in int(d.split_count):
 				_add_enemy(d.split_into, pos + Vector2(rng.randf_range(-14, 14), rng.randf_range(-14, 14)))
+		if frag and rng.randf() < float(_cb_frag.chance) and hostile_count() < int(data.waves.max_alive) + int(_cb_frag.get("over_cap", 0)):
+			_fragments(pos)
 	# Indices moved: keep the spatial grid valid for the rest of this step.
 	_rebuild_grid()
 	if not spreads.is_empty():
@@ -3205,9 +3300,128 @@ func affix_id(i: int) -> String:
 	return AFFIX_IDS[e_affix[i]]
 
 
+func affix2_id(i: int) -> String:
+	return AFFIX_IDS[e_affix2[i]]
+
+
+# ============================================================ Curveballs
+# Virulence 4+ rules (crazygamesv3 W6). Only run when balance.curveballs
+# names them; every rng call here is behind that, so other runs don't change.
+
+static func _active_affix(a: int) -> bool:
+	return a == AFFIX_IDS.find("charge") or a == AFFIX_IDS.find("volley")
+
+
+## Twin affixes: a second, different affix. Never two windup affixes; the
+## windup one (if any) sits in slot 0, where the view and the bot look.
+func _twin_affix(k: int) -> void:
+	var a1 := e_affix[k]
+	if a1 == AFFIX_NONE:
+		return
+	var a2 := AFFIX_NONE
+	for tries in 8:
+		var r := _roll_affix()
+		if r != a1 and not (_active_affix(a1) and _active_affix(r)):
+			a2 = r
+			break
+	if a2 == AFFIX_NONE:
+		for r in range(1, AFFIX_IDS.size()):  # fall back to the first allowed one
+			if r != a1 and not (_active_affix(a1) and _active_affix(r)) and elite_cfg.get("affixes", {}).has(AFFIX_IDS[r]):
+				a2 = r
+				break
+	if _active_affix(a2):
+		e_affix[k] = a2
+		a2 = a1
+	e_affix2[k] = a2
+	e_atimer2[k] = rng.randf_range(1.0, 2.0)
+
+
+## Fragments: a small germ bursts into tiny fast ones (no XP).
+func _fragments(pos: Vector2) -> void:
+	var c := _cb_frag
+	for k in int(c.count):
+		_add_enemy(str(c.spawn), pos + Vector2.from_angle(rng.randf() * TAU) * 12.0)
+		var j := e_pos.size() - 1
+		e_cb[j] = CB_FRAG
+		e_hp[j] *= float(c.hp_mult)
+		e_maxhp[j] = e_hp[j]
+		e_spd[j] *= float(c.speed_mult)
+	_emit({"type": "fragments", "pos": pos})
+
+
+## Daughter Cell: at `at` of its HP the Mother Cell splits off an elite
+## daughter with a share of the mother's max HP and a fixed affix.
+func _spawn_daughter(i: int) -> void:
+	daughter_spawned = true
+	var c := _cb_daughter
+	var pos := e_pos[i] + Vector2.from_angle(rng.randf() * TAU) * (e_rad[i] + 40.0)
+	_add_enemy(str(c.enemy), pos, true)
+	var k := e_pos.size() - 1
+	var hp := maxf(e_hp[k], e_maxhp[i] * float(c.hp_share))
+	e_hp[k] = hp
+	e_maxhp[k] = hp
+	e_rad[k] *= float(c.get("radius_mult", 1.0))
+	e_cb[k] |= CB_DAUGHTER
+	var fa := AFFIX_IDS.find(str(c.get("affix", "")))
+	if fa > 0:
+		e_affix[k] = fa
+		if e_affix2[k] == fa or (_active_affix(fa) and _active_affix(e_affix2[k])):
+			e_affix2[k] = AFFIX_IDS.find("magnet") if fa != AFFIX_IDS.find("magnet") else AFFIX_IDS.find("brood")
+	_emit({"type": "daughter_spawn", "pos": pos, "affix": affix_id(k), "affix2": affix2_id(k)})
+
+
+## Resistance: every check_s the weapon that did the most damage since the
+## last check gains `step` resistance (up to `max`); the others lose `decay`.
+func _update_resist(dt: float) -> void:
+	_resist_t += dt
+	var c := _cb_resist
+	if _resist_t < float(c.check_s):
+		return
+	_resist_t = 0.0
+	var top := ""
+	var best := 0.0
+	for id in wstats:
+		var dd := float(damage_by.get(id, 0.0)) - float(_resist_prev.get(id, 0.0))
+		_resist_prev[id] = float(damage_by.get(id, 0.0))
+		if dd > best:
+			best = dd
+			top = id
+	if top == "":
+		return
+	var before := float(resist.get(top, 0.0))
+	for id in resist.keys():
+		if id != top:
+			resist[id] = maxf(0.0, float(resist[id]) - float(c.decay))
+			if resist[id] <= 0.0:
+				resist.erase(id)
+	resist[top] = minf(float(c.max), before + float(c.step))
+	var prev_top := resist_top
+	resist_top = ""
+	var hi := 0.0
+	for id in resist:
+		if float(resist[id]) > hi:
+			hi = float(resist[id])
+			resist_top = id
+	if resist_top != prev_top or float(resist[top]) > before:
+		_emit({"type": "resist", "weapon": resist_top, "pct": hi})
+
+
 ## An elite's extra threat. Charge and volley are telegraphed (aphase 1 =
 ## windup, drawn by the view) so the player can react.
-func _elite_affix(i: int, pos: Vector2, dir: Vector2, dist: float, vel: Vector2, dt: float) -> Vector2:
+## slot 1 = the Twin affixes' second affix: it runs on its own timer
+## (e_atimer2, swapped in) and is never a second charge/volley, so the shared
+## windup state (e_aphase/e_adir) only ever belongs to one affix.
+func _elite_affix(i: int, pos: Vector2, dir: Vector2, dist: float, vel: Vector2, dt: float, slot: int = 0) -> Vector2:
+	if slot == 1:
+		var tmp := e_atimer[i]
+		e_atimer[i] = e_atimer2[i]
+		var aff := e_affix[i]
+		e_affix[i] = e_affix2[i]
+		vel = _elite_affix(i, pos, dir, dist, vel, dt)
+		e_affix[i] = aff
+		e_atimer2[i] = e_atimer[i]
+		e_atimer[i] = tmp
+		return vel
 	var id: String = AFFIX_IDS[e_affix[i]]
 	var c: Dictionary = elite_cfg.affixes.get(id, {})
 	e_atimer[i] -= dt
@@ -3692,7 +3906,7 @@ func _start_wave() -> void:
 			break
 		var id: String = choices[rng.randi() % choices.size()]
 		_add_enemy(id, _vent_point(), true)
-		_emit({"type": "elite_spawn", "id": id, "affix": affix_id(e_pos.size() - 1)})
+		_emit({"type": "elite_spawn", "id": id, "affix": affix_id(e_pos.size() - 1), "affix2": affix2_id(e_pos.size() - 1)})
 	if def.get("boss", false):
 		_add_enemy("boss", _vent_point())
 		_emit({"type": "boss_spawn"})

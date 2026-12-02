@@ -842,8 +842,23 @@ func _handle_events(events: Array) -> void:
 				Sfx.vibrate(40)
 			"elite_spawn":
 				Sfx.play("elite", 0.0)
-				var an := str(data.waves.elites.get("affixes", {}).get(str(ev.get("affix", "")), {}).get("name", ""))
+				var affs: Dictionary = data.waves.elites.get("affixes", {})
+				var an := str(affs.get(str(ev.get("affix", "")), {}).get("name", ""))
+				var an2 := str(affs.get(str(ev.get("affix2", "")), {}).get("name", ""))  # W6 Twin affixes
+				if an2 != "":
+					an += " " + an2
 				hud.toast("ELITE %s!" % an.to_upper() if an != "" else "ELITE GERM!", hud.elite_color, 1.8)
+			"daughter_spawn":  # W6 curveball: the Mother Cell splits
+				Sfx.play("boss", 0.0, 1.1)
+				Sfx.vibrate(150)
+				hitstop = maxf(hitstop, 0.06)
+				hud.toast("THE MOTHER CELL SPLITS!", pal.player_hurt, 2.2)
+			"shield_pop":
+				Sfx.play("hit", 0.05, 1.7)
+			"resist":  # W6 curveball: germs adapt to your strongest weapon
+				if str(ev.weapon) != "":
+					var wn := str(world.upgrade_defs.get(str(ev.weapon), {}).get("name", ev.weapon))
+					hud.toast("GERMS ADAPT: %s -%d%%" % [GameData.text(bal, wn).to_upper(), roundi(float(ev.pct) * 100.0)], Color("#ff9f43"), 1.6)
 			"elite_windup":
 				Sfx.play("deny", 0.0, 0.6 if ev.kind == "charge" else 0.8)
 			"boss_windup":
@@ -1925,9 +1940,13 @@ func _virulence_pill(mode_id: String) -> Control:
 		var base_dd: Dictionary = GameData.apply_mode(data, mode_id).balance.get("difficulty", {})
 		var dd: Dictionary = GameData.apply_virulence(GameData.apply_mode(data, mode_id), sel).balance.difficulty
 		info = "%s  ·  germs x%.1f HP  ·  +%d%% gold" % [str(lv.name), float(dd.enemy_hp_mult) / float(base_dd.get("enemy_hp_mult", 1.0)), roundi((float(dd.gold_mult) - 1.0) * 100.0)]
+		info += ModeSelect.curveball_text(data, mode_id, sel)
 	if sel == top and top < Profile.MAX_VIRULENCE and prof.virulence_cleared(mode_id) < top:
 		info += "  ·  win to unlock %d" % (top + 1)
-	box.add_child(UiKit.label(info, 17, Color(pal.text, 0.6)))
+	var il := UiKit.label(info, 17, Color(pal.text, 0.6))
+	il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # W6: the curveball line can be long
+	il.custom_minimum_size = Vector2(520, 0)
+	box.add_child(il)
 	return box
 
 
@@ -3853,6 +3872,21 @@ func _build_pause() -> void:
 	var col: VBoxContainer = _pause[1]
 	UiKit.clear(col)
 	col.add_child(UiKit.label("PAUSED", 56, pal.ui_accent))
+	if world != null and not world.cb.is_empty():  # crazygamesv3 W6: this run's Virulence curveballs
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", UiKit.card(Color("#1f1738", 0.95), Color("#ff5a7a", 0.5), 18, 14))
+		var lines := []
+		for id in world.cb:
+			lines.append("%s: %s" % [str(world.cb[id].name), str(world.cb[id].desc)])
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 4)
+		box.add_child(UiKit.label("%s %d RULES" % [str(data.difficulty.name).to_upper(), int(world.bal.get("virulence", 1))], 20, Color("#ff5a7a")))
+		var rl := UiKit.label("\n".join(lines), 17, Color(pal.text, 0.85))
+		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rl.custom_minimum_size = Vector2(500, 0)
+		box.add_child(rl)
+		panel.add_child(box)
+		col.add_child(panel)
 	col.add_child(KeyNav.first(UiKit.button("RESUME", _resume, 120)))
 	if cheats_on:
 		col.add_child(UiKit.button("CHEATS", _open_cheats, 80, "danger"))
@@ -4104,6 +4138,13 @@ func _load_hints(mode_id: String) -> void:
 			continue  # the mode's coach replaces its text tips
 		if not Save.hints_seen.has(hint.id):
 			_hints.append(hint)
+	# crazygamesv3 W6: the first time you meet a Virulence curveball, say what it does.
+	var k := 0
+	for id in world.cb:
+		if not Save.hints_seen.has("cb_" + str(id)):
+			var c: Dictionary = world.cb[id]
+			_hints.append({"id": "cb_" + str(id), "at": 1.5 + k, "text": "New rule: %s. %s." % [str(c.name), str(c.desc)]})
+			k += 1
 
 
 func _queue_hint(hint: Dictionary) -> void:

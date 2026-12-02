@@ -5,16 +5,26 @@
   "hp_growth": 1.5,
   "damage_growth": 1.22,
   "ramp_scale": {"nucleus": 0.55, "infection": 0.85},
+  "curveballs_note": "crazygamesv3 W6: one new rule per level from V4 (overhaul builds only: GameData.apply_overhaul sets curveballs_on). They stack. dmg_mult offsets the stack on the germ damage ramp. modes: where it runs (missing = all).",
+  "curveballs": {
+    "fragments": {"name": "Fragments", "desc": "Small germs burst into 2 tiny fast ones", "icon": "split", "max_radius": 17, "chance": 0.6, "count": 2, "spawn": "swarm", "hp_mult": 0.6, "speed_mult": 1.2, "over_cap": 20},
+    "shielded": {"name": "Shielded", "desc": "Some germs wear a bubble that blocks the first hit", "icon": "shield", "chance": 0.22, "color": "#8fd8ff"},
+    "twin": {"name": "Twin affixes", "desc": "Elites get two affixes", "icon": "star"},
+    "regrowth": {"name": "Regrowth", "desc": "Germs heal if you leave them alone for 3 s", "icon": "heart", "delay_s": 3.0, "rate": 0.08, "color": "#7dff9a"},
+    "commander": {"name": "Commander", "desc": "Elites speed up and armour the germs near them", "icon": "crown", "radius": 230, "speed_mult": 1.2, "armor": 0.3, "color": "#ffb347"},
+    "resistance": {"name": "Resistance", "desc": "Germs adapt to your strongest weapon (up to -25%)", "icon": "shield", "check_s": 4.0, "step": 0.05, "max": 0.25, "decay": 0.05},
+    "daughter": {"name": "Daughter Cell", "desc": "The Mother Cell splits off a daughter at half health", "icon": "skull", "at": 0.5, "enemy": "brute", "hp_share": 0.4, "radius_mult": 1.25, "affix": "volley"}
+  },
   "levels": [
     {"name": "Normal", "desc": "The standard game", "mods": {}},
     {"name": "Quick germs", "desc": "Germs move 10% faster", "mods": {"enemy_speed_mult": 1.10}},
     {"name": "Heavy crowd", "desc": "Germs barely get pushed back", "mods": {"knock_resist_add": 0.3}},
-    {"name": "Swarming", "desc": "25% more germs spawn", "mods": {"budget_mult": 1.25}},
-    {"name": "Spitters", "desc": "More ranged germs, faster shots", "mods": {"ranged_weight_mult": 2.0, "shot_speed_mult": 1.3}},
-    {"name": "Thin membrane", "desc": "Shorter invulnerability after a hit", "mods": {"iframes_mult": 0.6}},
-    {"name": "Early climax", "desc": "The final minute starts at 3:30 (shorter breathers in Nucleus)", "mods": {"final_minute_s": 210, "breather_mult": 0.6}},
-    {"name": "Mother's wrath", "desc": "The Mother Cell comes early with double bursts", "mods": {"boss_time_s": 180, "boss_burst_mult": 2.0}},
-    {"name": "Virulent", "desc": "Germs hit 25% harder", "mods": {"damage_taken_mult": 1.25}},
-    {"name": "Pandemic", "desc": "Germs are 25% tougher", "mods": {"enemy_hp_mult": 1.25}}
+    {"name": "Swarming", "desc": "25% more germs spawn", "curveball": "fragments", "mods": {"budget_mult": 1.25}},
+    {"name": "Spitters", "desc": "More ranged germs, faster shots", "curveball": "shielded", "mods": {"ranged_weight_mult": 2.0, "shot_speed_mult": 1.3}},
+    {"name": "Thin membrane", "desc": "Shorter invulnerability after a hit", "curveball": "twin", "mods": {"iframes_mult": 0.6}},
+    {"name": "Early climax", "desc": "The final minute starts at 3:30 (shorter breathers in Nucleus)", "curveball": "regrowth", "curveball_dmg_mult": 0.95, "mods": {"final_minute_s": 210, "breather_mult": 0.6}},
+    {"name": "Mother's wrath", "desc": "The Mother Cell comes early with double bursts", "curveball": "commander", "curveball_dmg_mult": 0.92, "mods": {"boss_time_s": 180, "boss_burst_mult": 2.0}},
+    {"name": "Virulent", "desc": "Germs hit 25% harder", "curveball": "resistance", "curveball_dmg_mult": 0.92, "mods": {"damage_taken_mult": 1.25}},
+    {"name": "Pandemic", "desc": "Germs are 25% tougher", "curveball": "daughter", "curveball_dmg_mult": 0.92, "mods": {"enemy_hp_mult": 1.25}}
   ]
 }
