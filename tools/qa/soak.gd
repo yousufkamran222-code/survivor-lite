@@ -215,9 +215,8 @@ func _configure() -> void:
 		var ups: Array = main.data.upgrades
 		var free: Array = []
 		var bought: Array = []
-		for u in ups:
-			if str(u.get("kind", "")) == "weapon":
-				(free if Arsenal.is_free(u) else bought).append(u.id)
+		for u in Arsenal.weapons(ups):
+			(free if Arsenal.is_free(u) else bought).append(u.id)
 		var deck: Array = free.slice(0, 4)
 		if _cur.deck == "bought":
 			deck = bought.slice(0, 4)
