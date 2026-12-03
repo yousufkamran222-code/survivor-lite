@@ -303,9 +303,46 @@
   "overhaul": {
     "_doc": "The CrazyGames overhaul (Phase Q + Phase R, docs/CRAZYGAMES_PLAN.md). ON in the CrazyGames build; all_builds = true turns it on in EVERY build (Android, itch) once CrazyGames approves (Yousuf, 2026-11-27: one simple toggle). GameData.overhaul_on / apply_overhaul; Main reads its `overhaul` flag, never `crazygames`, for anything in here. Portal-only things (landscape layout, key hints, no ads, SKIP TUTORIAL) stay in balance.crazygames.",
     "all_builds": false,
+    "lab": {
+      "_doc": "crazygamesv3 W9 (2026-12-03, Yousuf's numbers): the Lab rework, merged into data/lab.json by GameData.apply_overhaul. nodes = {id: patch} (deep-merged); replace = {old id: new node} (the old node is refunded via lab.retired); tuning merges into lab.tuning; genes into lab.genes.",
+      "nodes": {
+        "tox_burst": {"effects": {"crit": 0.10}},
+        "tox_streak": {"effects": {"streak_dmg": 0.03}},
+        "tox_arsenal": {"effects": {"arsenal": 0.04}},
+        "tox_overclock": {"desc": "Weapons +20% speed, but 10% less max HP", "effects": {"haste": 0.2}},
+        "tox_lysis": {"desc": "Every kill bursts for 10% of the germ's max HP, hitting germs nearby. Germs killed by a burst burst too: chain reactions", "effects": {"lysis": 0.10}},
+        "mem_last_stand": {"effects": {"last_stand": 0.20}},
+        "mem_recoil": {"desc": "When you're hit, nearby germs are blasted back and hurt (bigger and harder per level)"},
+        "mem_clot": {"effects": {"clot": 0.20}},
+        "mem_biofilm": {"desc": "A shield blocks one hit, recharging every 15 s. When it breaks, it fires a shockwave", "effects": {"shield": 15, "shield_nova": 1}},
+        "mem_thick": {"desc": "+50% invulnerability time after a hit, and while invulnerable you ram and hurt germs", "effects": {"ram": 1}},
+        "mem_second_wind": {"desc": "Once per run, at 0 HP you survive at 40% with a shockwave and 5 s of Inflammation", "effects": {"second_wind": 0.4}},
+        "gen_mutation": {"desc": "Every 3rd level-up is a MUTATION: every card on it gives 2 levels at once"}
+      },
+      "replace": {
+        "mem_feed": {"id": "mem_inflame", "icon": "might", "tier": 3, "name": "Inflammation", "desc": "After you're hit: +40% / +50% / +60% damage for 3 / 4 / 5 s", "level_text": ["+40% damage for 3 s after you're hit", "+50% damage for 4 s after you're hit", "+60% damage for 5 s after you're hit"], "effects": {"inflame": 1}, "costs": [2, 3, 4]}
+      },
+      "tuning": {
+        "inflame_damage": [0.4, 0.5, 0.6],
+        "inflame_s": [3.0, 4.0, 5.0],
+        "second_wind_inflame": [0.6, 5.0],
+        "recoil_damage": 18,
+        "recoil_damage_per_level": 10,
+        "shield_nova_radius": 200,
+        "shield_nova_damage": 40,
+        "shield_nova_knock": 420,
+        "ram_damage": 25,
+        "ram_radius_pad": 6,
+        "ram_every_s": 0.15,
+        "mutation_every": 3
+      },
+      "genes": {"boss_kill": 1}
+    },
     "tagline": "You are the white cell. Pop every germ.",
     "_text": "crazygamesv2 V0 (2026-11-29, Yousuf: one fantasy, the white cell fighting germs; Infection is shown as Disinfection, claimed land is clean land). Exact string -> replacement, applied to every data file and to code-built labels (GameData.text) when the overhaul is on. Mode/record ids stay 'infection'.",
     "text": {
+      "Spend Genes from wins on a skill tree and abilities.": "Spend Genes (from wins and Mother Cell kills) on a skill tree and abilities.",
+      "Genes come from Virulence: the first clear of each level pays the most, a repeat win pays a little, and from higher levels even a loss pays a few per minute survived. Spend them in the Lab.": "Genes come from Virulence: the first clear of each level pays the most, a repeat win pays a little, and from higher levels even a loss pays a few per minute survived. Killing the Mother Cell pays one at any level. Spend them in the Lab.",
       "EVOLVED! Max a weapon + its partner": "EVOLVED! Max a weapon, then open an elite chest",
       "Infection": "Disinfection",
       "Best %d%% infected": "Best %d%% clean",

@@ -30,6 +30,12 @@ func _initialize() -> void:
 			root.get_node("Save").profile.settings["dev_all_weapons"] = true  # every evolution upgrade shows (in memory only)
 			main._show_shop()],
 		["lab", func() -> void: main._show_lab()],
+		["lab_node", func() -> void:  # W9: a node's popup (Inflammation with the overhaul, else Feed)
+			main._show_lab()
+			var ls: Node = main._menu[1].get_child(main._menu[1].get_child_count() - 1)
+			var cfg: Dictionary = main.data.lab
+			var id := "mem_inflame" if not Lab.find(cfg, "mem_inflame").is_empty() else "mem_feed"
+			ls.call("_open", Lab.find(cfg, id), Lab.branch_of(cfg, id))],
 		["abilities", func() -> void: main._show_abilities()],
 		["arsenal", func() -> void: main._show_arsenal()],
 		["style", func() -> void: main._show_style()],
@@ -49,6 +55,15 @@ func _initialize() -> void:
 			main._start_run(false)],
 		["levelup", func() -> void:
 			main.world.pending_levelups = maxi(main.world.pending_levelups, 1)
+			main._open_banked()],
+		["mutation", func() -> void:  # W9: a MUTATION level-up (overhaul Lab: every 3rd, every card x2)
+			main._hide_all()
+			if main.world.state == "levelup":
+				main.world.choose_upgrade(main.world.offers[0])
+			main.world.stats["mutation"] = 1.0
+			main.world._lu_count = 2
+			main.world.pending_levelups = maxi(main.world.pending_levelups, 1)
+			main._set_screen("playing")
 			main._open_banked()],
 		["pause", func() -> void:
 			main._hide_all()

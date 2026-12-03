@@ -153,6 +153,9 @@ static func ability_text(cfg: Dictionary, ability_id: String, lv: int) -> String
 ## What a stat node gives at a level, in words: "+12% damage" ("None yet" at 0).
 ## Fork and keystone nodes use their `desc`.
 static func effect_text(node: Dictionary, lv: int) -> String:
+	if node.has("level_text"):  # W9: one line per level (e.g. Adrenaline's damage and seconds)
+		var lt: Array = node.level_text
+		return "None yet" if lv <= 0 else str(lt[clampi(lv, 1, lt.size()) - 1])
 	if node.has("desc"):
 		return str(node.desc)
 	if lv <= 0:

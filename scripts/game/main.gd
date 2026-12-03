@@ -709,6 +709,12 @@ func _handle_events(events: Array) -> void:
 			"dodge":
 				Sfx.play("dash", 0.0, 1.6)
 				hud.toast("DODGE", Color("#5ce1e6"), 0.6)
+			"mutation":  # W9: every 3rd level-up with Mutation Lab
+				Sfx.play("evolve", 0.0, 1.3)
+				Sfx.vibrate(60)
+			"inflamed":  # W9 overhaul Lab: Inflammation
+				Sfx.play("crit", 0.0, 0.8)
+				hud.toast("INFLAMED!", Color("#ff5a7a"), 0.9)
 			"recoil":
 				Sfx.play("nova", 0.0, 1.3)
 			"ability_used":
@@ -2567,8 +2573,10 @@ func _show_levelup() -> void:
 	var col: VBoxContainer = _levelup[1]
 	UiKit.clear(col)
 	col.add_theme_constant_override("separation", 16)
-	var title := UiKit.label("LEVEL UP!", 66, pal.ui_accent)
+	var title := UiKit.label("MUTATION!" if world.mutation_all else "LEVEL UP!", 66, LabScreen.GENE if world.mutation_all else pal.ui_accent)
 	col.add_child(title)
+	if world.mutation_all:  # W9 overhaul Lab: every card on this level-up gives 2 levels
+		col.add_child(UiKit.label("Every card gives 2 levels", 24, LabScreen.GENE))
 	var sub := HBoxContainer.new()
 	sub.alignment = BoxContainer.ALIGNMENT_CENTER
 	sub.add_theme_constant_override("separation", 10)
@@ -2858,7 +2866,7 @@ func _upgrade_card(id: String) -> Button:
 	var kind := _card_kind(def)
 	var accent: Color = kind[1]
 	var evo_ready := _completes_evolution(id, nl)
-	var mutated: bool = id == world.mutated_offer
+	var mutated: bool = world.is_mutated(id) and nl < total  # x2 only shows with 2+ levels left
 	var frame: Color = pal.ui_accent if evo_ready else (LabScreen.GENE if mutated else accent)
 	var tall := _tall_cards()  # W7 desktop: three tall cards side by side
 	var b := Button.new()

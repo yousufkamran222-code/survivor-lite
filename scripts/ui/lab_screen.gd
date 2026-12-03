@@ -54,6 +54,8 @@ func setup(lab_cfg: Dictionary, palette: Dictionary, layer: Control, back: Calla
 	if UiKit.wide and UiKit.motion and Save.profile.genes <= 0:  # W7 desktop, no Genes yet: say how, beside the title (the tree keeps its room)
 		var g: Dictionary = cfg.get("genes", {})
 		hint.text = "Earn Genes: first win of a Virulence level, +%d per repeat win, +%d per minute on a loss from V%d." % [int(g.get("repeat_win", 0)), int(g.get("per_minute", 0)), int(g.get("per_minute_from_v", 0))]
+		if int(g.get("boss_kill", 0)) > 0:  # W9 overhaul Lab (short, so it stays on two lines)
+			hint.text = "Earn Genes: first Virulence wins, +%d repeat win, +%d/min on a V%d+ loss, +%d per Mother Cell kill." % [int(g.get("repeat_win", 0)), int(g.get("per_minute", 0)), int(g.get("per_minute_from_v", 0)), int(g.boss_kill)]
 		hint.add_theme_font_size_override("font_size", 15)
 		hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -528,6 +530,8 @@ func _genes_hint() -> String:
 	var nv := clampi(int(Save.profile.flat().get("best_virulence", 0)) + 1, 1, maxi(fc.size(), 1))
 	var how := "Genes: win Virulence %d for the first time (+%d)" % [nv, int(fc[nv - 1]) if nv <= fc.size() else 0]
 	how += ", win again (+%d), or on a loss from Virulence %d, +%d per minute survived." % [int(g.get("repeat_win", 0)), int(g.get("per_minute_from_v", 0)), int(g.get("per_minute", 0))]
+	if int(g.get("boss_kill", 0)) > 0:  # W9 overhaul Lab
+		how += " Mother Cell kill: +%d." % int(g.boss_kill)
 	return how + (" Then tap a node." if Save.profile.genes <= 0 else " Tap a node.")
 
 

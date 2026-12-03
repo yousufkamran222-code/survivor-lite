@@ -119,6 +119,7 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 	if ov.has("default_mode"):
 		d.balance["default_mode"] = str(ov.default_mode)
 	_overhaul_evolutions(d, ov.get("evolution", {}))
+	_overhaul_lab(d, ov.get("lab", {}))
 	# Balance pass B3: weapon numbers ({upgrade id: patch}, {evolution id: patch};
 	# deep-merged, so a "levels" / "desc" list replaces the whole list).
 	var wt: Dictionary = ov.get("weapon_tuning", {})
@@ -145,6 +146,28 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 				t = txt.duplicate()
 				t.merge(scoped[k], true)
 			_retext(d[k], t)
+
+
+## crazygamesv3 W9: the Lab rework (balance.overhaul.lab): node patches
+## (deep-merged), replacement nodes (the old node is refunded through
+## lab.retired by Profile.migrate_lab), tuning and Gene changes.
+static func _overhaul_lab(d: Dictionary, cfg: Dictionary) -> void:
+	if cfg.is_empty() or not d.has("lab"):
+		return
+	var patches: Dictionary = cfg.get("nodes", {})
+	var repl: Dictionary = cfg.get("replace", {})
+	if not d.lab.has("retired"):
+		d.lab["retired"] = {}
+	for b in d.lab.branches:
+		for k in b.nodes.size():
+			var n: Dictionary = b.nodes[k]
+			if repl.has(n.id):
+				d.lab.retired[n.id] = n.costs.duplicate()
+				b.nodes[k] = repl[n.id].duplicate(true)
+			elif patches.has(n.id):
+				_merge(n, patches[n.id].duplicate(true))
+	_merge(d.lab.tuning, cfg.get("tuning", {}).duplicate(true))
+	_merge(d.lab.genes, cfg.get("genes", {}).duplicate(true))
 
 
 ## crazygamesv2 balance pass 1: the new weapons' evolution upgrades join the

@@ -337,6 +337,8 @@ func record_run(s: Dictionary, achievement_defs: Array, now: int, genes_cfg: Dic
 		last_genes = genes_for_win(genes_cfg, str(s.mode), int(s.get("virulence", 1)))
 	else:
 		last_genes = genes_for_time(genes_cfg, int(s.get("virulence", 1)), float(s.time))
+	if s.get("boss_killed", false):
+		last_genes += int(genes_cfg.get("boss_kill", 0))  # W9 overhaul Lab: the Mother Cell drops Genes at any Virulence
 	genes += last_genes
 	stats.genes_earned = int(stats.genes_earned) + last_genes
 	stats.runs += 1

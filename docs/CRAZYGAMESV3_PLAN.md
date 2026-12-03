@@ -125,8 +125,8 @@ Today's ladder stays exactly as it is: V2 Quick germs, V3 Heavy crowd, V4 Swarmi
 
 Suggested ladder: V4 Fragments, V5 Shielded, V6 Twin affixes, V7 Regrowth, V8 Commander, V9 Resistance, V10 Daughter Cell. Per mode: the data says which modes get each curveball (e.g. Flankers make no sense in Nucleus, whose ramp stays separate). The sim runs before and after for every mode at V4-V10, but nothing is re-tuned to a target unless he asks: harder is the point.
 
-### 7. The Lab: PENDING (his details come later)
-**Status: decisions pending.** He'll say specifically what to do when we reach it. His view so far: Toxin and Membrane are too weak, Genome is too strong because of Mutation (a concept he loves).
+### 7. The Lab: DECIDED 2026-12-03 (built as W9, see "W9" below)
+**Status (history):** decisions were pending. He'll say specifically what to do when we reach it. His view so far: Toxin and Membrane are too weak, Genome is too strong because of Mutation (a concept he loves).
 
 **Claude's input, for when we get there:**
 - **Why Genome is too strong:** Mutation gives 2 levels on one card *every* level-up, Lucky Strain adds a 4th card, and the v2 weapon deck already shrinks the pool. Together, a 2-3 weapon deck maxes and evolves about twice as fast, and evolutions are where the power is. It multiplies everything else instead of adding to it.
@@ -260,6 +260,17 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 
 **Old note:** his phone's numbers on this build (tap the build label 5x on the menu → benchmark → LATE-GAME TEST → COPY), then the next cuts by what his phone shows (HUD text/buttons, effect particles, the top layer's immediate draws, stains on the web).
 
+## W9 (2026-12-03): the Lab rework (overhaul only)
+**His decisions (2026-12-03), after Claude's proposal:** Mutation every 3rd level-up, and on that level-up **every** card gives 2 levels (his twist); Toxin and Membrane get bigger numbers plus new passives that feel good; Mother Cell kills give Genes. His edits to the proposal: keep Overkill as it is; Arsenal stays, only 2% -> 4%; Overclock +20% speed but Precision stays 25%; Lysis 10%; Adrenaline +40/50/60% damage for 3/4/5 s; Clotting 20%; 1 Gene per Mother Cell kill.
+
+**Built** (all in `balance.overhaul.lab`, merged into the Lab by `GameData._overhaul_lab`; builds without the overhaul keep the old Lab):
+- **Toxin:** Toxic Burst 5% -> **10%**/level; Streak Venom 1.5% -> **3%**/tier; Overkill unchanged; Arsenal 2% -> **4%**/weapon; Overclock **+20%** weapon speed (-10% max HP); Precision 25% (unchanged); Lysis 8% -> **10%**, described as chains (germs killed by a burst already burst too: their kills go through `_process_dead` again next step).
+- **Membrane:** Last Stand 13% -> **20%**; Recoil now also **hurts** (`lab.tuning.recoil_damage` 18 + 10/level, dash scaling); **Inflammation** replaces Feed (Feed refunded on load via `lab.retired`): after a hit, +40/50/60% damage for 3/4/5 s (`World.inflame_t/inflame_mult`, applied in `skill_damage_mult()`, so not allies/towers; event `inflamed` → "INFLAMED!" toast). **Named Inflammation, not Adrenaline: a level-up card called Adrenaline (dash passive) already exists.** Clotting 15% -> **20%**; Biofilm every **15 s** and **its break fires a shockwave** (`shield_nova`); Thick Skin **rams**: while invulnerable, germs you touch take damage every 0.15 s (`ram`); Second Wind revives at **40%** and gives **5 s of Inflammation at +60%**.
+- **Genome:** Mutation Lab: every 3rd level-up is a **MUTATION** (`lab.tuning.mutation_every` 3; `World.mutation_all`, `is_mutated(id)`): every card on it gives 2 levels; the level-up screen says MUTATION! / "Every card gives 2 levels" (sound + buzz); rerolls and LATER keep it (a LATER'd level-up that is re-rolled still counts once). Without the overhaul: the old single mutated card on every level-up.
+- **Genes:** the Mother Cell's death pays **+1 Gene at any Virulence** (`lab.genes.boss_kill`, `Profile.record_run`), so the Lab opens before the first win; the Lab's Genes line, the menu tile and the Handbook say so (overhaul text).
+- Node popups can have per-level text (`level_text`, `Lab.effect_text`).
+- Tests: `tests/test_lab_overhaul.gd` (12). `ui_shots` gained `lab_node` (a node popup) and `mutation` (a MUTATION level-up).
+
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|
@@ -271,10 +282,10 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 | W6 ✅ | Virulence curveballs V4-V10 (Claude's picks, stacking + damage offset) | sim heavy |
 | W7 ✅ | Polish (his 11 picks) | |
 | W8 ⏸ | Re-measure everything → phone performance pass (parts 1-3 done; paused for his Chromebook numbers, see W8) | his phone drops to ~30 fps late game |
-| W9 🔧 | The Lab (his details asked 2026-12-03) | |
+| W9 ✅ | The Lab rework (his decisions 2026-12-03; see W9) | |
 | W10 | Check, cheats off, zip, resubmit | |
 
 ## Still open for Yousuf
 1. ~~Virulence picks~~ (done: "your picks", W6). His playtest: are V8-V10 fair with all rules stacked; is Nucleus V9-V10 too hard?
-2. **Lab:** his details when we get to W9 (Claude's input in §7).
+2. ~~Lab details~~ (done: W9). His playtest: does Inflammation feel good, is the MUTATION rhythm fun, are Toxin/Membrane now worth it?
 3. **His playtest of W1-W4** (`light213/petri-cg`): auto quality's `Q` number and fps late in a run (Show FPS on), Shift+F9 / LATE-GAME TEST lines, the hub, Mode Select, the Arsenal with a real mouse and on a phone.

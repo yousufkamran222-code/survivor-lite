@@ -8,6 +8,8 @@ const GLOBAL_STATS := ["might", "haste", "move", "max_hp", "magnet", "amount", "
 	"crit", "max_hp_pct", "elite_damage", "lysis", "shield", "iframes_pct", "second_wind", "dash_cd_pen", "dash_phase", "slipstream", "head_start", "extra_offers", "mutation",
 	"streak_dmg", "overkill", "arsenal", "last_stand", "recoil", "feed", "clot", "momentum", "refuel", "evasion", "wake",
 	"free_rerolls", "start_levels", "start_meters", "treasure",
+	# crazygamesv3 W9 (overhaul Lab): Inflammation, Biofilm shockwave, Thick Skin ram
+	"inflame", "shield_nova", "ram",
 	# Shop: evolution strength per weapon (World._recompute_stats)
 	"evo_bolt", "evo_orbit", "evo_nova", "evo_chain", "evo_lash", "evo_mines", "evo_tcells", "evo_ray",
 	# Shop: Outbreak tiers (balance.outbreak.shop_tiers); Side Effect cards' drawbacks

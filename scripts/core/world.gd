@@ -95,6 +95,13 @@ var second_wind_used := false
 var slip_t := 0.0  # Slipstream: time left on the post-dash boost
 var _slip_hits := {}  # enemy uids the Slipstream wake already hit
 var mutated_offer := ""  # Mutation Lab: the offer that gives 2 levels ("" = none)
+## crazygamesv3 W9 (overhaul Lab, lab.tuning.mutation_every > 0): every Nth
+## level-up is a MUTATION where every card gives 2 levels (is_mutated()).
+var mutation_all := false
+var _lu_count := 0  # level-ups opened this run (rerolls don't count)
+var inflame_t := 0.0  # Inflammation (overhaul Lab): time left of the damage buff after a hit
+var inflame_mult := 0.0  # its bonus damage (0.4 = +40%)
+var _ram_t := 0.0  # Thick Skin ram (overhaul Lab): time until the next ram tick
 var side_offer := ""  # Side Effects: a trade-off card offered beside the level-up cards ("" = none)
 var side_taken: Array = []  # Side Effect ids taken this run
 var side_bonus := {}  # their summed stats (+power and -drawback), merged like the shop bonus
@@ -119,6 +126,7 @@ var _sym_player_hit := false
 var _sym_wave := 0
 var _kept_offers: Array = []  # offers put aside by "Later", shown again on reopen
 var _kept_mutated := ""
+var _kept_mutation_all := false  # W9: a MUTATION level-up put off with "Later" stays one
 var head_start_weapon := ""
 var crits := 0
 var lysis_bursts := 0
@@ -667,7 +675,7 @@ func choose_upgrade(id: String) -> void:
 	if state != "levelup" or not offers.has(id):
 		return
 	_apply_level(id)
-	var mutated := id == mutated_offer and next_level_of(id) <= Upgrades.max_level(upgrade_defs[id])
+	var mutated := is_mutated(id) and next_level_of(id) <= Upgrades.max_level(upgrade_defs[id])
 	for k in (int(lab_cfg.get("mutation_levels", 2)) - 1 if mutated else 0):
 		if next_level_of(id) <= Upgrades.max_level(upgrade_defs[id]):
 			_apply_level(id)
@@ -675,6 +683,7 @@ func choose_upgrade(id: String) -> void:
 	picks += 1
 	offers = []
 	mutated_offer = ""
+	mutation_all = false
 	side_offer = ""
 	state = "playing"
 	_emit({"type": "upgrade", "id": id, "level": owned[id]})
@@ -696,10 +705,13 @@ func open_banked() -> bool:
 		# "Later" kept these: show the same cards again (no free reroll).
 		offers = _kept_offers
 		mutated_offer = _kept_mutated
+		mutation_all = _kept_mutation_all
 		_kept_offers = []
 		state = "levelup"
 		_emit({"type": "level_up", "level": level})
 		return true
+	if not _kept_offers.is_empty():
+		_lu_count -= 1  # the kept level-up is rolled again: still the same one in the MUTATION count
 	_kept_offers = []
 	_open_levelup()
 	return state == "levelup"
@@ -718,6 +730,7 @@ func close_levelup() -> void:
 	if state == "levelup":
 		_kept_offers = offers
 		_kept_mutated = mutated_offer
+		_kept_mutation_all = mutation_all
 		offers = []
 		state = "playing"
 
@@ -855,6 +868,12 @@ func ready_evolutions() -> Array:
 		if int(owned.get(wid, 0)) >= Upgrades.max_level(upgrade_defs[wid]):
 			out.append(wid)
 	return out
+
+
+## Mutation Lab: this offer gives 2 levels at once (the one mutated card, or
+## every card on an overhaul MUTATION level-up).
+func is_mutated(id: String) -> bool:
+	return id != "" and (id == mutated_offer or mutation_all)
 
 
 func is_elite(i: int) -> bool:
@@ -1003,6 +1022,10 @@ func _update_player(dt: float, move: Vector2) -> void:
 	_update_skill(dt)
 	if shield_cd > 0.0:
 		shield_cd -= dt
+	if inflame_t > 0.0:
+		inflame_t = maxf(0.0, inflame_t - dt)
+	if float(stats.get("ram", 0.0)) > 0.0:
+		_update_ram(dt)
 	if p_pull != Vector2.ZERO and p_dash_t <= 0.0:
 		p_pos += p_pull * dt  # Magnet elites / the Mother Cell drag you in
 	if float(stats.get("momentum", 0.0)) > 0.0:
@@ -2159,6 +2182,8 @@ func _hurt(amount: float, cause: String, from: Vector2 = Vector2.INF) -> void:
 		shield_cd = float(stats.shield)  # Lab: Biofilm eats the hit
 		p_iframes = float(lab_cfg.get("shield_iframes_s", 0.6))
 		_emit({"type": "shield_block", "pos": p_pos, "from": from})
+		if float(stats.get("shield_nova", 0.0)) > 0.0:
+			_shield_nova()
 		return
 	if outbreak_t > 0.0:
 		amount *= float(bal.outbreak.get("damage_taken_mult", 1.0))  # frenzy: half damage
@@ -2181,6 +2206,8 @@ func _hurt(amount: float, cause: String, from: Vector2 = Vector2.INF) -> void:
 		clot_rate = clot_pool / maxf(float(lab_cfg.get("clot_s", 4.0)), 0.1)
 	if float(stats.get("recoil", 0.0)) > 0.0 and p_hp > 0.0:
 		_recoil()
+	if float(stats.get("inflame", 0.0)) > 0.0 and taken > 0.0:
+		_inflame()
 	p_iframes = float(bal.player.iframes_s) * (1.0 + float(stats.get("iframes_pct", 0.0)))  # Lab: Thick Skin
 	_emit({"type": "hurt", "amount": amount, "from": from, "cause": cause})  # from: where the hit came from (HUD direction glow)
 	if p_hp <= 0.0 and rift_state == RIFT_ACTIVE:
@@ -2355,7 +2382,10 @@ func _open_levelup() -> void:
 	offers = _roll()
 	if not forced_offers.is_empty():
 		offers = _forced(forced_offers.pop_front(), offers)
+	_lu_count += 1
 	_pick_mutation()
+	if mutation_all:
+		_emit({"type": "mutation"})
 	_roll_side_effect()
 	if offers.is_empty():
 		pending_levelups = 0
@@ -2935,9 +2965,60 @@ func _recoil() -> void:
 	var lv := float(stats.recoil)
 	var r := float(lab_cfg.get("recoil_radius", 110.0)) + float(lab_cfg.get("recoil_radius_per_level", 40.0)) * lv
 	var push := float(lab_cfg.get("recoil_knock_per_level", 300.0)) * lv
+	var base := float(lab_cfg.get("recoil_damage", 0.0))  # overhaul Lab: it hurts too
+	var dmg := _dash_power(base + float(lab_cfg.get("recoil_damage_per_level", 0.0)) * (lv - 1.0)) if base > 0.0 else 0.0
+	var prev := _src
+	_src = "lab"
 	for i: int in query(p_pos, r):
 		e_knock[i] += (e_pos[i] - p_pos).normalized() * push
+		if dmg > 0.0:
+			_damage(i, dmg, Vector2.ZERO)
+	_src = prev
 	_emit({"type": "recoil", "pos": p_pos, "radius": r})
+
+
+## Inflammation (overhaul Lab): a hit gives a damage buff for a few seconds
+## (level n: lab.tuning inflame_damage[n-1] for inflame_s[n-1]).
+func _inflame() -> void:
+	var lv := clampi(int(stats.inflame), 1, 3)
+	var dm: Array = lab_cfg.get("inflame_damage", [0.4])
+	var ds: Array = lab_cfg.get("inflame_s", [3.0])
+	_start_inflame(float(dm[mini(lv, dm.size()) - 1]), float(ds[mini(lv, ds.size()) - 1]))
+
+
+func _start_inflame(mult: float, secs: float) -> void:
+	if inflame_t <= 0.0:
+		_emit({"type": "inflamed", "pos": p_pos, "s": secs})  # only when it starts (not on every hit)
+	inflame_mult = maxf(inflame_mult if inflame_t > 0.0 else 0.0, mult)
+	inflame_t = maxf(inflame_t, secs)
+
+
+## Biofilm breaking (overhaul Lab): a shockwave that hurts and throws germs back.
+func _shield_nova() -> void:
+	var r := float(lab_cfg.get("shield_nova_radius", 200.0))
+	var dmg := _dash_power(float(lab_cfg.get("shield_nova_damage", 40.0)))
+	var push := float(lab_cfg.get("shield_nova_knock", 420.0))
+	var prev := _src
+	_src = "lab"
+	for i: int in query(p_pos, r):
+		_damage(i, dmg, (e_pos[i] - p_pos).normalized() * push)
+	_src = prev
+	_emit({"type": "nova", "pos": p_pos, "radius": r})
+
+
+## Thick Skin ram (overhaul Lab): while invulnerable, germs you touch get hurt
+## (every ram_every_s, each germ once per tick).
+func _update_ram(dt: float) -> void:
+	_ram_t -= dt
+	if p_iframes <= 0.0 or _ram_t > 0.0 or p_down > 0.0:
+		return
+	_ram_t = float(lab_cfg.get("ram_every_s", 0.15))
+	var dmg := _dash_power(float(lab_cfg.get("ram_damage", 25.0)))
+	var prev := _src
+	_src = "lab"
+	for i: int in query(p_pos, p_radius + float(lab_cfg.get("ram_radius_pad", 6.0))):
+		_damage(i, dmg, (e_pos[i] - p_pos).normalized() * 160.0)
+	_src = prev
 
 
 ## Head Start: a second random weapon (not the starting one) at Lv 2.
@@ -3011,6 +3092,7 @@ func choose_side_effect() -> bool:
 	picks += 1
 	offers = []
 	mutated_offer = ""
+	mutation_all = false
 	_emit({"type": "side_effect", "id": side_offer})
 	side_offer = ""
 	state = "playing"
@@ -3125,7 +3207,12 @@ func _burst_ring() -> void:
 ## Mutation Lab: one offer (that has 2+ levels left) gives 2 levels at once.
 func _pick_mutation() -> void:
 	mutated_offer = ""
+	mutation_all = false
 	if float(stats.get("mutation", 0.0)) <= 0.0:
+		return
+	var every := int(lab_cfg.get("mutation_every", 0))
+	if every > 0:  # overhaul Lab: every Nth level-up mutates every card instead
+		mutation_all = _lu_count > 0 and _lu_count % every == 0
 		return
 	var ok := []
 	for id in offers:
@@ -3166,6 +3253,9 @@ func _second_wind() -> void:
 	_src = prev
 	s_pos.clear(); s_vel.clear(); s_life.clear(); s_dmg.clear()
 	_emit({"type": "second_wind", "pos": p_pos, "radius": r})
+	var sa: Array = lab_cfg.get("second_wind_inflame", [])
+	if sa.size() >= 2:  # overhaul Lab: and a burst of Inflammation
+		_start_inflame(float(sa[0]), float(sa[1]))
 	_emit({"type": "nova", "pos": p_pos, "radius": r})
 
 
@@ -3192,6 +3282,8 @@ func skill_damage_mult() -> float:
 	var m := 1.0 + skill_buff("damage")
 	if perfect_t > 0.0:
 		m *= float(skill.perfect_dodge.get("damage_mult", 1.0))
+	if inflame_t > 0.0:
+		m *= 1.0 + inflame_mult  # Lab: Inflammation
 	return m
 
 
