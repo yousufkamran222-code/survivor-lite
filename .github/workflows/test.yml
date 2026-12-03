@@ -20,6 +20,9 @@ jobs:
           godot --headless --path . -s res://tools/qa/monkey.gd -- --seed 1 --steps 200 --profile new
           godot --headless --path . -s res://tools/qa/monkey.gd -- --crazygames --seed 2 --steps 200 --profile rich
 
+      - name: QA edge states (double presses, focus loss, back button, docs/QA_PLAN.md Q4)
+        run: godot --headless --path . -s res://tools/qa/edges.gd
+
       - name: Balance smoke (4 bot runs)
         run: |
           godot --headless --path . -s res://tools/sim/balance_sim.gd -- --runs 4 --seed 1 --json sim.json > /dev/null

@@ -1345,13 +1345,23 @@ func _fit_overlays() -> void:
 		var full: float = o[0].size.y
 		if o[0].visible and need > full - 24.0:
 			s = (full - 24.0) / need
-		if landscape and o[0].visible and need_v.x > o[0].size.x - 24.0:
-			s = minf(s, (o[0].size.x - 24.0) / need_v.x)  # a two-column screen in a narrow window
+		if o[0].visible and need_v.x > o[0].size.x - 24.0:
+			# A two-column screen in a narrow window, or one built in the desktop
+			# layout when the window turned portrait mid-run (QA Q4).
+			s = minf(s, (o[0].size.x - 24.0) / need_v.x)
+		# A too-tall column grows the CenterContainer down from the top; this
+		# pivot puts the shrunk column's middle back at the screen's middle.
+		# Kept current every frame: after a resize the same scale needs a new
+		# pivot (QA Q4: the column sat off-centre after desktop -> portrait).
+		var py := full / 2.0 if (s >= 1.0 or need <= full - 24.0) else (full - s * need) / (2.0 * (1.0 - s))
+		# Same for x: a column wider than the window widens the container from
+		# the left, so the pivot that centres it on screen isn't its middle.
+		var fw: float = o[0].size.x
+		var px := center.size.x / 2.0 if (s >= 1.0 or center.size.x <= fw + 0.5) else (fw - s * center.size.x) / (2.0 * (1.0 - s))
+		var pv := Vector2(px, py)
+		if not center.pivot_offset.is_equal_approx(pv):
+			center.pivot_offset = pv
 		if not is_equal_approx(center.scale.x, s):
-			# A too-tall column grows the CenterContainer down from the top; this
-			# pivot puts the shrunk column's middle back at the screen's middle.
-			var py := full / 2.0 if (s >= 1.0 or need <= full - 24.0) else (full - s * need) / (2.0 * (1.0 - s))
-			center.pivot_offset = Vector2(center.size.x / 2.0, py)
 			center.scale = Vector2(s, s)
 
 
@@ -3297,6 +3307,8 @@ func _open_banked() -> void:
 
 
 func _later() -> void:
+	if _picking:
+		return  # a card is already on its way (Back/Esc during the pick animation applied it to a closed level-up; QA Q4)
 	world.close_levelup()
 	_levelup[0].visible = false
 	_set_screen("playing")
@@ -3313,6 +3325,8 @@ func _pop_in(c: Control, delay: float) -> void:
 
 
 func _pick(id: String) -> void:
+	if world.state != "levelup":
+		return
 	world.choose_upgrade(id)
 	Analytics.event("upgrade_pick", {"id": id, "level": world.owned[id], "t": int(world.time)})
 	if world.state == "levelup":

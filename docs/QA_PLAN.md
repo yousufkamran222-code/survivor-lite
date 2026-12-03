@@ -38,7 +38,7 @@ Every failure prints the seed + step list so it replays exactly. Runs in a few m
 ### Q1 + Q2 results (2026-12-03, build fc6bd8f + tool-only changes)
 - **Q1:** all 18 size × build combinations green (0 S1/S2, 0 S3) after the fixes.
 - **Q2:** 4 × 5,000 steps (20k, the exit criterion) clean: plain 720x1280 new profile, CrazyGames 1280x720 rich, 720x1280 fresh, 1920x1080 rich. Coverage per run: hundreds of runs/results/pauses, 26-251 level-ups, 68-341 chests.
-- Q3 done (below); next Q4.
+- Q3 done (below); Q4 done (below); next Q5.
 
 ## Q3. Full-run soak through Main (not just World)
 `tools/qa/soak.gd`: the BalanceBot plays **through Main** (real level-up/chest/evolution overlays, results, back to menu, next run) for every mode × Virulence 1/5/10 × deck variants (free 4, bought 4, mixed), plus Patient Zero first-time and replay. Checks: run ends correctly (death, 5:00 win, Nucleus defended → COLLECT / Free Mode), rewards land once (gold/Genes/missions not doubled or lost: Profile before/after), records/unlocks update, no node/ObjectDB growth across 20 runs (leaks), frame-time drift, no errors.
@@ -52,6 +52,11 @@ Every failure prints the seed + step list so it replays exactly. Runs in a few m
 - Load every save version (v1-v9 fixtures + today's), a corrupted/half-written file, an empty file, a save from a newer version: never crash, never lose progress (Profile tests exist; add fixtures for v8/v9 and the deck).
 - CrazyGames cloud merge (Portal): local newer, cloud newer, both changed, cloud missing.
 - Edge states: quitting mid level-up/chest/evolution reveal, pausing during an Outbreak/boss entrance/slow-mo, the app going to background (web tab hidden, phone lock) mid run, resize/rotate mid run and on every overlay, double-tapping buttons (double rewards/double screens), dev tools on/off.
+
+### Q4 built (2026-12-03)
+- **Saves** (`tests/test_saves.gd`, 7 tests): every save version v2-v9 loads with its progress (v6 shop split, v8 veteran unlock); every top-level field replaced by null/string/array/number/bool/dict never crashes and keeps the rest; wrong-typed settings fall back to defaults; nested wrong types; damaged files (empty, truncated, garbage bytes, array, number, null, wrong types) give a fresh profile that saves again; a damaged main file falls back to the backup; merges never lose progress (newer copy's gold, both copies' purchases, best records, an empty cloud takes nothing away). Found **B-005** (wrong-typed fields made the load fail).
+- **Edge states** (`tools/qa/edges.gd`, xvfb for resizes, headless in CI): a level-up card pressed twice / two cards in one frame (exactly one level), chest CONTINUE twice (one chest), PLAY AGAIN twice, Menu twice, DOUBLE GOLD twice (gold exactly once), focus lost / app paused on every screen (play pauses, overlays stay), Android Back on every screen and twice in a row, focus lost 12 times in a running run, pause during an Outbreak (timer frozen, then continues), window resized 720x1280 ↔ 1280x720 ↔ 1024x600 ↔ 1920x1080 in play and on level-up / pause / build / results (columns inside the window), a save written mid-run reads back identical. Found **B-006** (Back during the card pick animation → script error) and **B-007** (desktop overlay sticking out after the window turned portrait). Both builds green after the fixes; the Q1 layout checker re-run on 5 sizes after the `_fit_overlays` change: green.
+- Not automated here (his manual pass, Q7): a real app kill mid-run, real tab switching on CrazyGames, real phone rotation.
 
 ## Q5. Input and device behaviour
 - Touch: joystick + a button at the same time, a drag that starts on a button, two fingers, very fast taps on CONTINUE/COLLECT.
