@@ -54,38 +54,51 @@ func to_dict() -> Dictionary:
 	}
 
 
+## Settings read as a typed container or string elsewhere (anything else in a
+## loaded save is dropped, so the default applies).
+const SETTING_TYPES := {"cosmetics": TYPE_DICTIONARY, "deck": TYPE_ARRAY, "lab_repriced": TYPE_DICTIONARY,
+	"menu_ads": TYPE_DICTIONARY, "missions": TYPE_DICTIONARY, "virulence": TYPE_DICTIONARY,
+	"hints_seen": TYPE_ARRAY, "mode": TYPE_STRING}
+
+
 static func from_dict(d: Dictionary) -> Profile:
 	var p := Profile.new()
-	p.gold = int(d.get("gold", 0))
-	p.meta_levels = _int_values(d.get("meta_levels", {}))
-	if int(d.get("version", 0)) < 6:
+	p.gold = _num(d.get("gold", 0))
+	p.meta_levels = _int_values(_dict(d, "meta_levels"))
+	if _num(d.get("version", 0)) < 6:
 		_split_meta(p.meta_levels)
-	var st: Dictionary = d.get("settings", {})
+	var st := _dict(d, "settings")
 	for k in st:
+		if SETTING_TYPES.has(k) and typeof(st[k]) != SETTING_TYPES[k]:
+			continue  # a damaged value: the default instead of a crash where it's read
 		p.settings[k] = st[k]
-	var s: Dictionary = d.get("stats", {})
+	var s := _dict(d, "stats")
 	# JSON turns every number into a float: restore ints for counters.
 	for k in COUNTERS:
-		p.stats[k] = float(s.get(k, 0)) if k == "time_played" else int(s.get(k, 0))
-	p.stats["kills_by_type"] = _int_values(s.get("kills_by_type", {}))
-	p.stats["evolved_ids"] = s.get("evolved_ids", {}).duplicate()
-	p.stats["best_level"] = int(s.get("best_level", 0))
-	p.stats["best_streak"] = int(s.get("best_streak", 0))  # v2 saves: 0
-	for mode in d.get("records", {}):
+		p.stats[k] = float(_num(s.get(k, 0), true)) if k == "time_played" else _num(s.get(k, 0))
+	p.stats["kills_by_type"] = _int_values(_dict(s, "kills_by_type"))
+	p.stats["evolved_ids"] = _dict(s, "evolved_ids").duplicate()
+	p.stats["best_level"] = _num(s.get("best_level", 0))
+	p.stats["best_streak"] = _num(s.get("best_streak", 0))  # v2 saves: 0
+	var recs := _dict(d, "records")
+	for mode in recs:
+		if not (recs[mode] is Dictionary):
+			continue
 		var r := p._record(str(mode))
-		var src: Dictionary = d.records[mode]
+		var src: Dictionary = recs[mode]
 		for f in src:
-			r[f] = float(src[f]) if f == "best_time" else int(src[f])
-	for id in d.get("achievements", {}):
-		p.achievements[str(id)] = int(d.achievements[id])
-	p.updated_at = int(d.get("updated_at", 0))
-	p.genes = int(d.get("genes", 0))  # v4 saves: no Lab yet
-	p.lab = _int_values(d.get("lab", {}))
-	p.abilities = _int_values(d.get("abilities", {}))
-	p.cosmetics = _int_values(d.get("cosmetics", {}))  # v6 saves: none bought yet
-	p.weapons = _int_values(d.get("weapons", {}))  # v8 saves: none bought yet (the free four stay owned)
-	p.onboarding = d.get("onboarding", {}).duplicate(true)
-	if int(d.get("version", 0)) < 8 and int(p.stats.runs) > 0:
+			r[f] = float(_num(src[f], true)) if f == "best_time" else _num(src[f])
+	var achs := _dict(d, "achievements")
+	for id in achs:
+		p.achievements[str(id)] = _num(achs[id])
+	p.updated_at = _num(d.get("updated_at", 0))
+	p.genes = _num(d.get("genes", 0))  # v4 saves: no Lab yet
+	p.lab = _int_values(_dict(d, "lab"))
+	p.abilities = _int_values(_dict(d, "abilities"))
+	p.cosmetics = _int_values(_dict(d, "cosmetics"))  # v6 saves: none bought yet
+	p.weapons = _int_values(_dict(d, "weapons"))  # v8 saves: none bought yet (the free four stay owned)
+	p.onboarding = _dict(d, "onboarding").duplicate(true)
+	if _num(d.get("version", 0)) < 8 and int(p.stats.runs) > 0:
 		p.onboarding = _veteran()  # played before the new-player start existed: nothing gets locked
 	return p
 
@@ -123,8 +136,28 @@ static func _split_meta(levels: Dictionary) -> void:
 static func _int_values(d: Dictionary) -> Dictionary:
 	var out := {}
 	for k in d:
-		out[str(k)] = int(d[k])
+		out[str(k)] = _num(d[k])
 	return out
+
+
+## A field that should be a dictionary; anything else (a damaged or
+## hand-edited save, an odd cloud copy) reads as empty instead of crashing
+## the load and with it the game's start (QA Q4).
+static func _dict(d: Dictionary, key: String) -> Dictionary:
+	var v: Variant = d.get(key, {})
+	return v if v is Dictionary else {}
+
+
+## A number from JSON (float, int, numeric string); anything else is 0.
+static func _num(v: Variant, as_float: bool = false) -> Variant:
+	var f := 0.0
+	if v is float or v is int:
+		f = float(v)
+	elif v is String and (v as String).is_valid_float():
+		f = (v as String).to_float()
+	elif v is bool:
+		f = 1.0 if v else 0.0
+	return f if as_float else int(f)
 
 
 # ---------------------------------------------------------------- queries

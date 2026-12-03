@@ -103,7 +103,7 @@ func _read(path: String) -> Profile:
 	if not (parsed is Dictionary):
 		push_warning("Save: unreadable %s" % path)
 		return null
-	if int(parsed.get("version", 0)) > Profile.VERSION:
+	if Profile._num(parsed.get("version", 0)) > Profile.VERSION:
 		# Written by a newer version of the game (e.g. after a downgrade):
 		# keep a copy before this version saves over it.
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path.get_basename() + ".newer"))
