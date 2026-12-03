@@ -35,6 +35,11 @@ Every failure prints the seed + step list so it replays exactly. Runs in a few m
 `tools/qa/monkey.gd -- [--crazygames] --seed N --steps N --profile fresh|rich|new [--out DIR]`: random play through the real game every 0.35 s (clicks on visible pressables, weighted toward PLAY/START/CONTINUE; keys incl. F2/Esc/Backspace/1-4; movement; random taps; in runs: banked level-ups, chests, +40 s, and ending the run by death / 5:00 / nucleus lost). Never presses the app's Quit. Fails on S1 script error, S1 a menu screen with nothing pressable for 4 s, S2 two of Main's overlays at once / an overlay while playing / menu screen with the menu hidden, S2 a non-run screen for 90 s; prints the last 25 actions and saves a screenshot. Works headless too (CI: `test.yml` runs 200 steps in the plain build with a brand-new profile and 200 in the CrazyGames build with the rich one). Not bit-for-bit replayable (the game's own effects use unseeded randomness and real time), but a failure's action list shows the path.
 **First runs found** B-001 (a Lab/shop popup left over the home menu after the cheat menu: its X hit a freed screen → script error); fixed.
 
+### Q1 + Q2 results (2026-12-03, build fc6bd8f + tool-only changes)
+- **Q1:** all 18 size × build combinations green (0 S1/S2, 0 S3) after the fixes.
+- **Q2:** 4 × 5,000 steps (20k, the exit criterion) clean: plain 720x1280 new profile, CrazyGames 1280x720 rich, 720x1280 fresh, 1920x1080 rich. Coverage per run: hundreds of runs/results/pauses, 26-251 level-ups, 68-341 chests.
+- **Next: Q3** (soak through Main: every mode × Virulence 1/5/10 × deck variants, rewards land once, no leaks).
+
 ## Q3. Full-run soak through Main (not just World)
 `tools/qa/soak.gd`: the BalanceBot plays **through Main** (real level-up/chest/evolution overlays, results, back to menu, next run) for every mode × Virulence 1/5/10 × deck variants (free 4, bought 4, mixed), plus Patient Zero first-time and replay. Checks: run ends correctly (death, 5:00 win, Nucleus defended → COLLECT / Free Mode), rewards land once (gold/Genes/missions not doubled or lost: Profile before/after), records/unlocks update, no node/ObjectDB growth across 20 runs (leaks), frame-time drift, no errors.
 
