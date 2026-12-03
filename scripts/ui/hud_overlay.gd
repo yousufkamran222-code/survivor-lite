@@ -1428,6 +1428,11 @@ func _draw_coach(w: float) -> void:
 				if world.is_elite(i) and world.e_team[i] == 0:
 					_point_world(world.e_pos[i], world.enemy_radius(i) * 1.6, pal.ui_accent)
 					break
+		"lancer":
+			# The tutorial's Lancer: a ring on it (it can't die before your dash).
+			var g := world.tut.guard_index(world) if world.tut != null else -1
+			if g >= 0:
+				_point_world(world.e_pos[g], world.enemy_radius(g) * 1.8, Color("#ff5d73"))
 		"pad":
 			var best := -1
 			var bd := INF

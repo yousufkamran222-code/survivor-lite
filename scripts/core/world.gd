@@ -4250,6 +4250,8 @@ func _volatile_bursts(bursts: Array) -> void:
 func _fill_outbreak(elite: bool, boss: bool) -> void:
 	if not bal.get("outbreak", {}).get("enabled", false) or outbreak_t > 0.0 or outbreak >= 1.0:
 		return
+	if tut != null and tut.meter_locked():
+		return  # the tutorial hands the meter over at its Surge beat
 	var o: Dictionary = bal.outbreak
 	var add := 1.0 / float(o.kills_to_fill)
 	if elite:

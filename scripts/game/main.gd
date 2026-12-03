@@ -543,9 +543,9 @@ func _process(delta: float) -> void:
 		_slowmo -= delta
 		dt *= _slowmo_scale
 	if world.tut != null and world.tut.slowmo():
-		dt *= float(data.onboarding.prologue.get("slowmo_scale", 0.25))  # a beat waits for you
+		dt *= float(world.tut.prompt.get("slowmo_scale", data.onboarding.prologue.get("slowmo_scale", 0.25)))  # a beat waits for you
 	if world.tut != null and world.tut.paused():
-		world.tut.poll(world)  # a tap beat: the run stands still until you tap (D-044)
+		world.tut.poll(world, delta)  # a tap beat: the run stands still until you tap (D-044), at most Tutorial.FREEZE_MAX_S
 	elif Cheats.speed > 1.0:
 		for k in int(Cheats.speed):  # cheat game speed: whole extra steps (dt stays clamped)
 			world.step(dt, _move_input())

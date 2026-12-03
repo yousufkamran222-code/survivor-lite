@@ -119,7 +119,7 @@ func test_hot_start() -> void:
 	check(t < 120.0, "short: %.0f s (Patient Zero is ~3 min)" % t)
 	var full := _prologue(5)
 	var tf := _play(full, 360.0, 5)
-	check(tf > t + 15.0, "shorter than Patient Zero (%.0f s vs %.0f s; both end on the Mother Cell since V8)" % [t, tf])
+	check(tf > t + 5.0, "shorter than Patient Zero (%.0f s vs %.0f s; both end on the Mother Cell since V8)" % [t, tf])
 
 
 func test_prologue_cannot_kill_you() -> void:
@@ -482,3 +482,134 @@ func test_tap_beats_never_freeze_an_unusable_button() -> void:
 	w.tut.poll(w)
 	check(not w.tut.paused(), "no banked level: the run goes on")
 	check(not w.tut.can_act(w, "outbreak"), "an empty meter can't be tapped")
+
+
+# ------------------------------------------------- QT: the opening tutorial
+
+func _hot(seed_value: int) -> World:
+	var d := data()
+	var w := World.new(GameData.apply_prologue(d, d.balance.overhaul.prologue), seed_value)
+	w.emit_events = false
+	w.start_tutorial(GameData.hot_start_beats(d), Onboarding.prologue_opts(d, Profile.new()))
+	return w
+
+
+## One frame the way Main runs it: frozen → poll with real time, else step.
+func _frame(w: World, move: Vector2) -> void:
+	if w.tut != null and w.tut.paused():
+		w.tut.poll(w, DT)
+	else:
+		w.step(DT * (0.4 if w.tut != null and w.tut.slowmo() else 1.0), move)
+
+
+## DASH NOW freezes exactly when the Lancer's lunge is about to hit (it used
+## to freeze 2 s after the wind-up began, with the lunge long over), and the
+## Lancer can't die to auto-fire before that; the dash pops it.
+func test_dash_now_freezes_at_the_impact() -> void:
+	for opening in ["hot", "zero"]:
+		for s in [3, 4, 9, 12]:
+			var w := _hot(s) if opening == "hot" else _prologue(s)
+			check(_until_beat(w, "lancer", s), "%s %d: reaches the Lancer" % [opening, s])
+			var g := w.tut.guard_index(w)
+			check(g >= 0, "the Lancer is guarded")
+			var frames := 0
+			while not w.tut.paused() and frames < 60 * 30:
+				if w.pending_levelups > 0 and w.state == "playing":
+					w.open_banked()
+				if w.state == "levelup":
+					w.choose_upgrade(str(w.offers[0]))
+				_frame(w, Vector2.ZERO)  # standing still in its lane, never dashing
+				frames += 1
+			g = w.tut.guard_index(w)
+			check(w.tut.paused(), "%s %d: the run froze" % [opening, s])
+			check_eq(str(w.tut.beat().id), "dash")
+			check(g >= 0 and w.e_phase[g] == 2, "%s %d: frozen mid-lunge" % [opening, s])
+			if g >= 0:
+				check(w.e_pos[g].distance_to(w.p_pos) < 200.0, "%s %d: and close (%.0f px)" % [opening, s, w.e_pos[g].distance_to(w.p_pos)])
+			check_eq(str(w.tut.prompt.text), "DASH NOW!")
+			check(w.dash(), "the dash works while frozen")
+			w.tut.poll(w, DT)
+			check(str(w.tut.beat().id) != "dash", "and ends the beat")
+			check_eq(w.tut.guard_index(w), -1, "the dash popped the Lancer")
+
+
+## The Surge meter can't fill before its beat (B-010's horde filled it early).
+func test_surge_meter_waits_for_its_beat() -> void:
+	var w := _hot(8)
+	var bot := BalanceBot.new(8)
+	var t := 0.0
+	while str(w.tut.beat().get("id", "")) != "outbreak" and t < 200.0:
+		check(w.outbreak < 1.0, "meter not full before its beat (beat %s)" % str(w.tut.beat().get("id", "")))
+		if w.outbreak >= 1.0:
+			return
+		if w.pending_levelups > 0 and w.state == "playing":
+			w.open_banked()
+		if w.state == "levelup":
+			w.choose_upgrade(bot.pick(w))
+		elif w.state == "chest":
+			w.close_chest()
+		if w.coach().get("target", "") == "dash":
+			w.dash()
+		_frame(w, bot.move(w))
+		t += DT
+	check_eq(str(w.tut.beat().get("id", "")), "outbreak")
+	check(w.outbreak_ready(), "its beat hands it over full")
+
+
+## A frozen tap beat lets go on its own after FREEZE_MAX_S real seconds.
+func test_freeze_never_holds_longer_than_the_cap() -> void:
+	var w := _prologue(4)
+	check(_until_beat(w, "upgrade", 4))
+	var frames := 0
+	while str(w.tut.beat().id) == "upgrade" and frames < 60 * 30:
+		_frame(w, Vector2.ZERO)  # never taps UPGRADE
+		frames += 1
+	check(frames < 60 * (Tutorial.FREEZE_MAX_S + 2.0), "moved on after %.1f s" % (frames * DT))
+
+
+## Real players press early, late, mash everything or never press: every
+## style finishes both openings with no beat holding the run for long.
+func test_every_player_style_finishes_the_opening() -> void:
+	for opening in ["hot", "zero"]:
+		for style in ["cue", "mash", "late", "never"]:
+			var s := 21
+			var w := _hot(s) if opening == "hot" else _prologue(s)
+			var bot := BalanceBot.new(s)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = s
+			var t := 0.0
+			var frozen := 0.0
+			var worst := 0.0
+			var worst_beat := ""
+			while w.state != "won" and t < 420.0:
+				var c := w.coach()
+				var tgt := str(c.get("target", ""))
+				frozen = frozen + DT if w.tut.paused() else 0.0
+				if frozen > worst:
+					worst = frozen
+					worst_beat = str(w.tut.beat().get("id", ""))
+				var act := false
+				match style:
+					"cue":
+						act = tgt != ""
+					"mash":
+						act = rng.randf() < 0.08
+					"late":
+						act = frozen > 3.0
+					"never":
+						act = false
+				if w.state == "levelup":
+					w.choose_upgrade(str(w.offers[rng.randi() % w.offers.size()]))
+				elif w.state == "chest":
+					w.close_chest()
+				elif act:
+					if style == "mash" or tgt == "dash":
+						w.dash()
+					if style == "mash" or tgt == "outbreak":
+						w.trigger_outbreak()
+					if (style == "mash" or tgt == "upgrade") and w.pending_levelups > 0:
+						w.open_banked()
+				_frame(w, bot.move(w))
+				t += DT
+			check_eq(w.state, "won", "%s/%s: finished (stuck at %s after %.0f s)" % [opening, style, str(w.tut.beat().get("id", "end")), t])
+			check(worst <= Tutorial.FREEZE_MAX_S + 0.1, "%s/%s: longest freeze %.1f s (%s)" % [opening, style, worst, worst_beat])

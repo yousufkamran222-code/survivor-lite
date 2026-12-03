@@ -88,6 +88,13 @@ Every failure prints the seed + step list so it replays exactly. Runs in a few m
 **Tool:** `tools/qa/tutorial_check.gd`: plays the opening (hot start + Patient Zero, both builds) through Main with many "player styles" (on cue, early, late, mashing every key, never pressing, idle): fails if a beat holds > 20 s with nothing possible, if the run is frozen with no usable button, or on any script error.
 Built one step per "next", then his replay of the first launch (Settings → Developer → "Replay new-player start").
 
+### QT built (2026-12-03)
+- **DASH NOW in sync** (both openings: the hot start and Patient Zero): the Lancer spawns ahead with a red ring on it (target `lancer`), is **guarded** (spawn `"guard": true`: can't die, and hurries to you if you run, until its beat lets go); when it winds up the run goes into slow motion (`slowmo_scale` 0.4 per beat) with "It's winding up! Get ready..."; the run **freezes on the impact** (`"freeze_on": "impact"`: mid-lunge, ~130 px away, in its lane) and only then shows **DASH NOW!** (`pause_text`; SPACE on desktop); the dash pops it (`done.pop_guard`). A lunge that misses you doesn't freeze; the next one does (backstop `pause_after_s` 6).
+- **The Surge meter waits for its beat** (`Tutorial.meter_locked`: kills don't fill it before the `outbreak_full` beat), so no early "Press Q"; a Surge already running still counts (B-010).
+- **No freeze lasts more than 10 s** (`Tutorial.FREEZE_MAX_S`, real time via `poll(w, delta)`): the beat moves on as if it timed out. With `can_act` (B-010) nothing can hold the player.
+- Stage cards (STAGE n) no longer overlap the next coach line (stage beats 1.6 → 2.2 s, the card's length).
+- **Checks:** `tests/test_onboarding.gd` (4 new): the freeze lands mid-lunge and close in both openings × 4 seeds; the meter stays below full until its beat; the freeze cap; **player styles** (on cue, mashing every button, late, never pressing) all finish both openings with no freeze over the cap. Through Main: soak first launches in both builds clean; `tools/qa/tutorial_shots.gd` (xvfb) screenshots the Lancer, wind-up, DASH NOW freeze and pop at any window size.
+
 ## Q7. Manual pass on his devices (what tools can't judge)
 A one-page checklist per device (his phone in the browser, his laptop; later the APK): first launch → Patient Zero → each mode once → each menu screen → a long run → results → Upgrades/Lab/Arsenal buys → settings changes survive a reload. For each: does it look right, can you reach everything, does it feel smooth (Show FPS on), anything confusing. He reports with the template:
 `[S1-S4] Where (screen/mode) · What happened · What should happen · Steps · Build (menu label) · Screenshot`.
