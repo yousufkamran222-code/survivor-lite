@@ -72,6 +72,9 @@ var _objs: Array = []
 var _log: Array = []
 var _revives := 0
 var _is_prologue := false
+var _runs := 0
+var _ad_before := 0
+var _ad_t := 0.0
 
 
 func _initialize() -> void:
@@ -83,8 +86,7 @@ func _initialize() -> void:
 	save = root.get_node("Save")
 	var gd := GameData.load_all()
 	if kind == "new":
-		Profiles.use(save, "fresh", gd)
-		save.profile = Profile.new()
+		Profiles.use(save, "new", gd)
 	else:
 		Profiles.use(save, "rich", gd)
 	save.profile.settings["fps_cap"] = 0  # as fast as the machine goes
@@ -133,7 +135,7 @@ func _process(delta: float) -> bool:
 	else:
 		_stuck_on = main.screen
 		_stuck_s = 0.0
-	if _phase == "run" or _phase == "results":
+	if _phase == "run":
 		_run_frames += 1
 		_run_ms += real_dt * 1000.0
 	match main.screen:
@@ -148,6 +150,12 @@ func _process(delta: float) -> bool:
 				return true
 			_start_next()
 		"playing":
+			if _phase == "" and main.world != null:
+				_cur = plan[mini(_i, plan.size() - 1)]
+				_i += 1
+				_begin_run()  # a first launch: Main started Patient Zero by itself
+				_gold0 = save.profile.gold
+				_genes0 = save.profile.genes
 			if _phase == "leaving":
 				_check_left()  # PLAY AGAIN: the next run started
 				_begin_run()
@@ -233,7 +241,8 @@ func _begin_run() -> void:
 	_free_since = -1.0
 	_doubled = false
 	_is_prologue = main._prologue
-	_log_line("run %d/%d %s V%d deck %s" % [_i, plan.size(), "prologue" if _is_prologue else main._current_mode().id, int(main.world.bal.get("virulence", 1)), str(_cur.get("deck", ""))])
+	_runs += 1
+	_log_line("run %d (plan %d/%d) %s V%d deck %s" % [_runs, _i, plan.size(), "prologue" if _is_prologue else main._current_mode().id, int(main.world.bal.get("virulence", 1)), str(_cur.get("deck", ""))])
 
 
 ## In play: what a player does besides steering (the autopilot steers).
@@ -261,6 +270,14 @@ func _drive() -> void:
 
 
 func _results(real_dt: float) -> void:
+	if _phase == "ad":
+		_ad_t += real_dt
+		if main._results_doubled or _ad_t > 15.0:
+			if save.profile.gold - _ad_before != _res_gold:
+				_fail("S2 REWARD double gold added %d, expected %d" % [save.profile.gold - _ad_before, _res_gold])
+			_phase = "results"
+			_res_t = 0.0
+		return
 	if _phase == "run":  # the first frame on results: check the rewards
 		_phase = "results"
 		_res_t = 0.0
@@ -289,15 +306,10 @@ func _results(real_dt: float) -> void:
 		return
 	if not _doubled and rng.randf() < 0.35 and _find(main._results[1], "DOUBLE GOLD") != null:
 		_doubled = true
-		var before: int = save.profile.gold
+		_ad_before = save.profile.gold
+		_ad_t = 0.0
+		_phase = "ad"  # the ad covers the screen: nothing else is pressed until it ends
 		_press(main._results[1], "DOUBLE GOLD")
-		var waited := 0
-		while main._results_gold == _res_gold and waited < 600:
-			await process_frame
-			waited += 1
-		if save.profile.gold - before != _res_gold:
-			_fail("S2 REWARD double gold added %d, expected %d" % [save.profile.gold - before, _res_gold])
-		_res_t = 0.0
 		return
 	_leave_gold = save.profile.gold
 	_phase = "leaving"
@@ -359,7 +371,8 @@ func _finish() -> void:
 			warns += 1
 			print("SOAK S3 LEAK nodes grew %d -> %d over the runs" % [base, last])
 	print("SOAK " + leak)
-	print("SOAK %s: %d run(s), %d S1/S2 problem(s), %d S3" % ["FAIL" if fails > 0 else "ok", _i, fails, warns])
+	print("SOAK %s: %d run(s), %d S1/S2 problem(s), %d S3" % ["FAIL" if fails > 0 else "ok", _runs, fails, warns])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.path))
 	Engine.time_scale = 1.0
 	quit(1 if fails > 0 else 0)
 

@@ -2,6 +2,7 @@ extends RefCounted
 ## Fixed profiles for the QA tools (docs/QA_PLAN.md), so a check never depends
 ## on whatever save happens to be on the machine (and never writes to it:
 ## `use()` points Save at scratch files first).
+##   new:   a first launch (nothing played; Main starts Patient Zero).
 ##   fresh: a new player who has just finished Patient Zero (locked tiles,
 ##          0 gold, no Genes): the "empty state" screens.
 ##   rich:  everything open and owned, long records, big numbers: the
@@ -9,14 +10,21 @@ extends RefCounted
 
 
 static func use(save: Node, kind: String, data: Dictionary) -> void:
-	save.path = "user://qa_profile.json"
-	save.backup = "user://qa_profile.bak"
+	var pid := OS.get_process_id()  # parallel tool runs must not share a save file
+	save.path = "user://qa_profile_%d.json" % pid
+	save.backup = "user://qa_profile_%d.bak" % pid
 	save.legacy = "user://qa_none.cfg"
 	save.profile = make(kind, data)
+	# Save's own _ready (load_save) runs after a tool's _initialize and reloads
+	# from `path`: write this profile there, or the last tool run's comes back.
+	save.write()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.backup))
 
 
 static func make(kind: String, data: Dictionary) -> Profile:
 	var p := Profile.new()
+	if kind == "new":
+		return p  # a first launch: Patient Zero starts by itself
 	p.onboarding["prologue_done"] = true
 	if kind == "fresh":
 		return p

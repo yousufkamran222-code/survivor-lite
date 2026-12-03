@@ -73,8 +73,7 @@ func _initialize() -> void:
 	save = root.get_node("Save")
 	var kind := _arg(args, "--profile", "fresh")
 	if kind == "new":
-		Profiles.use(save, "fresh", GameData.load_all())
-		save.profile = Profile.new()  # first launch: straight into Patient Zero
+		Profiles.use(save, "new", GameData.load_all())  # first launch: straight into Patient Zero
 	else:
 		Profiles.use(save, kind, GameData.load_all())
 	main = load("res://scenes/main.tscn").instantiate()
@@ -107,6 +106,7 @@ func _process(delta: float) -> bool:
 		for k in _counts:
 			c.append("%s %d" % [k, _counts[k]])
 		print("MONKEY seed %d: %s after %d steps (%s)" % [seed_v, "FAIL" if fails > 0 else "ok", step, ", ".join(PackedStringArray(c))])
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save.path))
 		quit(1 if fails > 0 else 0)
 		return true
 	step += 1

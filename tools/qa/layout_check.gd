@@ -297,6 +297,7 @@ func _finish() -> void:
 	if out != "":
 		var f := FileAccess.open("%s/layout_%s.txt" % [out, tag.replace(" ", "_")], FileAccess.WRITE)
 		f.store_string("\n".join(PackedStringArray(report)) + "\n")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.path))
 	quit(1 if fails > 0 else 0)
 
 
