@@ -78,6 +78,16 @@ Every failure prints the seed + step list so it replays exactly. Runs in a few m
 - **Web** (`--web`, local: needs the export templates): exports both commits as the CrazyGames build and measures each (`tools/qa/web_perf.js`: `--bench=late` launch arg, CPU throttled 4x, swiftshader) alternately; fails on our code's ms > 10% (and > 0.4 ms) or draw calls > 10%. Not in CI (two exports + ~4 throttled fights).
 - Baseline (2f17c0e, this sandbox): sim 0.97 view 1.22 HUD 0.43 = 2.62 ms, 123 draw calls, 1,088 canvas items, 562 sprites, 123 effects.
 
+## QT. The opening tutorial (added 2026-12-03, his call: "nothing in it works well")
+**Why:** B-010 (Q pressed just before the IMMUNE SURGE beat froze the game for good) and his notes: "DASH NOW" feels weird and always out of sync. The tools so far drive the tutorial like the bot (always answers on cue); a real new player presses early, late, twice or not at all. This phase rebuilds the opening's beats so they react to what the player actually does, and adds a checker that plays it the "wrong" way.
+**Found so far (audit, 2026-12-03):**
+- **DASH NOW is mistimed.** The beat starts when the Lancer *begins* its wind-up (0.7 s), the lunge itself lasts 0.55 s, but the freeze with the pointer comes 2.0 s later: after the lunge is already over. Its 5x HP Lancer can also die to auto-fire before it lunges, or lunge from off-camera. Plan: one Lancer at a fixed, visible spot that can't die before the dash; slow motion through its wind-up with the prompt; freeze on the exact moment before impact; the dash goes through it and pops it.
+- **Buttons used before their beat.** The meter (and banked levels, dash charges) can be used before their beat asks for them. Plan: the Surge meter can't fill from kills before its beat (no early "Press Q" hint either); every tap beat accepts an action done just before it.
+- **Freezes that can't be answered.** Fixed generally in B-010 (`Tutorial.can_act`); still to add: after ~8 s frozen, a small SKIP so nothing can ever hold the player.
+- Wording/keys: every prompt names the real key on desktop (Q, Space/Shift, E) and stays on screen until done; pacing and text size of the stage cards checked on phone + laptop.
+**Tool:** `tools/qa/tutorial_check.gd`: plays the opening (hot start + Patient Zero, both builds) through Main with many "player styles" (on cue, early, late, mashing every key, never pressing, idle): fails if a beat holds > 20 s with nothing possible, if the run is frozen with no usable button, or on any script error.
+Built one step per "next", then his replay of the first launch (Settings → Developer → "Replay new-player start").
+
 ## Q7. Manual pass on his devices (what tools can't judge)
 A one-page checklist per device (his phone in the browser, his laptop; later the APK): first launch → Patient Zero → each mode once → each menu screen → a long run → results → Upgrades/Lab/Arsenal buys → settings changes survive a reload. For each: does it look right, can you reach everything, does it feel smooth (Show FPS on), anything confusing. He reports with the template:
 `[S1-S4] Where (screen/mode) · What happened · What should happen · Steps · Build (menu label) · Screenshot`.
@@ -86,4 +96,4 @@ A one-page checklist per device (his phone in the browser, his laptop; later the
 Fix S1/S2 as found; S3/S4 in batches. **Exit (ready for W10 resubmission):** Q1 all green at every size, Q2 20k steps clean, Q3 every mode × Virulence clean with no leaks, zero S1/S2 open, his manual pass done on phone + laptop with no S1/S2.
 
 ## Order
-Q1 (layout) and Q2 (monkey) first: they would have caught both bugs he hit, and they keep guarding every later change. Then Q3 (soak), Q4 (saves/edges), Q5 (input), Q6 (perf guard), with his Q7 pass alongside once Q1-Q2 are green.
+Q1 (layout) and Q2 (monkey) first: they would have caught both bugs he hit, and they keep guarding every later change. Then Q3 (soak), Q4 (saves/edges), Q5 (input), Q6 (perf guard), with his Q7 pass alongside once Q1-Q2 are green. **QT (the opening tutorial) comes next, before Q7** (his call 2026-12-03).

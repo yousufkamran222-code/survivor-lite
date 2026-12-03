@@ -436,3 +436,49 @@ func test_hot_start_stages() -> void:
 	check_eq(clears, [1, 2, 3], "and each cleared")
 	check_eq(w.state, "won")
 	check(w.boss_killed, "ends on the Mother Cell")
+
+
+## B-010: IMMUNE SURGE fired just before its beat (the horde filled the meter)
+## froze the opening for good: the beat refilled a meter that can't be used
+## mid-frenzy, then paused the run, so the frenzy never ran out. Now the
+## frenzy in progress counts, and a tap beat never freezes an unusable button.
+func test_surge_fired_before_its_beat_never_locks() -> void:
+	for early in [true, false]:
+		var d := data()
+		var w := World.new(GameData.apply_prologue(d, d.balance.overhaul.prologue), 7)
+		w.emit_events = false
+		w.start_tutorial(GameData.hot_start_beats(d), Onboarding.prologue_opts(d, Profile.new()))
+		check(_until_beat(w, "horde", 7), "reaches the horde")
+		var before := w.outbreaks
+		w.outbreak = 1.0
+		check(w.trigger_outbreak(), "Q pressed during the horde")
+		if not early:  # the frenzy still running when a later beat asks again
+			w.tut._start(w, w.tut.index)
+		var frames := 0
+		while frames < 60 * 40 and str(w.tut.beat().get("id", "")) in ["horde", "outbreak"]:
+			if w.tut.paused():
+				w.tut.poll(w)  # what Main does: no step while paused
+			else:
+				if w.pending_levelups > 0 and w.state == "playing":
+					w.open_banked()
+				if w.state == "levelup":
+					w.choose_upgrade(str(w.offers[0]))
+				elif w.state == "chest":
+					w.close_chest()
+				w.step(DT, Vector2.ZERO)
+			frames += 1
+		check_eq(str(w.tut.beat().get("id", "")), "frenzy", "moved on without a second tap (early=%s)" % early)
+		check_eq(w.outbreaks, before + 1, "one Surge, not a forced second one")
+
+
+## Tap beats only freeze buttons that work right now.
+func test_tap_beats_never_freeze_an_unusable_button() -> void:
+	var w := _prologue(4)
+	check(_until_beat(w, "upgrade", 4))
+	for i in 30:
+		w.step(DT, Vector2.ZERO)
+	check(w.tut.paused())
+	w.pending_levelups = 0  # nothing to spend (opened some other way)
+	w.tut.poll(w)
+	check(not w.tut.paused(), "no banked level: the run goes on")
+	check(not w.tut.can_act(w, "outbreak"), "an empty meter can't be tapped")

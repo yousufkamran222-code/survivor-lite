@@ -74,8 +74,25 @@ func update(w: World, dt: float) -> void:
 	prompt.text = str(b.get("text", "")) if t < float(b.get("show_s", INF)) else ""
 	prompt.slowmo = bool(b.get("slowmo", false)) and not met
 	prompt.pause = b.has("pause_after_s") and t >= float(b.pause_after_s) and not met
-	if str(b.get("target", "")) == "dash" and w.p_dash_charges <= 0:
-		prompt.pause = false  # a recharging dash needs time to run (no deadlock)
+	if prompt.pause and not can_act(w, str(b.get("target", ""))):
+		prompt.pause = false  # the action isn't possible yet: let the run go on (no deadlock)
+
+
+## The beat's button can be used right now. A tap beat only freezes the run
+## while it can: a recharging dash, a meter in its frenzy or no banked level
+## needs the run to keep going, or the game locks (B-010: Q pressed just
+## before the IMMUNE SURGE beat froze the prologue for good).
+func can_act(w: World, target: String) -> bool:
+	if w.p_down > 0.0:
+		return false
+	match target:
+		"dash":
+			return w.p_dash_charges > 0
+		"outbreak":
+			return w.outbreak_ready()
+		"upgrade":
+			return w.pending_levelups > 0
+	return true
 
 
 ## The run should crawl right now (a beat waits for the player to act).
@@ -159,8 +176,11 @@ func _start(w: World, k: int) -> void:
 		boss_t0 = w.time
 		w._emit({"type": "boss_spawn"})
 	if s.get("outbreak_full", false) and w.bal.get("outbreak", {}).get("enabled", false):
-		w.outbreak = 1.0
-		w._emit({"type": "outbreak_ready"})
+		if w.outbreak_t > 0.0:
+			_base["outbreaks"] = w.outbreaks - 1  # already fired it (meter filled early): counts
+		else:
+			w.outbreak = 1.0
+			w._emit({"type": "outbreak_ready"})
 	if s.get("clear", false):
 		for i in w.e_pos.size():
 			if w.e_team[i] == 0:
