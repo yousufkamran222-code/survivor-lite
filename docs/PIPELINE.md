@@ -529,3 +529,6 @@ His notes: (1) the lightning (Neural Storm) is noticeable but lacks weight; (2) 
 - His phone (web, a6c4435): standard fight 49 fps, late fight 38 fps (avg 26 ms; our code 11.7 ms, the rest engine/browser drawing). Top late sections: sim.bullets, main.events (sfx.play 0.70), fx_draw, bullets_dots.
 - Plain particles (`"dot"` effects, ~80% of effects late game) now live in packed arrays in `WorldView` (`_pd_*`, `fx_count()`), so the effects loops skip them: late view 1.50 -> 1.25 ms desktop, 10.05 -> 8.59 ms in the throttled browser. Same look (no gameplay change). Sound-player reuse was measured and dropped (no gain). Details: CRAZYGAMESV3_PLAN "W8".
 - Part 2 on his phone: standard 49 -> 54 fps, late 38 -> 42 fps. Part 3: grid lookups inline `World._key()` (bullets, `query()`, separation): sim.bullets 0.32 -> 0.22 ms desktop, balance sim output identical.
+
+### 2026-12-03 crazygamesv3 W9: the Lab rework (overhaul only)
+- His decisions + edits: Toxin/Membrane bigger numbers, Inflammation (new, replaces Feed, refunded), Recoil hurts, Biofilm shockwave, Thick Skin ram, Second Wind 40% + Inflammation, MUTATION every 3rd level-up (every card x2), +1 Gene per Mother Cell kill. Sim (V5, half shop, one branch maxed): Toxin 58-67% -> 92-100% win, Membrane 79-92% -> 96%, Genome 63-71% -> 46-54%. Details: CRAZYGAMESV3_PLAN "W9".

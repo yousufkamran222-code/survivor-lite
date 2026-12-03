@@ -1,6 +1,6 @@
 # The crazygamesv3 overhaul (plan for discussion, 2026-12-01)
 
-> **Update 2026-12-03:** W8 parts 1-3 done (packed particles, sound budget, HUD rebake throttle, bolt streaks, inlined grid keys); **W8 paused** until his Chromebook benchmark (CrazyGames' players are mostly on computers; he declined cuts that lower quality). **Now: W9 the Lab**, his decisions asked (see §7).
+> **Update 2026-12-03:** W8 parts 1-3 done (packed particles, sound budget, HUD rebake throttle, bolt streaks, inlined grid keys); **W8 paused** until his Chromebook benchmark (CrazyGames' players are mostly on computers; he declined cuts that lower quality). **W9 the Lab rework done** (his decisions, see "W9"); next: his playtest of it, then W10 (cheats off, zip, resubmit).
 >
 > **Resume here (end of the session, 2026-12-01).** Branch `crazygamesv3`, all pushed. **Done: W1 (late-game perf + auto quality), W2 (desktop menu hub + Mode Select), W3 (desktop screens use the width; Lab revised: popup kept on his request), W4 (Arsenal loadout, revised after his notes), W5 (the Handbook), W6 (Virulence curveballs, Claude's 7 picks, stacking, with a damage offset at V7-V10), W7 (polish: his 11 picks).** **Next on his "next": W8 re-measure** (perf of everything new against the W1 late-game bench) (his picks: everything in §5 except #8; table of what exists), W8 re-measure, W9 Lab (pending his details), W10 cheats off + zip + resubmit.
 > **Per step:** build it, check it visually (`tools/ui/ui_shots.gd` at 1280x720 with `--crazygames` and at 720x1280; `tools/ui/key_walk.gd`), run the tests (419 after W7), update this file ("Wn done" + the order table) + `docs/PIPELINE.md` + CLAUDE.md "Now", commit, push `crazygamesv3`, then upload the playtest build with `tools/cg_push.sh <butler>` (private itch page light213/petri-cg; `BUTLER_API_KEY` is in the environment; this container had butler at `/opt/butler/butler`, a fresh one needs it downloaded from broth.itch.zone and the web export templates installed) and send him screenshots (SendUserFile).
@@ -268,6 +268,19 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 - **Membrane:** Last Stand 13% -> **20%**; Recoil now also **hurts** (`lab.tuning.recoil_damage` 18 + 10/level, dash scaling); **Inflammation** replaces Feed (Feed refunded on load via `lab.retired`): after a hit, +40/50/60% damage for 3/4/5 s (`World.inflame_t/inflame_mult`, applied in `skill_damage_mult()`, so not allies/towers; event `inflamed` → "INFLAMED!" toast). **Named Inflammation, not Adrenaline: a level-up card called Adrenaline (dash passive) already exists.** Clotting 15% -> **20%**; Biofilm every **15 s** and **its break fires a shockwave** (`shield_nova`); Thick Skin **rams**: while invulnerable, germs you touch take damage every 0.15 s (`ram`); Second Wind revives at **40%** and gives **5 s of Inflammation at +60%**.
 - **Genome:** Mutation Lab: every 3rd level-up is a **MUTATION** (`lab.tuning.mutation_every` 3; `World.mutation_all`, `is_mutated(id)`): every card on it gives 2 levels; the level-up screen says MUTATION! / "Every card gives 2 levels" (sound + buzz); rerolls and LATER keep it (a LATER'd level-up that is re-rolled still counts once). Without the overhaul: the old single mutated card on every level-up.
 - **Genes:** the Mother Cell's death pays **+1 Gene at any Virulence** (`lab.genes.boss_kill`, `Profile.record_run`), so the Lab opens before the first win; the Lab's Genes line, the menu tile and the Handbook say so (overhaul text).
+- **Sim (Classic, overhaul, Virulence 5, half the shop, 24 runs, seed 700; one branch maxed at a time, `all` = first fork side, `alt` = second; p10/p50/p90 survival s, win, level p50):**
+
+| Branch | Before | After |
+|---|---|---|
+| no Lab | 86/170/244, 4%, lv 14 | same (byte-identical) |
+| Toxin (Overclock) | 120/300/300, 67%, lv 41 | 300/300/300, **92%**, lv 41 |
+| Toxin (Precision) | 121/300/300, 58%, lv 40 | 300/300/300, **100%**, lv 41 |
+| Membrane (Biofilm) | 300/300/300, 92%, lv 37 | 300/300/300, 96%, lv 34 |
+| Membrane (Thick Skin) | 236/300/300, 79%, lv 27 | 300/300/300, **96%**, lv 36 |
+| Genome (Head Start) | 125/300/300, 71%, lv 40 | 158/300/300, **54%**, lv 41 |
+| Genome (Lucky Strain) | 131/300/300, 63%, lv 40 | 115/234/300, **46%**, lv 28 |
+
+  Toxin and Membrane are now the strong branches and Genome the weakest (the reverse of before, which is what he asked for), but Toxin jumped the most. Dropping one Toxin change at a time (Overclock side): without the crit change 79%, without Streak Venom 79%, without Arsenal 75%: the three share the jump. The bot is a sanity alarm, not the target: **his playtest decides** whether Toxin needs trimming (e.g. Toxic Burst 8%/level).
 - Node popups can have per-level text (`level_text`, `Lab.effect_text`).
 - Tests: `tests/test_lab_overhaul.gd` (12). `ui_shots` gained `lab_node` (a node popup) and `mutation` (a MUTATION level-up).
 
