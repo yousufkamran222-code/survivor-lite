@@ -15,6 +15,11 @@ jobs:
       - name: Unit + simulation tests
         run: godot --headless --path . -s res://tests/run_tests.gd
 
+      - name: QA monkey smoke (random play through the real screens, docs/QA_PLAN.md Q2)
+        run: |
+          godot --headless --path . -s res://tools/qa/monkey.gd -- --seed 1 --steps 200 --profile new
+          godot --headless --path . -s res://tools/qa/monkey.gd -- --crazygames --seed 2 --steps 200 --profile rich
+
       - name: Balance smoke (4 bot runs)
         run: |
           godot --headless --path . -s res://tools/sim/balance_sim.gd -- --runs 4 --seed 1 --json sim.json > /dev/null

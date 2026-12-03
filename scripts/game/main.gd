@@ -3888,7 +3888,8 @@ func _pb_ribbon(delay: float) -> Control:
 	var rib := PanelContainer.new()
 	rib.add_theme_stylebox_override("panel", UiKit.gloss(Color("#7cff9b")))
 	rib.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var l := UiKit.label("NEW PERSONAL BEST  ·  " + "  ·  ".join(_pbs), 26, Color("#0b2a14"))
+	# Phones: two lines (three bests on one line were wider than the screen; QA Q1).
+	var l := UiKit.label("NEW PERSONAL BEST" + ("  ·  " if UiKit.wide else "\n") + "  ·  ".join(_pbs), 26, Color("#0b2a14"))
 	l.add_theme_font_override("font", UiKit.display_font())
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	rib.add_child(l)

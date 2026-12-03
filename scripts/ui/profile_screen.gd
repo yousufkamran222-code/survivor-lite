@@ -92,7 +92,9 @@ func _best_runs(list: VBoxContainer) -> void:
 			var line := "Score %d  ·  %d kills  ·  %d %s" % [int(r.get("best_score", 0)), int(r.get("best_kills", 0)), int(r.runs), "run" if int(r.runs) == 1 else "runs"]
 			if int(r.get(m.get("special", ""), 0)) > 0 and m.special != "best_kills":
 				line += "  ·  " + (str(m.special_label) % int(r[m.special])).to_lower()
-			v.add_child(_fixed(line, 18, Color(pal.text, 0.65)))
+			var ll := _fixed(line, 18, Color(pal.text, 0.65))
+			ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # big numbers made the row wider than a phone (QA Q1)
+			v.add_child(ll)
 		else:
 			v.add_child(_fixed("Not played yet", 18, Color(pal.text, 0.45)))
 		h.add_child(v)

@@ -399,6 +399,14 @@ func _stamp(text: String) -> void:
 	tw.tween_callback(l.queue_free)
 
 
+## The popup lives on the menu layer, outside this screen: when the screen
+## is freed (e.g. the cheat menu returns to the home menu), its popup must go
+## too, or it floats over the menu and its buttons call into a freed screen (QA Q2).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_popup):
+		_popup.queue_free()
+
+
 func _close_popup(refresh: bool = false) -> void:
 	if _popup == null:
 		return

@@ -173,7 +173,9 @@ func _node_button(n: Dictionary, b: Dictionary, at: Vector2, px: float) -> Butto
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	btn.position = at - Vector2(w / 2.0, px / 2.0 + 4.0)
-	btn.size = Vector2(w, px + 66.0)
+	# Desktop rows are squeezed (_k_row): the button ends under its level text,
+	# so it doesn't reach into the next node (a click on "0/3" opened the node below; QA Q1).
+	btn.size = Vector2(w, px + (66.0 if _k_row >= 1.0 else (56.0 if fork else 46.0)))
 	var empty := StyleBoxEmpty.new()
 	for s in ["normal", "hover", "pressed", "focus"]:
 		btn.add_theme_stylebox_override(s, empty)
@@ -453,6 +455,14 @@ func _stamp(text: String) -> void:
 	tw.tween_interval(0.7)
 	tw.tween_property(l, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(l.queue_free)
+
+
+## The popup lives on the menu layer, outside this screen: when the screen
+## is freed (e.g. the cheat menu returns to the home menu), its popup must go
+## too, or it floats over the menu and its buttons call into a freed screen (QA Q2).
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_popup):
+		_popup.queue_free()
 
 
 func _close_popup(refresh: bool = false) -> void:
