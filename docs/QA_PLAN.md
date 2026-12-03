@@ -2,7 +2,7 @@
 
 **Why:** Yousuf keeps running into bugs during normal play: the menu came back empty after a run (W7 slide), and a long Nucleus results screen pushed Menu off a phone screen. Our 419 tests check **game logic** (World, Profile, data) well, but **nothing drives the real screens**: Main's flow (menu → run → level-up/chest → death/win → results → menu), overlays, layout at different screen sizes, input. Both bugs lived exactly there. This plan closes that gap first with tools that run on every change, then does a structured manual pass on his devices.
 
-Built on branch `crazygamesv3`, one step per "next", like the W steps. Each step: build, run it, fix what it finds (one commit per fix or small group), tests green, push, upload to light213/petri-cg, log results here.
+**Scheduled as step WQ (2026-12-03, his call): the whole plan runs after W9 and before W10.** Built on branch `crazygamesv3`, one step per "next", like the W steps. Each step: build, run it, fix what it finds (one commit per fix or small group), tests green, push, upload to light213/petri-cg, log results here.
 
 ## Severity (every bug gets one)
 - **S1 Blocker:** crash/script error, softlock (no way forward), lost progress/gold/Genes, a run that can't end, an empty or unusable screen.

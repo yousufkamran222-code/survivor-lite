@@ -1,6 +1,6 @@
 # The crazygamesv3 overhaul (plan for discussion, 2026-12-01)
 
-> **Resume here (2026-12-03):** W8 parts 1-3 done (packed particles, sound budget, HUD rebake throttle, bolt streaks, inlined grid keys); **W8 paused** until his Chromebook benchmark (CrazyGames' players are mostly on computers; he declined cuts that lower quality). **W9 the Lab rework done** (his decisions, see "W9"); next: his playtest of it, then W10 (cheats off, zip, resubmit).
+> **Resume here (2026-12-03):** W8 parts 1-3 done (packed particles, sound budget, HUD rebake throttle, bolt streaks, inlined grid keys); **W8 paused** until his Chromebook benchmark (CrazyGames' players are mostly on computers; he declined cuts that lower quality). **W9 the Lab rework done** (his decisions, see "W9"); next: **WQ, the bug sweep** (`docs/QA_PLAN.md` Q1-Q8, his call 2026-12-03: all of it before W10; start with Q1 layout checker + Q2 monkey), then W10 (cheats off, zip, resubmit). His W9 playtest notes can come in alongside.
 >
 > **Older resume box (2026-12-01; superseded by the 2026-12-03 update above).** Branch `crazygamesv3`, all pushed. **Done: W1 (late-game perf + auto quality), W2 (desktop menu hub + Mode Select), W3 (desktop screens use the width; Lab revised: popup kept on his request), W4 (Arsenal loadout, revised after his notes), W5 (the Handbook), W6 (Virulence curveballs, Claude's 7 picks, stacking, with a damage offset at V7-V10), W7 (polish: his 11 picks).** **Next on his "next": W8 re-measure** (perf of everything new against the W1 late-game bench) (his picks: everything in §5 except #8; table of what exists), W8 re-measure, W9 Lab (pending his details), W10 cheats off + zip + resubmit.
 > **Per step:** build it, check it visually (`tools/ui/ui_shots.gd` at 1280x720 with `--crazygames` and at 720x1280; `tools/ui/key_walk.gd`), run the tests (432 after W9), update this file ("Wn done" + the order table) + `docs/PIPELINE.md` + CLAUDE.md "Now", commit, push `crazygamesv3`, then upload the playtest build with `tools/cg_push.sh <butler>` (private itch page light213/petri-cg; `BUTLER_API_KEY` is in the environment; this container had butler at `/opt/butler/butler`, a fresh one needs it downloaded from broth.itch.zone and the web export templates installed) and send him screenshots (SendUserFile).
@@ -296,7 +296,8 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 | W7 ✅ | Polish (his 11 picks) | |
 | W8 ⏸ | Re-measure everything → phone performance pass (parts 1-3 done; paused for his Chromebook numbers, see W8) | his phone drops to ~30 fps late game |
 | W9 ✅ | The Lab rework (his decisions 2026-12-03; see W9) | |
-| W10 | Check, cheats off, zip, resubmit | |
+| WQ | **Bug sweep: `docs/QA_PLAN.md` Q1-Q8** (layout checker, monkey, soak, saves/edges, input, perf guard, his manual pass, fix rounds) | his call 2026-12-03: every step before W10; its exit criteria gate the resubmission |
+| W10 | Check, cheats off, zip, resubmit (after WQ's exit criteria) | |
 
 ## Still open for Yousuf
 1. ~~Virulence picks~~ (done: "your picks", W6). His playtest: are V8-V10 fair with all rules stacked; is Nucleus V9-V10 too hard?
