@@ -1,14 +1,14 @@
 # Bugs (QA sweep, step WQ; plan in `docs/QA_PLAN.md`)
 
 One line per bug. Severity: **S1** blocker (crash/script error, softlock, lost progress, empty screen), **S2** major (feature broken, control unreachable/off-screen, wrong reward), **S3** minor (visual glitch, overlap, clipped text), **S4** polish.
-Found by: Q1 = `tools/qa/layout_check.sh`, Q2 = `tools/qa/monkey.gd`, P = his playtest.
+Found by: Q1 = `tools/qa/layout_check.sh`, Q2 = `tools/qa/monkey.gd`, Q3 = `tools/qa/soak.sh`, Q4 = `tests/test_saves.gd` / `tools/qa/edges.gd`, P = his playtest.
 
 | ID | Sev | Where | What / steps | Found (build) | Status |
 |---|---|---|---|---|---|
 | B-001 | S1 | Lab / Upgrades popup (all builds with the cheat menu, i.e. CrazyGames playtests) | Open a Lab node or shop item popup, press F2 (cheat menu), CLOSE: the home menu shows with the popup still floating over it; its X then calls a freed screen (script error). Popups live on the menu layer, outside the screen. Fix: a Lab/shop screen frees its popup when it is freed. Test `test_screen_popups.gd`. | Q2 (d8ad153) | fixed |
 | B-002 | S2 | Results, phones (720 px wide) | A run with 2-3 personal bests: the one-line "NEW PERSONAL BEST · BEST SCORE · LONGEST RUN · BEST STREAK" ribbon is ~800 px, so the whole results column is wider than the phone and PLAY AGAIN / Menu / the reward chips stick out at the right. Fix: two lines on phones (`_pb_ribbon`). | Q1 (d8ad153) | fixed |
 | B-003 | S2 | Profile, phones | Large records (score, kills, runs) make a BEST RUNS line wider than the phone: the whole screen (BACK included) sticks out at the right. Fix: that line wraps. | Q1 (d8ad153) | fixed |
+| B-004 | S3 | The Lab, desktop | The squeezed desktop tree's node buttons were 20 px taller than their content, so a click on a node's "0/3" opened the node below. Fix: desktop node buttons end under their level text. | Q1 (d8ad153) | fixed |
 | B-005 | S1 | Loading a save (startup, CrazyGames cloud copy) | A save that is valid JSON but has a wrong-typed field (e.g. `"weapons": null`, `"version": [..]`, a string where a number belongs) failed to load in `Profile.from_dict` (script error: the game would start without the player's progress). Fix: numbers and dictionaries are read defensively, wrong-typed settings (deck, virulence, cosmetics, missions, ...) are dropped so their defaults apply. Tests `test_saves.gd` (fail on the old code). | Q4 (692c363^) | fixed |
 | B-006 | S1 | Level-up, Android Back / Esc | Back pressed during the short animation after picking a card: Later closed the level-up, then the animation applied the card anyway (`choose_upgrade` outside a level-up → script error). Fix: Later waits while a card is being picked; a pick only applies in a level-up. Found by `tools/qa/edges.gd`. | Q4 | fixed |
 | B-007 | S3 | Level-up / pause / results, window resized desktop → portrait (CrazyGames) | An overlay built in the wide desktop layout stuck out of the window after it turned portrait mid-run. Fix: `_fit_overlays` also shrinks a too-wide column in portrait, and keeps its pivot so the shrunk column is centred. | Q4 | fixed |
-| B-004 | S3 | The Lab, desktop | The squeezed desktop tree's node buttons were 20 px taller than their content, so a click on a node's "0/3" opened the node below. Fix: desktop node buttons end under their level text. | Q1 (d8ad153) | fixed |
