@@ -1,0 +1,2 @@
+date,sha,sim_ms,view_ms,hud_ms,total_ms,draw_calls,canvas_items,sprites,fx,fill,sounds_per_s
+2026-12-03,2f17c0e,0.969,1.218,0.433,2.620,123.4,1088,562,123.2,1.906,58.1

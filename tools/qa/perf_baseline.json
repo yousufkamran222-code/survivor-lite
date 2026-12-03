@@ -1,0 +1,23 @@
+{
+ "sha": "2f17c0e",
+ "accepted": "2026-12-03",
+ "fight": "bench_cost --crazygames --late classic, 1280x720, fixed 60 fps, 600 frames",
+ "count": {
+  "bullets": 67.425,
+  "canvas_items": 1087.693,
+  "draw_calls": 123.438,
+  "enemies": 61.418,
+  "fill": 1.906,
+  "fx": 123.229,
+  "primitives": 4069.39,
+  "sounds_per_s": 58.15,
+  "sprites": 562.217
+ },
+ "ms_here": {
+  "sim": 0.969,
+  "view": 1.218,
+  "hud": 0.433,
+  "total": 2.62
+ },
+ "note": "ms_here is this machine's; the guard compares ms only against the base commit run on the same machine."
+}
