@@ -1,5 +1,7 @@
 # The crazygamesv3 overhaul (plan for discussion, 2026-12-01)
 
+> **Update 2026-12-03:** W8 parts 1-3 done (packed particles, sound budget, HUD rebake throttle, bolt streaks, inlined grid keys); **W8 paused** until his Chromebook benchmark (CrazyGames' players are mostly on computers; he declined cuts that lower quality). **Now: W9 the Lab**, his decisions asked (see §7).
+>
 > **Resume here (end of the session, 2026-12-01).** Branch `crazygamesv3`, all pushed. **Done: W1 (late-game perf + auto quality), W2 (desktop menu hub + Mode Select), W3 (desktop screens use the width; Lab revised: popup kept on his request), W4 (Arsenal loadout, revised after his notes), W5 (the Handbook), W6 (Virulence curveballs, Claude's 7 picks, stacking, with a damage offset at V7-V10), W7 (polish: his 11 picks).** **Next on his "next": W8 re-measure** (perf of everything new against the W1 late-game bench) (his picks: everything in §5 except #8; table of what exists), W8 re-measure, W9 Lab (pending his details), W10 cheats off + zip + resubmit.
 > **Per step:** build it, check it visually (`tools/ui/ui_shots.gd` at 1280x720 with `--crazygames` and at 720x1280; `tools/ui/key_walk.gd`), run the tests (419 after W7), update this file ("Wn done" + the order table) + `docs/PIPELINE.md` + CLAUDE.md "Now", commit, push `crazygamesv3`, then upload the playtest build with `tools/cg_push.sh <butler>` (private itch page light213/petri-cg; `BUTLER_API_KEY` is in the environment; this container had butler at `/opt/butler/butler`, a fresh one needs it downloaded from broth.itch.zone and the web export templates installed) and send him screenshots (SendUserFile).
 > **His feedback so far in this overhaul:** Arsenal hold/drag unclear + SWAP IN useless, Show FPS hidden on his phone (both fixed, "W4 revised"); the desktop Lab side panel was "weird and bad to use" → the popup is back (W3 revised). The real cause was a hub bug (fixed). Not yet tried by him: W2 hub, Arsenal drag/drop on a real mouse/phone, auto quality on his devices.
@@ -254,7 +256,9 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 **His phone on part 3 (cb3e871):** late 40.6 fps (avg 24.6 ms, slow 34.3%; within his phone's run-to-run noise of ~±1.5 fps vs 41.9): **sim.bullets 1.35 -> 0.89 ms** (the cut is real), sim 4.62 -> 4.37, but view 4.66 -> 4.97 and sfx.play 0.61 -> 0.72 went up by noise. Standard fight 52.1 fps, but with 113 germs vs 81 last time (the standard fight isn't fixed on the device), so not comparable. Our code is now ~10.8 ms of a ~24.6 ms frame; the rest is the engine and browser drawing.
 **Possible next (not done):** a tighter bullet search radius (most germs are <= 30 px but every bullet searches for a 72 px one; big ones would get their own short list). ~40% fewer cells, but hit order can change, so runs are no longer identical to before (needs a sim check).
 
-**Still to do in W8:** his phone's numbers on this build (tap the build label 5x on the menu → benchmark → LATE-GAME TEST → COPY), then the next cuts by what his phone shows (HUD text/buttons, effect particles, the top layer's immediate draws, stains on the web).
+**Paused (2026-12-03, his call):** no more cuts that touch quality (he declined fewer web sounds and the tighter bullet radius: "they'll affect the core quality"). CrazyGames' audience is mostly computers (no official split; CEO once said ~1/5 mobile; Semrush Oct 2026: ~16% mobile from the US/UK, 27% India, 33% Brazil; many players are reportedly on school laptops/Chromebooks), so the real target is a weak laptop/Chromebook, not his phone. **He will run the late-game benchmark (Shift+F9 on the menu, CrazyGames build) on a Chromebook; performance work reopens with those numbers.** Then also check that auto quality steps down there.
+
+**Old note:** his phone's numbers on this build (tap the build label 5x on the menu → benchmark → LATE-GAME TEST → COPY), then the next cuts by what his phone shows (HUD text/buttons, effect particles, the top layer's immediate draws, stains on the web).
 
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
@@ -266,8 +270,8 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 | W5 ✅ | Handbook | small, plugs into the hub |
 | W6 ✅ | Virulence curveballs V4-V10 (Claude's picks, stacking + damage offset) | sim heavy |
 | W7 ✅ | Polish (his 11 picks) | |
-| W8 🔧 | Re-measure everything → a real phone performance pass (in progress, see W8) | his phone drops to ~30 fps late game |
-| W9 | The Lab (after his details) | pending |
+| W8 ⏸ | Re-measure everything → phone performance pass (parts 1-3 done; paused for his Chromebook numbers, see W8) | his phone drops to ~30 fps late game |
+| W9 🔧 | The Lab (his details asked 2026-12-03) | |
 | W10 | Check, cheats off, zip, resubmit | |
 
 ## Still open for Yousuf
