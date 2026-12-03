@@ -456,7 +456,7 @@ Yousuf's feel overrides the bot; use the bot for relative comparisons and catchi
 
 ## 10. What's next (prioritised backlog)
 
-**Top priority (2026-12-01): the crazygamesv3 overhaul** on `crazygamesv3`: W1-W7 + W9 done, W8 paused for his Chromebook benchmark → **WQ the bug sweep (`docs/QA_PLAN.md` Q1-Q8, Q1 + Q2 first; his call 2026-12-03)** + his W9 playtest → W10 cheats off, zip, resubmit (`docs/CRAZYGAMESV3_PLAN.md`). The Play launch still waits until CrazyGames approves.
+**Top priority (2026-12-01): the crazygamesv3 overhaul** on `crazygamesv3`: W1-W7 + W9 done, W8 paused for his Chromebook benchmark → **WQ the bug sweep (`docs/QA_PLAN.md` Q1-Q8, Q1 + Q2 first; his call 2026-12-03; Q1-Q5 done, Q6 next)** + his W9 playtest → W10 cheats off, zip, resubmit (`docs/CRAZYGAMESV3_PLAN.md`). The Play launch still waits until CrazyGames approves.
 
 **(Older) Top priority (2026-11-27): finish the CrazyGames overhaul** on `crazygames1`: all Phase R build steps done (R8 kit made) → his playtest → resubmit (`docs/CRAZYGAMES_PLAN.md` "Remaining Phase R steps"). Everything below waits until CrazyGames approves (his call), except A6 which can ship with the resubmission.
 

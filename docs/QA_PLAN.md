@@ -38,7 +38,7 @@ Every failure prints the seed + step list so it replays exactly. Runs in a few m
 ### Q1 + Q2 results (2026-12-03, build fc6bd8f + tool-only changes)
 - **Q1:** all 18 size × build combinations green (0 S1/S2, 0 S3) after the fixes.
 - **Q2:** 4 × 5,000 steps (20k, the exit criterion) clean: plain 720x1280 new profile, CrazyGames 1280x720 rich, 720x1280 fresh, 1920x1080 rich. Coverage per run: hundreds of runs/results/pauses, 26-251 level-ups, 68-341 chests.
-- Q3 done (below); Q4 done (below); next Q5.
+- Q3, Q4, Q5 done (below); next Q6.
 
 ## Q3. Full-run soak through Main (not just World)
 `tools/qa/soak.gd`: the BalanceBot plays **through Main** (real level-up/chest/evolution overlays, results, back to menu, next run) for every mode × Virulence 1/5/10 × deck variants (free 4, bought 4, mixed), plus Patient Zero first-time and replay. Checks: run ends correctly (death, 5:00 win, Nucleus defended → COLLECT / Free Mode), rewards land once (gold/Genes/missions not doubled or lost: Profile before/after), records/unlocks update, no node/ObjectDB growth across 20 runs (leaks), frame-time drift, no errors.
@@ -62,6 +62,11 @@ Every failure prints the seed + step list so it replays exactly. Runs in a few m
 - Touch: joystick + a button at the same time, a drag that starts on a button, two fingers, very fast taps on CONTINUE/COLLECT.
 - Keyboard/mouse (desktop): `tools/ui/key_walk.gd` exists; add mouse-only paths, hover tooltips never covering the button, Esc/Backspace back on every screen.
 - Web: audio unlock on first tap, focus loss and fullscreen on CrazyGames, slow-load behaviour, memory over a long session.
+
+### Q5 built (2026-12-03)
+- **`tools/qa/input.gd`** (headless in CI; `xvfb-run ... --resolution 1280x720 ... -- --crazygames` for the tooltips): real events through `Input.parse_input_event` (touch → emulated mouse → GUI → Main), not `pressed.emit()`. Touch: a tap lands where aimed; stick + DASH with a second finger (one dash, the stick keeps steering); a second finger anywhere dashes (by design); a drag that starts on DASH (one dash, never grabs the stick, the next touch steers); stick + UPGRADE with a second finger, the steering finger held through the level-up (exactly one level, no drift after); stick + pause → resume (no drift); 8 taps in 16 frames on a level-up card / chest CONTINUE / Nucleus COLLECT (one level, one chest, one run recorded, no tap leaking into play as a dash). Desktop: the mouse alone opens and leaves all 9 menu screens by their BACK button; Backspace (and Esc outside CrazyGames) leaves all 9 and resumes from pause; hover tips never cover their tile and stay inside the window. Found **B-009** (tooltips over their tile).
+- **`tools/qa/web_check.js`** (Node Playwright, after `tools/crazygames_build.sh`; `node tools/qa/web_check.js [--minutes 8] [--out DIR]`): serves the build on 127.0.0.1, replaces the CrazyGames SDK with a recording fake (`gameplayStart/Stop`, cloud saves; hands in the rich QA profile as the cloud save via `tools/qa/profile_json.gd`). Checks: slow load (~8 Mbit/s: the loading screen is up at 1.2 s, Patient Zero playing after ~35 s), audio running after the first tap (headless Chromium's autoplay rules differ, so the state before the tap is only noted), a tab switch / click outside mid-run pauses (`gameplayStop`) and Backspace resumes, the canvas follows the page at 1920x1080 (fullscreen size), 1280x720, 800x600, and memory over a keyboard-monkey session (menus + runs) levels off. Found **B-008** (S2: focus loss never paused on the web).
+- Not automated: real fullscreen (Chromium headless has none; resize stands in) and real phones (his Q7 pass).
 
 ## Q6. Performance guard
 `bench_cost.gd --late` numbers saved per commit in a small CSV; CI fails if our code's ms or draw calls rise more than ~10% vs the last accepted numbers (the perf twin of the tests). The web build gets the same check in a throttled Chromium (W8 harness: `--bench=late` launch flag).

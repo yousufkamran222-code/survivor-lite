@@ -70,6 +70,7 @@ static func make_theme(pal: Dictionary) -> Theme:
 	t.set_stylebox("panel", "TooltipPanel", card(Color("#1f1738", 0.97), Color(1, 1, 1, 0.25), 12, 10))
 	t.set_color("font_color", "TooltipLabel", pal.text)
 	t.set_font_size("font_size", "TooltipLabel", 20)
+	_theme = t
 	return t
 
 
@@ -80,9 +81,93 @@ static func item_name(l: Label) -> Label:
 
 
 ## W7: a hover tooltip on desktop (overhaul builds with a mouse); nothing on touch.
+## QA Q5: our own tip, placed under the control (above it, or beside it, when
+## there is no room) so it never covers what it describes: Godot's tooltip
+## opens at the mouse, on top of the hovered tile.
 static func tip(c: Control, text: String) -> void:
-	if motion and hover and text != "":
-		c.tooltip_text = text
+	if not (motion and hover and text != ""):
+		return
+	c.set_meta("ui_tip", text)
+	if c.has_meta("_tip_fb"):
+		return
+	c.set_meta("_tip_fb", true)
+	c.mouse_entered.connect(func() -> void:
+		_tip_n += 1
+		var n := _tip_n
+		c.get_tree().create_timer(TIP_DELAY_S).timeout.connect(func() -> void:
+			if n == _tip_n and is_instance_valid(c) and c.is_visible_in_tree():
+				_tip_show(c)))
+	c.mouse_exited.connect(_tip_hide)
+	c.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed:
+			_tip_hide())
+	c.visibility_changed.connect(func() -> void:
+		if not c.is_visible_in_tree():
+			_tip_hide())
+	c.tree_exiting.connect(_tip_hide)
+
+
+const TIP_DELAY_S := 0.45
+const TIP_MAX_W := 560.0
+static var _tip: PanelContainer
+static var _tip_label: Label
+static var _tip_n := 0
+static var _theme: Theme
+
+
+static func _tip_hide() -> void:
+	_tip_n += 1
+	if is_instance_valid(_tip):
+		_tip.visible = false
+
+
+static func _tip_show(c: Control) -> void:
+	if not c.is_inside_tree():
+		return
+	if not is_instance_valid(_tip):
+		var layer := CanvasLayer.new()
+		layer.layer = 120
+		layer.name = "UiTipLayer"
+		_tip = PanelContainer.new()
+		_tip.name = "UiTip"
+		_tip.theme = _theme
+		_tip.theme_type_variation = "TooltipPanel"
+		_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tip_label = Label.new()
+		_tip_label.theme_type_variation = "TooltipLabel"
+		_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_tip.add_child(_tip_label)
+		layer.add_child(_tip)
+		c.get_tree().root.add_child(layer)
+	var text := str(c.get_meta("ui_tip", ""))
+	_tip_label.text = text
+	var font := _tip_label.get_theme_font("font")
+	var fs := _tip_label.get_theme_font_size("font_size")
+	var w := 0.0
+	for line in text.split("\n"):
+		w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	_tip_label.custom_minimum_size.x = minf(ceilf(w) + 2.0, TIP_MAX_W)
+	_tip.size = Vector2.ZERO
+	_tip.reset_size()
+	var ts := _tip.get_combined_minimum_size()
+	_tip.size = ts
+	var xf := c.get_global_transform_with_canvas()
+	_tip.position = tip_pos(Rect2(xf.origin, c.size * xf.get_scale()), ts, c.get_viewport().get_visible_rect().size)
+	_tip.visible = true
+
+
+## Where a tip of size `ts` goes for a control at `r` (screen space) in a
+## window of size `vp`: centred under it, else above it, else beside it (a
+## tile as tall as the window), always inside the window.
+static func tip_pos(r: Rect2, ts: Vector2, vp: Vector2) -> Vector2:
+	var gap := 8.0
+	var p := Vector2(r.get_center().x - ts.x / 2.0, r.end.y + gap)
+	if p.y + ts.y > vp.y - gap:
+		p.y = r.position.y - gap - ts.y  # no room below: above
+	if p.y < gap:  # no room above either: beside it
+		p.y = clampf(r.get_center().y - ts.y / 2.0, gap, maxf(gap, vp.y - gap - ts.y))
+		p.x = r.end.x + gap if r.end.x + gap + ts.x <= vp.x - gap else r.position.x - gap - ts.x
+	return Vector2(clampf(p.x, gap, maxf(gap, vp.x - gap - ts.x)), p.y)
 
 
 ## A card surface: lighter than the background, a thin light border, a soft

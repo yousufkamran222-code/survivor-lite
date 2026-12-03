@@ -286,7 +286,7 @@ func _double_gold() -> void:
 
 func _focus_everywhere() -> void:
 	await _run()
-	for what in [MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT, MainLoop.NOTIFICATION_APPLICATION_PAUSED]:
+	for what in [MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT, MainLoop.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT]:  # the last is all the web build sends (B-008)
 		_note(what)
 		await _frames(5)
 		if main.screen != "paused":

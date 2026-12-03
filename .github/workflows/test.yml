@@ -23,6 +23,9 @@ jobs:
       - name: QA edge states (double presses, focus loss, back button, docs/QA_PLAN.md Q4)
         run: godot --headless --path . -s res://tools/qa/edges.gd
 
+      - name: QA input (real touch/mouse/key events, docs/QA_PLAN.md Q5)
+        run: godot --headless --path . -s res://tools/qa/input.gd
+
       - name: Balance smoke (4 bot runs)
         run: |
           godot --headless --path . -s res://tools/sim/balance_sim.gd -- --runs 4 --seed 1 --json sim.json > /dev/null

@@ -476,7 +476,10 @@ func _release_stick() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+	# The web build only sends WM_WINDOW_FOCUS_OUT (the canvas lost focus: a
+	# tab switch, a click outside the game's iframe), never APPLICATION_*
+	# (QA Q5, B-008).
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if screen == "playing":
 			_pause_run()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
