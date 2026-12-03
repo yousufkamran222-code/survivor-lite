@@ -16,7 +16,7 @@ Counts are machine-independent, so they are also checked against the file.
                                               # (+ a row in tools/qa/perf_history.csv)
   python3 tools/qa/perf_guard.py --web        # also the web builds in a 4x-throttled
                                               # Chromium (needs the web export templates)
-Options: --rounds N (each side, default 2), --frames N (default 600), --base SHA.
+Options: --rounds N (each side, default 4, ABBA order), --frames N (default 600), --base SHA.
 Exit 1 on a regression. Writes a table to $GITHUB_STEP_SUMMARY when set.
 """
 import argparse
@@ -102,11 +102,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--accept", action="store_true")
     ap.add_argument("--web", action="store_true")
-    ap.add_argument("--rounds", type=int, default=2)
+    ap.add_argument("--rounds", type=int, default=4)
     ap.add_argument("--frames", type=int, default=600)
     ap.add_argument("--base", default="")
     a = ap.parse_args()
     os.makedirs(WORK, exist_ok=True)
+    open(os.path.join(WORK, ".gdignore"), "a").close()  # the base checkout must not join this project's scan
     sha = git("rev-parse", "--short=7", "HEAD")
     dirty = git("status", "--porcelain", "--untracked-files=no") != ""
     base_file = json.load(open(BASELINE)) if os.path.exists(BASELINE) else None
@@ -140,9 +141,10 @@ def main():
     print("PERF guard: %s%s vs accepted %s (%d round(s) each, %d frames)" % (sha, "+" if dirty else "", base_sha, a.rounds, a.frames))
     bdir = worktree(base_sha)
     bruns, cruns = [], []
-    for i in range(a.rounds):  # alternate so drift hits both sides alike
-        bruns.append(bench(bdir, os.path.join(WORK, "base_%d.json" % i), a.frames))
-        cruns.append(bench(ROOT, os.path.join(WORK, "cur_%d.json" % i), a.frames))
+    for i in range(a.rounds):  # ABBA: the first run of a pair tends to be slower, so swap who goes first
+        order = [("base", bdir, bruns), ("cur", ROOT, cruns)]
+        for name, path, runs in (order if i % 2 == 0 else order[::-1]):
+            runs.append(bench(path, os.path.join(WORK, "%s_%d.json" % (name, i)), a.frames))
     base, cur = merge(bruns), merge(cruns)
     rows, fails = [], []
     for k in MS + ["total"]:
@@ -168,7 +170,7 @@ def main():
         web_rows, wf = web(base_sha, bdir)
         fails += wf
 
-    print("%-14s %10s %10s %8s" % ("", base_sha, sha + ("+" if dirty else "")))
+    print("%-14s %10s %10s %8s" % ("", base_sha, sha + ("+" if dirty else ""), "change"))
     for name, b, c, r, bad in rows + web_rows:
         print("%-14s %10.2f %10.2f %+7.1f%%%s" % (name, b, c, r * 100, "  <-- FAIL" if bad else ""))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

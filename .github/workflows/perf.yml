@@ -1,0 +1,26 @@
+name: Performance guard
+
+# QA step Q6 (docs/QA_PLAN.md): the late-game benchmark fight for the accepted
+# commit (tools/qa/perf_baseline.json) and this commit on the same runner;
+# fails if our code's ms per frame or the draw calls rise more than 10%.
+# A wanted cost (a new effect): commit, then `python3 tools/qa/perf_guard.py --accept`.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the accepted commit is checked out in a worktree
+      - uses: ./.github/actions/setup-godot
+
+      - name: Virtual display + software OpenGL
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+
+      - name: Late-game fight vs the accepted commit
+        run: python3 tools/qa/perf_guard.py

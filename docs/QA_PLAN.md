@@ -38,7 +38,7 @@ Every failure prints the seed + step list so it replays exactly. Runs in a few m
 ### Q1 + Q2 results (2026-12-03, build fc6bd8f + tool-only changes)
 - **Q1:** all 18 size × build combinations green (0 S1/S2, 0 S3) after the fixes.
 - **Q2:** 4 × 5,000 steps (20k, the exit criterion) clean: plain 720x1280 new profile, CrazyGames 1280x720 rich, 720x1280 fresh, 1920x1080 rich. Coverage per run: hundreds of runs/results/pauses, 26-251 level-ups, 68-341 chests.
-- Q3, Q4, Q5 done (below); next Q6.
+- Q3, Q4, Q5, Q6 done (below); next Q7 (his manual pass) + Q8.
 
 ## Q3. Full-run soak through Main (not just World)
 `tools/qa/soak.gd`: the BalanceBot plays **through Main** (real level-up/chest/evolution overlays, results, back to menu, next run) for every mode × Virulence 1/5/10 × deck variants (free 4, bought 4, mixed), plus Patient Zero first-time and replay. Checks: run ends correctly (death, 5:00 win, Nucleus defended → COLLECT / Free Mode), rewards land once (gold/Genes/missions not doubled or lost: Profile before/after), records/unlocks update, no node/ObjectDB growth across 20 runs (leaks), frame-time drift, no errors.
@@ -70,6 +70,13 @@ Every failure prints the seed + step list so it replays exactly. Runs in a few m
 
 ## Q6. Performance guard
 `bench_cost.gd --late` numbers saved per commit in a small CSV; CI fails if our code's ms or draw calls rise more than ~10% vs the last accepted numbers (the perf twin of the tests). The web build gets the same check in a throttled Chromium (W8 harness: `--bench=late` launch flag).
+
+### Q6 built (2026-12-03)
+- **`tools/qa/perf_guard.py`** (CI: `.github/workflows/perf.yml`, its own job on every push/PR): plays the late-game fight (`bench_cost.gd --crazygames --late classic`, 1280x720, fixed 60 fps, 600 frames; `bench_cost --json` writes the numbers) for the **accepted commit** (`tools/qa/perf_baseline.json`, checked out in a git worktree under `build/qa/perf/base`) and the current code, 4 runs each in ABBA order on the same machine, best ms of each side. **Fails** if our code's ms per frame (sim + view + HUD) rises > 10% (and > 0.1 ms) or draw calls / canvas items / sprites / effects / fill rise > 10% (counts also against the file). Why both sides every time: ms differ ±20% between CI runners, and one run varies ±5% even on one machine (the first run of a pair is slower, hence ABBA); identical code measured within 0.5%. Counts repeat within 1% (the fight is fixed; a few effects/sounds are rate-limited by wall-clock time).
+- **Accepting a wanted cost** (a new effect he asked for): commit, then `python3 tools/qa/perf_guard.py --accept` (writes the baseline with this commit and appends a row to `tools/qa/perf_history.csv`, the per-commit record), commit those two files.
+- **Proved:** a planted ~0.4 ms busy loop + 30 draw calls in `WorldView._draw_world` → FAIL (ms total +14%, draw calls +24%); reverted → ok.
+- **Web** (`--web`, local: needs the export templates): exports both commits as the CrazyGames build and measures each (`tools/qa/web_perf.js`: `--bench=late` launch arg, CPU throttled 4x, swiftshader) alternately; fails on our code's ms > 10% (and > 0.4 ms) or draw calls > 10%. Not in CI (two exports + ~4 throttled fights).
+- Baseline (2f17c0e, this sandbox): sim 0.97 view 1.22 HUD 0.43 = 2.62 ms, 123 draw calls, 1,088 canvas items, 562 sprites, 123 effects.
 
 ## Q7. Manual pass on his devices (what tools can't judge)
 A one-page checklist per device (his phone in the browser, his laptop; later the APK): first launch → Patient Zero → each mode once → each menu screen → a long run → results → Upgrades/Lab/Arsenal buys → settings changes survive a reload. For each: does it look right, can you reach everything, does it feel smooth (Show FPS on), anything confusing. He reports with the template:
