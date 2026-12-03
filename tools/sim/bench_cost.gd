@@ -13,7 +13,8 @@ extends SceneTree
 ## --late classic|new runs the late-game fight (maxed, evolved deck; W1);
 ## --quality N measures auto-quality tier N (balance.perf.auto_quality);
 ## --shots DIR saves a screenshot every 300 measured frames (identical fight,
-## so before/after shots of a look-neutral change must match pixel for pixel).
+## so before/after shots of a look-neutral change must match pixel for pixel);
+## --json PATH also writes the numbers as JSON (QA Q6: tools/qa/perf_guard.py).
 
 var main: Node
 var f := 0
@@ -38,6 +39,7 @@ var bullets := 0.0
 var fx_kinds := {}  # W8: effects alive per frame, by kind
 var fxn := 0.0
 var enemies := 0.0
+var json_out := ""
 
 
 func _initialize() -> void:
@@ -51,6 +53,9 @@ func _initialize() -> void:
 	i = args.find("--quality")
 	if i >= 0 and i + 1 < args.size():
 		qtier = int(args[i + 1])
+	i = args.find("--json")
+	if i >= 0 and i + 1 < args.size():
+		json_out = args[i + 1]
 	i = args.find("--shots")
 	if i >= 0 and i + 1 < args.size():
 		shots = args[i + 1]
@@ -152,3 +157,35 @@ func _report() -> void:
 		fs.append("%s %.1f" % [k, fx_kinds[k] / n])
 	print("FX per frame " + " ".join(fs))
 	print("COUNTS enemies %.0f bullets %.0f fx %.0f | sounds/s %s" % [enemies / n, bullets / n, fxn / n, " ".join(sp)])
+	if json_out != "":
+		var out := {
+			"frames": n, "size": [root.size.x, root.size.y], "late": late, "quality": qtier,
+			"crazygames": main.crazygames,
+			"ms": {"sim": sim / n, "view": view / n, "hud": hudms / n},
+			"count": {"draw_calls": dc / n, "canvas_items": objs / n, "primitives": prims / n,
+				"sprites": ctot, "fx": fxn / n, "enemies": enemies / n, "bullets": bullets / n,
+				"sounds_per_s": (root.get_node("Sfx").plays - plays0) / (n / 60.0), "fill": tot / screen},
+			"calib_ms": _calibrate(),
+		}
+		var fa := FileAccess.open(json_out, FileAccess.WRITE)
+		fa.store_string(JSON.stringify(out, " "))
+		fa.close()
+
+
+## A fixed pure-GDScript workload (no engine calls): this machine's speed, so a
+## guard can compare our code's ms across machines (ms / calib).
+func _calibrate() -> float:
+	var best := INF
+	for r in 5:
+		var t := Time.get_ticks_usec()
+		var acc := 0.0
+		var a := PackedFloat32Array()
+		a.resize(4096)
+		for k in 60:
+			for j in 4096:
+				a[j] = a[j] * 0.5 + float(j ^ k) * 0.25
+				acc += a[j]
+		if acc == -1.0:
+			print(acc)
+		best = minf(best, (Time.get_ticks_usec() - t) / 1000.0)
+	return best
