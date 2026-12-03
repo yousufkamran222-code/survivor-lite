@@ -1,7 +1,7 @@
 name: Performance guard
 
 # QA step Q6 (docs/QA_PLAN.md): the late-game benchmark fight for the accepted
-# commit (tools/qa/perf_baseline.json) and this commit on the same runner;
+# commit (tools/qa/perf/baseline.json) and this commit on the same runner;
 # fails if our code's ms per frame or the draw calls rise more than 10%.
 # A wanted cost (a new effect): commit, then `python3 tools/qa/perf_guard.py --accept`.
 

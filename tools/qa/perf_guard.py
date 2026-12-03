@@ -3,7 +3,7 @@
 
 Plays the late-game benchmark fight (`tools/sim/bench_cost.gd --late classic`,
 CrazyGames build, 1280x720, fixed 60 fps: the identical fight every run) with
-the ACCEPTED commit (tools/qa/perf_baseline.json, checked out in a git worktree)
+the ACCEPTED commit (tools/qa/perf/baseline.json, checked out in a git worktree)
 and with the current code, on the same machine, alternating, and fails if
   - work counts (draw calls, canvas items, sprites, effects, fill) rise > 10%;
   - our code's ms (sim + view + HUD per frame) rises > 10% (and > 0.1 ms).
@@ -13,7 +13,7 @@ Counts are machine-independent, so they are also checked against the file.
 
   python3 tools/qa/perf_guard.py              # compare (needs xvfb-run + Godot)
   python3 tools/qa/perf_guard.py --accept     # make the current commit the baseline
-                                              # (+ a row in tools/qa/perf_history.csv)
+                                              # (+ a row in tools/qa/perf/history.csv)
   python3 tools/qa/perf_guard.py --web        # also the web builds in a 4x-throttled
                                               # Chromium (needs the web export templates)
 Options: --rounds N (each side, default 4, ABBA order), --frames N (default 600), --base SHA.
@@ -28,8 +28,8 @@ import subprocess
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-BASELINE = os.path.join(ROOT, "tools", "qa", "perf_baseline.json")
-HISTORY = os.path.join(ROOT, "tools", "qa", "perf_history.csv")
+BASELINE = os.path.join(ROOT, "tools", "qa", "perf/baseline.json")
+HISTORY = os.path.join(ROOT, "tools", "qa", "perf/history.csv")
 WORK = os.path.join(ROOT, "build", "qa", "perf")
 TOL = 0.10
 MS_SLACK = 0.1  # ms: smaller rises are noise
@@ -131,7 +131,7 @@ def main():
             f.write("%s,%s,%.3f,%.3f,%.3f,%.3f,%.1f,%.0f,%.0f,%.1f,%.3f,%.1f\n" % (
                 out["accepted"], sha, m["sim"], m["view"], m["hud"], m["total"], c["draw_calls"],
                 c["canvas_items"], c["sprites"], c["fx"], c["fill"], c["sounds_per_s"]))
-        print("PERF accepted %s: total %.2f ms, %.0f draw calls (tools/qa/perf_baseline.json, perf_history.csv)" % (
+        print("PERF accepted %s: total %.2f ms, %.0f draw calls (tools/qa/perf/baseline.json, perf/history.csv)" % (
             sha, cur["ms"]["total"], cur["count"]["draw_calls"]))
         return 0
 
