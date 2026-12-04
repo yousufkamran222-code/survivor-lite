@@ -3529,8 +3529,8 @@ func _pop_in(c: Control, delay: float) -> void:
 
 
 func _pick(id: String) -> void:
-	if world.state != "levelup":
-		return
+	if world.state != "levelup" or not world.offers.has(id):
+		return  # B-012: a card from an earlier set of offers (a second click as the next level-up opened)
 	world.choose_upgrade(id)
 	Analytics.event("upgrade_pick", {"id": id, "level": world.owned[id], "t": int(world.time)})
 	if world.state == "levelup":
@@ -4075,17 +4075,20 @@ func _gold_fly_in(amount: int) -> void:
 		tw.tween_callback(func() -> void:
 			coin.modulate.a = 1.0
 			left[0] -= part
-			_results_gold_label.text = "+%d gold" % maxi(left[0], 0))
+			if is_instance_valid(_results_gold_label):  # B-013: the results may have been rebuilt meanwhile
+				_results_gold_label.text = "+%d gold" % maxi(left[0], 0))
 		tw.tween_method(func(q: float) -> void:
 			coin.position = p0.lerp(c1, q).lerp(c1.lerp(p2, q), q)
 			coin.scale = Vector2.ONE * lerpf(1.0, 0.75, q), 0.0, 1.0, fly).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 		var last := k == n - 1
 		tw.tween_callback(func() -> void:
 			wallet[0] += part
-			wl.text = str(wallet[0])
+			if is_instance_valid(wl):
+				wl.text = str(wallet[0])
 			Sfx.play("pickup", 0.0, 1.0 + 0.6 * k / maxf(n - 1, 1))
-			_results_wallet.scale = Vector2(1.12, 1.12)
-			_results_wallet.create_tween().tween_property(_results_wallet, "scale", Vector2.ONE, 0.1)
+			if is_instance_valid(_results_wallet):
+				_results_wallet.scale = Vector2(1.12, 1.12)
+				_results_wallet.create_tween().tween_property(_results_wallet, "scale", Vector2.ONE, 0.1)
 			if last:
 				Sfx.play("upgrade", 0.0, 1.1)
 				Sfx.vibrate(30)

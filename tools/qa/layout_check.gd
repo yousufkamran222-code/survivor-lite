@@ -97,6 +97,20 @@ func _build_steps() -> void:
 			[prefix + "handbook", func() -> void: _menu_screen(main._show_handbook)],
 			[prefix + "profile", func() -> void: _menu_screen(main._show_profile)],
 			[prefix + "missions", func() -> void: _menu_screen(main._show_missions)],
+			[prefix + "style_lash", func() -> void:  # WD D3: a weapon tab (icon row + that weapon's styles)
+				_menu_screen(main._show_style)
+				var st: Node = main._menu[1].get_child(0)
+				st._wsel = "lash"
+				st._select_cat("weapon")],
+			[prefix + "missions_claim", func() -> void:  # WD D4: finished dailies waiting to be claimed
+				var ms: Dictionary = main._missions_today()
+				var keep: Array = ms.done.duplicate()
+				var kept_claims: Array = ms.get("claimed", []).duplicate()
+				ms.done = ms.ids.slice(0, 4)
+				ms.claimed = []
+				_menu_screen(main._show_missions)
+				ms.done = keep
+				ms.claimed = kept_claims],
 			[prefix + "settings", func() -> void: _menu_screen(main._show_settings)],
 		]
 	steps = menus.call("fresh_")
