@@ -35,7 +35,7 @@
       "color": "#9be7ff",
       "overhaul": true,
       "entries": [
-        {"id": "deck", "title": "Your deck", "icon": "orbit", "body": "Your deck holds up to {slots} weapons. Only those can appear in a run. Slot 1 is the weapon you start with."},
+        {"id": "deck", "title": "Your deck", "icon": "orbit", "body": "Your deck holds up to {slots} weapons. Only those can appear in a run. Slot 1 is the weapon you start with. Fewer weapons also give a deck bonus (more gold), shown in ARSENAL."},
         {"id": "deck_swap", "title": "Swapping weapons", "icon": "chain", "body": "In the Arsenal, {tap} a weapon to put it in the first free slot. With a full deck it's picked up: {tap} the slot it should replace. You can also drag weapons onto slots, or drag a slot back down to take it out."},
         {"id": "deck_buy", "title": "New weapons", "icon": "gold", "body": "Four weapons are free. The others unlock through a challenge (shown on the tile), then cost gold. Each one plays differently, so try a new one in a short deck."}
       ]

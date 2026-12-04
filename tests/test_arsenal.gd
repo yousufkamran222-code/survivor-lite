@@ -468,3 +468,44 @@ func test_first_toy() -> void:
 	check(deck.has("mines") and deck[0] == "bolt", "swapped in, START kept: %s" % [deck])
 	check_eq(str(p.settings.get("fresh_weapon", "")), "mines")
 	check_eq(Arsenal.next_toy(d.upgrades, p), "tcells", "then the next cheapest")
+
+
+## The deck bonus (balance.deck_bonus, Yousuf 2026-12-04): fewer equipped
+## weapons, more gold; a tier's stats ride on the run bonus like the shop's.
+func test_deck_bonus_tiers() -> void:
+	var d := data()
+	var bal: Dictionary = d.balance
+	var g := []
+	for n in range(1, int(bal.upgrades.max_weapons) + 1):
+		g.append(float(Arsenal.bonus_stats(bal, n).get("gold_gain", 0.0)))
+	for k in range(1, g.size()):
+		check(g[k] < g[k - 1], "fewer weapons pay more gold: %s" % str(g))
+	check_eq(g[g.size() - 1], 0.0, "a full deck has no bonus")
+	check_eq(Arsenal.bonus_text(bal, {"gold_gain": 0.4}), "+40% gold")
+	check_eq(Arsenal.bonus_text(bal, {}), "")
+	var run := {"gold_gain": 0.1, "might": 0.05}
+	Arsenal.add_bonus(run, bal, 1)
+	check(is_equal_approx(float(run.gold_gain), 0.1 + g[0]), "added on top of the shop's gold")
+	check_eq(float(run.might), 0.05, "other stats untouched")
+	check(Arsenal.bonus_tier({}, 1).is_empty(), "no deck_bonus data: no bonus")
+
+
+## It reaches the run's gold: a 1-weapon run pays its tier more than a full deck.
+func test_deck_bonus_pays_in_the_run() -> void:
+	var d := GameData.apply_mode(data(), "classic")
+	var solo := World.new(d, 3, Arsenal.add_bonus({}, d.balance, 1))
+	var full := World.new(d, 3, Arsenal.add_bonus({}, d.balance, 4))
+	for w in [solo, full]:
+		w.kills = 300
+		w.time = 180.0
+	var gs := solo.run_gold_now()
+	var gf := full.run_gold_now()
+	check(gs > gf, "solo deck %d gold vs full %d" % [gs, gf])
+
+
+func test_deck_bonus_validation() -> void:
+	var d := data().duplicate(true)
+	d.balance.deck_bonus.tiers.append({"weapons": 2, "stats": {"nonsense": 1.0}})
+	var errs := GameData.validate(d)
+	check(errs.any(func(e: String) -> bool: return e.contains("repeated")), "a repeated tier is caught")
+	check(errs.any(func(e: String) -> bool: return e.contains("unknown stat")), "an unknown stat is caught")

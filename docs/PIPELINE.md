@@ -530,5 +530,8 @@ His notes: (1) the lightning (Neural Storm) is noticeable but lacks weight; (2) 
 - Plain particles (`"dot"` effects, ~80% of effects late game) now live in packed arrays in `WorldView` (`_pd_*`, `fx_count()`), so the effects loops skip them: late view 1.50 -> 1.25 ms desktop, 10.05 -> 8.59 ms in the throttled browser. Same look (no gameplay change). Sound-player reuse was measured and dropped (no gain). Details: CRAZYGAMESV3_PLAN "W8".
 - Part 2 on his phone: standard 49 -> 54 fps, late 38 -> 42 fps. Part 3: grid lookups inline `World._key()` (bullets, `query()`, separation): sim.bullets 0.32 -> 0.22 ms desktop, balance sim output identical.
 
+### 2026-12-04 crazygamesv3: deck bonus + Classic gold
+- Classic gold ×1.85 → ×1.5 (all builds). Deck bonus (overhaul): 1/2/3/4 weapons → +60/40/20/0% gold (`balance.deck_bonus`, tiers of run stats so more small-deck buffs are data), live tier strip in ARSENAL. Details: CRAZYGAMESV3_PLAN "Deck bonus + Classic gold". 453 tests.
+
 ### 2026-12-03 crazygamesv3 W9: the Lab rework (overhaul only)
 - His decisions + edits: Toxin/Membrane bigger numbers, Inflammation (new, replaces Feed, refunded), Recoil hurts, Biofilm shockwave, Thick Skin ram, Second Wind 40% + Inflammation, MUTATION every 3rd level-up (every card x2), +1 Gene per Mother Cell kill. Sim (V5, half shop, one branch maxed): Toxin 58-67% -> 92-100% win, Membrane 79-92% -> 96%, Genome 63-71% -> 46-54%. Details: CRAZYGAMESV3_PLAN "W9".

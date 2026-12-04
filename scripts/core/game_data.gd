@@ -513,6 +513,7 @@ static func validate(d: Dictionary) -> Array:
 	_validate_cosmetics(d, errors)
 	_validate_onboarding(d, errors)
 	_validate_missions(d, errors)
+	_validate_deck_bonus(d, errors)
 	_validate_guide(d, errors)
 	for m in d.get("modes", []):  # per-mode spawn weights name known enemies
 		for k in m.get("spawn_weights", {}):
@@ -763,6 +764,23 @@ static func _validate_cosmetics(d: Dictionary, errors: Array) -> void:
 ## Daily missions (data/missions.json): known stats and aggregations, known
 ## modes, positive goals and rewards, unique ids, every tier filled.
 const MISSION_STATS := ["runs", "won", "boss_killed", "evolutions", "kills", "dashes", "chests", "time", "elites", "level", "best_streak", "outbreaks", "perfect_dodges", "infected_pct", "conversions"]
+
+
+## balance.deck_bonus: tiers by weapon count (1..max_weapons, no repeats),
+## stats that a run understands, each with an ARSENAL label.
+static func _validate_deck_bonus(d: Dictionary, errors: Array) -> void:
+	var db: Dictionary = d.balance.get("deck_bonus", {})
+	var seen := {}
+	for t in db.get("tiers", []):
+		var n := int(t.get("weapons", 0))
+		if n < 1 or n > int(d.balance.upgrades.max_weapons) or seen.has(n):
+			errors.append("deck_bonus: bad or repeated tier for %d weapons" % n)
+		seen[n] = true
+		for k in t.get("stats", {}):
+			if not Upgrades.GLOBAL_STATS.has(k):
+				errors.append("deck_bonus: unknown stat '%s'" % k)
+			if not db.get("labels", {}).has(k):
+				errors.append("deck_bonus: stat '%s' has no label" % k)
 
 
 static func _validate_missions(d: Dictionary, errors: Array) -> void:

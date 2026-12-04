@@ -284,6 +284,12 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 - Node popups can have per-level text (`level_text`, `Lab.effect_text`).
 - Tests: `tests/test_lab_overhaul.gd` (12). `ui_shots` gained `lab_node` (a node popup) and `mutation` (a MUTATION level-up).
 
+## Deck bonus + Classic gold (2026-12-04, his request)
+- **Classic gold ×1.85 → ×1.5** (`modes.json`; Nucleus stays ×1.8, Infection/Swarm ×1.0). All builds.
+- **Deck bonus** (overhaul builds, where the deck exists): `balance.deck_bonus.tiers`, one per number of equipped weapons, each a set of run stats added like the shop bonus (Main: `Arsenal.add_bonus` on the run's bonus). Today: 1 weapon **+60% gold**, 2 **+40%**, 3 **+20%**, 4 none (`gold_gain`, so it stacks with the shop's gold). **Built to grow:** a later small-deck buff is one more key in a tier's `stats` (any run stat: `might`, `xp_gain`, ...) plus a word in `deck_bonus.labels`; validated (`GameData._validate_deck_bonus`).
+- **ARSENAL** shows it live: "DECK BONUS +40% gold · fewer weapons, bigger bonus", a chip per tier (1-4 weapons, what each gives) with the current one lit gold, a pop when equipping/unequipping moves you to another tier, and the count line "2/4 equipped · +40% gold". Handbook "Your deck" mentions it.
+- Sims not run (his preference; gold only, no survival change). Tests `test_arsenal.gd` (3 new).
+
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|

@@ -33,6 +33,8 @@ var _grid: GridContainer
 var _detail: VBoxContainer
 var _count: Label
 var _hint: HBoxContainer
+var _bonus: VBoxContainer  # the deck bonus: a line + one chip per tier, the current one lit
+var _bonus_n := -1  # weapons the strip was last drawn for (a change pops the new tier)
 
 
 func setup(game_data: Dictionary, palette: Dictionary, back: Callable, gold_changed: Callable = Callable()) -> void:
@@ -57,6 +59,9 @@ func setup(game_data: Dictionary, palette: Dictionary, back: Callable, gold_chan
 	_slot_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_slot_row.add_theme_constant_override("separation", 14)
 	add_child(_slot_row)
+	_bonus = VBoxContainer.new()
+	_bonus.add_theme_constant_override("separation", 6)
+	add_child(_bonus)
 	_hint = HBoxContainer.new()
 	_hint.alignment = BoxContainer.ALIGNMENT_CENTER
 	_hint.add_theme_constant_override("separation", 12)
@@ -107,6 +112,9 @@ func _build(animate: bool) -> void:
 	if _held != "" and deck.has(_held):
 		_held = ""
 	_count.text = "%d/%d equipped" % [deck.size(), slots]
+	var bt := Arsenal.bonus_text(data.balance, Arsenal.bonus_stats(data.balance, deck.size()))
+	if bt != "":
+		_count.text += "  ·  %s" % bt
 	UiKit.clear(_slot_row)
 	for i in slots:
 		var s := _slot(i, deck)
@@ -121,8 +129,71 @@ func _build(animate: bool) -> void:
 		if animate:
 			UiKit.fade_in(t, 0.15 + 0.03 * k)
 		k += 1
+	_fill_bonus(deck.size())
 	_fill_hint()
 	_fill_detail(deck)
+
+
+## The deck bonus (balance.deck_bonus): "DECK BONUS +40% gold" and a chip per
+## tier (1, 2, 3, 4 weapons) with what it gives; the tier for the deck as it is
+## now is lit, and pops when equipping/unequipping moves you to another tier.
+func _fill_bonus(n: int) -> void:
+	UiKit.clear(_bonus)
+	var bal: Dictionary = data.balance
+	var tiers: Array = bal.get("deck_bonus", {}).get("tiers", [])
+	if tiers.is_empty():
+		return
+	var cur := Arsenal.bonus_tier(bal, n)
+	var cur_txt := Arsenal.bonus_text(bal, cur.get("stats", {}))
+	var gold := Color("#ffd166")
+	var head := HBoxContainer.new()
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 10)
+	var h1 := UiKit.label("DECK BONUS", 24, gold)
+	h1.add_theme_font_override("font", UiKit.display_font())
+	h1.autowrap_mode = TextServer.AUTOWRAP_OFF
+	head.add_child(h1)
+	var h2 := UiKit.label(cur_txt if cur_txt != "" else "none (full deck)", 24, Color.WHITE if cur_txt != "" else Color(1, 1, 1, 0.5))
+	h2.add_theme_font_override("font", UiKit.display_font())
+	h2.autowrap_mode = TextServer.AUTOWRAP_OFF
+	head.add_child(h2)
+	var h3 := UiKit.label("· fewer weapons, bigger bonus", 18, Color(pal.text, 0.6))
+	h3.autowrap_mode = TextServer.AUTOWRAP_OFF
+	head.add_child(h3)
+	_bonus.add_child(head)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	_bonus.add_child(row)
+	var lit: Control = null
+	for t in tiers:
+		var on: bool = int(t.weapons) == int(cur.get("weapons", -1))
+		var chip := PanelContainer.new()
+		chip.custom_minimum_size = Vector2(150, 0)
+		var sb := UiKit._box(Color(gold, 0.22) if on else Color(1, 1, 1, 0.05), 14, 8)
+		sb.set_border_width_all(3 if on else 1)
+		sb.border_color = gold if on else Color(1, 1, 1, 0.14)
+		chip.add_theme_stylebox_override("panel", sb)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		chip.add_child(v)
+		var w := int(t.weapons)
+		var top := UiKit.label("%d WEAPON%s" % [w, "" if w == 1 else "S"], 16, Color(1, 1, 1, 0.9 if on else 0.45))
+		top.autowrap_mode = TextServer.AUTOWRAP_OFF
+		v.add_child(top)
+		var txt := Arsenal.bonus_text(bal, t.get("stats", {}))
+		var val := UiKit.label(txt if txt != "" else "no bonus", 22, gold if on else Color(1, 1, 1, 0.45))
+		val.add_theme_font_override("font", UiKit.display_font())
+		val.autowrap_mode = TextServer.AUTOWRAP_OFF
+		v.add_child(val)
+		row.add_child(chip)
+		if on:
+			lit = chip
+	if lit != null and _bonus_n >= 0 and _bonus_n != n:  # moved to another tier: pop it
+		lit.pivot_offset = Vector2(75, 30)
+		lit.scale = Vector2(1.18, 1.18)
+		lit.create_tween().tween_property(lit, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_bonus_n = n
 
 
 ## The line under the slots: what to do now (holding: the held weapon + CANCEL;

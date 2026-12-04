@@ -100,6 +100,16 @@
     "gem_speed": 650,
     "max_gems": 120
   },
+  "_deck_bonus": "crazygamesv3 (Yousuf 2026-12-04): a smaller weapon deck (ARSENAL, overhaul builds) gives a run bonus, shown live in ARSENAL. One tier per number of equipped weapons; a tier's stats are added to the run like the shop bonus (Progression stats: gold_gain, might, xp_gain, ...), so later buffs for small decks are just more keys. labels = how ARSENAL names each stat (all shown as +%).",
+  "deck_bonus": {
+    "tiers": [
+      {"weapons": 1, "name": "SOLO", "stats": {"gold_gain": 0.6}},
+      {"weapons": 2, "name": "DUO", "stats": {"gold_gain": 0.4}},
+      {"weapons": 3, "name": "TRIO", "stats": {"gold_gain": 0.2}},
+      {"weapons": 4, "name": "FULL", "stats": {}}
+    ],
+    "labels": {"gold_gain": "gold", "might": "damage", "xp_gain": "XP", "haste": "fire rate", "move": "speed"}
+  },
   "upgrades": {
     "offers_per_level": 3,
     "bank_levelups": true,

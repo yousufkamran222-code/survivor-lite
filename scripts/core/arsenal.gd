@@ -152,3 +152,38 @@ static func place(ups: Array, p: Profile, id: String, slot: int, start: String, 
 		d.append(id)
 	p.settings["deck"] = d
 	return true
+
+
+# ---------------------------------------------- deck bonus (small decks pay)
+
+## The deck bonus tier for `n` equipped weapons (balance.deck_bonus.tiers:
+## {weapons, name, stats}); the tier with the most weapons <= n, or {}.
+static func bonus_tier(bal: Dictionary, n: int) -> Dictionary:
+	var best := {}
+	for t in bal.get("deck_bonus", {}).get("tiers", []):
+		if int(t.weapons) <= n and (best.is_empty() or int(t.weapons) > int(best.weapons)):
+			best = t
+	return best
+
+
+## The run stats a deck of `n` weapons adds ({stat: bonus}, merged like the shop's).
+static func bonus_stats(bal: Dictionary, n: int) -> Dictionary:
+	return bonus_tier(bal, n).get("stats", {}).duplicate()
+
+
+## Adds the deck bonus into a run bonus ({stat: total}, e.g. Progression.run_bonus).
+static func add_bonus(bonus: Dictionary, bal: Dictionary, n: int) -> Dictionary:
+	var b := bonus_stats(bal, n)
+	for k in b:
+		bonus[k] = float(bonus.get(k, 0.0)) + float(b[k])
+	return bonus
+
+
+## A tier's stats in words: "+40% gold" (several joined with ", "; "" = none).
+static func bonus_text(bal: Dictionary, stats: Dictionary) -> String:
+	var labels: Dictionary = bal.get("deck_bonus", {}).get("labels", {})
+	var parts := []
+	for k in stats:
+		var v := float(stats[k]) * 100.0
+		parts.append("%s%d%% %s" % ["+" if v >= 0.0 else "", roundi(v), str(labels.get(k, k))])
+	return ", ".join(parts)
