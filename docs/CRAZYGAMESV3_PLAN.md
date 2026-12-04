@@ -337,6 +337,64 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 
 **D5 checked (2026-12-04):** tests 478/478; layout checker at all 18 sizes in both builds, now also on the weapon tab (`style_lash`) and a Dailies page with CLAIM buttons (`missions_claim`): 0 problems; key walk 0 failures; edge states (both builds) ok; soak matrix 66 runs ok (reward checks count only claimed daily rewards); CI tests + perf guard green on every WD push. The monkey found two older crashes, both fixed (`docs/BUGS.md` B-012: a stale level-up card click; B-013: the COLLECT coin flight writing to a rebuilt results label); seeds 7/11/12/13 pass after the fixes.
 
+## WF (planned 2026-12-04): a simple first ten minutes (overhaul only)
+**Why:** CrazyGames scores Basic Launch on conversion, average playtime and Day-1 retention, and its QA reviewers judge the first few minutes. A new player should only have to decide one thing at a time: play, buy an upgrade, play again. Depth should arrive over the first session and the next day, not all at once.
+
+### What a new player sees today (overhaul builds, read from the code)
+- **Hot start** (~75-90 s, `overhaul.hot_start`), then results → straight into run 1 (Infection, `overhaul.default_mode`). This part is good.
+- **The hub after the hot start** (`Main._build_hub`; the phone menu `_gated_tile` is the same): the DAILY pill (10 dailies in 5 groups), gold, PLAY, **ARSENAL (locked)**, UPGRADES, **LAB (locked)**, **STYLE (locked)**, HANDBOOK, PROFILE, SETTINGS. That's 8 rows and a pill. 3 of the rows are locked padlocks.
+- **PLAY** always opens Mode Select, where every mode card shows, most of them locked. This is an extra step while only Infection is open.
+- **Results** have everything from run 1 on: banner, stat tiles, rewards, RunTimeline, the PB ribbon, mission chips and the NEXT card.
+- **Unlocks** (`onboarding.json` + `overhaul.unlocks`/`unlock_patch`): Infection 0 runs, Upgrades 0, Arsenal 1, Style 2, Classic 3 or a win, Swarm 5, Nucleus 7, Virulence on the first win, Lab on the first Gene. Handbook, Profile and Dailies are open as soon as the hot start ends.
+- **Side Effects** (trade-off cards) can appear from level 6 in any run from run 1 on.
+
+### Session 1 timeline we're designing for
+Hot start (1.5 min) + three runs (a new player dies at about 1.5-3 min in Infection; bot p10-p50 was ~55-160 s) + menus ≈ **10 minutes**. So "first ten minutes" ≈ "before run 3 ends", and the schedule below keys off real runs (`stats.runs`, which the hot start doesn't count).
+
+### Principles
+1. **Hide, don't padlock, in session 1.** A locked tile is clutter and a "no". Features appear when they open, with the existing NEW banner and badge (D-040, no popups).
+2. **One visible "next" at a time.** A single teaser line on the hub ("NEXT: Arsenal in 2 runs") shows there is more to come. This matters because a reviewer who sees only PLAY could think the game is thin.
+3. **The loop first:** play → gold → one upgrade → play again, in as few clicks as possible.
+4. **No balance change.** Run rules stay the same. Sims (which have no profile) must give byte-identical output.
+5. **Existing players lose nothing.** Unlocks still come from lifetime stats, so anyone past run 3 (and `onboarding.all` saves) sees everything as before.
+
+### The new reveal schedule (data, overhaul only)
+| Real runs finished | Appears | Change from today |
+|---|---|---|
+| 0 (after hot start) | PLAY, UPGRADES, SETTINGS, gold pill, one NEXT teaser | Handbook, Profile, Dailies, locked tiles hidden |
+| 1 | PROFILE; UPGRADES shows a BUY badge if something is affordable | Arsenal moves 1 → 3 |
+| 2 | STYLE (free pick, as today); DAILY pill with **only the General group on day one** + a "more dailies tomorrow" line | Dailies were run 0 and all 10 |
+| 3 | ARSENAL, HANDBOOK, Classic (as today), Mode Select | Arsenal 1 → 3, Handbook 0 → 3 |
+| 4+ | Side Effects can be offered | were possible from run 1 |
+| 5 / 7 / first win / first Gene | Swarm / Nucleus / Virulence / Lab (unchanged) | none |
+
+### Steps (one per "next")
+| Step | What | Where |
+|---|---|---|
+| F1 | **Hidden locks.** An unlock entry may carry `"hide_runs": N`. While it's locked and `stats.runs < N`, it is left out of the hub, the phone menu and Mode Select instead of showing a padlock (`Onboarding.hidden()`; `_hub_gated`/`_gated_tile` skip it). Mode Select shows open modes plus only the next locked one. New unlock ids `handbook`, `profile`, `dailies` so those use the same rules. | `onboarding.gd`, `main.gd`, `mode_select.gd`, `overhaul.unlocks` |
+| F2 | **Schedule** from the table above, as data in `overhaul.unlocks`/`unlock_patch`. Plus a **NEXT teaser** row under PLAY: the nearest unlock and "in N runs" (reuse `Onboarding.unlock_text(..., short)`), hidden once everything up to run 7 is open. | data + `_build_hub` / phone menu |
+| F3 | **One-click replay.** PLAY skips Mode Select while only one mode is open. Results before run 3 are compact: no RunTimeline or mission chips, the NEXT card shows the next unlock, PLAY AGAIN has focus (Space/Enter) and starts the run directly. | `main.gd` (`_show_results`, hub PLAY) |
+| F4 | **Dailies day one.** `missions.daily.first_day_groups: ["general"]`: on the date of the first real run only that group is rolled (3 missions), with a "10 new dailies tomorrow" line. This gives a reason to come back for Day-1 retention. From the next day, the normal 10. Deterministic from the date, as now. | `missions.json`, `Missions.today`, dailies page |
+| F5 | **Side Effects from run 4** (`side_effects.from_runs`, 0 = today). It's read from the profile by Main and passed into World options, so World and sims stay profile-free and byte-identical. | `balance.overhaul`, Main → World opts |
+| F6 | **Check** (exit criteria below), then fold into the Q7 manual pass. | tests, tools |
+
+### Checks and exit criteria
+- **Tests:** extend `tests/test_onboarding.gd` for the schedule (runs 0-7), hidden vs. locked, `onboarding.all` and an old save at 20 runs (everything visible), dailies first-day group and next-day full roll, and Side Effects off before run 4 on/off parity.
+- **Sims:** `balance_sim --overhaul` for Classic and Infection, same seeds before/after: identical JSON (no balance change).
+- **Screens:** `tools/ui/ui_shots.gd` with a fresh profile stepped to 0/1/2/3/4 runs, at 1280x720 `--crazygames` and 720x1280: hub, Mode Select, results. `tools/ui/key_walk.gd`: 0 failures (hidden rows must not leave focus holes).
+- **Exit:** after the hot start, the hub has **at most 4 rows** (PLAY, NEXT teaser, UPGRADES, SETTINGS) and **no padlocks**; run 2 starts **within 1 click/key** of run 1's results; everything is unchanged for a 20-run save.
+- **People (Q7):** 3-5 outside players, a fresh browser profile, a stopwatch. Note: time to run 1, did they buy an upgrade before run 2, how many runs before they stopped, and anything they said "what's this?" about.
+
+### Risks
+- **Looking thin to a reviewer.** The NEXT teaser, the trailer and the description carry the depth. If testers still read it as small, show Style from run 1 instead of 2.
+- **Players who want everything now.** Settings → Developer "Replay new-player start" stays the dev path. Players reach the full menu after run 3 (about 10 minutes).
+- **Day-one dailies too easy or too hard.** Check the General group's targets fit 2 short runs. Tune in data only.
+
+### Decisions for Yousuf before building
+1. The schedule numbers (Arsenal at 3, Handbook at 3, Dailies at 2 with the General group only on day one).
+2. Hide locked features in session 1 (recommended) or keep the padlocks.
+3. Side Effects from run 4: yes or no.
+
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|
@@ -351,6 +409,7 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 | W9 ✅ | The Lab rework (his decisions 2026-12-03; see W9) | |
 | WQ | **Bug sweep: `docs/QA_PLAN.md` Q1-Q8** (layout checker, monkey, soak, saves/edges, input, perf guard, his manual pass, fix rounds) | his call 2026-12-03: every step before W10; its exit criteria gate the resubmission |
 | WD | **Dailies overhaul + per-weapon cosmetics + small-deck goals** (planned 2026-12-04; see "WD") | his pick #6 for small decks, plus two overhauls he wanted |
+| WF | **A simple first ten minutes** (planned 2026-12-04; see "WF"): hidden locks, a reveal schedule, one-click replay, dailies day one, Side Effects from run 4 | conversion, playtime and D1 retention decide Full Launch; awaits his 3 decisions |
 | W10 | Check, cheats off, zip, resubmit (after WQ's exit criteria) | |
 
 ## Still open for Yousuf
