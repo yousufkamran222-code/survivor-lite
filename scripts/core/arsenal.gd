@@ -179,11 +179,19 @@ static func add_bonus(bonus: Dictionary, bal: Dictionary, n: int) -> Dictionary:
 	return bonus
 
 
-## A tier's stats in words: "+40% gold" (several joined with ", "; "" = none).
-static func bonus_text(bal: Dictionary, stats: Dictionary) -> String:
-	var labels: Dictionary = bal.get("deck_bonus", {}).get("labels", {})
+## A tier's stats in words: "+40% gold, +1 reroll" (joined with `sep`; "" = none).
+## Stats listed in deck_bonus.flat are plain numbers, the rest percentages.
+static func bonus_text(bal: Dictionary, stats: Dictionary, sep: String = ", ") -> String:
+	var db: Dictionary = bal.get("deck_bonus", {})
+	var labels: Dictionary = db.get("labels", {})
 	var parts := []
 	for k in stats:
-		var v := float(stats[k]) * 100.0
-		parts.append("%s%d%% %s" % ["+" if v >= 0.0 else "", roundi(v), str(labels.get(k, k))])
-	return ", ".join(parts)
+		var v := float(stats[k])
+		var label := str(labels.get(k, k))
+		if db.get("flat", []).has(k):
+			if absf(v) == 1.0 and label.ends_with("s"):
+				label = label.left(label.length() - 1)  # "+1 reroll"
+			parts.append("%s%d %s" % ["+" if v >= 0.0 else "", roundi(v), label])
+		else:
+			parts.append("%s%d%% %s" % ["+" if v >= 0.0 else "", roundi(v * 100.0), label])
+	return sep.join(parts)

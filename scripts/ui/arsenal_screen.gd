@@ -181,8 +181,8 @@ func _fill_bonus(n: int) -> void:
 		var top := UiKit.label("%d WEAPON%s" % [w, "" if w == 1 else "S"], 16, Color(1, 1, 1, 0.9 if on else 0.45))
 		top.autowrap_mode = TextServer.AUTOWRAP_OFF
 		v.add_child(top)
-		var txt := Arsenal.bonus_text(bal, t.get("stats", {}))
-		var val := UiKit.label(txt if txt != "" else "no bonus", 22, gold if on else Color(1, 1, 1, 0.45))
+		var txt := Arsenal.bonus_text(bal, t.get("stats", {}), "\n")  # one bonus per line
+		var val := UiKit.label(txt if txt != "" else "no bonus", 20, gold if on else Color(1, 1, 1, 0.45))
 		val.add_theme_font_override("font", UiKit.display_font())
 		val.autowrap_mode = TextServer.AUTOWRAP_OFF
 		v.add_child(val)

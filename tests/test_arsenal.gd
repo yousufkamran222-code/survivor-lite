@@ -483,6 +483,11 @@ func test_deck_bonus_tiers() -> void:
 	check_eq(g[g.size() - 1], 0.0, "a full deck has no bonus")
 	check_eq(Arsenal.bonus_text(bal, {"gold_gain": 0.4}), "+40% gold")
 	check_eq(Arsenal.bonus_text(bal, {}), "")
+	check_eq(Arsenal.bonus_text(bal, {"gold_gain": 0.6, "free_rerolls": 2}), "+60% gold, +2 rerolls")
+	check_eq(Arsenal.bonus_text(bal, {"free_rerolls": 1}), "+1 reroll")
+	check_eq(int(Arsenal.bonus_stats(bal, 1).get("free_rerolls", 0)), 2, "a solo deck: 2 free rerolls")
+	var d1 := GameData.apply_mode(d, "classic")
+	check_eq(World.new(d1, 1, Arsenal.add_bonus({}, d1.balance, 1)).free_rerolls, 2, "and the run has them")
 	var run := {"gold_gain": 0.1, "might": 0.05}
 	Arsenal.add_bonus(run, bal, 1)
 	check(is_equal_approx(float(run.gold_gain), 0.1 + g[0]), "added on top of the shop's gold")

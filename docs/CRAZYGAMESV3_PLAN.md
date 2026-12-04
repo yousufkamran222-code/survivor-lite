@@ -291,6 +291,29 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 - Sims not run (his preference; gold only, no survival change). Tests `test_arsenal.gd` (3 new).
 - **Hidden weapon odds for small decks** (his note: with 1 weapon the passives crowded it out for many level-ups): tier `weapon_offers` (1 weapon ×3, 2 weapons ×2; not shown in ARSENAL) multiplies the deck weapons' offer weight in `World.offer_bias`. Level-ups offering a deck weapon (start of a run, 2,000 rolls): 1 weapon 42% → 76%, 2 weapons 57% → 78%. Test `test_small_deck_offers_its_weapons_more`.
 
+- **Small-deck rerolls** (his pick #1, 2026-12-04): 1 weapon **+2 free rerolls** per run, 2 weapons **+1** (`free_rerolls` in the tier's stats, the Lab's existing stat; ARSENAL chips list each bonus on its own line, flat stats in `deck_bonus.flat` read "+2 rerolls"). Offer odds measured at a run's start (4,000 rolls, seed 5): level-ups offering at least one deck weapon / deck-weapon cards per level-up / per weapon: 1 weapon 75% / 0.75 / 0.75; 2 weapons 77% / 0.97 / 0.49; 3 weapons 65% / 0.81 / 0.27; 4 weapons 73% / 0.96 / 0.24. He'll adjust the ×3 / ×2.
+
+## WD (planned 2026-12-04, his call): dailies overhaul + per-weapon cosmetics + small-deck goals
+**Why:** his pick #6 (goals for small decks: a solo-win achievement, daily missions, a cosmetic) grows into two things he wanted anyway: a **complete overhaul of the dailies**, and **weapon cosmetics per weapon** (a sub-category for every weapon in Style → Weapons). One step per "next"; his answers to the questions below come first.
+
+**Today:** dailies = 3 a day (one per tier 1/2/3 from a pool of 17 generic goals: kills, runs, dashes, chests, survive, elites, level, evolve, streak, Surge, win, boss, Perfect Dodges, infect %, conversions), gold only (60/100/160 + 100 for all three), `settings.missions`. Weapon styles = 10 **global** sets (Standard + Frost, Inferno, Candy, Toxic, Void, Starlight, Abyss, Neon, Royal) that recolour/reshape only the 4 original weapons; the 4 new weapons (Lash, Mines, T-Cells, Ray) have no styles at all. The run already tracks damage per weapon (`World.damage_by`), not saved per weapon.
+
+**Steps (proposal):**
+| Step | What |
+|---|---|
+| D1 | **Record what a run was built with:** deck size and each weapon's damage/kills in the run summary; saved per-weapon totals (kills, evolutions, wins, solo wins) and small-deck records (wins with 1 / 2 weapons, best Virulence with 1). Profile v10, old saves start at 0. The base for every goal below. |
+| D2 | **Dailies overhaul** (shape to agree): e.g. 3 dailies (easy/medium/hard) + 1 **daily challenge** with a rule (e.g. "Win Classic with a 1-weapon deck", "Infection with only Phago Lash"), **weekly** goals (bigger, ~5 a week), a **login streak** bonus, one free daily reroll; new goal types: per weapon, per deck size, per mode, per Virulence; rewards beyond gold (cosmetics, Genes); a redesigned page + "mission done" toast in the run. |
+| D3 | **Per-weapon cosmetics:** Style → Weapons gets a tab per weapon (8), each with its own styles (Standard + several looks: colours, shot shape, evolved look, maybe kill effect), a live preview of that weapon firing. The old global sets are migrated (whatever you own stays owned: each old set becomes that look on the 4 original weapons, or stays a "set" that applies to all). |
+| D4 | **Small-deck goals:** achievements (e.g. Purist: win with 1 weapon; Duet: win with 2; a solo win with each weapon), a **mastery style per weapon** unlocked by solo play with it, daily/weekly goals that ask for small decks. |
+| D5 | Check (layout, saves from v9, tests), playtest build. |
+
+**Questions for him (before D2/D3):**
+1. Dailies: what bugs you about them now, and what should they feel like? Keep 3 a day? Add weekly goals, a daily challenge with a rule, a login streak?
+2. Daily rewards: gold only, or also cosmetics / Genes / a new currency for the cosmetics?
+3. Weapon cosmetics: how many styles per weapon (4-6?), and should a style also change the evolved weapon and the kill effect, or only colour + shape?
+4. Old global sets: split into per-weapon pieces, or kept as "sets" next to the per-weapon tabs?
+5. How styles unlock: gold, challenges (per weapon), dailies/weeklies, later paid (Play Billing)? What mix?
+
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
 |---|---|---|
@@ -304,6 +327,7 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 | W8 ⏸ | Re-measure everything → phone performance pass (parts 1-3 done; paused for his Chromebook numbers, see W8) | his phone drops to ~30 fps late game |
 | W9 ✅ | The Lab rework (his decisions 2026-12-03; see W9) | |
 | WQ | **Bug sweep: `docs/QA_PLAN.md` Q1-Q8** (layout checker, monkey, soak, saves/edges, input, perf guard, his manual pass, fix rounds) | his call 2026-12-03: every step before W10; its exit criteria gate the resubmission |
+| WD | **Dailies overhaul + per-weapon cosmetics + small-deck goals** (planned 2026-12-04; see "WD") | his pick #6 for small decks, plus two overhauls he wanted |
 | W10 | Check, cheats off, zip, resubmit (after WQ's exit criteria) | |
 
 ## Still open for Yousuf
