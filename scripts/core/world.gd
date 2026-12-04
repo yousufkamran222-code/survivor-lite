@@ -421,6 +421,7 @@ var ally_damage := 0.0  # the part of it dealt by Swarm allies
 var _src := "other"  # who is dealing damage right now (set per system; see damage_by)
 const BULLET_SRC := ["bolt", "allies", "towers", "power"]  # b_ally value -> damage source
 var damage_by := {}  # source -> effective damage this run (bolt/orbit/nova/chain/allies/towers/dash/land/bomb/outbreak/other)
+var kills_by := {}  # source -> killing blows on hostiles this run (same keys as damage_by; WD D1)
 var biggest_hit := 0.0
 var biggest_src := ""
 var _max_er := 72.0
@@ -1564,6 +1565,8 @@ func _damage(i: int, amount: float, knock: Vector2, show: bool = true, flash: bo
 			crit = true
 			crits += 1
 	var eff := minf(amount, e_hp[i])  # effective damage (no overkill)
+	if e_hp[i] > 0.0 and e_hp[i] <= amount and e_team[i] == 0:
+		kills_by[_src] = int(kills_by.get(_src, 0)) + 1  # the killing blow (WD D1: per-weapon kills)
 	e_hp[i] -= amount
 	var ok := float(stats.get("overkill", 0.0))  # Lab: Overkill splashes the excess on
 	if ok > 0.0 and e_hp[i] <= 0.0 and amount < 1.0e5 and _src != "overkill" and amount > eff and e_team[i] == 0:

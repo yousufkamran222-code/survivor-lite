@@ -1,6 +1,6 @@
 # The crazygamesv3 overhaul (plan for discussion, 2026-12-01)
 
-> **Resume here (2026-12-04): START WD** (dailies overhaul + per-weapon cosmetics + small-deck goals; section "WD" below). **First ask Yousuf the 5 WD questions** (dailies feel, rewards, styles per weapon + what a style changes, old global sets, unlock mix) before building D2/D3; D1 (record deck size + per-weapon stats, Profile v10) can start straight away. Since 2026-12-03: WQ Q1-Q6 + **QT** (the opening tutorial: B-010 Surge softlock, B-011 DASH NOW timing) done; **deck bonus** built (section "Deck bonus + Classic gold": Classic gold ×1.5, `balance.deck_bonus` tiers = +60/40/20/0% gold, +2/+1 free rerolls for 1/2 weapons, hidden weapon offer odds ×2.15 / ×1.55 = 65% / 70% of level-ups offer a deck weapon; live tier strip in ARSENAL). Still waiting on him: his replay of the new tutorial, Q7 (his manual pass; checklist not written yet), his W9 Lab playtest (Toxin maybe too strong), his Chromebook numbers (W8). Order: WD → Q7/Q8 → W10.
+> **Resume here (2026-12-04): WD in progress.** His answers are in "WD" → "His answers (2026-12-04)". **D1 done** (per-weapon stats + small-deck records, Profile v10). **Next: D2 the dailies overhaul** (~10 a day in groups; rewards gold + Genes + cosmetics), then D3 per-weapon styles, D4 small-deck goals, D5 check. Still waiting on him: his replay of the new tutorial, Q7 (his manual pass; checklist not written yet), his W9 Lab playtest (Toxin maybe too strong), his Chromebook numbers (W8). Order: WD → Q7/Q8 → W10.
 >
 > **Older resume box (2026-12-03):** W8 parts 1-3 done (packed particles, sound budget, HUD rebake throttle, bolt streaks, inlined grid keys); **W8 paused** until his Chromebook benchmark (CrazyGames' players are mostly on computers; he declined cuts that lower quality). **W9 the Lab rework done** (his decisions, see "W9"); **WQ Q1-Q6 done** (layout checker, monkey, soak, saves + edge states, input + web, perf guard; 9 bugs fixed, `docs/BUGS.md`); B-010 (tutorial softlock: Q pressed before the IMMUNE SURGE beat) fixed; **WQ QT done** (the opening tutorial: DASH NOW freezes on the Lancer's impact, Surge meter waits for its beat, no freeze over 10 s, player-style tests; `docs/QA_PLAN.md` "QT built"); next: his replay of the first launch, then **WQ Q7** (his manual pass on phone + laptop: a one-page checklist) and Q8 (fix rounds, exit check), then the rest of **WQ, the bug sweep** (`docs/QA_PLAN.md` Q1-Q8, his call 2026-12-03: all of it before W10; start with Q1 layout checker + Q2 monkey), then W10 (cheats off, zip, resubmit). His W9 playtest notes can come in alongside.
 >
@@ -315,6 +315,15 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 3. Weapon cosmetics: how many styles per weapon (4-6?), and should a style also change the evolved weapon and the kill effect, or only colour + shape?
 4. Old global sets: split into per-weapon pieces, or kept as "sets" next to the per-weapon tabs?
 5. How styles unlock: gold, challenges (per weapon), dailies/weeklies, later paid (Play Billing)? What mix?
+
+**His answers (2026-12-04):**
+1. Dailies: **more of them, ~10 a day, of different types, grouped by type** (e.g. General, Weapons, Deck, Modes/Virulence, Skill). No weekly/challenge/login streak asked for (not built unless he asks).
+2. Rewards: **gold (as now) + Genes + cosmetics**.
+3. A weapon style changes **colour + shot shape + the evolved form's look** (kill effects stay with Pop styles).
+4. Old global sets: **split into per-weapon pieces** (owned stays owned; the 4 new weapons get their own new styles).
+5. Weapon styles unlock by **gold + weapon challenges** (mastery per weapon). So the dailies' cosmetic rewards will be non-weapon cosmetics (skins/pops/trails) or a daily-only item; confirm with him in D2.
+
+**D1 built (2026-12-04):** `World.kills_by` (killing blows per damage source, counted in `_damage`; hostiles only); `Progression.run_summary` adds `deck`, `deck_size` (0 = no deck) and `weapons` {id: damage, kills, evolved} for every weapon the run had; **Profile v10**: `stats.weapon_stats` {id: `Profile.WEAPON_FIELDS` kills/damage/runs/evolutions/wins/solo_wins/best_solo_virulence} (`Profile.weapon_stat(id)`), `stats.deck_wins` {"<size>": wins}; `flat()` exposes `w_<field>_<weapon>`, `deck_wins_<n>`, `solo_best_virulence` for achievements/missions/challenges; merge keeps the larger values; v9 saves load with everything at 0. Gameplay untouched (sim byte-identical). Tests: `tests/test_weapon_stats.gd`.
 
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |

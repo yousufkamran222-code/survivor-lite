@@ -8,7 +8,7 @@ extends RefCounted
 ## - records: per game mode bests (best_time, best_score, best_infected_pct, ...)
 ## - achievements: id -> unix time unlocked (definitions in data/online.json)
 
-const VERSION := 9  # 9: weapons (bought for the weapon deck, crazygamesv2 V3; settings.deck = equipped); 3: best_streak; 4: per-mode "virulence" (highest level cleared) + settings.virulence (selected); 5: the Lab (genes, lab, abilities, stats.genes_earned); 6: shop tiers split in two; 7: cosmetics (bought) + settings.cosmetics (equipped); 8: onboarding (prologue/unlock flags; older saves that had played get everything unlocked). Older saves load 0 / empty
+const VERSION := 10  # 10: per-weapon stats ("weapon_stats") + small-deck records ("deck_wins", "solo_best_virulence"), WD D1; 9: weapons (bought for the weapon deck, crazygamesv2 V3; settings.deck = equipped); 3: best_streak; 4: per-mode "virulence" (highest level cleared) + settings.virulence (selected); 5: the Lab (genes, lab, abilities, stats.genes_earned); 6: shop tiers split in two; 7: cosmetics (bought) + settings.cosmetics (equipped); 8: onboarding (prologue/unlock flags; older saves that had played get everything unlocked). Older saves load 0 / empty
 ## v6 split these shop upgrades into twice as many tiers of half the bonus
 ## (same cap): a v5 level N becomes 2N, so nobody loses a bonus.
 const META_SPLIT_V6 := ["meta_hp", "meta_might", "meta_haste", "meta_armor", "meta_regen", "meta_move", "meta_magnet", "meta_growth", "meta_greed", "meta_dash_cd", "meta_dash_dmg", "meta_dash_decoy", "meta_convert"]
@@ -16,13 +16,17 @@ const MAX_VIRULENCE := 10
 ## Lifetime counters that only ever grow (summed per run).
 const COUNTERS := ["runs", "wins", "deaths", "kills", "time_played", "elites", "chests", "evolutions", "conversions", "dashes", "bosses", "gold_earned", "genes_earned"]
 ## Per-mode record fields (kept as maximums).
+## WD D1: lifetime numbers kept per weapon (stats.weapon_stats[id]).
+## kills/damage/runs/evolutions/wins are summed; solo_wins = wins with a
+## one-weapon deck of it; best_solo_virulence = highest Virulence won so.
+const WEAPON_FIELDS := ["kills", "damage", "runs", "evolutions", "wins", "solo_wins", "best_solo_virulence"]
 const RECORD_FIELDS := ["runs", "wins", "best_time", "best_score", "best_kills", "best_level", "best_infected_pct", "best_conversions", "best_streak", "virulence"]
 
 var version := VERSION
 var gold := 0
 var meta_levels := {}  # meta id -> level
 var settings := {"muted": false, "mode": "classic"}
-var stats := {}  # COUNTERS + "kills_by_type" {enemy: n} + "evolved_ids" {evo: true} + "best_level" + "best_streak"
+var stats := {}  # COUNTERS + "kills_by_type" {enemy: n} + "evolved_ids" {evo: true} + "best_level" + "best_streak" + (v10) "weapon_stats" {id: {WEAPON_FIELDS}} + "deck_wins" {"<size>": n}
 var records := {}  # mode id -> {RECORD_FIELDS}
 var achievements := {}  # achievement id -> unix time
 var genes := 0  # Lab currency, earned on Virulence wins (data/lab.json genes)
@@ -42,6 +46,8 @@ func _init() -> void:
 	stats["evolved_ids"] = {}
 	stats["best_level"] = 0
 	stats["best_streak"] = 0
+	stats["weapon_stats"] = {}
+	stats["deck_wins"] = {}
 
 
 # ------------------------------------------------------------ serialisation
@@ -80,6 +86,11 @@ static func from_dict(d: Dictionary) -> Profile:
 	p.stats["evolved_ids"] = _dict(s, "evolved_ids").duplicate()
 	p.stats["best_level"] = _num(s.get("best_level", 0))
 	p.stats["best_streak"] = _num(s.get("best_streak", 0))  # v2 saves: 0
+	var ws := _dict(s, "weapon_stats")  # v9 saves: none yet (every weapon starts at 0)
+	for id in ws:
+		if ws[id] is Dictionary:
+			p.stats.weapon_stats[str(id)] = _int_values(_pick(ws[id], WEAPON_FIELDS))
+	p.stats["deck_wins"] = _int_values(_dict(s, "deck_wins"))
 	var recs := _dict(d, "records")
 	for mode in recs:
 		if not (recs[mode] is Dictionary):
@@ -137,6 +148,15 @@ static func _int_values(d: Dictionary) -> Dictionary:
 	var out := {}
 	for k in d:
 		out[str(k)] = _num(d[k])
+	return out
+
+
+## Only the listed keys of a dictionary (unknown keys in a save are dropped).
+static func _pick(d: Dictionary, keys: Array) -> Dictionary:
+	var out := {}
+	for k in keys:
+		if d.has(k):
+			out[k] = d[k]
 	return out
 
 
@@ -332,6 +352,15 @@ func flat() -> Dictionary:
 	for e in stats.kills_by_type:
 		out["kills_" + str(e)] = stats.kills_by_type[e]
 	out["evolutions_distinct"] = stats.evolved_ids.size()
+	for id in stats.weapon_stats:  # WD D1: "w_<field>_<weapon>", e.g. w_solo_wins_lash
+		for f in stats.weapon_stats[id]:
+			out["w_%s_%s" % [f, id]] = stats.weapon_stats[id][f]
+	var solo_v := 0
+	for id in stats.weapon_stats:
+		solo_v = maxi(solo_v, int(stats.weapon_stats[id].get("best_solo_virulence", 0)))
+	out["solo_best_virulence"] = solo_v
+	for n in stats.deck_wins:  # "deck_wins_1" = wins with a one-weapon deck
+		out["deck_wins_" + str(n)] = stats.deck_wins[n]
 	var won := 0
 	for m in records:
 		var r: Dictionary = records[m]
@@ -394,6 +423,7 @@ func record_run(s: Dictionary, achievement_defs: Array, now: int, genes_cfg: Dic
 		stats.kills_by_type[e] = int(stats.kills_by_type.get(e, 0)) + int(s.kills_by_type[e])
 	for evo in s.evolved_ids:
 		stats.evolved_ids[evo] = true
+	_record_weapons(s)
 	var r := _record(str(s.mode))
 	r.runs = int(r.runs) + 1
 	if s.won:
@@ -409,6 +439,42 @@ func record_run(s: Dictionary, achievement_defs: Array, now: int, genes_cfg: Dic
 		r.virulence = maxi(int(r.get("virulence", 0)), int(s.get("virulence", 1)))
 	updated_at = now
 	return check_achievements(achievement_defs, now)
+
+
+## WD D1: per-weapon totals and small-deck wins from a run summary.
+func _record_weapons(s: Dictionary) -> void:
+	var n := int(s.get("deck_size", 0))
+	if s.won and n > 0:
+		stats.deck_wins[str(n)] = int(stats.deck_wins.get(str(n), 0)) + 1
+	var solo := str(s.deck[0]) if n == 1 else ""
+	var weapons: Dictionary = s.get("weapons", {})
+	for id in weapons:
+		var w := weapon_stat(str(id))
+		var src: Dictionary = weapons[id]
+		w.runs += 1
+		w.kills += int(src.get("kills", 0))
+		w.damage += int(src.get("damage", 0))
+		if bool(src.get("evolved", false)):
+			w.evolutions += 1
+		if s.won:
+			w.wins += 1
+			if str(id) == solo:
+				w.solo_wins += 1
+				w.best_solo_virulence = maxi(int(w.best_solo_virulence), int(s.get("virulence", 1)))
+
+
+## One weapon's lifetime numbers (created at 0 on first use).
+func weapon_stat(id: String) -> Dictionary:
+	if not stats.weapon_stats.has(id):
+		var w := {}
+		for f in WEAPON_FIELDS:
+			w[f] = 0
+		stats.weapon_stats[id] = w
+	var cur: Dictionary = stats.weapon_stats[id]
+	for f in WEAPON_FIELDS:  # a loaded entry may miss a field
+		if not cur.has(f):
+			cur[f] = 0
+	return cur
 
 
 # ---------------------------------------------------------------- Virulence
@@ -504,6 +570,12 @@ static func merge(a: Profile, b: Profile, lab_cfg: Dictionary = {}) -> Profile:
 		m.stats.kills_by_type[e] = maxi(int(m.stats.kills_by_type.get(e, 0)), int(older.stats.kills_by_type[e]))
 	for evo in older.stats.evolved_ids:
 		m.stats.evolved_ids[evo] = true
+	for id in older.stats.weapon_stats:  # WD D1: per-weapon numbers keep the larger value
+		var dst := m.weapon_stat(str(id))
+		for f in older.stats.weapon_stats[id]:
+			dst[f] = maxi(int(dst.get(f, 0)), int(older.stats.weapon_stats[id][f]))
+	for n in older.stats.deck_wins:
+		m.stats.deck_wins[n] = maxi(int(m.stats.deck_wins.get(n, 0)), int(older.stats.deck_wins[n]))
 	for id in older.meta_levels:
 		m.meta_levels[id] = maxi(m.meta_level(id), int(older.meta_levels[id]))
 	for mode in older.records:

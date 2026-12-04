@@ -86,6 +86,15 @@ static func run_summary(w: World, won: bool, mode_id: String, scoring: Dictionar
 		"kills_by_type": w.kills_by_type.duplicate(),
 		"infected_pct": roundi(w.terr.infected_fraction() * 100.0) if w.terr != null else 0,
 	}
+	# WD D1: what the run was built with (deck size 0 = no weapon deck), and
+	# each weapon's share of it (only weapons the run actually had).
+	var deck: Array = w.bal.get("deck", [])
+	s["deck"] = deck.duplicate()
+	s["deck_size"] = deck.size()
+	var weapons := {}
+	for wid in w.wstats:
+		weapons[wid] = {"damage": int(w.damage_by.get(wid, 0.0)), "kills": int(w.kills_by.get(wid, 0)), "evolved": w.evolved.has(wid)}
+	s["weapons"] = weapons
 	s["score"] = int(run_score(s, scoring) * float(w.bal.get("difficulty", {}).get("score_mult", 1.0)))
 	return s
 
