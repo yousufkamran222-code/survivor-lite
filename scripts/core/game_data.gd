@@ -806,6 +806,48 @@ static func _validate_missions(d: Dictionary, errors: Array) -> void:
 			errors.append("%s: needs a positive n and reward" % where)
 		if m.has("requires") and not mode_ids.has(str(m.requires)):
 			errors.append("%s: requires unknown mode '%s'" % [where, m.requires])
+	_validate_daily(cfg.get("daily", {}), mode_ids, errors)
+
+
+## WD D2: the grouped dailies (missions.daily): known groups with a count,
+## every group able to fill its count, weapon stats only on "weapon": "*"
+## templates, known modes in conditions, non-negative Genes.
+static func _validate_daily(cfg: Dictionary, mode_ids: Array, errors: Array) -> void:
+	if cfg.is_empty():
+		return
+	var groups := {}
+	for g in cfg.get("groups", []):
+		if int(g.get("count", 0)) <= 0 or not g.has("name"):
+			errors.append("daily group %s: needs a name and a positive count" % g.get("id", "?"))
+		groups[str(g.get("id", ""))] = 0
+	var seen := {}
+	for m in cfg.get("pool", []):
+		var where := "daily %s" % m.get("id", "?")
+		if seen.has(m.get("id", "")) or str(m.get("id", "")).contains(":"):
+			errors.append("%s: duplicate id or ':' in it" % where)
+		seen[m.get("id", "")] = true
+		var g := str(m.get("group", ""))
+		if not groups.has(g):
+			errors.append("%s: unknown group '%s'" % [where, g])
+		elif not m.has("requires") and not m.has("virulence_min"):
+			groups[g] += 1
+		var st := str(m.get("stat", ""))
+		if not MISSION_STATS.has(st) and not Missions.V2_STATS.has(st):
+			errors.append("%s: unknown stat '%s'" % [where, st])
+		if Missions.V2_STATS.has(st) != (str(m.get("weapon", "")) == "*"):
+			errors.append("%s: weapon stats need \"weapon\": \"*\" (and only they)" % where)
+		if not ["sum", "best"].has(str(m.get("agg", "sum"))):
+			errors.append("%s: agg must be sum or best" % where)
+		if int(m.get("n", 0)) <= 0 or int(m.get("reward", 0)) <= 0 or int(m.get("genes", 0)) < 0:
+			errors.append("%s: needs a positive n and reward (genes >= 0)" % where)
+		for mid in m.get("not_modes", []) + ([m.requires] if m.has("requires") else []):
+			if not mode_ids.has(str(mid)):
+				errors.append("%s: unknown mode '%s'" % [where, mid])
+		if m.has("mode") and str(m.mode) != "*":
+			errors.append("%s: mode must be \"*\" (use requires for a fixed mode)" % where)
+	for g in cfg.get("groups", []):
+		if int(groups.get(str(g.get("id", "")), 0)) < int(g.get("count", 0)):
+			errors.append("daily group %s: fewer always-open missions than its count" % g.get("id", "?"))
 
 
 ## The Handbook (data/guide.json): unique entry ids with a title and body,

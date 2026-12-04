@@ -2311,13 +2311,13 @@ func _next_goals(won: bool) -> Array:
 		for id in st.ids:
 			if Missions.is_done(st, str(id)):
 				continue
-			var mdef := Missions.find(data.missions, str(id))
+			var mdef := Missions.find(_missions_cfg(), str(id))
 			if mdef.is_empty() or str(mdef.get("agg", "sum")) != "sum":
 				continue
 			var k := float(Missions.progress(st, mdef)) / maxf(float(mdef.n), 1.0)
 			if k > near_k:
 				near_k = k
-				near = "Daily: %s (%d / %d)" % [Missions.text(mdef), Missions.progress(st, mdef), int(mdef.n)]
+				near = "Daily: %s (%d / %d)" % [Missions.title(st, _missions_cfg(), str(id)), Missions.progress(st, mdef), int(mdef.n)]
 		if near != "":
 			out.append(near)
 	# 4. The time to beat in this mode.
@@ -2344,7 +2344,29 @@ func _open_modes() -> Array:
 
 
 func _missions_today() -> Dictionary:
-	return Missions.today(Save.profile, data.missions, _today(), _open_modes())
+	return Missions.today(Save.profile, _missions_cfg(), _today(), _open_modes(), _missions_ctx())
+
+
+## WD D2: overhaul builds use the grouped dailies (missions.daily).
+func _missions_cfg() -> Dictionary:
+	return data.missions.daily if overhaul and data.missions.has("daily") else data.missions
+
+
+## What the grouped dailies roll from: owned weapons, names, the highest
+## Virulence unlocked anywhere, the cosmetics catalogue.
+func _missions_ctx() -> Dictionary:
+	var weapons := []
+	var wnames := {}
+	for u in Arsenal.weapons(data.upgrades):
+		wnames[str(u.id)] = GameData.text(bal, str(u.name))
+		if Arsenal.owns(data.upgrades, Save.profile, str(u.id)):
+			weapons.append(str(u.id))
+	var mnames := {}
+	var vir := 1
+	for md in data.modes:
+		mnames[str(md.id)] = GameData.text(bal, str(md.name))
+		vir = maxi(vir, Save.profile.virulence_cleared(str(md.id)) + 1)
+	return {"weapons": weapons, "weapon_names": wnames, "mode_names": mnames, "virulence": mini(vir, Profile.MAX_VIRULENCE), "cosmetics": data.cosmetics}
 
 
 ## Menu top bar: "DAILY 1/3" (glows green when all are done).
@@ -2367,6 +2389,9 @@ func _missions_pill() -> Button:
 
 ## The day's three missions with progress bars and rewards.
 func _show_missions() -> void:
+	if Missions.is_v2(_missions_cfg()):
+		_show_dailies()
+		return
 	_menu_page = "missions"
 	_menu_bg.show_hero = false
 	var col: VBoxContainer = _menu[1]
@@ -2421,6 +2446,118 @@ func _show_missions() -> void:
 	page.add_child(UiKit.button("BACK", _show_menu, 96))
 	col.add_child(page)
 	UiKit.screen_in(page, "missions")
+
+
+## WD D2: the grouped dailies (~10): a section per group, each card with its
+## rewards (gold, Genes, the day's style shown in advance) and progress.
+func _show_dailies() -> void:
+	_menu_page = "missions"
+	_menu_bg.show_hero = false
+	var cfg := _missions_cfg()
+	var col: VBoxContainer = _menu[1]
+	UiKit.clear(col)
+	var page := VBoxContainer.new()
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.add_theme_constant_override("separation", 12)
+	page.add_child(UiKit.display(UiKit.label("DAILY MISSIONS", 52, pal.ui_accent)))
+	var st := _missions_today()
+	var now := Time.get_datetime_dict_from_system()
+	var left_s := 86400 - (int(now.hour) * 3600 + int(now.minute) * 60 + int(now.second))
+	var b: Dictionary = cfg.get("all_bonus", {})
+	var bonus := "+%d gold" % int(b.get("gold", 0)) + ("  +%d Genes" % int(b.genes) if int(b.get("genes", 0)) > 0 else "")
+	var n_done := Missions.done_count(st)
+	var sub := "%d / %d done  ·  new ones in %dh %02dm" % [n_done, st.ids.size(), left_s / 3600, (left_s % 3600) / 60]
+	page.add_child(UiKit.label(sub, 20, Color(pal.text, 0.65)))
+	page.add_child(UiKit.chip(("ALL DONE: bonus collected " if bool(st.get("bonus", false)) else "Finish all for ") + bonus,
+		Color("#7cff9b") if bool(st.get("bonus", false)) else Color(pal.ui_accent, 0.9), Color(0.06, 0.04, 0.1), 20))
+	var scroll := DragScroll.new()
+	scroll.custom_minimum_size = Vector2(1240, 600) if UiKit.wide else Vector2(640, UiKit.tall(820))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var cols := HBoxContainer.new()  # desktop: the groups in two columns
+	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 16)
+	scroll.add_child(cols)
+	var lists := []
+	for k in (2 if UiKit.wide else 1):
+		var list := VBoxContainer.new()
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_theme_constant_override("separation", 10)
+		cols.add_child(list)
+		lists.append(list)
+	var placed := 0
+	for g in cfg.groups:
+		var ids: Array = st.ids.filter(func(id: Variant) -> bool: return str(Missions.find(cfg, str(id)).get("group", "")) == str(g.id))
+		if ids.is_empty():
+			continue
+		var list: VBoxContainer = lists[mini(placed * lists.size() / maxi(st.ids.size(), 1), lists.size() - 1)]
+		placed += ids.size()
+		var head := UiKit.display(UiKit.label(str(g.name).to_upper(), 26, Color(str(g.color))), 4)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		list.add_child(head)
+		for id in ids:
+			list.add_child(_daily_card(cfg, st, str(id), Color(str(g.color))))
+	page.add_child(scroll)
+	page.add_child(UiKit.button("BACK", _show_menu, 96))
+	col.add_child(page)
+	UiKit.screen_in(page, "missions")
+
+
+func _daily_card(cfg: Dictionary, st: Dictionary, id: String, accent: Color) -> Control:
+	var mdef := Missions.find(cfg, id)
+	var done := Missions.is_done(st, id)
+	var card := UiKit.panel(Color("#2a1f52") if not done else Color("#1d3a2c"), Color(Color("#7cff9b") if done else accent, 0.5), 18, 14)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	var top := HBoxContainer.new()
+	var name := UiKit.label(Missions.title(st, cfg, id), 24, Color.WHITE)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(name)
+	var hint := "%d / %d" % [Missions.progress(st, mdef), int(mdef.n)]
+	if str(mdef.stat) == "time":
+		hint = "%s / %s" % [UiKit.fmt_time(Missions.progress(st, mdef)), UiKit.fmt_time(int(mdef.n))]
+	if str(mdef.get("agg", "sum")) == "best":
+		hint = "best %s" % hint
+	var hl := UiKit.label(hint, 18, Color(pal.text, 0.6))
+	hl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	top.add_child(hl)
+	v.add_child(top)
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
+	if done:
+		row.add_child(UiKit.chip("DONE", Color("#7cff9b"), Color(0.08, 0.05, 0.12), 18))
+	row.add_child(UiKit.chip("+%d gold" % int(mdef.get("reward", 0)), pal.ui_accent, Color(0.08, 0.05, 0.12), 18))
+	if int(mdef.get("genes", 0)) > 0:
+		row.add_child(UiKit.chip("+%d Genes" % int(mdef.genes), LabScreen.GENE, Color(0.08, 0.05, 0.12), 18))
+	var cos := str(st.get("cosmetics", {}).get(id, ""))
+	if cos != "":
+		var it := Cosmetics.find(data.cosmetics, cos)
+		var cat := ""
+		for c in data.cosmetics.categories:
+			if str(c.id) == str(it.get("cat", "")):
+				cat = str(c.name)
+		var owned := Save.profile.cosmetics.has(cos) and not done
+		var ctext := ("STYLE: %s (%s)" % [str(it.get("name", cos)), cat]) if not owned else "+%d gold (style owned)" % Cosmetics.cost(it)
+		row.add_child(UiKit.chip(ctext, Color("#ff9ef0"), Color(0.08, 0.05, 0.12), 18))
+	v.add_child(row)
+	var bar := ProgressBar.new()
+	bar.max_value = float(mdef.n)
+	bar.value = float(Missions.progress(st, mdef))
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 14)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("#7cff9b") if done else accent
+	fill.set_corner_radius_all(7)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.35)
+	bg.set_corner_radius_all(7)
+	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", bg)
+	v.add_child(bar)
+	card.add_child(v)
+	return card
 
 
 ## Square-ish button with an icon over a label (menu bottom row).
@@ -3401,9 +3538,11 @@ func _show_results(won: bool) -> void:
 	_new_achievements = Save.profile.record_run(_summary, data.online.achievements, Save.now(), data.lab.genes)
 	_new_cosmetics = Cosmetics.newly_earned(data.cosmetics, had_cosmetics, Cosmetics.earned_ids(data.cosmetics, Save.profile))
 	# Daily missions: progress from this run; finished ones pay their gold now.
-	_missions_done = Missions.record_run(Save.profile, data.missions, _summary, _today(), _open_modes(), Save.now())
+	_missions_done = Missions.record_run(Save.profile, _missions_cfg(), _summary, _today(), _open_modes(), Save.now(), _missions_ctx())
 	for md in _missions_done:
-		Analytics.event("mission_done", {"id": str(md.id), "reward": int(md.reward)})
+		Analytics.event("mission_done", {"id": str(md.id).get_slice(":", 0), "reward": int(md.reward)})
+	if _missions_done.any(func(md: Dictionary) -> bool: return str(md.get("cosmetic", "")) != ""):  # a daily's style shows as NEW STYLE too
+		_new_cosmetics = Cosmetics.newly_earned(data.cosmetics, had_cosmetics, Cosmetics.earned_ids(data.cosmetics, Save.profile))
 	_virulence_cleared = 0
 	if won and Save.profile.virulence_cleared(mid) > prev_cleared:
 		_virulence_cleared = Save.profile.virulence_cleared(mid)
@@ -3578,6 +3717,10 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		var mk := 0
 		for md in _missions_done:
 			var label := "DAILY BONUS +%d gold" % int(md.reward) if str(md.id) == "all" else "MISSION: %s  +%d" % [md.text, int(md.reward)]
+			if int(md.get("genes", 0)) > 0:
+				label += "  +%d Genes" % int(md.genes)
+			if str(md.get("cosmetic", "")) != "":
+				label += "  +%s" % str(Cosmetics.find(data.cosmetics, str(md.cosmetic)).get("name", "style"))
 			var mchip := UiKit.chip(label, Color("#7cff9b"), Color(0.03, 0.12, 0.06), 19)
 			mflow.add_child(mchip)
 			if animate:

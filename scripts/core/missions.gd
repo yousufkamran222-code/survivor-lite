@@ -10,6 +10,17 @@ extends RefCounted
 ## The ids are fixed the first time a day is opened, so unlocking a mode
 ## mid-day doesn't reshuffle them. Runs report through record_run(); gold is
 ## paid at once when a mission completes (and all_bonus for the third).
+##
+## WD D2 (overhaul builds pass data.missions.daily, which has "groups"):
+## ~10 a day in groups, templates with a weapon/mode parameter ("w_win:lash"),
+## run conditions (deck_max, mode, virulence_min), Genes rewards and a
+## random gold cosmetic rolled onto the day's hardest mission(s), shown in
+## advance. State: {"v": 2, "day", "ids", "labels" {id: text}, "progress",
+## "done", "bonus", "cosmetics" {id: cosmetic id}}. `ctx` (see Main):
+## weapons (owned ids), weapon_names, mode_names, virulence (highest level
+## unlocked anywhere), cosmetics (data/cosmetics.json).
+
+const V2_STATS := ["weapon_kills", "weapon_evolved", "weapon_won"]
 
 
 ## The pool entries open to this player (missions needing a locked mode are skipped).
@@ -43,20 +54,132 @@ static func pick(cfg: Dictionary, day: String, open_modes: Array) -> Array:
 	return ids
 
 
+## The pool entry for a mission id; a parameterised one ("w_win:lash")
+## comes back as a copy with "param" set.
 static func find(cfg: Dictionary, id: String) -> Dictionary:
+	var base := id.get_slice(":", 0)
 	for m in cfg.get("pool", []):
-		if str(m.id) == id:
-			return m
+		if str(m.id) == base:
+			if base == id:
+				return m
+			var c: Dictionary = m.duplicate()
+			c["param"] = id.get_slice(":", 1)
+			return c
 	return {}
 
 
+static func is_v2(cfg: Dictionary) -> bool:
+	return cfg.has("groups")
+
+
 ## Today's state, created (and stored in settings) on first use of the day.
-static func today(p: Profile, cfg: Dictionary, day: String, open_modes: Array) -> Dictionary:
+static func today(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ctx: Dictionary = {}) -> Dictionary:
 	var st: Variant = p.settings.get("missions", {})
-	if not (st is Dictionary) or str(st.get("day", "")) != day:
-		st = {"day": day, "ids": pick(cfg, day, open_modes), "progress": {}, "done": [], "bonus": false}
+	var v := 2 if is_v2(cfg) else 1
+	if not (st is Dictionary) or str(st.get("day", "")) != day or int(st.get("v", 1)) != v:
+		if v == 2:
+			st = roll(p, cfg, day, open_modes, ctx)
+		else:
+			st = {"day": day, "ids": pick(cfg, day, open_modes), "progress": {}, "done": [], "bonus": false}
 		p.settings["missions"] = st
 	return st
+
+
+## WD D2: a fresh day of grouped dailies (see the header).
+static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ctx: Dictionary) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("daily:" + day)
+	var weapons: Array = ctx.get("weapons", [])
+	var modes := open_modes.filter(func(m: Variant) -> bool: return str(m) != "prologue")
+	var ids := []
+	var labels := {}
+	var used := {}  # weapons/modes already used today (spread them out)
+	for g in cfg.groups:
+		var cands := []
+		for m in cfg.pool:
+			if str(m.get("group", "")) == str(g.id) and _possible(m, open_modes, modes, weapons, int(ctx.get("virulence", 1))):
+				cands.append(m)
+		_shuffle(cands, rng)
+		var n := int(g.get("count", 1))
+		var chosen := []
+		for m in cands:  # at most one hard (tier 3) mission per group...
+			if chosen.size() < n and not (int(m.get("tier", 1)) >= 3 and chosen.any(func(c: Dictionary) -> bool: return int(c.get("tier", 1)) >= 3)):
+				chosen.append(m)
+		for m in cands:  # ...unless nothing else is left
+			if chosen.size() < n and not chosen.has(m):
+				chosen.append(m)
+		for m in chosen:
+			var id := str(m.id)
+			if str(m.get("weapon", "")) == "*":
+				id += ":" + _spread(weapons, used, rng)
+			elif str(m.get("mode", "")) == "*":
+				var ok := modes.filter(func(x: Variant) -> bool: return not m.get("not_modes", []).has(x))
+				id += ":" + _spread(ok, used, rng)
+			ids.append(id)
+			labels[id] = label(find(cfg, id), ctx)
+	# Cosmetic rewards: random gold items you don't own, on the hardest missions.
+	var cos := {}
+	var items := []
+	for it in Cosmetics.items(ctx.get("cosmetics", {})):
+		if Cosmetics.unlock_type(it) == "gold" and not bool(it.get("paid", false)) and not p.cosmetics.has(str(it.id)):
+			items.append(str(it.id))
+	items.sort()
+	var order := ids.duplicate()
+	order.sort_custom(func(a: String, b: String) -> bool: return int(find(cfg, a).get("tier", 1)) > int(find(cfg, b).get("tier", 1)))
+	for k in mini(int(cfg.get("cosmetic_per_day", 0)), mini(items.size(), order.size())):
+		var pick_i := rng.randi_range(0, items.size() - 1)
+		cos[order[k]] = items[pick_i]
+		items.remove_at(pick_i)
+	return {"v": 2, "day": day, "ids": ids, "labels": labels, "progress": {}, "done": [], "bonus": false, "cosmetics": cos}
+
+
+static func _possible(m: Dictionary, open_modes: Array, modes: Array, weapons: Array, vir: int) -> bool:
+	if m.has("requires") and not open_modes.has(str(m.requires)):
+		return false
+	if int(m.get("virulence_min", 0)) > vir:
+		return false
+	if str(m.get("weapon", "")) == "*" and weapons.is_empty():
+		return false
+	if str(m.get("mode", "")) == "*":
+		for x in modes:
+			if not m.get("not_modes", []).has(x):
+				return true
+		return false
+	return true
+
+
+## Fisher-Yates with our own seeded RNG (Array.shuffle uses the global one).
+static func _shuffle(a: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t: Variant = a[i]
+		a[i] = a[j]
+		a[j] = t
+
+
+## One of `from`, preferring ones not used yet today.
+static func _spread(from: Array, used: Dictionary, rng: RandomNumberGenerator) -> String:
+	var fresh := from.filter(func(x: Variant) -> bool: return not used.has(str(x)))
+	var src := fresh if not fresh.is_empty() else from
+	var v := str(src[rng.randi_range(0, src.size() - 1)])
+	used[v] = true
+	return v
+
+
+## The mission's text with its weapon/mode named ("Win a run in Infection").
+static func label(m: Dictionary, ctx: Dictionary) -> String:
+	var t := text(m)
+	var prm := str(m.get("param", ""))
+	if prm != "":
+		t = t.replace("{weapon}", str(ctx.get("weapon_names", {}).get(prm, prm.capitalize())))
+		t = t.replace("{mode}", str(ctx.get("mode_names", {}).get(prm, prm.capitalize())))
+	return t
+
+
+## The text shown for a mission of today's state (v2 keeps its labels).
+static func title(st: Dictionary, cfg: Dictionary, id: String) -> String:
+	var l: Variant = st.get("labels", {}).get(id)
+	return str(l) if l != null else text(find(cfg, id))
 
 
 ## Progress toward one mission (clamped to its goal).
@@ -81,10 +204,42 @@ static func run_value(s: Dictionary, stat: String) -> int:
 	return int(s.get(stat, 0))
 
 
+## v2: whether a run counts for a mission at all (deck size, mode, Virulence).
+static func run_counts(s: Dictionary, m: Dictionary) -> bool:
+	if m.has("deck_max"):
+		var n := int(s.get("deck_size", 0))
+		if n < 1 or n > int(m.deck_max):
+			return false
+	if str(m.get("mode", "")) == "*" and str(s.get("mode", "")) != str(m.get("param", "")):
+		return false
+	if m.has("requires") and str(s.get("mode", "")) != str(m.requires):
+		return false
+	if int(s.get("virulence", 1)) < int(m.get("virulence_min", 0)):
+		return false
+	return true
+
+
+## v2: a run's value for a mission (the weapon stats read its param).
+static func mission_value(s: Dictionary, m: Dictionary) -> int:
+	if not run_counts(s, m):
+		return 0
+	var w: Dictionary = s.get("weapons", {}).get(str(m.get("param", "")), {})
+	match str(m.stat):
+		"weapon_kills":
+			return int(w.get("kills", 0))
+		"weapon_evolved":
+			return 1 if bool(w.get("evolved", false)) else 0
+		"weapon_won":
+			return 1 if bool(s.get("won", false)) and not w.is_empty() else 0
+	return run_value(s, str(m.stat))
+
+
 ## Applies a finished run. Returns the missions it completed, each as
 ## {id, text, reward}, plus a {"id": "all", ...} entry when the day is done;
 ## their gold is already paid into the profile.
-static func record_run(p: Profile, cfg: Dictionary, s: Dictionary, day: String, open_modes: Array, now: int) -> Array:
+static func record_run(p: Profile, cfg: Dictionary, s: Dictionary, day: String, open_modes: Array, now: int, ctx: Dictionary = {}) -> Array:
+	if is_v2(cfg):
+		return _record_v2(p, cfg, s, day, open_modes, now, ctx)
 	var st := today(p, cfg, day, open_modes)
 	var prog: Dictionary = st.progress
 	var done: Array = st.done
@@ -109,6 +264,63 @@ static func record_run(p: Profile, cfg: Dictionary, s: Dictionary, day: String, 
 			p.add_gold(b, now)
 			out.append({"id": "all", "text": "All daily missions", "reward": b})
 	return out
+
+
+## v2: progress, rewards (gold, Genes, the rolled cosmetic) and the bonus.
+## Each completed entry: {id, text, reward (gold paid), genes, cosmetic (id or "")}.
+static func _record_v2(p: Profile, cfg: Dictionary, s: Dictionary, day: String, open_modes: Array, now: int, ctx: Dictionary) -> Array:
+	var st := today(p, cfg, day, open_modes, ctx)
+	var prog: Dictionary = st.progress
+	var done: Array = st.done
+	var out := []
+	for id in st.ids:
+		var m := find(cfg, str(id))
+		if m.is_empty() or done.has(id):
+			continue
+		var v := mission_value(s, m)
+		if str(m.get("agg", "sum")) == "best":
+			prog[id] = maxi(int(prog.get(id, 0)), v)
+		else:
+			prog[id] = int(prog.get(id, 0)) + v
+		if int(prog[id]) < int(m.n):
+			continue
+		done.append(id)
+		var gold := int(m.get("reward", 0))
+		var cos := str(st.get("cosmetics", {}).get(id, ""))
+		if cos != "":
+			if p.cosmetics.has(cos):  # bought meanwhile: its price in gold instead
+				gold += Cosmetics.cost(Cosmetics.find(ctx.get("cosmetics", {}), cos))
+				cos = ""
+			else:
+				p.cosmetics[cos] = now
+		var genes := int(m.get("genes", 0))
+		_pay(p, gold, genes, now)
+		out.append({"id": id, "text": title(st, cfg, str(id)), "reward": gold, "genes": genes, "cosmetic": cos})
+	if not bool(st.get("bonus", false)) and done.size() >= st.ids.size() and not st.ids.is_empty():
+		st.bonus = true
+		var b: Dictionary = cfg.get("all_bonus", {})
+		_pay(p, int(b.get("gold", 0)), int(b.get("genes", 0)), now)
+		out.append({"id": "all", "text": "All daily missions", "reward": int(b.get("gold", 0)), "genes": int(b.get("genes", 0)), "cosmetic": ""})
+	return out
+
+
+static func _pay(p: Profile, gold: int, genes: int, now: int) -> void:
+	if gold > 0:
+		p.add_gold(gold, now)
+	if genes > 0:
+		p.genes += genes
+		p.stats.genes_earned = int(p.stats.genes_earned) + genes
+		p.updated_at = now
+
+
+## Gold + Genes a list of record_run entries paid (soak/tests).
+static func paid(entries: Array) -> Array:
+	var g := 0
+	var n := 0
+	for e in entries:
+		g += int(e.get("reward", 0))
+		n += int(e.get("genes", 0))
+	return [g, n]
 
 
 ## "Kill 300 germs" (the goal number goes into %d).

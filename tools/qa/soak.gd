@@ -293,8 +293,11 @@ func _results(real_dt: float) -> void:
 		_log_line(line)
 		if not prologue and gold_now != expect:
 			_fail("S2 REWARD gold %d, expected %d (start %d + run %d + missions)" % [gold_now, expect, _gold0, int(main._results_gold)])
-		if not prologue and save.profile.genes - _genes0 != save.profile.last_genes:
-			_fail("S2 REWARD genes +%d but last_genes %d" % [save.profile.genes - _genes0, save.profile.last_genes])
+		var m_genes := 0  # WD D2: dailies can pay Genes too
+		for md in main._missions_done:
+			m_genes += int(md.get("genes", 0))
+		if not prologue and save.profile.genes - _genes0 != save.profile.last_genes + m_genes:
+			_fail("S2 REWARD genes +%d but last_genes %d + dailies %d" % [save.profile.genes - _genes0, save.profile.last_genes, m_genes])
 		_res_gold = int(main._results_gold)
 		_nodes.append(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
 		_objs.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
