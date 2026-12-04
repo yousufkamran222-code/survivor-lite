@@ -509,3 +509,24 @@ func test_deck_bonus_validation() -> void:
 	var errs := GameData.validate(d)
 	check(errs.any(func(e: String) -> bool: return e.contains("repeated")), "a repeated tier is caught")
 	check(errs.any(func(e: String) -> bool: return e.contains("unknown stat")), "an unknown stat is caught")
+
+
+## Decks of 1-2 weapons (deck_bonus weapon_offers, hidden): their weapons are
+## offered more often, so a solo weapon isn't buried under the passives.
+func test_small_deck_offers_its_weapons_more() -> void:
+	var base := GameData.apply_mode(data(), "classic")
+	var counts := {}
+	for n in [1, 2, 4]:
+		var d := base.duplicate(true)
+		var all := ["bolt", "orbit", "nova", "chain"]
+		GameData.apply_deck(d, all.slice(0, n))
+		var w := World.new(d, 11)
+		var mult := float(w.offer_bias().get("bolt", 1.0))
+		check_eq(mult, float(Arsenal.bonus_tier(d.balance, n).get("weapon_offers", 1.0)), "%d weapons: bolt offer weight" % n)
+		var hit := 0
+		for k in 400:
+			if w._roll().has("bolt"):
+				hit += 1
+		counts[n] = hit
+	check(counts[1] > counts[4] * 1.8, "solo bolt offered far more often: %s" % str(counts))
+	check(counts[2] > counts[4], "duo too: %s" % str(counts))

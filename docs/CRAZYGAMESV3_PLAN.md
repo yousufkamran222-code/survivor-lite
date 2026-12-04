@@ -289,6 +289,7 @@ His report: late game with only 1-2 evolutions drops to ~30 fps (or lower) on hi
 - **Deck bonus** (overhaul builds, where the deck exists): `balance.deck_bonus.tiers`, one per number of equipped weapons, each a set of run stats added like the shop bonus (Main: `Arsenal.add_bonus` on the run's bonus). Today: 1 weapon **+60% gold**, 2 **+40%**, 3 **+20%**, 4 none (`gold_gain`, so it stacks with the shop's gold). **Built to grow:** a later small-deck buff is one more key in a tier's `stats` (any run stat: `might`, `xp_gain`, ...) plus a word in `deck_bonus.labels`; validated (`GameData._validate_deck_bonus`).
 - **ARSENAL** shows it live: "DECK BONUS +40% gold · fewer weapons, bigger bonus", a chip per tier (1-4 weapons, what each gives) with the current one lit gold, a pop when equipping/unequipping moves you to another tier, and the count line "2/4 equipped · +40% gold". Handbook "Your deck" mentions it.
 - Sims not run (his preference; gold only, no survival change). Tests `test_arsenal.gd` (3 new).
+- **Hidden weapon odds for small decks** (his note: with 1 weapon the passives crowded it out for many level-ups): tier `weapon_offers` (1 weapon ×3, 2 weapons ×2; not shown in ARSENAL) multiplies the deck weapons' offer weight in `World.offer_bias`. Level-ups offering a deck weapon (start of a run, 2,000 rolls): 1 weapon 42% → 76%, 2 weapons 57% → 78%. Test `test_small_deck_offers_its_weapons_more`.
 
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |

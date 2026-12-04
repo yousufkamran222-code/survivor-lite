@@ -2364,6 +2364,13 @@ func offer_bias() -> Dictionary:
 		var partner := str(evolution_defs[weapon].requires)
 		if partner != "":
 			out[partner] = float(out.get(partner, 1.0)) * (1.0 + float(u.get("evo_partner_bias", 0.0)) * share)
+	# A small deck (ARSENAL, balance.deck_bonus weapon_offers; hidden): its
+	# weapons show up more often, so the passives can't crowd them out.
+	var deck: Array = bal.get("deck", [])
+	var m := float(Arsenal.bonus_tier(bal, deck.size()).get("weapon_offers", 1.0)) if not deck.is_empty() else 1.0
+	if m != 1.0:
+		for id in deck:
+			out[id] = float(out.get(id, 1.0)) * m
 	return out
 
 

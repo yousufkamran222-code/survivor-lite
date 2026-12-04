@@ -776,6 +776,8 @@ static func _validate_deck_bonus(d: Dictionary, errors: Array) -> void:
 		if n < 1 or n > int(d.balance.upgrades.max_weapons) or seen.has(n):
 			errors.append("deck_bonus: bad or repeated tier for %d weapons" % n)
 		seen[n] = true
+		if float(t.get("weapon_offers", 1.0)) <= 0.0:
+			errors.append("deck_bonus: weapon_offers must be above 0")
 		for k in t.get("stats", {}):
 			if not Upgrades.GLOBAL_STATS.has(k):
 				errors.append("deck_bonus: unknown stat '%s'" % k)
