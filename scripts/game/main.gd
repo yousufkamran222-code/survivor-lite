@@ -2384,6 +2384,9 @@ func _missions_pill() -> Button:
 	b.pressed.connect(func() -> void:
 		Sfx.play("click", 0.0)
 		_show_missions())
+	var waiting := Missions.unclaimed(st).size()
+	if waiting > 0:  # WD: rewards wait to be claimed on the Dailies page
+		_badge(b, "%d TO CLAIM" % waiting)
 	return b
 
 
@@ -2468,8 +2471,23 @@ func _show_dailies() -> void:
 	var n_done := Missions.done_count(st)
 	var sub := "%d / %d done  ·  new ones in %dh %02dm" % [n_done, st.ids.size(), left_s / 3600, (left_s % 3600) / 60]
 	page.add_child(UiKit.label(sub, 20, Color(pal.text, 0.65)))
-	page.add_child(UiKit.chip(("ALL DONE: bonus collected " if bool(st.get("bonus", false)) else "Finish all for ") + bonus,
-		Color("#7cff9b") if bool(st.get("bonus", false)) else Color(pal.ui_accent, 0.9), Color(0.06, 0.04, 0.1), 20))
+	var waiting := Missions.unclaimed(st)
+	var bar_row := HBoxContainer.new()
+	bar_row.add_theme_constant_override("separation", 12)
+	if Missions.bonus_ready(st):
+		var bb := UiKit.button("CLAIM BONUS  " + bonus, func() -> void: _claim_daily("all"), 64, "positive")
+		bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar_row.add_child(bb)
+	else:
+		var bc := UiKit.chip(("ALL DONE: bonus collected " if bool(st.get("bonus", false)) else "Finish all for ") + bonus,
+			Color("#7cff9b") if bool(st.get("bonus", false)) else Color(pal.ui_accent, 0.9), Color(0.06, 0.04, 0.1), 20)
+		bc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bar_row.add_child(bc)
+	if waiting.size() > 1:
+		var ca := UiKit.button("CLAIM ALL (%d)" % waiting.size(), func() -> void: _claim_daily(""), 64, "positive")
+		ca.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar_row.add_child(ca)
+	page.add_child(bar_row)
 	var scroll := DragScroll.new()
 	scroll.custom_minimum_size = Vector2(1240, 600) if UiKit.wide else Vector2(640, UiKit.tall(820))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -2523,11 +2541,12 @@ func _daily_card(cfg: Dictionary, st: Dictionary, id: String, accent: Color) -> 
 	hl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	top.add_child(hl)
 	v.add_child(top)
+	var claimed := Missions.is_claimed(st, id)
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation", 6)
 	row.add_theme_constant_override("v_separation", 6)
-	if done:
-		row.add_child(UiKit.chip("DONE", Color("#7cff9b"), Color(0.08, 0.05, 0.12), 18))
+	if done and claimed:
+		row.add_child(UiKit.chip("CLAIMED", Color("#7cff9b"), Color(0.08, 0.05, 0.12), 18))
 	row.add_child(UiKit.chip("+%d gold" % int(mdef.get("reward", 0)), pal.ui_accent, Color(0.08, 0.05, 0.12), 18))
 	if int(mdef.get("genes", 0)) > 0:
 		row.add_child(UiKit.chip("+%d Genes" % int(mdef.genes), LabScreen.GENE, Color(0.08, 0.05, 0.12), 18))
@@ -2538,10 +2557,15 @@ func _daily_card(cfg: Dictionary, st: Dictionary, id: String, accent: Color) -> 
 		for c in data.cosmetics.categories:
 			if str(c.id) == str(it.get("cat", "")):
 				cat = str(c.name)
-		var owned := Save.profile.cosmetics.has(cos) and not done
+		var owned := Cosmetics.earned(it, Save.profile) and not claimed
 		var ctext := ("STYLE: %s (%s)" % [str(it.get("name", cos)), cat]) if not owned else "+%d gold (style owned)" % Cosmetics.cost(it)
 		row.add_child(UiKit.chip(ctext, Color("#ff9ef0"), Color(0.08, 0.05, 0.12), 18))
 	v.add_child(row)
+	if done and not claimed:  # WD: claimed by hand
+		var cb := UiKit.button("CLAIM", func() -> void: _claim_daily(id), 60, "positive")
+		cb.mouse_filter = Control.MOUSE_FILTER_PASS  # drags still scroll the list
+		v.add_child(cb)
+		return _finish_daily_card(card, v)
 	var bar := ProgressBar.new()
 	bar.max_value = float(mdef.n)
 	bar.value = float(Missions.progress(st, mdef))
@@ -2556,8 +2580,43 @@ func _daily_card(cfg: Dictionary, st: Dictionary, id: String, accent: Color) -> 
 	bar.add_theme_stylebox_override("fill", fill)
 	bar.add_theme_stylebox_override("background", bg)
 	v.add_child(bar)
+	return _finish_daily_card(card, v)
+
+
+func _finish_daily_card(card: PanelContainer, v: VBoxContainer) -> Control:
 	card.add_child(v)
 	return card
+
+
+## Claims one daily ("all" = the bonus, "" = everything waiting) and
+## redraws the page.
+func _claim_daily(id: String) -> void:
+	var cfg := _missions_cfg()
+	var st := _missions_today()
+	var ctx := _missions_ctx()
+	var got := []
+	if id == "":
+		got = Missions.claim_all(Save.profile, cfg, st, Save.now(), ctx)
+	elif id == "all":
+		got = [Missions.claim_bonus(Save.profile, cfg, st, Save.now())]
+	else:
+		got = [Missions.claim(Save.profile, cfg, st, id, Save.now(), ctx)]
+	got = got.filter(func(e: Dictionary) -> bool: return not e.is_empty())
+	if got.is_empty():
+		Sfx.play("deny", 0.0)
+		return
+	Save.write()
+	Sfx.play("upgrade", 0.0)
+	Sfx.vibrate(50)
+	for e in got:
+		Analytics.event("mission_claim", {"id": str(e.id).get_slice(":", 0), "reward": int(e.reward)})
+	var paid := Missions.paid(got)
+	var msg := "+%d gold" % int(paid[0]) + ("  +%d Genes" % int(paid[1]) if int(paid[1]) > 0 else "")
+	for e in got:
+		if str(e.get("cosmetic", "")) != "":
+			msg += "  +" + str(Cosmetics.find(data.cosmetics, str(e.cosmetic)).get("name", "style"))
+	_show_dailies()
+	_menu_toast(msg, 1.6, Color("#7cff9b"))
 
 
 ## Square-ish button with an icon over a label (menu bottom row).
@@ -3544,7 +3603,7 @@ func _show_results(won: bool) -> void:
 	_missions_done = Missions.record_run(Save.profile, _missions_cfg(), _summary, _today(), _open_modes(), Save.now(), _missions_ctx())
 	for md in _missions_done:
 		Analytics.event("mission_done", {"id": str(md.id).get_slice(":", 0), "reward": int(md.reward)})
-	if _missions_done.any(func(md: Dictionary) -> bool: return str(md.get("cosmetic", "")) != ""):  # a daily's style shows as NEW STYLE too
+	if _missions_done.any(func(md: Dictionary) -> bool: return str(md.get("cosmetic", "")) != "" and bool(md.get("paid", true))):  # a daily's style shows as NEW STYLE too
 		_new_cosmetics = Cosmetics.newly_earned(data.cosmetics, had_cosmetics, Cosmetics.earned_ids(data.cosmetics, Save.profile))
 	_virulence_cleared = 0
 	if won and Save.profile.virulence_cleared(mid) > prev_cleared:
@@ -3720,9 +3779,11 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		var mk := 0
 		for md in _missions_done:
 			var label := "DAILY BONUS +%d gold" % int(md.reward) if str(md.id) == "all" else "MISSION: %s  +%d" % [md.text, int(md.reward)]
-			if int(md.get("genes", 0)) > 0:
+			if not bool(md.get("paid", true)):  # WD: claimed on the Dailies page
+				label = "DAILY DONE: %s  (claim it in Dailies)" % (md.text if str(md.id) != "all" else "all 10, bonus")
+			if int(md.get("genes", 0)) > 0 and bool(md.get("paid", true)):
 				label += "  +%d Genes" % int(md.genes)
-			if str(md.get("cosmetic", "")) != "":
+			if str(md.get("cosmetic", "")) != "" and bool(md.get("paid", true)):
 				label += "  +%s" % str(Cosmetics.find(data.cosmetics, str(md.cosmetic)).get("name", "style"))
 			var mchip := UiKit.chip(label, Color("#7cff9b"), Color(0.03, 0.12, 0.06), 19)
 			mflow.add_child(mchip)

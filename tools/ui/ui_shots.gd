@@ -50,6 +50,11 @@ func _initialize() -> void:
 		["handbook", func() -> void: main._show_handbook()],
 		["profile", func() -> void: main._show_profile()],
 		["missions", func() -> void: main._show_missions()],
+		["missions_claim", func() -> void:  # WD: a few dailies done, waiting to be claimed
+			var st: Dictionary = main._missions_today()
+			st.done = st.ids.slice(0, 3)
+			st.claimed = [st.ids[0]]
+			main._show_missions()],
 		["settings", func() -> void: main._show_settings()],
 		["modes", func() -> void:
 			main._show_menu()

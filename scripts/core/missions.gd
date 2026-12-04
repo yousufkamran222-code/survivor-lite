@@ -76,6 +76,11 @@ static func is_v2(cfg: Dictionary) -> bool:
 static func today(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ctx: Dictionary = {}) -> Dictionary:
 	var st: Variant = p.settings.get("missions", {})
 	var v := 2 if is_v2(cfg) else 1
+	if v == 2 and st is Dictionary and str(st.get("day", "")) == day and int(st.get("v", 1)) == 2:
+		if st.ids.any(func(id: Variant) -> bool: return find(cfg, str(id)).is_empty()):
+			st = {}  # a daily from an older pool (renamed/retuned): roll the day again
+		elif not st.has("claimed"):
+			st["claimed"] = st.get("done", []).duplicate()  # before claiming by hand: those were paid at once
 	if not (st is Dictionary) or str(st.get("day", "")) != day or int(st.get("v", 1)) != v:
 		if v == 2:
 			st = roll(p, cfg, day, open_modes, ctx)
@@ -130,7 +135,7 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 		var pick_i := rng.randi_range(0, items.size() - 1)
 		cos[order[k]] = items[pick_i]
 		items.remove_at(pick_i)
-	return {"v": 2, "day": day, "ids": ids, "labels": labels, "progress": {}, "done": [], "bonus": false, "cosmetics": cos}
+	return {"v": 2, "day": day, "ids": ids, "labels": labels, "progress": {}, "done": [], "claimed": [], "bonus": false, "cosmetics": cos}
 
 
 static func _possible(m: Dictionary, open_modes: Array, modes: Array, weapons: Array, vir: int) -> bool:
@@ -285,23 +290,95 @@ static func _record_v2(p: Profile, cfg: Dictionary, s: Dictionary, day: String, 
 		if int(prog[id]) < int(m.n):
 			continue
 		done.append(id)
-		var gold := int(m.get("reward", 0))
-		var cos := str(st.get("cosmetics", {}).get(id, ""))
-		if cos != "":
-			var cit := Cosmetics.find(ctx.get("cosmetics", {}), cos)
-			if p.cosmetics.has(cos) or (not cit.is_empty() and Cosmetics.earned(cit, p)):  # bought meanwhile: its price in gold instead
-				gold += Cosmetics.cost(cit)
-				cos = ""
-			else:
-				p.cosmetics[cos] = now
-		var genes := int(m.get("genes", 0))
-		_pay(p, gold, genes, now)
-		out.append({"id": id, "text": title(st, cfg, str(id)), "reward": gold, "genes": genes, "cosmetic": cos})
+		if bool(cfg.get("claim_by_hand", false)):
+			var e := reward_of(st, cfg, str(id))
+			e["paid"] = false  # waits on the Dailies page (claim)
+			out.append(e)
+		else:
+			out.append(claim(p, cfg, st, str(id), now, ctx))
 	if not bool(st.get("bonus", false)) and done.size() >= st.ids.size() and not st.ids.is_empty():
-		st.bonus = true
-		var b: Dictionary = cfg.get("all_bonus", {})
-		_pay(p, int(b.get("gold", 0)), int(b.get("genes", 0)), now)
-		out.append({"id": "all", "text": "All daily missions", "reward": int(b.get("gold", 0)), "genes": int(b.get("genes", 0)), "cosmetic": ""})
+		if bool(cfg.get("claim_by_hand", false)):
+			var e := bonus_of(cfg)
+			e["paid"] = false
+			out.append(e)
+		else:
+			out.append(claim_bonus(p, cfg, st, now))
+	return out
+
+
+## What a daily pays (before claiming): {id, text, reward, genes, cosmetic}.
+static func reward_of(st: Dictionary, cfg: Dictionary, id: String) -> Dictionary:
+	var m := find(cfg, id)
+	return {"id": id, "text": title(st, cfg, id), "reward": int(m.get("reward", 0)), "genes": int(m.get("genes", 0)),
+		"cosmetic": str(st.get("cosmetics", {}).get(id, ""))}
+
+
+static func bonus_of(cfg: Dictionary) -> Dictionary:
+	var b: Dictionary = cfg.get("all_bonus", {})
+	return {"id": "all", "text": "All daily missions", "reward": int(b.get("gold", 0)), "genes": int(b.get("genes", 0)), "cosmetic": ""}
+
+
+static func is_claimed(st: Dictionary, id: String) -> bool:
+	return st.get("claimed", []).has(id)
+
+
+## Done but not claimed yet (the bonus counts as one once every daily is done).
+static func unclaimed(st: Dictionary) -> Array:
+	var out := []
+	for id in st.get("done", []):
+		if not is_claimed(st, str(id)):
+			out.append(str(id))
+	if bonus_ready(st):
+		out.append("all")
+	return out
+
+
+static func bonus_ready(st: Dictionary) -> bool:
+	return not bool(st.get("bonus", false)) and not st.get("ids", []).is_empty() and st.get("done", []).size() >= st.ids.size()
+
+
+## Pays one finished daily (gold, Genes, its style; a style you own by now
+## pays its gold price instead). Returns the paid entry ({} if not claimable).
+static func claim(p: Profile, cfg: Dictionary, st: Dictionary, id: String, now: int, ctx: Dictionary) -> Dictionary:
+	if not st.get("done", []).has(id) or is_claimed(st, id):
+		return {}
+	var e := reward_of(st, cfg, id)
+	var cos := str(e.cosmetic)
+	if cos != "":
+		var cit := Cosmetics.find(ctx.get("cosmetics", {}), cos)
+		if p.cosmetics.has(cos) or (not cit.is_empty() and Cosmetics.earned(cit, p)):  # bought meanwhile: its price in gold instead
+			e.reward = int(e.reward) + Cosmetics.cost(cit)
+			e.cosmetic = ""
+		else:
+			p.cosmetics[cos] = now
+	_pay(p, int(e.reward), int(e.genes), now)
+	if not st.has("claimed"):
+		st["claimed"] = []
+	st.claimed.append(id)
+	e["paid"] = true
+	return e
+
+
+static func claim_bonus(p: Profile, cfg: Dictionary, st: Dictionary, now: int) -> Dictionary:
+	if not bonus_ready(st):
+		return {}
+	st.bonus = true
+	var e := bonus_of(cfg)
+	_pay(p, int(e.reward), int(e.genes), now)
+	e["paid"] = true
+	return e
+
+
+## Claims everything waiting (dailies, then the bonus). Returns the paid entries.
+static func claim_all(p: Profile, cfg: Dictionary, st: Dictionary, now: int, ctx: Dictionary) -> Array:
+	var out := []
+	for id in st.get("done", []).duplicate():
+		var e := claim(p, cfg, st, str(id), now, ctx)
+		if not e.is_empty():
+			out.append(e)
+	var b := claim_bonus(p, cfg, st, now)
+	if not b.is_empty():
+		out.append(b)
 	return out
 
 
@@ -314,11 +391,14 @@ static func _pay(p: Profile, gold: int, genes: int, now: int) -> void:
 		p.updated_at = now
 
 
-## Gold + Genes a list of record_run entries paid (soak/tests).
+## Gold + Genes a list of record_run / claim entries paid (soak/tests;
+## entries still waiting to be claimed count nothing).
 static func paid(entries: Array) -> Array:
 	var g := 0
 	var n := 0
 	for e in entries:
+		if not bool(e.get("paid", true)):
+			continue
 		g += int(e.get("reward", 0))
 		n += int(e.get("genes", 0))
 	return [g, n]

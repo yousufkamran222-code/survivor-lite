@@ -285,17 +285,14 @@ func _results(real_dt: float) -> void:
 		var gold_now: int = save.profile.gold
 		var prologue := _is_prologue
 		var expect: int = _gold0 + int(main._results_gold)
-		for md in main._missions_done:
-			expect += int(md.reward)
+		expect += int(Missions.paid(main._missions_done)[0])  # WD: dailies may wait to be claimed
 		var line := "  end %s at %s, %s: gold +%d (run %d), genes +%d, %d frames at %.1f ms" % [
 			"prologue" if prologue else main._current_mode().id, "%d:%02d" % [int(w.time) / 60, int(w.time) % 60], w.state,
 			gold_now - _gold0, int(main._results_gold), save.profile.genes - _genes0, _run_frames, _run_ms / maxf(_run_frames, 1)]
 		_log_line(line)
 		if not prologue and gold_now != expect:
 			_fail("S2 REWARD gold %d, expected %d (start %d + run %d + missions)" % [gold_now, expect, _gold0, int(main._results_gold)])
-		var m_genes := 0  # WD D2: dailies can pay Genes too
-		for md in main._missions_done:
-			m_genes += int(md.get("genes", 0))
+		var m_genes := int(Missions.paid(main._missions_done)[1])  # WD D2: dailies can pay Genes too
 		if not prologue and save.profile.genes - _genes0 != save.profile.last_genes + m_genes:
 			_fail("S2 REWARD genes +%d but last_genes %d + dailies %d" % [save.profile.genes - _genes0, save.profile.last_genes, m_genes])
 		_res_gold = int(main._results_gold)

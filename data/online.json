@@ -31,6 +31,11 @@
     {"id": "streak_250",    "name": "Plague Bearer",    "desc": "Reach a 250-kill streak",        "stat": "best_streak",        "goal": 250},
     {"id": "streak_500",    "name": "Extinction Event", "desc": "Reach a 500-kill streak",        "stat": "best_streak",        "goal": 500},
     {"id": "virulence_5",   "name": "Virulent",         "desc": "Win on Virulence 5",             "stat": "best_virulence",     "goal": 5},
-    {"id": "virulence_10",  "name": "Patient Zero",     "desc": "Win on Virulence 10",            "stat": "best_virulence",     "goal": 10}
+    {"id": "virulence_10",  "name": "Patient Zero",     "desc": "Win on Virulence 10",            "stat": "best_virulence",     "goal": 10},
+    {"id": "purist", "name": "Purist", "desc": "Win a run with a 1-weapon deck", "stat": "deck_wins_1", "goal": 1},
+    {"id": "duet", "name": "Duet", "desc": "Win a run with a 2-weapon deck", "stat": "deck_wins_2", "goal": 1},
+    {"id": "minimalist", "name": "Minimalist", "desc": "Win 10 runs with a 1-weapon deck", "stat": "deck_wins_1", "goal": 10},
+    {"id": "lone_survivor", "name": "Lone Survivor", "desc": "Win with a 1-weapon deck on Virulence 5", "stat": "solo_best_virulence", "goal": 5},
+    {"id": "one_cell_army", "name": "One-Cell Army", "desc": "Win with a 1-weapon deck of each of the 8 weapons", "stat": "solo_weapons", "goal": 8}
   ]
 }

@@ -359,6 +359,11 @@ func flat() -> Dictionary:
 	for id in stats.weapon_stats:
 		solo_v = maxi(solo_v, int(stats.weapon_stats[id].get("best_solo_virulence", 0)))
 	out["solo_best_virulence"] = solo_v
+	var solo_n := 0  # D4: how many different weapons have a solo-deck win
+	for id in stats.weapon_stats:
+		if int(stats.weapon_stats[id].get("solo_wins", 0)) > 0:
+			solo_n += 1
+	out["solo_weapons"] = solo_n
 	for n in stats.deck_wins:  # "deck_wins_1" = wins with a one-weapon deck
 		out["deck_wins_" + str(n)] = stats.deck_wins[n]
 	var won := 0

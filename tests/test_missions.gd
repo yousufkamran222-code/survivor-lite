@@ -159,9 +159,9 @@ func test_daily_cosmetic_skips_owned_and_goes_on_a_hard_one() -> void:
 
 
 func test_daily_conditions_and_weapon_stats() -> void:
-	var lash := Missions.find(_daily(), "w_kills_250:lash")
+	var lash := Missions.find(_daily(), "w_kills_1200:lash")
 	check_eq(Missions.mission_value(_run2(), lash), 90)
-	check_eq(Missions.mission_value(_run2(), Missions.find(_daily(), "w_kills_250:bolt")), 0, "another weapon")
+	check_eq(Missions.mission_value(_run2(), Missions.find(_daily(), "w_kills_1200:bolt")), 0, "another weapon")
 	var solo := Missions.find(_daily(), "d_runs_1")
 	check_eq(Missions.mission_value(_run2(), solo), 1)
 	check_eq(Missions.mission_value(_run2({"deck_size": 3}), solo), 0, "a bigger deck doesn't count")
@@ -176,8 +176,9 @@ func test_daily_conditions_and_weapon_stats() -> void:
 	check_eq(Missions.mission_value(_run2({"won": true}), Missions.find(_daily(), "w_win:mines")), 0)
 
 
-func test_daily_rewards_pay_gold_genes_and_the_style_once() -> void:
+func test_daily_rewards_wait_to_be_claimed_then_pay_once() -> void:
 	var cfg := _daily()
+	check(bool(cfg.claim_by_hand), "rewards are claimed by hand")
 	var p := Profile.new()
 	var day := "2026-12-05"
 	var st := Missions.today(p, cfg, day, ["classic"], _ctx())
@@ -186,23 +187,82 @@ func test_daily_rewards_pay_gold_genes_and_the_style_once() -> void:
 		if Cosmetics.unlock_type(it) == "gold":
 			cos = str(it.id)
 			break
-	st.ids = ["g_kill_300", "w_win:lash", "s_streak_250"]
+	st.ids = ["g_kill_3000", "w_win:lash", "s_streak_600"]
 	st.cosmetics = {"w_win:lash": cos}
 	st.labels = {}
 	var g0 := p.gold
-	var r := Missions.record_run(p, cfg, _run2({"won": true, "kills": 400}), day, ["classic"], 5, _ctx())
+	var r := Missions.record_run(p, cfg, _run2({"won": true, "kills": 3100}), day, ["classic"], 5, _ctx())
 	check_eq(r.size(), 2)
-	check(p.cosmetics.has(cos), "the style is unlocked")
-	check_eq(p.genes, 1, "w_win pays a Gene")
+	check(not bool(r[0].paid), "waits on the Dailies page")
+	check_eq(Missions.paid(r), [0, 0])
+	check_eq(p.gold, g0, "nothing paid yet")
+	check(not p.cosmetics.has(cos))
+	check_eq(Missions.unclaimed(st).size(), 2)
+	var e := Missions.claim(p, cfg, st, "w_win:lash", 6, _ctx())
+	check(bool(e.paid))
+	check(p.cosmetics.has(cos), "the style is unlocked on claim")
+	check_eq(p.genes, 1)
 	check_eq(int(p.stats.genes_earned), 1)
-	check_eq(p.gold - g0, 40 + 120)
-	var again := Missions.record_run(p, cfg, _run2({"won": true, "kills": 400}), day, ["classic"], 6, _ctx())
-	check(again.is_empty(), "never twice")
-	var last := Missions.record_run(p, cfg, _run2({"best_streak": 300}), day, ["classic"], 7, _ctx())
-	check_eq(last.size(), 2, "the last one + the all-done bonus")
-	check_eq(str(last[1].id), "all")
+	check(Missions.claim(p, cfg, st, "w_win:lash", 7, _ctx()).is_empty(), "never twice")
+	check(Missions.claim(p, cfg, st, "s_streak_600", 7, _ctx()).is_empty(), "not done yet")
+	var again := Missions.record_run(p, cfg, _run2({"won": true, "kills": 4000}), day, ["classic"], 8, _ctx())
+	check(again.is_empty(), "a finished daily never completes twice")
+	var last := Missions.record_run(p, cfg, _run2({"best_streak": 700}), day, ["classic"], 9, _ctx())
+	check_eq(last.size(), 2, "the last one + the all-done bonus (both waiting)")
+	check(Missions.bonus_ready(st))
+	var all := Missions.claim_all(p, cfg, st, 10, _ctx())
+	check_eq(all.size(), 3, "kills, streak and the bonus")
+	check_eq(str(all[2].id), "all")
+	check_eq(p.gold - g0, 60 + 120 + 120 + int(cfg.all_bonus.gold))
 	check_eq(p.genes, 1 + 1 + int(cfg.all_bonus.genes))
-	check_eq(Missions.paid(last), [120 + int(cfg.all_bonus.gold), 1 + int(cfg.all_bonus.genes)])
+	check(Missions.unclaimed(st).is_empty())
+	check(Missions.claim_all(p, cfg, st, 11, _ctx()).is_empty())
+
+
+func test_auto_pay_when_not_claimed_by_hand() -> void:
+	var cfg := _daily().duplicate(true)
+	cfg.claim_by_hand = false
+	var p := Profile.new()
+	var st := Missions.today(p, cfg, "2026-12-05", ["classic"], _ctx())
+	st.ids = ["g_kill_3000"]
+	st.cosmetics = {}
+	var g0 := p.gold
+	var r := Missions.record_run(p, cfg, _run2({"kills": 3500}), "2026-12-05", ["classic"], 2, _ctx())
+	check_eq(Missions.paid(r)[0], 60 + int(cfg.all_bonus.gold))
+	check_eq(p.gold - g0, 60 + int(cfg.all_bonus.gold))
+
+
+func test_one_run_cannot_clear_the_day() -> void:
+	# His note: a planned run used to finish 8 of 10. A strong run (a win,
+	# 2,000 kills, level 30, 5 chests) should leave most of the day open.
+	var cfg := _daily()
+	for k in 20:
+		var p := Profile.new()
+		var day := "2026-12-%02d" % (k + 1)
+		Missions.today(p, cfg, day, ["classic"], _ctx())
+		var r := Missions.record_run(p, cfg, _run2({"won": true, "kills": 2000, "level": 30, "chests": 5, "elites": 8, "dashes": 90,
+			"time": 300.0, "best_streak": 250, "outbreaks": 4, "perfect_dodges": 6, "boss_killed": true, "evolved_ids": ["x"],
+			"weapons": {"lash": {"kills": 1500, "evolved": true}}}), day, ["classic"], 1, _ctx())
+		check(r.size() <= 6, "%s: one run finished %d of 10" % [day, r.size()])
+
+
+func test_old_paid_state_counts_as_claimed() -> void:
+	var p := Profile.new()
+	var st := Missions.today(p, _daily(), "2026-12-05", ["classic"], _ctx())
+	st.done = [st.ids[0]]
+	st.erase("claimed")  # a state saved before claiming by hand (its rewards were paid at once)
+	var again := Missions.today(p, _daily(), "2026-12-05", ["classic"], _ctx())
+	check(Missions.is_claimed(again, str(st.ids[0])))
+	check(Missions.unclaimed(again).is_empty())
+
+
+func test_retired_daily_ids_reroll_the_day() -> void:
+	var p := Profile.new()
+	var st := Missions.today(p, _daily(), "2026-12-05", ["classic"], _ctx())
+	st.ids[0] = "g_kill_300"  # renamed since
+	var again := Missions.today(p, _daily(), "2026-12-05", ["classic"], _ctx())
+	check(not again.ids.has("g_kill_300"))
+	check_eq(again.ids.size(), st.ids.size())
 
 
 func test_daily_style_bought_meanwhile_pays_its_price() -> void:
@@ -210,14 +270,15 @@ func test_daily_style_bought_meanwhile_pays_its_price() -> void:
 	var p := Profile.new()
 	var st := Missions.today(p, cfg, "2026-12-05", ["classic"], _ctx())
 	var it: Dictionary = Cosmetics.items(data().cosmetics).filter(func(x: Dictionary) -> bool: return Cosmetics.unlock_type(x) == "gold")[0]
-	st.ids = ["g_kill_300"]
-	st.cosmetics = {"g_kill_300": str(it.id)}
-	p.cosmetics[str(it.id)] = 1
+	st.ids = ["g_kill_3000"]
+	st.cosmetics = {"g_kill_3000": str(it.id)}
+	Missions.record_run(p, cfg, _run2({"kills": 3100}), "2026-12-05", ["classic"], 2, _ctx())
+	p.cosmetics[str(it.id)] = 1  # bought before claiming
 	var g0 := p.gold
-	var r := Missions.record_run(p, cfg, _run2({"kills": 400}), "2026-12-05", ["classic"], 2, _ctx())
-	check_eq(str(r[0].cosmetic), "")
-	check_eq(int(r[0].reward), 40 + Cosmetics.cost(it))
-	check(p.gold - g0 >= 40 + Cosmetics.cost(it))
+	var e := Missions.claim(p, cfg, st, "g_kill_3000", 3, _ctx())
+	check_eq(str(e.cosmetic), "")
+	check_eq(int(e.reward), 60 + Cosmetics.cost(it))
+	check_eq(p.gold - g0, 60 + Cosmetics.cost(it))
 
 
 func test_old_state_is_replaced_by_the_grouped_dailies() -> void:
