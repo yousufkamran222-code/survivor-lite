@@ -31,6 +31,9 @@
       {"id": "skill", "name": "Skill", "color": "#ff6b8b", "count": 1}
     ],
     "cosmetic_per_day": 1,
+    "_first_day_groups": "WF (2026-12-04): a new player's first day of dailies rolls only these groups, tier first_day_max_tier and below (Missions.first_day; the day is fixed at the first roll, settings.missions_first), with '10 new dailies tomorrow' on the page.",
+    "first_day_groups": ["general"],
+    "first_day_max_tier": 1,
     "claim_by_hand": true,
     "all_bonus": {"gold": 200, "genes": 2},
     "pool": [

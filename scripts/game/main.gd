@@ -1094,6 +1094,9 @@ func _start_run(prologue: bool = false) -> void:
 			var dk := Arsenal.deck(data.upgrades, Save.profile, str(bal.start_weapon), int(bal.upgrades.max_weapons))
 			GameData.apply_deck(rd, dk)
 			Arsenal.add_bonus(meta, bal, dk.size())  # a smaller deck pays more (balance.deck_bonus)
+		var se_from := int(bal.get("overhaul", {}).get("first_session", {}).get("side_effects_from_runs", 0))
+		if overhaul and se_from > 0 and not bool(Save.profile.onboarding.get("all", false)) and int(Save.profile.stats.runs) < se_from:
+			rd.balance.side_effects["enabled"] = false  # WF: no trade-off cards in a new player's first runs
 		world = World.new(_landscape_run(rd), randi(), meta)
 		var ab_id := Save.profile.equipped_ability(data.lab)
 		world.equip_ability(ab_id, Lab.ability_level(data.lab, Save.profile.lab, ab_id))
@@ -1468,12 +1471,12 @@ func _show_menu() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	top.add_child(_icon_button("settings", pal.player_nucleus, _show_settings))
-	if overhaul and Onboarding.prologue_done(Save.profile):  # W5: the Handbook beside the gear
+	if overhaul and Onboarding.prologue_done(Save.profile) and Onboarding.unlocked(data, Save.profile, "handbook"):  # W5: the Handbook beside the gear
 		var hb := _icon_button("handbook", HANDBOOK_COL, _show_handbook)
 		hb.set_meta("nav_id", "handbook")
 		_handbook_badge(hb)
 		top.add_child(hb)
-	if Onboarding.prologue_done(Save.profile):
+	if _dailies_open():
 		top.add_child(_missions_pill())
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1519,18 +1522,23 @@ func _show_menu() -> void:
 	# Bottom row: progression and you.
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 12)
-	if overhaul:  # crazygamesv2 V3: the weapon deck
+	if overhaul and Onboarding.visible(data, Save.profile, "arsenal"):  # crazygamesv2 V3: the weapon deck
 		var at := _gated_tile("arsenal", "bolt", Color("#9be7ff"), "ARSENAL", _show_arsenal)
 		var toy := Arsenal.next_toy(data.upgrades, Save.profile)
 		if toy != "" and Onboarding.unlocked(data, Save.profile, "arsenal") and not Onboarding.is_new(Save.profile, "arsenal") \
 				and Arsenal.status(data.upgrades, Save.profile, toy) == "buyable" and Save.gold >= Arsenal.price(data.upgrades, toy):
 			_badge(at, "BUY")  # a new weapon is ready to buy
 		bottom.add_child(at)
-	bottom.add_child(_gated_tile("shop", "gold", pal.ui_accent, "UPGRADES", _show_shop))
-	bottom.add_child(_gated_tile("lab", "lab", LabScreen.GENE, "LAB", _show_lab))
-	bottom.add_child(_gated_tile("style", "style", Color("#ff7ac8"), "STYLE", _show_style))
-	bottom.add_child(_tile_button("trophy", pal.ui_accent, "PROFILE", _show_profile))
+	for g in [["shop", "gold", pal.ui_accent, "UPGRADES", _show_shop], ["lab", "lab", LabScreen.GENE, "LAB", _show_lab],
+			["style", "style", Color("#ff7ac8"), "STYLE", _show_style]]:
+		if Onboarding.visible(data, Save.profile, str(g[0])):  # WF: locked tiles hidden in the first session
+			bottom.add_child(_shop_nudge(_gated_tile(g[0], g[1], g[2], g[3], g[4]), str(g[0])))
+	if Onboarding.unlocked(data, Save.profile, "profile"):
+		bottom.add_child(_tile_button("trophy", pal.ui_accent, "PROFILE", _show_profile))
 	col.add_child(bottom)
+	var teaser := _next_teaser()
+	if teaser != null:
+		col.add_child(teaser)
 	# The build label doubles as the hidden benchmark trigger (tap 5 times).
 	var build := UiKit.label(_build_label(), 15, Color(pal.text, 0.3))
 	build.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1560,7 +1568,7 @@ func _build_hub(menu_col: VBoxContainer) -> void:
 	# Top bar.
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
-	if Onboarding.prologue_done(Save.profile):
+	if _dailies_open():
 		top.add_child(_missions_pill())
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1592,22 +1600,28 @@ func _build_hub(menu_col: VBoxContainer) -> void:
 	var sub := str(m.get("name", ""))
 	if Onboarding.unlocked(data, Save.profile, "virulence"):
 		sub += "  ·  %s %d" % [str(data.difficulty.name), Save.profile.virulence_selected(str(m.id))]
-	var play := _hub_button(str(m.get("icon", "mode_classic")), Color("#3a2a00"), "PLAY", _show_mode_select, "primary", sub)
+	var play := _hub_button(str(m.get("icon", "mode_classic")), Color("#3a2a00"), "PLAY", _hub_play, "primary", sub)
 	left.add_child(KeyNav.first(play))
-	var at := _hub_gated("arsenal", "bolt", Color("#9be7ff"), "ARSENAL", _show_arsenal)
-	var toy := Arsenal.next_toy(data.upgrades, Save.profile)
-	if toy != "" and Onboarding.unlocked(data, Save.profile, "arsenal") and not Onboarding.is_new(Save.profile, "arsenal") \
-			and Arsenal.status(data.upgrades, Save.profile, toy) == "buyable" and Save.gold >= Arsenal.price(data.upgrades, toy):
-		_badge(at, "BUY")
-	left.add_child(at)
-	left.add_child(_hub_gated("shop", "gold", pal.ui_accent, "UPGRADES", _show_shop))
-	left.add_child(_hub_gated("lab", "lab", LabScreen.GENE, "LAB", _show_lab))
-	left.add_child(_hub_gated("style", "style", Color("#ff7ac8"), "STYLE", _show_style))
-	if Onboarding.prologue_done(Save.profile):  # W5: the tips wiki
+	var teaser := _next_teaser()
+	if teaser != null:
+		left.add_child(teaser)
+	if Onboarding.visible(data, Save.profile, "arsenal"):  # WF: locked tiles hidden in the first session
+		var at := _hub_gated("arsenal", "bolt", Color("#9be7ff"), "ARSENAL", _show_arsenal)
+		var toy := Arsenal.next_toy(data.upgrades, Save.profile)
+		if toy != "" and Onboarding.unlocked(data, Save.profile, "arsenal") and not Onboarding.is_new(Save.profile, "arsenal") \
+				and Arsenal.status(data.upgrades, Save.profile, toy) == "buyable" and Save.gold >= Arsenal.price(data.upgrades, toy):
+			_badge(at, "BUY")
+		left.add_child(at)
+	for g in [["shop", "gold", pal.ui_accent, "UPGRADES", _show_shop], ["lab", "lab", LabScreen.GENE, "LAB", _show_lab],
+			["style", "style", Color("#ff7ac8"), "STYLE", _show_style]]:
+		if Onboarding.visible(data, Save.profile, str(g[0])):
+			left.add_child(_shop_nudge(_hub_gated(g[0], g[1], g[2], g[3], g[4]), str(g[0])))
+	if Onboarding.prologue_done(Save.profile) and Onboarding.unlocked(data, Save.profile, "handbook"):  # W5: the tips wiki
 		var hb := _hub_button("handbook", HANDBOOK_COL, "HANDBOOK", _show_handbook)
 		_handbook_badge(hb)
 		left.add_child(hb)
-	left.add_child(_hub_button("trophy", pal.ui_accent, "PROFILE", _show_profile))
+	if Onboarding.unlocked(data, Save.profile, "profile"):
+		left.add_child(_hub_button("trophy", pal.ui_accent, "PROFILE", _show_profile))
 	left.add_child(_hub_button("settings", pal.player_nucleus, "SETTINGS", _show_settings))
 	var build := UiKit.label(_build_label(), 15, Color(pal.text, 0.3))
 	build.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -1742,9 +1756,62 @@ func _carousel() -> Array:
 	for m in data.modes:
 		if not out.has(m.id):
 			out.append(str(m.id))
-	if Onboarding.prologue_done(Save.profile):
+	out = out.filter(func(id: String) -> bool: return Onboarding.visible(data, Save.profile, id))  # WF: only the next locked mode
+	if Onboarding.prologue_done(Save.profile) and not Onboarding.first_session(data, Save.profile):
 		out.append("prologue")
 	return out
+
+
+## WF: the hub's PLAY goes straight into the run while only one mode is
+## open (a new player's first runs); Mode Select once there is a choice.
+func _hub_play() -> void:
+	var open := _open_modes()
+	if open.size() == 1 and Onboarding.first_session(data, Save.profile):
+		Sfx.play("click", 0.0)
+		Save.mode = str(open[0])
+		_start_run()
+	else:
+		_show_mode_select()
+
+
+## WF: a new player's UPGRADES button says BUY while the cheapest upgrade
+## is affordable (first session and a few runs after), so the loop "play,
+## buy, play again" is obvious. Returns the button.
+func _shop_nudge(b: Button, id: String) -> Button:
+	if id != "shop" or not Onboarding.first_session(data, Save.profile, 3) or Onboarding.is_new(Save.profile, "shop") \
+			or not Onboarding.unlocked(data, Save.profile, "shop"):
+		return b
+	var cheapest := 1 << 30
+	for md in GameData.shop_items(data, Save.profile):
+		var c := Progression.meta_next_cost(md, Save.profile.meta_level(str(md.id)))
+		if c > 0:
+			cheapest = mini(cheapest, c)
+	if Save.gold >= cheapest:
+		_badge(b, "BUY")
+	return b
+
+
+## Daily missions show on the menu (after the prologue; overhaul: after
+## the `dailies` unlock, WF).
+func _dailies_open() -> bool:
+	return Onboarding.prologue_done(Save.profile) and Onboarding.unlocked(data, Save.profile, "dailies")
+
+
+## WF: one line on the menu naming what opens next ("NEXT: Arsenal in 2
+## runs"), while anything run-based is still locked (overhaul only).
+func _next_teaser() -> Control:
+	if not overhaul or not bool(data.onboarding.get("hide_locked", false)) or not Onboarding.prologue_done(Save.profile):
+		return null
+	var u := Onboarding.next_unlock(data, Save.profile)
+	if u.is_empty():
+		return null
+	var left := maxi(int(u.runs) - int(Save.profile.stats.runs), 1)
+	var l := UiKit.label("NEXT:  %s in %d run%s" % [GameData.text(bal, str(u.name)), left, "" if left == 1 else "s"], 22, Color(pal.text, 0.75))
+	l.add_theme_font_override("font", UiKit.display_font())
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if landscape else HORIZONTAL_ALIGNMENT_CENTER
+	l.tooltip_text = str(u.get("desc", ""))
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	return l
 
 
 func _mode_def(id: String) -> Dictionary:
@@ -2281,8 +2348,9 @@ func _next_goals(won: bool) -> Array:
 				out.append("NEW WEAPON: buy %s in ARSENAL (%d gold)" % [tname, cost])
 			else:
 				out.append("%d more gold for %s (ARSENAL)" % [cost - Save.gold, tname])
-	# 1. The next locked mode or menu tile.
-	for u in data.onboarding.get("unlocks", []):
+	# 1. The next locked mode or menu tile (WF: the one that opens soonest).
+	var soon := Onboarding.next_unlock(data, Save.profile) if bool(data.onboarding.get("hide_locked", false)) else {}
+	for u in ([soon] if not soon.is_empty() else data.onboarding.get("unlocks", [])):
 		var id := str(u.id)
 		if not Onboarding.unlocked(data, Save.profile, id):
 			var how := Onboarding.unlock_text(data, Save.profile, id, true)
@@ -2304,7 +2372,7 @@ func _next_goals(won: bool) -> Array:
 			else:
 				out.append("%d more gold for %s" % [best_cost - Save.gold, str(best.name)])
 	# 3. The daily mission closest to done.
-	if out.size() < 2 and Onboarding.prologue_done(Save.profile):
+	if out.size() < 2 and _dailies_open():
 		var st := _missions_today()
 		var near := ""
 		var near_k := -1.0
@@ -2366,7 +2434,8 @@ func _missions_ctx() -> Dictionary:
 	for md in data.modes:
 		mnames[str(md.id)] = GameData.text(bal, str(md.name))
 		vir = maxi(vir, Save.profile.virulence_cleared(str(md.id)) + 1)
-	return {"weapons": weapons, "weapon_names": wnames, "mode_names": mnames, "virulence": mini(vir, Profile.MAX_VIRULENCE), "cosmetics": data.cosmetics}
+	return {"weapons": weapons, "weapon_names": wnames, "mode_names": mnames, "virulence": mini(vir, Profile.MAX_VIRULENCE), "cosmetics": data.cosmetics,
+		"new_player": Onboarding.first_session(data, Save.profile, 1)}  # WF: a short first day of dailies
 
 
 ## Menu top bar: "DAILY 1/3" (glows green when all are done).
@@ -2471,6 +2540,11 @@ func _show_dailies() -> void:
 	var n_done := Missions.done_count(st)
 	var sub := "%d / %d done  ·  new ones in %dh %02dm" % [n_done, st.ids.size(), left_s / 3600, (left_s % 3600) / 60]
 	page.add_child(UiKit.label(sub, 20, Color(pal.text, 0.65)))
+	if Missions.first_day(Save.profile, cfg, str(st.day)):  # WF: a short first day
+		var total := 0
+		for g in cfg.get("groups", []):
+			total += int(g.get("count", 1))
+		page.add_child(UiKit.display(UiKit.label("%d new dailies tomorrow, with Genes and styles!" % total, 24, Color("#7cff9b")), 4))
 	var waiting := Missions.unclaimed(st)
 	var bar_row := HBoxContainer.new()
 	bar_row.add_theme_constant_override("separation", 12)
@@ -3771,7 +3845,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			ck += 1
 		rv.add_child(cflow)
 	# Daily missions this run finished (their gold is already in the wallet).
-	if not _missions_done.is_empty():
+	if not _missions_done.is_empty() and _dailies_open():
 		var mflow := HFlowContainer.new()
 		mflow.alignment = FlowContainer.ALIGNMENT_CENTER
 		mflow.add_theme_constant_override("h_separation", 8)
@@ -3780,7 +3854,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		for md in _missions_done:
 			var label := "DAILY BONUS +%d gold" % int(md.reward) if str(md.id) == "all" else "MISSION: %s  +%d" % [md.text, int(md.reward)]
 			if not bool(md.get("paid", true)):  # WD: claimed on the Dailies page
-				label = "DAILY DONE: %s  (claim it in Dailies)" % (md.text if str(md.id) != "all" else "all 10, bonus")
+				label = "DAILY DONE: %s  (claim it in Dailies)" % (md.text if str(md.id) != "all" else "all of today's, bonus")
 			if int(md.get("genes", 0)) > 0 and bool(md.get("paid", true)):
 				label += "  +%d Genes" % int(md.genes)
 			if str(md.get("cosmetic", "")) != "" and bool(md.get("paid", true)):
@@ -4144,7 +4218,8 @@ func _story_card(won: bool, animate: bool) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	card.add_child(v)
-	if UiKit.wide:  # the strip needs the width (and portrait results are already tall)
+	var simple := Onboarding.first_session(data, Save.profile, 1)  # WF: results of the first runs stay short
+	if UiKit.wide and not simple:  # the strip needs the width (and portrait results are already tall)
 		var tl := RunTimeline.new()
 		tl.moments = _moments + [[world.time, "end_win" if won else "end_loss"]]
 		tl.length = maxf(world.time, 1.0)
@@ -4168,7 +4243,7 @@ func _story_card(won: bool, animate: bool) -> Control:
 		var opts := {"tap": "Click" if UiKit.hover else "Tap", "dash": "Press SPACE" if UiKit.hover else "Tap DASH",
 			"outbreak": GameData.text(bal, "Outbreak"), "move": "Use WASD or the arrow keys" if UiKit.hover else "Drag anywhere",
 			"slots": int(bal.upgrades.max_weapons)}
-		var tt := UiKit.label("HANDBOOK TIP: %s" % str(tip.title).to_upper(), 16, Color("#c8b8ff"))
+		var tt := UiKit.label("%s: %s" % ["HANDBOOK TIP" if Onboarding.unlocked(data, Save.profile, "handbook") else "TIP", str(tip.title).to_upper()], 16, Color("#c8b8ff"))
 		tt.add_theme_font_override("font", UiKit.display_font())
 		v.add_child(tt)
 		var body := UiKit.label(Handbook.fill(str(tip.body), opts), 17, Color(pal.text, 0.8))

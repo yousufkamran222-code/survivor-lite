@@ -100,6 +100,40 @@ static func unlocked(d: Dictionary, p: Profile, id: String) -> bool:
 	return false
 
 
+## WF (overhaul): with onboarding.hide_locked, a locked menu tile isn't
+## shown at all (no padlock); of the locked modes only the next one shows.
+## Without the flag everything shows (locked ones with a padlock), as before.
+static func visible(d: Dictionary, p: Profile, id: String) -> bool:
+	if unlocked(d, p, id) or not bool(d.onboarding.get("hide_locked", false)):
+		return true
+	var u := entry(d, id)
+	return str(u.get("kind", "")) == "mode" and str(next_unlock(d, p, "mode").get("id", "")) == id
+
+
+## WF: the locked entry that opens soonest by runs (ties: data order), of one
+## kind ("" = any), skipping `"teaser": false` ones. {} when nothing
+## run-based is left.
+static func next_unlock(d: Dictionary, p: Profile, kind: String = "") -> Dictionary:
+	var best := {}
+	var best_left := 1 << 30
+	for u in d.onboarding.get("unlocks", []):
+		if not u.has("runs") or not bool(u.get("teaser", true)) or (kind != "" and str(u.kind) != kind) or unlocked(d, p, str(u.id)):
+			continue
+		var left := int(u.runs) - int(p.stats.runs)
+		if left < best_left:
+			best_left = left
+			best = u
+	return best
+
+
+## WF: a player's first session (the first `runs` real runs, overhaul
+## onboarding.first_session_runs): the menu and results stay simple. Off when
+## the key is missing (other builds) and for veterans (onboarding.all).
+static func first_session(d: Dictionary, p: Profile, slack: int = 0) -> bool:
+	var n := int(d.onboarding.get("first_session_runs", 0))
+	return n > 0 and not bool(_ob(p).get("all", false)) and int(p.stats.runs) < n + slack
+
+
 ## How to open a locked mode / tile: "Play 2 more runs or win once to
 ## unlock" (the toast), or the short form for a locked card ("2 more runs
 ## or a win").
@@ -126,6 +160,10 @@ static func pending_announcements(d: Dictionary, p: Profile) -> Array:
 		return out  # veterans had everything before it existed: nothing to announce
 	var seen: Dictionary = _ob(p).get("announced", {})
 	for u in d.onboarding.get("unlocks", []):
+		# WF: entries added later (Handbook, Profile, Dailies) stay quiet for
+		# players already past `quiet_from_runs`: they had them all along.
+		if u.has("quiet_from_runs") and int(p.stats.runs) >= int(u.quiet_from_runs):
+			continue
 		if not seen.has(u.id) and unlocked(d, p, u.id):
 			out.append(u)
 	return out

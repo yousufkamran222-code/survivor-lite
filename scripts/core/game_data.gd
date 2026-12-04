@@ -116,6 +116,10 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 				u.erase(k)
 			else:
 				u[k] = up[u.id][k]
+	# WF: a simple first session (hidden locks, compact results, see Onboarding).
+	var fs: Dictionary = ov.get("first_session", {})
+	d.onboarding["hide_locked"] = bool(fs.get("hide_locked", false))
+	d.onboarding["first_session_runs"] = int(fs.get("runs", 0))
 	if ov.has("default_mode"):
 		d.balance["default_mode"] = str(ov.default_mode)
 	_overhaul_evolutions(d, ov.get("evolution", {}))

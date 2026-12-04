@@ -99,9 +99,19 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 	var ids := []
 	var labels := {}
 	var used := {}  # weapons/modes already used today (spread them out)
+	# WF: a new player's first day of dailies rolls only `first_day_groups`.
+	# The day is fixed at the first roll (settings.missions_first; "" for
+	# anyone who wasn't new then, so veterans never get a short day).
+	if cfg.has("first_day_groups") and not p.settings.has("missions_first"):
+		p.settings["missions_first"] = day if bool(ctx.get("new_player", false)) else ""
+	var only: Array = cfg.get("first_day_groups", []) if first_day(p, cfg, day) else []
 	for g in cfg.groups:
+		if not only.is_empty() and not only.has(str(g.id)):
+			continue
 		var cands := []
 		for m in cfg.pool:
+			if not only.is_empty() and int(m.get("tier", 1)) > int(cfg.get("first_day_max_tier", 9)):
+				continue  # WF: a first day of easy ones
 			if str(m.get("group", "")) == str(g.id) and _possible(m, open_modes, modes, weapons, int(ctx.get("virulence", 1))):
 				cands.append(m)
 		_shuffle(cands, rng)
@@ -136,6 +146,11 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 		cos[order[k]] = items[pick_i]
 		items.remove_at(pick_i)
 	return {"v": 2, "day": day, "ids": ids, "labels": labels, "progress": {}, "done": [], "claimed": [], "bonus": false, "cosmetics": cos}
+
+
+## WF: whether `day` is a new player's short first day of dailies.
+static func first_day(p: Profile, cfg: Dictionary, day: String) -> bool:
+	return not cfg.get("first_day_groups", []).is_empty() and str(p.settings.get("missions_first", "")) == day
 
 
 static func _possible(m: Dictionary, open_modes: Array, modes: Array, weapons: Array, vir: int) -> bool:

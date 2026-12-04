@@ -1,6 +1,6 @@
 # The crazygamesv3 overhaul (plan for discussion, 2026-12-01)
 
-> **Resume here (2026-12-04): WD is complete** (D1-D5; see "WD"). **Next: Q7** (his manual pass; write the checklist first) and Q8, then W10. Still waiting on him: his replay of the new tutorial, his W9 Lab playtest (Toxin maybe too strong), his Chromebook numbers (W8), his notes on the WD build (dailies difficulty/claiming, weapon styles).
+> **Resume here (2026-12-04): WF is built** (a simple first ten minutes, see "WF done"; on branch `ccr-07a4afab-eu5y9r` from `crazygamesv3`, merge it in when he's happy). **WD is complete** (D1-D5; see "WD"). **Next: Q7** (his manual pass; write the checklist first) and Q8, then W10. Still waiting on him: his replay of the new tutorial, his W9 Lab playtest (Toxin maybe too strong), his Chromebook numbers (W8), his notes on the WD build (dailies difficulty/claiming, weapon styles).
 >
 > **Older resume box (2026-12-03):** W8 parts 1-3 done (packed particles, sound budget, HUD rebake throttle, bolt streaks, inlined grid keys); **W8 paused** until his Chromebook benchmark (CrazyGames' players are mostly on computers; he declined cuts that lower quality). **W9 the Lab rework done** (his decisions, see "W9"); **WQ Q1-Q6 done** (layout checker, monkey, soak, saves + edge states, input + web, perf guard; 9 bugs fixed, `docs/BUGS.md`); B-010 (tutorial softlock: Q pressed before the IMMUNE SURGE beat) fixed; **WQ QT done** (the opening tutorial: DASH NOW freezes on the Lancer's impact, Surge meter waits for its beat, no freeze over 10 s, player-style tests; `docs/QA_PLAN.md` "QT built"); next: his replay of the first launch, then **WQ Q7** (his manual pass on phone + laptop: a one-page checklist) and Q8 (fix rounds, exit check), then the rest of **WQ, the bug sweep** (`docs/QA_PLAN.md` Q1-Q8, his call 2026-12-03: all of it before W10; start with Q1 layout checker + Q2 monkey), then W10 (cheats off, zip, resubmit). His W9 playtest notes can come in alongside.
 >
@@ -390,10 +390,15 @@ Hot start (1.5 min) + three runs (a new player dies at about 1.5-3 min in Infect
 - **Players who want everything now.** Settings → Developer "Replay new-player start" stays the dev path. Players reach the full menu after run 3 (about 10 minutes).
 - **Day-one dailies too easy or too hard.** Check the General group's targets fit 2 short runs. Tune in data only.
 
-### Decisions for Yousuf before building
-1. The schedule numbers (Arsenal at 3, Handbook at 3, Dailies at 2 with the General group only on day one).
-2. Hide locked features in session 1 (recommended) or keep the padlocks.
-3. Side Effects from run 4: yes or no.
+### Decisions (Yousuf, 2026-12-04: "Go" = the recommendations)
+1. The schedule as in the table. 2. Hide locked features in the first session. 3. Side Effects from run 4.
+
+### WF done (2026-12-04)
+- **Data:** `balance.overhaul.unlocks` (Arsenal 1 → 3; new `profile` 1, `dailies` 2, `handbook` 3, each with `quiet_from_runs` so players already past them get no banner; Profile has `"teaser": false`), `balance.overhaul.first_session` (`hide_locked`, `runs` 3, `side_effects_from_runs` 4), `missions.daily.first_day_groups` ["general"] + `first_day_max_tier` 1.
+- **Logic:** `GameData.apply_overhaul` copies `first_session` into `onboarding.hide_locked/first_session_runs`; `Onboarding.visible` (locked tiles hidden, only the next locked mode shows), `next_unlock` (soonest run-based unlock), `first_session(d, p, slack)`; `pending_announcements` honours `quiet_from_runs`; `Missions.first_day` + the short first roll (the day is fixed at the first roll in `settings.missions_first`, "" for anyone not new then; no save bump).
+- **Main:** hub + phone menu skip hidden tiles and gate Profile/Handbook/Dailies on their unlocks; a **NEXT teaser** under PLAY (hub) / under the tiles (phone); the hub's PLAY starts the run directly while only one mode is open in the first session (`_hub_play`); the Patient Zero replay card appears after the first session; UPGRADES shows **BUY** when the cheapest upgrade is affordable (first 6 runs, `_shop_nudge`); results of the first runs drop the timeline strip, say "TIP" until the Handbook opens, and hide daily chips until Dailies open; NEXT goals name the soonest unlock; Side Effects are switched off in the run's own balance before run 4 (World and the sims untouched); the Dailies page shows "10 new dailies tomorrow" on a short first day.
+- **Checks:** `tests/test_first_session.gd` (7 tests: schedule, hidden vs. locked, other builds unchanged, next unlock, first-session window, veterans + quiet banners, first-day dailies) → 487 tests pass. `balance_sim --overhaul --runs 12 --seed 100`, Classic and Infection: output identical to `crazygamesv3` (only `sim_ms_per_run` differs). `tools/ui/key_walk.gd` 0 failures. New `tools/ui/first_session_shots.gd` screenshots the menu after 0-4 runs, Mode Select and Dailies (desktop + phone): after the hot start the hub is PLAY, NEXT, UPGRADES, SETTINGS with no padlocks.
+- **For his playtest:** are day-one dailies reachable (tier 1 General: 3000 kills / 4 runs / 8 chests / survive 4:00; tune in `missions.json`)? Does the menu feel thin to a first-time player (fallback: Style from run 1)?
 
 ## Order (updated 2026-12-01 after his answers; one step per "next")
 | Step | What | Why here |
@@ -409,7 +414,7 @@ Hot start (1.5 min) + three runs (a new player dies at about 1.5-3 min in Infect
 | W9 ✅ | The Lab rework (his decisions 2026-12-03; see W9) | |
 | WQ | **Bug sweep: `docs/QA_PLAN.md` Q1-Q8** (layout checker, monkey, soak, saves/edges, input, perf guard, his manual pass, fix rounds) | his call 2026-12-03: every step before W10; its exit criteria gate the resubmission |
 | WD | **Dailies overhaul + per-weapon cosmetics + small-deck goals** (planned 2026-12-04; see "WD") | his pick #6 for small decks, plus two overhauls he wanted |
-| WF | **A simple first ten minutes** (planned 2026-12-04; see "WF"): hidden locks, a reveal schedule, one-click replay, dailies day one, Side Effects from run 4 | conversion, playtime and D1 retention decide Full Launch; awaits his 3 decisions |
+| WF ✅ | **A simple first ten minutes** (2026-12-04; see "WF"): hidden locks, a reveal schedule, one-click replay, dailies day one, Side Effects from run 4 | conversion, playtime and D1 retention decide Full Launch |
 | W10 | Check, cheats off, zip, resubmit (after WQ's exit criteria) | |
 
 ## Still open for Yousuf
