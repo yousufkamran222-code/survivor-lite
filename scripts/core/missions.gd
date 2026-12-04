@@ -189,7 +189,13 @@ static func title(st: Dictionary, cfg: Dictionary, id: String) -> String:
 
 ## Progress toward one mission (clamped to its goal).
 static func progress(st: Dictionary, m: Dictionary) -> int:
-	return mini(int(st.get("progress", {}).get(str(m.id), 0)), int(m.n))
+	return mini(int(st.get("progress", {}).get(key(m), 0)), int(m.n))
+
+
+## The id today's state keeps a mission under: "w_win:lash" for one with a
+## weapon/mode parameter (B-014: the page used to read "w_win" and show 0).
+static func key(m: Dictionary) -> String:
+	return str(m.id) + (":" + str(m.param) if m.has("param") else "")
 
 
 static func is_done(st: Dictionary, id: String) -> bool:

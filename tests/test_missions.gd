@@ -289,3 +289,17 @@ func test_old_state_is_replaced_by_the_grouped_dailies() -> void:
 	check(st.ids.size() > 3)
 	var back := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
 	check_eq(Missions.today(back, _daily(), "2026-12-05", ["classic"], _ctx()).ids, st.ids, "kept over a reload")
+
+
+func test_progress_shows_for_weapon_and_mode_dailies() -> void:
+	# B-014 (his playtest): "Kill N germs with Interferon Mines" and "Kill N
+	# germs in Nucleus" counted, but the page showed 0 / N.
+	var cfg := _daily()
+	var p := Profile.new()
+	var day := "2026-12-05"
+	var st := Missions.today(p, cfg, day, ["classic", "nucleus"], _ctx(["mines", "bolt"]))
+	st.ids = ["w_kills_1200:mines", "m_kills:nucleus"]
+	Missions.record_run(p, cfg, _run2({"mode": "nucleus", "kills": 700, "weapons": {"mines": {"kills": 300}}}), day, ["classic", "nucleus"], 1, _ctx())
+	check_eq(Missions.progress(st, Missions.find(cfg, "w_kills_1200:mines")), 300)
+	check_eq(Missions.progress(st, Missions.find(cfg, "m_kills:nucleus")), 700)
+	check_eq(Missions.progress(st, Missions.find(cfg, "g_kill_3000")), 0, "a plain daily still reads its own id")
