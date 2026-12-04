@@ -103,8 +103,8 @@
   "_deck_bonus": "crazygamesv3 (Yousuf 2026-12-04): a smaller weapon deck (ARSENAL, overhaul builds) gives a run bonus, shown live in ARSENAL. weapon_offers (hidden, not shown): the deck's weapons are that many times more likely in level-up offers (2026-12-04: with 1-2 weapons the passives used to crowd the one weapon out for many level-ups). One tier per number of equipped weapons; a tier's stats are added to the run like the shop bonus (Progression stats: gold_gain, might, xp_gain, ...), so later buffs for small decks are just more keys. labels = how ARSENAL names each stat (shown as +%, or as a plain number for the stats in flat, e.g. +2 rerolls).",
   "deck_bonus": {
     "tiers": [
-      {"weapons": 1, "name": "SOLO", "stats": {"gold_gain": 0.6, "free_rerolls": 2}, "weapon_offers": 3.0},
-      {"weapons": 2, "name": "DUO", "stats": {"gold_gain": 0.4, "free_rerolls": 1}, "weapon_offers": 2.0},
+      {"weapons": 1, "name": "SOLO", "stats": {"gold_gain": 0.6, "free_rerolls": 2}, "weapon_offers": 2.15},
+      {"weapons": 2, "name": "DUO", "stats": {"gold_gain": 0.4, "free_rerolls": 1}, "weapon_offers": 1.55},
       {"weapons": 3, "name": "TRIO", "stats": {"gold_gain": 0.2}},
       {"weapons": 4, "name": "FULL", "stats": {}}
     ],

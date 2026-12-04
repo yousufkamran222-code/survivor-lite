@@ -103,4 +103,4 @@ A one-page checklist per device (his phone in the browser, his laptop; later the
 Fix S1/S2 as found; S3/S4 in batches. **Exit (ready for W10 resubmission):** Q1 all green at every size, Q2 20k steps clean, Q3 every mode × Virulence clean with no leaks, zero S1/S2 open, his manual pass done on phone + laptop with no S1/S2.
 
 ## Order
-Q1 (layout) and Q2 (monkey) first: they would have caught both bugs he hit, and they keep guarding every later change. Then Q3 (soak), Q4 (saves/edges), Q5 (input), Q6 (perf guard), with his Q7 pass alongside once Q1-Q2 are green. **QT (the opening tutorial) comes next, before Q7** (his call 2026-12-03).
+Q1 (layout) and Q2 (monkey) first: they would have caught both bugs he hit, and they keep guarding every later change. Then Q3 (soak), Q4 (saves/edges), Q5 (input), Q6 (perf guard), with his Q7 pass alongside once Q1-Q2 are green. **QT (the opening tutorial) done 2026-12-03.** Phase WD (`docs/CRAZYGAMESV3_PLAN.md`, dailies + per-weapon cosmetics) comes before Q7 (his call 2026-12-04); Q7's checklist is not written yet.
