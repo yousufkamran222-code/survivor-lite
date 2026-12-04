@@ -120,3 +120,20 @@ func test_run_tip_fits_the_run() -> void:
 	check_eq(Handbook.run_tip({"time": 300.0, "won": true, "dashes": 20, "evolutions": 2, "outbreaks": 3}), "virulence")
 	for id in ["dash", "evolve_fast", "evolve", "chests", "outbreak", "virulence", "perfect_dodge"]:
 		check(not Handbook.entry(data(), id).is_empty(), "entry %s exists" % id)
+
+
+func test_plain_entries_give_way_to_their_overhaul_version() -> void:
+	# WD: the dailies entry says "three a day" in the plain build, "ten in groups, CLAIM" in the overhaul.
+	var p := Profile.new()
+	p.stats.runs = 3
+	var ids := func(overhaul: bool) -> Array:
+		var out := []
+		for c in Handbook.categories(data(), p, overhaul):
+			for e in c.entries:
+				out.append(str(e.id))
+		return out
+	var plain: Array = ids.call(false)
+	var over: Array = ids.call(true)
+	check(plain.has("missions") and not plain.has("dailies"))
+	check(over.has("dailies") and not over.has("missions"))
+	check(over.has("weapon_styles") and not plain.has("weapon_styles"))

@@ -530,6 +530,9 @@ His notes: (1) the lightning (Neural Storm) is noticeable but lacks weight; (2) 
 - Plain particles (`"dot"` effects, ~80% of effects late game) now live in packed arrays in `WorldView` (`_pd_*`, `fx_count()`), so the effects loops skip them: late view 1.50 -> 1.25 ms desktop, 10.05 -> 8.59 ms in the throttled browser. Same look (no gameplay change). Sound-player reuse was measured and dropped (no gain). Details: CRAZYGAMESV3_PLAN "W8".
 - Part 2 on his phone: standard 49 -> 54 fps, late 38 -> 42 fps. Part 3: grid lookups inline `World._key()` (bullets, `query()`, separation): sim.bullets 0.32 -> 0.22 ms desktop, balance sim output identical.
 
+### 2026-12-04 crazygamesv3: docs pass after WD
+Every doc brought in line with WD: SPEC (dailies, weapon styles), SESSION_HANDOFF (cosmetics count, Profile v10, 28 achievements, dailies, a WD summary + two gotchas), QA_PLAN (saves to v10, the WD check), DECISIONS (D-052), the CrazyGames kit (96 cosmetics). The in-game Handbook now shows the overhaul's dailies ("ten in groups, CLAIM") and a Weapon styles entry, while the plain build keeps its own text (`"plain": true` entries, `Handbook.categories`). Tests 480.
+
 ### 2026-12-04 crazygamesv3: B-014, daily progress showed 0
 His report: "Kill N germs with Interferon Mines" and "Kill N germs in Nucleus" stayed at 0. The runs were counted (bot probe: 916 Mines kills, 1,273 Nucleus kills) but the page read progress under the template id; every weapon/mode daily showed 0 until it completed. Fixed in `Missions.progress` (`Missions.key`), test added. Tests 479.
 

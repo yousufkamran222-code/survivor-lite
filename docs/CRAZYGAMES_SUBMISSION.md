@@ -17,7 +17,7 @@ Every germ you pop drops XP. Level up to pick 1 of 3 upgrades, max a weapon and 
 - 4 weapons, each with its own evolution
 - Skill moves: Perfect Dodge, Overdrive, Clutch Claims and MEGA KILLS
 - Virulence 1-10 difficulty ladder, a skill tree (The Lab), abilities and daily missions
-- 45 cosmetics: cell skins, weapon styles, kill effects and dash trails
+- 96 cosmetics: cell skins, styles for each of the 8 weapons (incl. a Mastery style per weapon), kill effects and dash trails
 
 ## Controls
 Desktop:

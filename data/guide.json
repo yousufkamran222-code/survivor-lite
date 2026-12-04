@@ -82,7 +82,8 @@
       "color": "#ffd166",
       "auto": "modes",
       "entries": [
-        {"id": "missions", "title": "Daily missions", "icon": "trophy", "body": "Three new missions every day, easy to hard. They pay gold, plus a bonus when all three are done. Find them under DAILY on the menu.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run."}
+        {"id": "missions", "title": "Daily missions", "icon": "trophy", "body": "Three new missions every day, easy to hard. They pay gold, plus a bonus when all three are done. Find them under DAILY on the menu.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run.", "plain": true},
+        {"id": "dailies", "title": "Daily missions", "icon": "trophy", "body": "Ten new dailies every day in five groups: General, Weapons, Small deck, Modes and Skill. Most take a few runs. They pay gold, the hard ones pay Genes too, and one of them carries a style you can see before you start. A finished daily waits on the Dailies page: press CLAIM to collect it (or CLAIM ALL). Finish all ten for a bonus.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run.", "overhaul": true}
       ]
     },
     {
@@ -106,7 +107,8 @@
         {"id": "genes", "title": "Genes", "icon": "gene", "body": "Genes come from Virulence: the first clear of each level pays the most, a repeat win pays a little, and from higher levels even a loss pays a few per minute survived. Spend them in the Lab.", "unlock": {"feature": "virulence"}, "locked": "Win a run."},
         {"id": "lab", "title": "The Lab", "icon": "lab", "body": "A skill tree of 4 branches. Nodes change how you play rather than adding plain stats. Fork pairs make you choose one side; each branch ends in a keystone and an ability. RESPEC refunds every Gene for some gold.", "unlock": {"feature": "lab"}, "locked": "Earn your first Genes."},
         {"id": "abilities", "title": "Abilities", "icon": "stasis", "body": "The last node of each Lab branch unlocks an ability (Stasis, Engulf, Cloak, Mitosis). Equip one; it gets its own button and charges up with kills.", "unlock": {"feature": "lab"}, "locked": "Earn your first Genes."},
-        {"id": "style", "title": "Style", "icon": "style", "body": "Skins, weapon styles, kill pops and dash trails. They only change the look, never your stats.", "unlock": {"feature": "style"}, "locked": "Play 2 runs."}
+        {"id": "style", "title": "Style", "icon": "style", "body": "Skins, weapon styles, kill pops and dash trails. They only change the look, never your stats.", "unlock": {"feature": "style"}, "locked": "Play 2 runs."},
+        {"id": "weapon_styles", "title": "Weapon styles", "icon": "style", "body": "Every weapon has its own styles under Style, then Weapons: its colour, its shot shape and how it looks once evolved. The preview switches between the normal and the evolved look. Win a run with only one weapon in your deck to unlock that weapon's Mastery style.", "unlock": {"feature": "style"}, "locked": "Play 2 runs.", "overhaul": true}
       ]
     }
   ]

@@ -23,6 +23,8 @@ static func categories(d: Dictionary, p: Profile, overhaul: bool) -> Array:
 		for e in c.get("entries", []):
 			if bool(e.get("overhaul", false)) and not overhaul:
 				continue
+			if bool(e.get("plain", false)) and overhaul:  # WD: the plain build's version of an entry the overhaul rewrites
+				continue
 			var open := _open(d, p, flat, e.get("unlock", {}))
 			entries.append({"id": str(e.id), "title": str(e.title), "icon": str(e.get("icon", c.icon)), "body": str(e.body),
 				"locked": not open, "locked_text": str(e.get("locked", "Keep playing to unlock this.")), "kind": "tip"})
