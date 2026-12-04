@@ -755,6 +755,16 @@ static func _validate_cosmetics(d: Dictionary, errors: Array) -> void:
 					errors.append("cosmetic %s needs stat, goal > 0 and text" % it.id)
 			_:
 				errors.append("cosmetic %s has unknown unlock type '%s'" % [it.id, u.get("type", "")])
+	# WD D3: per-weapon styles name a known weapon (and an old set, if split from one).
+	var wids := {}
+	for u in d.get("upgrades", []):
+		if str(u.get("type", "")) == "weapon":
+			wids[str(u.id)] = true
+	for it in cfg.get("items", []):
+		if it.has("weapon") and not (wids.has(str(it.weapon)) and Cosmetics.ALL_WEAPONS.has(str(it.weapon))):
+			errors.append("cosmetic %s: unknown weapon '%s'" % [it.id, it.weapon])
+		if it.has("set") and not cfg.get("retired_sets", []).has(str(it.set)):
+			errors.append("cosmetic %s: unknown set '%s'" % [it.id, it.set])
 	for c in cats:
 		var def := Cosmetics.find(cfg, str(cfg.get("defaults", {}).get(c, "")))
 		if def.is_empty() or def.cat != c or Cosmetics.unlock_type(def) != "free":

@@ -17,6 +17,10 @@ var darkfield := false  # overhaul art (StyleScreen.darkfield): slide floor, rim
 var _df_floor: Texture2D
 var _df_germs: Texture2D
 var sound := true
+## WD D3: the weapon whose tab is open (its newer-weapon effect is drawn too,
+## and its normal and evolved looks take turns every few seconds).
+var focus := ""
+const EVO_CYCLE_S := 5.0
 
 var _t := 0.0
 var _cell_tex: Texture2D
@@ -243,12 +247,14 @@ func _draw() -> void:
 			var ep: Vector2 = g.pos + Vector2(-g.r * 0.35, e * g.r * 0.3)
 			draw_texture_rect(_disc, Rect2(ep - Vector2(3, 3), Vector2(6, 6)), false, Color(0.08, 0.04, 0.14))
 	var w: Dictionary = look.get("weapon", {})
-	var shape := CosmeticArt.weapon_shape(w)
+	var shape := CosmeticArt.weapon_shape(w, "bolt")
 	var stex := CosmeticArt.tex(shape)
+	var oshape := CosmeticArt.weapon_shape(w, "orbit")
+	var otex := CosmeticArt.tex(oshape)
 	var cp := _cell_pos()
 	var r := 30.0
 	if _nova >= 0.0:
-		var nc := CosmeticArt.weapon_color(w, "nova", pal.get("nova", Color.SKY_BLUE), false)
+		var nc := _wc("nova", pal.get("nova", Color.SKY_BLUE))
 		draw_arc(cp, r * (1.5 + 3.0 * _nova), 0, TAU, 40, Color(nc, 0.9 * (1.0 - _nova)), 5.0)
 	var face := 0.0
 	var best := INF
@@ -263,15 +269,15 @@ func _draw() -> void:
 			var hs: float = lk[0] / 2.0
 			draw_texture_rect(ttex, Rect2(f.pos - Vector2(hs, hs), Vector2(hs, hs) * 2.0), false, lk[1])
 	CosmeticArt.draw_cell(self, cp, r, look.get("skin", {}), _t, pal, _cell_tex, _disc, _glow, face)
-	var oc := CosmeticArt.weapon_color(w, "orbit", pal.get("orbit", Color.LIGHT_BLUE), false)
+	var oc := _wc("orbit", pal.get("orbit", Color.LIGHT_BLUE))
 	for k in 3:
 		var op := cp + Vector2.from_angle(_t * 2.4 + TAU * k / 3.0) * r * 2.1
 		draw_texture_rect(_disc, Rect2(op - Vector2(11, 11), Vector2(22, 22)), false, Color(oc, 0.35))
-		if shape != "disc":
-			draw_texture_rect(stex, Rect2(op - Vector2(12, 12), Vector2(24, 24)), false, oc)
+		if oshape != "disc":
+			draw_texture_rect(otex, Rect2(op - Vector2(12, 12), Vector2(24, 24)), false, oc)
 		else:
 			draw_texture_rect(_disc, Rect2(op - Vector2(8, 8), Vector2(16, 16)), false, oc)
-	var bc := CosmeticArt.weapon_color(w, "bolt", pal.get("bolt", Color.WHITE), false)
+	var bc := _wc("bolt", pal.get("bolt", Color.WHITE))
 	for b in _bullets:
 		var back: Vector2 = b.vel.normalized() * 7.0
 		if darkfield:  # glowing comet, like the run's bolts
@@ -284,8 +290,9 @@ func _draw() -> void:
 		var hs := 11.0 if shape != "disc" else 7.0
 		draw_texture_rect(stex if shape != "disc" else _disc, Rect2(b.pos - Vector2(hs, hs), Vector2(hs, hs) * 2.0), false, bc)
 	if _chain >= 0.0:
-		var chc := CosmeticArt.weapon_color(w, "chain", pal.get("chain", Color.MEDIUM_PURPLE), false)
+		var chc := _wc("chain", pal.get("chain", Color.MEDIUM_PURPLE))
 		draw_polyline(_chain_pts, Color(chc, 1.0 - _chain), 4.0)
+	_draw_focus(cp, r, face)
 	var ptex := CosmeticArt.tex(str(look.get("pop", {}).get("shape", "disc")))
 	for f in _fx:
 		var k: float = f.t / f.life
@@ -302,3 +309,62 @@ func _draw() -> void:
 			"kring":
 				var rr: float = f.r * (1.0 + 1.6 * k)
 				draw_texture_rect(_ring, Rect2(f.pos - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, Color(f.color.lightened(0.3), 0.9 * (1.0 - k)))
+
+
+
+# ------------------------------------------------- WD D3: one weapon in focus
+
+## True while the focused weapon shows its evolved look (second half of the cycle).
+func _evolved_now() -> bool:
+	return focus != "" and fmod(_t, EVO_CYCLE_S * 2.0) >= EVO_CYCLE_S
+
+
+func _wc(weapon: String, base: Color) -> Color:
+	var evo := weapon == focus and _evolved_now()
+	return CosmeticArt.weapon_color(look.get("weapon", {}), weapon, base, evo, base.lightened(0.45))
+
+
+## The four newer weapons (only when their tab is open), and an EVOLVED tag.
+func _draw_focus(cp: Vector2, r: float, face: float) -> void:
+	if focus == "":
+		return
+	var w: Dictionary = look.get("weapon", {})
+	var evo := _evolved_now()
+	var col := _wc(focus, IconArt.COLORS.get(focus, Color.WHITE))
+	var sh := CosmeticArt.weapon_shape(w, focus)
+	match focus:
+		"lash":  # a swipe toward the germs every 1.1 s
+			var k := fmod(_t, 1.1) / 0.35
+			if k < 1.0:
+				var a0 := face - 1.0 + 2.0 * k
+				for j in (2 if evo else 1):
+					var rr := r * (3.0 + 0.8 * j)
+					draw_arc(cp, rr, a0 - 0.9, a0, 18, Color(col, 0.9 * (1.0 - k)), 10.0 if evo else 7.0)
+		"mines":
+			for j in (5 if evo else 3):
+				var mp := Vector2(size.x * (0.18 + 0.11 * j), size.y * (0.82 if j % 2 == 0 else 0.22))
+				var blink := 0.5 + 0.5 * sin(_t * 6.0 + j)
+				draw_texture_rect(_glow, Rect2(mp - Vector2(22, 22), Vector2(44, 44)), false, Color(col, 0.2 + 0.15 * blink))
+				draw_arc(mp, 13.0 if evo else 11.0, 0, TAU, 16, Color(col, 0.9), 3.0)
+				_shape(sh, mp, 7.0, Color(1, 1, 1, 0.55 + 0.45 * blink).lerp(col, 0.3))
+		"tcells":
+			for j in (5 if evo else 3):
+				var a := _t * 1.6 + TAU * j / (5.0 if evo else 3.0)
+				var tp := cp + Vector2.from_angle(a) * r * (1.7 + 0.35 * sin(_t * 5.0 + j))
+				draw_texture_rect(_glow, Rect2(tp - Vector2(16, 16), Vector2(32, 32)), false, Color(col, 0.3))
+				_shape(sh, tp, 10.0 if evo else 8.0, col)
+		"ray":  # a beam every 1.8 s (three when evolved)
+			var k := fmod(_t, 1.8) / 0.4
+			if k < 1.0:
+				for j in (3 if evo else 1):
+					var dir := Vector2.from_angle(face + deg_to_rad(16.0) * (j - (1 if evo else 0)))
+					draw_line(cp, cp + dir * size.x, Color(col, 0.85 * (1.0 - k)), 9.0 * (1.0 - 0.5 * k))
+					draw_line(cp, cp + dir * size.x, Color(1, 1, 1, 0.7 * (1.0 - k)), 3.0)
+	var tag := "EVOLVED" if evo else "NORMAL"
+	draw_string(ThemeDB.fallback_font, Vector2(14, size.y - 14), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.85) if evo else Color(1, 1, 1, 0.45))
+
+
+func _shape(sh: String, c: Vector2, rr: float, col: Color) -> void:
+	var tx := _disc if sh == "disc" else CosmeticArt.tex(sh)
+	var h := rr if sh == "disc" else rr * 1.45
+	draw_texture_rect(tx, Rect2(c - Vector2(h, h), Vector2(h, h) * 2.0), false, col)

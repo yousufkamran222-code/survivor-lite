@@ -2643,6 +2643,9 @@ func _show_style() -> void:
 	var scr := StyleScreen.new()
 	StyleScreen.darkfield = overhaul and str(bal.overhaul.get("art", "")) == "darkfield"
 	StyleScreen.enemy_defs = data.enemies  # overhaul germ colours
+	StyleScreen.weapons = Cosmetics.ALL_WEAPONS if overhaul else Cosmetics.WEAPONS  # WD D3: a tab per weapon
+	for u in Arsenal.weapons(data.upgrades):
+		StyleScreen.weapon_names[str(u.id)] = GameData.text(bal, str(u.name))
 	scr.setup(data.cosmetics, pal, _show_menu)
 	col.add_child(scr)
 	UiKit.screen_in(scr, "style")

@@ -10,7 +10,9 @@ extends RefCounted
 ## settings.dev_all_cosmetics unlocks everything without changing the save;
 ## turning it off puts back whatever you really own.
 
-const WEAPONS := ["bolt", "orbit", "nova", "chain"]
+const WEAPONS := ["bolt", "orbit", "nova", "chain"]  # the four weapons the old global sets covered
+## WD D3: every weapon with its own styles (items with "weapon": id).
+const ALL_WEAPONS := ["bolt", "orbit", "nova", "chain", "lash", "mines", "tcells", "ray"]
 
 
 static func items(cfg: Dictionary, cat: String = "") -> Array:
@@ -42,8 +44,8 @@ static func earned(item: Dictionary, p: Profile, flat: Dictionary = {}) -> bool:
 	match unlock_type(item):
 		"free":
 			return true
-		"gold":
-			return p.cosmetics.has(str(item.id))
+		"gold":  # WD D3: an old global set you own owns its per-weapon pieces
+			return p.cosmetics.has(str(item.id)) or (item.has("set") and p.cosmetics.has(str(item.set)))
 		"challenge", "prestige":
 			if flat.is_empty():
 				flat = p.flat()
@@ -96,12 +98,20 @@ static func equipped(cfg: Dictionary, p: Profile, cat: String) -> String:
 
 
 ## Equips an unlocked item. Returns false (and changes nothing) if locked.
-static func equip(cfg: Dictionary, p: Profile, id: String) -> bool:
+## A weapon style goes on its own weapon (settings.cosmetics["weapon_<id>"]);
+## the free "standard" style needs `weapon` to say which one it resets.
+static func equip(cfg: Dictionary, p: Profile, id: String, weapon: String = "") -> bool:
 	var it := find(cfg, id)
 	if it.is_empty() or not is_unlocked(it, p):
 		return false
 	if not (p.settings.get("cosmetics", null) is Dictionary):
 		p.settings["cosmetics"] = {}
+	if str(it.cat) == "weapon" and (it.has("weapon") or weapon != ""):
+		var w := str(it.get("weapon", weapon))
+		if w != weapon and weapon != "":
+			return false
+		p.settings.cosmetics["weapon_" + w] = id
+		return true
 	p.settings.cosmetics[str(it.cat)] = id
 	return true
 
@@ -110,7 +120,7 @@ static func equip(cfg: Dictionary, p: Profile, id: String) -> bool:
 ## item, already owned, or too poor).
 static func buy(cfg: Dictionary, p: Profile, id: String, now: int) -> int:
 	var it := find(cfg, id)
-	if it.is_empty() or unlock_type(it) != "gold" or p.cosmetics.has(id):
+	if it.is_empty() or unlock_type(it) != "gold" or earned(it, p):
 		return 0
 	var c := cost(it)
 	if p.gold < c:
@@ -126,7 +136,7 @@ static func buy(cfg: Dictionary, p: Profile, id: String, now: int) -> int:
 ## granted (and uses up the pick).
 static func take_free(cfg: Dictionary, p: Profile, id: String, max_cost: int, now: int) -> bool:
 	var it := find(cfg, id)
-	if it.is_empty() or unlock_type(it) != "gold" or p.cosmetics.has(id) or cost(it) > max_cost or not Onboarding.free_pick(p):
+	if it.is_empty() or unlock_type(it) != "gold" or earned(it, p) or cost(it) > max_cost or not Onboarding.free_pick(p):
 		return false
 	p.cosmetics[id] = now
 	p.onboarding["free_pick"] = false
@@ -153,14 +163,61 @@ static func newly_earned(cfg: Dictionary, before: Array, after: Array) -> Array:
 	return out
 
 
-## The look a run (or the preview) is drawn with: {skin, weapon, pop}, each
-## the equipped item's `look` dictionary. `override` ({cat: id}) previews
-## an item without equipping it.
+## WD D3: the style worn by one weapon: its own pick if still unlocked, else
+## the piece of an old equipped global set (saves from before D3), else
+## "standard".
+static func equipped_weapon(cfg: Dictionary, p: Profile, weapon: String) -> String:
+	var sel: Variant = p.settings.get("cosmetics", {})
+	if not (sel is Dictionary):
+		return str(cfg.get("defaults", {}).get("weapon", "standard"))
+	var id := str(sel.get("weapon_" + weapon, ""))
+	var it := find(cfg, id)
+	if not it.is_empty() and str(it.cat) == "weapon" and str(it.get("weapon", weapon)) == weapon and is_unlocked(it, p):
+		return id
+	var old := str(sel.get("weapon", ""))
+	if cfg.get("retired_sets", []).has(old):
+		var piece := find(cfg, "%s_%s" % [old, weapon])
+		if not piece.is_empty() and is_unlocked(piece, p):
+			return str(piece.id)
+	return str(cfg.get("defaults", {}).get("weapon", "standard"))
+
+
+## The look a run (or the preview) is drawn with: {skin, weapon, pop, trail},
+## each the equipped item's `look` dictionary. `override` ({cat: id}, or
+## {"weapon_<id>": id} for one weapon) previews an item without equipping it.
+## The weapon look merges every weapon's own style into the shape
+## CosmeticArt reads: {<weapon>: colour, "evo": {<weapon>: colour},
+## "shapes": {<weapon>: shape}}.
 static func look(cfg: Dictionary, p: Profile, override: Dictionary = {}) -> Dictionary:
 	var out := {}
 	for c in cfg.get("categories", []):
+		if str(c.id) == "weapon":
+			out["weapon"] = weapon_look(cfg, p, override)
+			continue
 		var id := str(override.get(c.id, equipped(cfg, p, c.id)))
 		out[c.id] = find(cfg, id).get("look", {})
+	return out
+
+
+static func weapon_look(cfg: Dictionary, p: Profile, override: Dictionary = {}) -> Dictionary:
+	var out := {"evo": {}, "shapes": {}}
+	for w in ALL_WEAPONS:
+		var lk: Dictionary = find(cfg, str(override.get("weapon_" + w, equipped_weapon(cfg, p, w)))).get("look", {})
+		if lk.has("color"):
+			out[w] = lk.color
+		if lk.has("evo"):
+			out.evo[w] = lk.evo
+		if lk.has("shape"):
+			out.shapes[w] = lk.shape
+	return out
+
+
+## The styles shown in one weapon's tab: "standard" first, then its own.
+static func weapon_items(cfg: Dictionary, weapon: String) -> Array:
+	var out := [find(cfg, str(cfg.get("defaults", {}).get("weapon", "standard")))]
+	for it in items(cfg, "weapon"):
+		if str(it.get("weapon", "")) == weapon:
+			out.append(it)
 	return out
 
 

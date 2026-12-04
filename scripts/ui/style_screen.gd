@@ -24,6 +24,12 @@ var _flat := {}
 ## Set by Main: the overhaul's dark-field art is on (preview + swatches use it),
 ## and the run's enemy defs (the overhaul recolours the germs).
 static var darkfield := false
+## WD D3: the weapons with a tab under WEAPONS (Main: all eight in the
+## overhaul, the original four otherwise).
+static var weapons: Array = Cosmetics.WEAPONS
+static var weapon_names := {}  # weapon id -> display name (tab tooltips, the info line)
+var _wsel := "bolt"  # the weapon tab open under WEAPONS
+var _wtabs: HBoxContainer
 static var enemy_defs: Array = []
 
 
@@ -63,6 +69,9 @@ func setup(cosmetics_cfg: Dictionary, palette: Dictionary, back: Callable) -> vo
 	_tabs = HBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", 10)
 	add_child(_tabs)
+	_wtabs = HBoxContainer.new()
+	_wtabs.add_theme_constant_override("separation", 6)
+	add_child(_wtabs)
 	_scroll = DragScroll.new()
 	_scroll.custom_minimum_size = Vector2(1080 if UiKit.wide else 640, UiKit.tall(380, 0.3))
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -85,7 +94,9 @@ func _prof() -> Profile:
 
 func _select_cat(cat: String, animate: bool = false) -> void:
 	_cat = cat
-	_sel = Cosmetics.equipped(cfg, _prof(), cat)
+	_sel = Cosmetics.equipped_weapon(cfg, _prof(), _wsel) if cat == "weapon" else Cosmetics.equipped(cfg, _prof(), cat)
+	_preview.focus = _wsel if cat == "weapon" else ""
+	_scroll.custom_minimum_size.y = UiKit.tall(380, 0.3) - (62 if cat == "weapon" else 0)  # room for the weapon tab row
 	_flat = _prof().flat()
 	_build_tabs()
 	_build_grid(animate)
@@ -107,13 +118,56 @@ func _build_tabs() -> void:
 			Sfx.play("click", 0.0)
 			_select_cat(id))
 		_tabs.add_child(b)
+	_build_weapon_tabs()
+
+
+## WD D3: one small icon tab per weapon (only under WEAPONS).
+func _build_weapon_tabs() -> void:
+	UiKit.clear(_wtabs)
+	_wtabs.visible = _cat == "weapon"
+	if not _wtabs.visible:
+		return
+	for wid in weapons:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 56)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.focus_mode = Control.FOCUS_NONE
+		UiKit.style_button(b, "primary" if wid == _wsel else "secondary", 20)
+		UiKit.press_feedback(b)
+		var cc := CenterContainer.new()
+		cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ic := UpgradeIcon.make(str(wid), IconArt.COLORS.get(wid, Color.WHITE), 40)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cc.add_child(ic)
+		b.add_child(cc)
+		var w := str(wid)
+		UiKit.tip(b, _weapon_name(w))
+		b.pressed.connect(func() -> void:
+			Sfx.play("click", 0.0)
+			_wsel = w
+			_select_cat("weapon"))
+		_wtabs.add_child(b)
+
+
+func _weapon_name(w: String) -> String:
+	return str(weapon_names.get(w, w.capitalize()))
+
+
+## The items in the open tab (a weapon tab lists that weapon's styles).
+func _tab_items() -> Array:
+	return Cosmetics.weapon_items(cfg, _wsel) if _cat == "weapon" else Cosmetics.items(cfg, _cat)
+
+
+func _equipped_id() -> String:
+	return Cosmetics.equipped_weapon(cfg, _prof(), _wsel) if _cat == "weapon" else Cosmetics.equipped(cfg, _prof(), _cat)
 
 
 func _build_grid(animate: bool) -> void:
 	UiKit.clear(_grid)
 	_tile_sb.clear()
 	var k := 0
-	for it in Cosmetics.items(cfg, _cat):
+	for it in _tab_items():
 		var t := _tile(it)
 		_grid.add_child(t)
 		if animate:
@@ -124,7 +178,7 @@ func _build_grid(animate: bool) -> void:
 func _tile(it: Dictionary) -> Button:
 	var id := str(it.id)
 	var unlocked := Cosmetics.is_unlocked(it, _prof(), _flat)
-	var equipped := Cosmetics.equipped(cfg, _prof(), _cat) == id
+	var equipped := _equipped_id() == id
 	var selected := id == _sel
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(200, 180)
@@ -154,6 +208,7 @@ func _tile(it: Dictionary) -> Button:
 	v.add_theme_constant_override("separation", 2)
 	var sw := Swatch.new()
 	sw.item = it
+	sw.weapon = _wsel
 	sw.pal = pal
 	sw.locked = not unlocked
 	sw.custom_minimum_size = Vector2(0, 100)
@@ -203,12 +258,12 @@ func _mark_selected(id: String) -> void:
 ## The info area for the selected item, and the preview showing it.
 func _show_selected() -> void:
 	var it := Cosmetics.find(cfg, _sel)
-	_preview.set_look(Cosmetics.look(cfg, _prof(), {_cat: _sel}))
+	_preview.set_look(Cosmetics.look(cfg, _prof(), {("weapon_" + _wsel) if _cat == "weapon" else _cat: _sel}))
 	UiKit.clear(_info)
 	if it.is_empty():
 		return
 	var unlocked := Cosmetics.is_unlocked(it, _prof(), _flat)
-	var equipped := Cosmetics.equipped(cfg, _prof(), _cat) == _sel
+	var equipped := _equipped_id() == _sel
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
 	var name := UiKit.display(UiKit.label(str(it.name), 34, Color.WHITE))
@@ -217,6 +272,8 @@ func _show_selected() -> void:
 	var kind := Cosmetics.unlock_type(it)
 	if kind == "prestige":
 		top.add_child(UiKit.chip("PRESTIGE", Color("#ff5a7a")))
+	elif bool(it.get("mastery", false)):
+		top.add_child(UiKit.chip("MASTERY", Color("#ffd166")))
 	elif kind == "challenge":
 		top.add_child(UiKit.chip("CHALLENGE", Color("#ff9a9a")))
 	_info.add_child(top)
@@ -262,7 +319,7 @@ func _show_selected() -> void:
 
 
 func _equip() -> void:
-	if Cosmetics.equip(cfg, _prof(), _sel):
+	if Cosmetics.equip(cfg, _prof(), _sel, _wsel if _cat == "weapon" else ""):
 		Save.write()
 		Sfx.play("upgrade", 0.0)
 		Sfx.vibrate(35)
@@ -280,7 +337,7 @@ func _take_free() -> void:
 	if not Cosmetics.take_free(cfg, _prof(), _sel, _free_cap(), Save.now()):
 		Sfx.play("deny", 0.0)
 		return
-	Cosmetics.equip(cfg, _prof(), _sel)
+	Cosmetics.equip(cfg, _prof(), _sel, _wsel if _cat == "weapon" else "")
 	Save.write()
 	Sfx.play("upgrade", 0.0)
 	Sfx.vibrate(60)
@@ -294,7 +351,7 @@ func _buy() -> void:
 	if spent <= 0:
 		Sfx.play("deny", 0.0)
 		return
-	Cosmetics.equip(cfg, _prof(), _sel)  # bought = put it on straight away
+	Cosmetics.equip(cfg, _prof(), _sel, _wsel if _cat == "weapon" else "")  # bought = put it on straight away
 	Save.write()
 	Sfx.play("upgrade", 0.0)
 	Sfx.vibrate(60)
@@ -324,6 +381,7 @@ func _gold_pill() -> Control:
 ## colours in the style's shape, or a burst of the pop's particles.
 class Swatch extends Control:
 	var item := {}
+	var weapon := "bolt"  # WD D3: the weapon tab this swatch sits in
 	var pal := {}
 	var locked := false
 	static var _cell: Texture2D
@@ -342,16 +400,15 @@ class Swatch extends Control:
 		match str(item.get("cat", "")):
 			"skin":
 				CosmeticArt.draw_cell(self, c, 30.0, lk, 0.8, pal, _cell, _disc, _glow, -0.6)
-			"weapon":
-				var tx := CosmeticArt.tex(CosmeticArt.weapon_shape(lk))
-				var k := 0
-				for w in Cosmetics.WEAPONS:
-					var col := CosmeticArt.weapon_color(lk, w, pal.get(w, Color.WHITE), false)
-					var at := c + Vector2.from_angle(-PI / 2.0 + TAU * k / 4.0) * 30.0
-					draw_texture_rect(tx, Rect2(at - Vector2(15, 15), Vector2(30, 30)), false, col)
-					k += 1
-				var ev := CosmeticArt.weapon_color(lk, "bolt", Color("#ff6bd6"), true, Color("#ff6bd6"))
-				draw_texture_rect(_disc, Rect2(c - Vector2(9, 9), Vector2(18, 18)), false, ev)
+			"weapon":  # WD D3: this weapon's shot in the style's colour and shape, its evolved colour beside it
+				var base: Color = pal.get(weapon, IconArt.COLORS.get(weapon, Color.WHITE))
+				var col: Color = GameData.color(str(lk.color)) if lk.has("color") else base
+				var ev: Color = GameData.color(str(lk.evo)) if lk.has("evo") else base.lightened(0.45)
+				var tx := CosmeticArt.tex(str(lk.get("shape", "disc")))
+				draw_texture_rect(_glow, Rect2(c + Vector2(-18, 0) - Vector2(34, 34), Vector2(68, 68)), false, Color(col, 0.35))
+				draw_texture_rect(tx, Rect2(c + Vector2(-18, 0) - Vector2(22, 22), Vector2(44, 44)), false, col)
+				draw_texture_rect(_glow, Rect2(c + Vector2(30, 8) - Vector2(22, 22), Vector2(44, 44)), false, Color(ev, 0.5))
+				draw_texture_rect(tx, Rect2(c + Vector2(30, 8) - Vector2(13, 13), Vector2(26, 26)), false, ev)
 			"pop":
 				var tx := CosmeticArt.tex(str(lk.get("shape", "disc")))
 				var cols: Array = lk.get("colors", ["germ"])

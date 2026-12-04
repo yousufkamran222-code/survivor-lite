@@ -126,7 +126,8 @@ var _trail := {}  # dash trail look
 var _trails: SpriteBatch  # dash-trail particles (the trail's shape texture)
 var _pops: SpriteBatch  # pop-style particles (the style's shape texture)
 var _bolt_heads: SpriteBatch  # weapon-style bolt shapes (stars, hearts, ...)
-var _shaped := false  # the weapon style has its own bolt/orbit shape
+var _shaped := false  # the bolt's weapon style has its own head shape
+var _orb_shape := "disc"  # Antibodies' style shape (WD D3)
 var _zapped := {}  # S4 Neural Storm: uid -> seconds left of the electric crackle on a germ it hit
 var _forks_now := 0  # S4: Neural Storm forks seen this frame (each starts a little later)
 var _heat: Array = []  # S3 Fever Spike: [pos, radius², time left, life] per pulse, germs inside glow hot
@@ -261,10 +262,11 @@ func set_look(look: Dictionary) -> void:
 	_pop = look.get("pop", {})
 	_trail = look.get("trail", {})
 	_trails.setup(CosmeticArt.tex(str(_trail.get("shape", "disc"))), 120)
-	_shaped = CosmeticArt.weapon_shape(_wstyle) != "disc"
+	_shaped = CosmeticArt.weapon_shape(_wstyle, "bolt") != "disc"  # bolt heads (WD D3: shapes are per weapon)
+	_orb_shape = CosmeticArt.weapon_shape(_wstyle, "orbit")
 	var cap := int(bal.perf.max_effects) + 40
 	_pops.setup(CosmeticArt.tex(str(_pop.get("shape", "disc"))), cap)
-	_bolt_heads.setup(CosmeticArt.tex(CosmeticArt.weapon_shape(_wstyle)), int(bal.perf.max_projectiles))
+	_bolt_heads.setup(CosmeticArt.tex(CosmeticArt.weapon_shape(_wstyle, "bolt")), int(bal.perf.max_projectiles))
 
 
 ## W1: the effect cap at the current quality tier.
@@ -1687,7 +1689,7 @@ func _draw_top_layer() -> void:
 		_dot(ci, world.tower_orbs[j], world.tower_orb_r[j], tc)
 	var oc: Color = _wcolor("orbit", pal.orbit)
 	var orbit_evo := _evo("orbit")
-	var orb_tex := CosmeticArt.tex(CosmeticArt.weapon_shape(_wstyle)) if _shaped else null
+	var orb_tex := CosmeticArt.tex(_orb_shape) if _orb_shape != "disc" else null
 	var ofx: Dictionary = _wfx.get("orbit", {})
 	if not ofx.is_empty() and world.orbit_points.size() > 0:  # R5: a faint glowing track the orbs ride
 		var orad := world.orbit_points[0].distance_to(world.p_pos)
@@ -1948,6 +1950,17 @@ func _draw_player(ci: CanvasItem) -> void:
 
 ## A filled circle as one textured quad (perf: draw_circle builds a polygon
 ## every call). The 256 px disc for big ones keeps their edge crisp.
+## A disc, or the weapon style's shape for that weapon (WD D3; drawn a bit
+## bigger so the shape reads).
+func _shape_dot(ci: CanvasItem, weapon: String, c: Vector2, r: float, col: Color) -> void:
+	var sh := CosmeticArt.weapon_shape(_wstyle, weapon)
+	if sh == "disc":
+		_dot(ci, c, r, col)
+		return
+	var h := r * 1.45
+	ci.draw_texture_rect(CosmeticArt.tex(sh), Rect2(c.x - h, c.y - h, h * 2.0, h * 2.0), false, col)
+
+
 func _dot(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 	if r <= 0.0:
 		return
@@ -2108,7 +2121,7 @@ func _draw_tcells(ci: CanvasItem) -> void:
 			var back := (world.tc_tgt[k] - p).normalized() * -34.0
 			ci.draw_line(p + back, p, Color(col, 0.45), r * 1.4)
 		_dot(ci, p, r * 1.9, Color(col, 0.18))
-		_dot(ci, p, r, col)
+		_shape_dot(ci, "tcells", p, r, col)
 		_dot(ci, p + Vector2(r * 0.25, -r * 0.25), r * 0.42, Color(1, 1, 1, 0.9))
 
 
@@ -2129,7 +2142,7 @@ func _draw_mines(ci: CanvasItem, now: float) -> void:
 		var blink := 0.5 + 0.5 * sin(now * (14.0 if t > life - 1.5 else 6.0) + k)
 		_dot(ci, p, 20.0 if evo else 16.0, Color(col, 0.16 + 0.1 * blink if armed else 0.08))
 		ci.draw_arc(p, 13.0 if evo else 11.0, 0, TAU, 14, Color(col, 0.9 if armed else 0.35), 3.0)
-		_dot(ci, p, 5.0, Color(1, 1, 1, 0.55 + 0.45 * blink) if armed else Color(col, 0.5))
+		_shape_dot(ci, "mines", p, 5.0, Color(1, 1, 1, 0.55 + 0.45 * blink) if armed else Color(col, 0.5))
 
 
 ## Chests (gold, bobbing, glowing) and rare pickups (simple icons).

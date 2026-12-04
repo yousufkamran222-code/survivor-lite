@@ -121,7 +121,7 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 	var cos := {}
 	var items := []
 	for it in Cosmetics.items(ctx.get("cosmetics", {})):
-		if Cosmetics.unlock_type(it) == "gold" and not bool(it.get("paid", false)) and not p.cosmetics.has(str(it.id)):
+		if Cosmetics.unlock_type(it) == "gold" and not bool(it.get("paid", false)) and not Cosmetics.earned(it, p):
 			items.append(str(it.id))
 	items.sort()
 	var order := ids.duplicate()
@@ -288,8 +288,9 @@ static func _record_v2(p: Profile, cfg: Dictionary, s: Dictionary, day: String, 
 		var gold := int(m.get("reward", 0))
 		var cos := str(st.get("cosmetics", {}).get(id, ""))
 		if cos != "":
-			if p.cosmetics.has(cos):  # bought meanwhile: its price in gold instead
-				gold += Cosmetics.cost(Cosmetics.find(ctx.get("cosmetics", {}), cos))
+			var cit := Cosmetics.find(ctx.get("cosmetics", {}), cos)
+			if p.cosmetics.has(cos) or (not cit.is_empty() and Cosmetics.earned(cit, p)):  # bought meanwhile: its price in gold instead
+				gold += Cosmetics.cost(cit)
 				cos = ""
 			else:
 				p.cosmetics[cos] = now

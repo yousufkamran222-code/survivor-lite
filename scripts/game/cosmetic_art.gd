@@ -179,8 +179,10 @@ static func weapon_color(style: Dictionary, weapon: String, base: Color, evolved
 	return _c(style.get(weapon), base)
 
 
-static func weapon_shape(style: Dictionary) -> String:
-	return str(style.get("shape", "disc"))
+## A weapon's shot shape (WD D3: per weapon in "shapes"; an old-style
+## look's single "shape" still applies to all).
+static func weapon_shape(style: Dictionary, weapon: String = "") -> String:
+	return str(style.get("shapes", {}).get(weapon, style.get("shape", "disc")))
 
 
 # -------------------------------------------------------------------- pops

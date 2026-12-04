@@ -14,6 +14,11 @@ func test_data_is_valid_and_v1_sized() -> void:
 	check_eq(c.categories.size(), 4)
 	for cat in ["skin", "weapon", "pop", "trail"]:
 		var n := Cosmetics.items(c, cat).size()
+		if cat == "weapon":  # WD D3: counted per weapon tab
+			for w in Cosmetics.ALL_WEAPONS:
+				n = Cosmetics.weapon_items(c, w).size()
+				check(n >= 5 and n <= 16, "%s has %d styles" % [w, n])
+			continue
 		check(n >= 6 and n <= 16, "%s has %d items" % [cat, n])
 		check_eq(Cosmetics.unlock_type(Cosmetics.find(c, str(c.defaults[cat]))), "free")
 	for it in c.items:
@@ -149,7 +154,7 @@ func test_looks_use_known_sounds_and_shapes() -> void:
 			check(snd == "kill" or sounds.has(snd), "%s: sound %s" % [it.id, snd])
 		if lk.has("shape"):
 			check(shapes.has(str(lk.shape)), "%s: shape %s" % [it.id, lk.shape])
-		for k in ["body", "nucleus", "glow", "pattern_color", "cilia_color", "bolt", "orbit", "nova", "chain", "flash", "ring_color"]:
+		for k in ["body", "nucleus", "glow", "pattern_color", "cilia_color", "bolt", "orbit", "nova", "chain", "flash", "ring_color", "color", "evo"]:
 			if lk.has(k):
 				check(str(lk[k]).begins_with("#"), "%s.%s is a colour" % [it.id, k])
 
@@ -204,3 +209,89 @@ func test_rainbow_skin_changes_colour_over_time() -> void:
 	check(not a.is_equal_approx(b))
 	var plain := CosmeticArt.body_color(Cosmetics.find(cfg(), "mint").look, Color.WHITE, 3.0)
 	check(plain.is_equal_approx(CosmeticArt.body_color(Cosmetics.find(cfg(), "mint").look, Color.WHITE, 0.0)))
+
+
+
+# ------------------------------------------------ WD D3: per-weapon styles
+
+func test_old_sets_you_own_own_their_pieces() -> void:
+	var p := Profile.new()
+	p.cosmetics["frost"] = 3  # bought before D3
+	for w in Cosmetics.WEAPONS:
+		check(Cosmetics.is_unlocked(Cosmetics.find(cfg(), "frost_" + w), p), "frost_" + w)
+	check(not Cosmetics.is_unlocked(Cosmetics.find(cfg(), "inferno_bolt"), p))
+	p.gold = 99999
+	check_eq(Cosmetics.buy(cfg(), p, "frost_orbit", 4), 0, "already owned through the set")
+
+
+func test_an_old_equipped_set_still_dresses_its_weapons() -> void:
+	var p := Profile.new()
+	p.cosmetics["royal"] = 1
+	p.settings["cosmetics"] = {"weapon": "royal"}
+	check_eq(Cosmetics.equipped_weapon(cfg(), p, "bolt"), "royal_bolt")
+	check_eq(Cosmetics.equipped_weapon(cfg(), p, "chain"), "royal_chain")
+	check_eq(Cosmetics.equipped_weapon(cfg(), p, "lash"), "standard", "the newer weapons had no set")
+	var lk: Dictionary = Cosmetics.look(cfg(), p).weapon
+	check_eq(str(lk.bolt), str(Cosmetics.find(cfg(), "royal_bolt").look.color))
+	check_eq(str(lk.shapes.bolt), "diamond")
+	check(not lk.has("lash"))
+	# Picking one weapon's style keeps the others on the old set.
+	check(Cosmetics.equip(cfg(), p, "standard", "bolt"))
+	check_eq(Cosmetics.equipped_weapon(cfg(), p, "bolt"), "standard")
+	check_eq(Cosmetics.equipped_weapon(cfg(), p, "orbit"), "royal_orbit")
+
+
+func test_styles_go_on_their_own_weapon_only() -> void:
+	var p := Profile.new()
+	p.gold = 5000
+	check(Cosmetics.buy(cfg(), p, "lash_ember", 1) > 0)
+	check(not Cosmetics.equip(cfg(), p, "lash_ember", "ray"), "not in another weapon's tab")
+	check(Cosmetics.equip(cfg(), p, "lash_ember", "lash"))
+	check_eq(Cosmetics.equipped_weapon(cfg(), p, "lash"), "lash_ember")
+	check_eq(Cosmetics.equipped_weapon(cfg(), p, "ray"), "standard")
+	var lk: Dictionary = Cosmetics.look(cfg(), p).weapon
+	check_eq(CosmeticArt.weapon_color(lk, "lash", Color.BLACK, false), Color("#ff7b3a"))
+	check_eq(CosmeticArt.weapon_color(lk, "lash", Color.BLACK, true), Color("#ffd166"), "its evolved look")
+	check_eq(CosmeticArt.weapon_color(lk, "ray", Color.BLACK, false), Color.BLACK, "others keep their own colour")
+	var q := Profile.from_dict(JSON.parse_string(JSON.stringify(p.to_dict())))
+	check_eq(Cosmetics.equipped_weapon(cfg(), q, "lash"), "lash_ember", "kept over a save")
+
+
+func test_shapes_are_per_weapon() -> void:
+	var p := Profile.new()
+	p.settings["dev_all_cosmetics"] = true
+	Cosmetics.equip(cfg(), p, "mines_gilded")
+	Cosmetics.equip(cfg(), p, "bolt_mastery")
+	var lk: Dictionary = Cosmetics.look(cfg(), p).weapon
+	check_eq(CosmeticArt.weapon_shape(lk, "mines"), "coin")
+	check_eq(CosmeticArt.weapon_shape(lk, "bolt"), "star")
+	check_eq(CosmeticArt.weapon_shape(lk, "orbit"), "disc")
+	check_eq(CosmeticArt.weapon_shape({"shape": "heart"}, "orbit"), "heart", "an old single-shape look still works")
+
+
+func test_mastery_styles_need_a_solo_win_with_that_weapon() -> void:
+	for w in Cosmetics.ALL_WEAPONS:
+		var it := Cosmetics.find(cfg(), w + "_mastery")
+		check(not it.is_empty() and bool(it.get("mastery", false)), "%s has a mastery style" % w)
+		check_eq(Cosmetics.unlock_type(it), "challenge")
+	var p := Profile.new()
+	var m := Cosmetics.find(cfg(), "lash_mastery")
+	check(not Cosmetics.earned(m, p))
+	p.record_run({"mode": "classic", "won": true, "time": 300.0, "kills": 1, "level": 1, "elites": 0, "chests": 0,
+		"evolved_ids": [], "conversions": 0, "dashes": 0, "boss_killed": false, "kills_by_type": {}, "infected_pct": 0, "score": 1,
+		"deck": ["lash", "bolt"], "deck_size": 2, "weapons": {"lash": {"kills": 1}}}, [], 1)
+	check(not Cosmetics.earned(m, p), "a 2-weapon deck doesn't count")
+	p.record_run({"mode": "classic", "won": true, "time": 300.0, "kills": 1, "level": 1, "elites": 0, "chests": 0,
+		"evolved_ids": [], "conversions": 0, "dashes": 0, "boss_killed": false, "kills_by_type": {}, "infected_pct": 0, "score": 1,
+		"deck": ["lash"], "deck_size": 1, "weapons": {"lash": {"kills": 1}}}, [], 2)
+	check(Cosmetics.earned(m, p))
+	check(not Cosmetics.earned(Cosmetics.find(cfg(), "ray_mastery"), p))
+
+
+func test_weapon_styles_validate() -> void:
+	var d := data().duplicate(true)
+	d.cosmetics.items.append({"id": "x_bad", "cat": "weapon", "weapon": "laser", "name": "x", "unlock": {"type": "gold", "cost": 5}, "look": {}})
+	d.cosmetics.items.append({"id": "y_bad", "cat": "weapon", "weapon": "bolt", "set": "nope", "name": "y", "unlock": {"type": "gold", "cost": 5}, "look": {}})
+	var text := str(GameData.validate(d))
+	check(text.contains("unknown weapon"), text)
+	check(text.contains("unknown set"), text)

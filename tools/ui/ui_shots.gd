@@ -39,6 +39,14 @@ func _initialize() -> void:
 		["abilities", func() -> void: main._show_abilities()],
 		["arsenal", func() -> void: main._show_arsenal()],
 		["style", func() -> void: main._show_style()],
+		["style_weapons", func() -> void:  # WD D3: the weapon tabs
+			main._show_style()
+			main._menu[1].get_child(0)._select_cat("weapon")],
+		["style_lash", func() -> void:
+			main._show_style()
+			var st: Node = main._menu[1].get_child(0)
+			st._wsel = "lash"
+			st._select_cat("weapon")],
 		["handbook", func() -> void: main._show_handbook()],
 		["profile", func() -> void: main._show_profile()],
 		["missions", func() -> void: main._show_missions()],
