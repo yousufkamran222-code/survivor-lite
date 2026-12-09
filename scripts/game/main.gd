@@ -702,6 +702,10 @@ func _handle_events(events: Array) -> void:
 			"shield_block":
 				Sfx.play("deny", 0.0, 1.4)
 				Sfx.vibrate(25)
+			"safety_net":  # a hit from a healthy bar was softened (balance.safety_net)
+				Sfx.play("deny", 0.0, 1.1)
+				Sfx.vibrate(60)
+				hitstop = maxf(hitstop, 0.06)
 			"second_wind":
 				Sfx.play("evolve", 0.0, 0.8)
 				Sfx.vibrate(150)

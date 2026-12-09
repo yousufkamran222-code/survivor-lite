@@ -126,6 +126,16 @@
     "gold_boss_bonus": 60,
     "gold_victory_bonus": 50
   },
+  "safety_net": {
+    "_doc": "World._hurt. A hit taken with at least guard_above of max HP never leaves you below leave_frac (then iframes_s of grace, event safety_net); at or below low_hp_frac, hits are x low_hp_mult. Only while enabled and at Virulence max_virulence or lower. Off here; the overhaul turns it on (balance.overhaul.safety_net). World always counts big_hits / max_hit_frac for the sims.",
+    "enabled": false,
+    "max_virulence": 1,
+    "guard_above": 0.6,
+    "leave_frac": 0.1,
+    "iframes_s": 1.0,
+    "low_hp_frac": 0.25,
+    "low_hp_mult": 0.75
+  },
   "revive": {
     "max_per_run": 1,
     "hp_frac": 0.5,
@@ -403,6 +413,7 @@
     "land": {"fill_alpha": 0.26, "glow_w": 18.0, "glow_alpha": 0.22, "edge_w": 4.0, "edge_alpha": 0.9, "pulse_hz": 1.6, "lost_flash_s": 0.5, "trail_w": 10.0, "trail_glow_w": 26.0, "trail_warn_s": 3.0, "tag_s": 1.1, "ladder_gap_s": 4.0, "ladder_step": 0.08, "ladder_steps": 6},
     "_mode_overrides": "crazygamesv2 V2 (2026-11-29, Yousuf: A1): gameplay per mode, merged into data/modes.json overrides with the overhaul on (sims: --overhaul). Disinfection: clean-land milestones with rewards; the third calls the Mother Cell early; killing the Mother Cell wins (after cure_delay_s), 5:00 is still a win too. A claim pops basic germs inside (claim_burst_frac 1.0, elites lose claim_burst_elite_frac).",
     "mode_overrides": {
+      "classic": {"xp": {"base": 3, "linear": 1.5, "quad": 0.17}},
       "infection": {"territory": {"claim_burst_frac": 1.0, "claim_burst_elite_frac": 0.3,
         "objective": {"boss_kill_wins": true, "cure_delay_s": 1.5, "milestones": [
           {"at": 0.10, "heal": 0.5, "surge": true, "name": "10% CLEAN", "reward": "Healed + Immune Surge ready"},
@@ -419,6 +430,9 @@
       {"id": "dailies", "kind": "tile", "name": "Daily missions", "desc": "Goals that pay Genes and styles. New ones every day.", "runs": 1, "quiet_from_runs": 5},
       {"id": "handbook", "kind": "tile", "name": "Handbook", "desc": "Tips and every weapon, mode and germ.", "runs": 1, "quiet_from_runs": 6}
     ],
+    "_safety_net": "2026-12-09 (his call): the low-health safety net (balance.safety_net) for new players, Virulence 1 only. GameData.apply_overhaul merges this into balance.safety_net.",
+    "safety_net": {"enabled": true, "max_virulence": 1},
+    "_classic_xp": "2026-12-09 (his call): faster early levels in Classic (overhaul.mode_overrides.classic.xp): base 3, linear 1.5, quad 0.17 instead of 5 / 3 / 0.1, so level 5 needs ~40% less XP, level 10 ~33% less, level 20 ~17% less, and level 35+ about the same.",
     "_first_session": "WF (2026-12-04, docs/CRAZYGAMESV3_PLAN.md 'WF'): a simple first ten minutes. hide_locked: locked menu tiles aren't shown (no padlocks) and only the next locked mode is; runs: the player's first `runs` real runs are the first session (PLAY skips Mode Select while one mode is open, compact results, a NEXT teaser on the menu); side_effects_from_runs: Side Effect cards are off before that many real runs (Main switches them off in the run's balance; World and the sims are untouched).",
     "first_session": {"hide_locked": true, "runs": 1, "side_effects_from_runs": 2},
     "_text_in": "Replacements for one data file only: Pandemic stays the name of Virulence 10 (the germs' side), but the 50,000-kills achievement becomes Eradicator.",

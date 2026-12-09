@@ -167,6 +167,12 @@ var clot_pool := 0.0  # Lab: Clotting, HP still to heal back
 var clot_rate := 0.0
 var free_rerolls := 0  # Lab: Free Rerolls left this run
 var dodges := 0
+# Safety net (balance.safety_net): hits it softened, and (always counted, for
+# the sims) hits from a healthy bar that would have left you nearly dead,
+# plus the biggest single hit as a share of max HP.
+var net_saves := 0
+var big_hits := 0
+var max_hit_frac := 0.0
 # New-player start (data/onboarding.json, Tutorial): scripted beats, fixed
 # offers, an XP boost and the evolution showcase. Null/empty in normal runs.
 var tut: Tutorial = null
@@ -2194,6 +2200,21 @@ func _hurt(amount: float, cause: String, from: Vector2 = Vector2.INF) -> void:
 	if p_hp < p_max_hp * float(lab_cfg.get("last_stand_hp", 0.3)):
 		amount *= 1.0 - clampf(float(stats.get("last_stand", 0.0)), 0.0, 0.8)  # Lab: Last Stand
 	var taken := amount * _dmg_mult() * (1.0 - clampf(float(stats.armor), 0.0, 0.8)) * (1.0 + float(stats.get("dmg_taken", 0.0)))
+	var saved := false
+	var sn: Dictionary = bal.get("safety_net", {})
+	if not sn.is_empty():
+		max_hit_frac = maxf(max_hit_frac, taken / maxf(p_max_hp, 1.0))
+		var healthy := p_hp >= p_max_hp * float(sn.guard_above)
+		var floor_hp := p_max_hp * float(sn.leave_frac)
+		if healthy and p_hp - taken < floor_hp:
+			big_hits += 1
+		if bool(sn.get("enabled", false)) and int(bal.get("virulence", 1)) <= int(sn.get("max_virulence", 1)):
+			if healthy and p_hp - taken < floor_hp:
+				taken = maxf(p_hp - floor_hp, 0.0)  # one hit from a healthy bar never takes you below the floor
+				saved = true
+				net_saves += 1
+			elif p_hp <= p_max_hp * float(sn.low_hp_frac):
+				taken *= float(sn.low_hp_mult)  # the last sliver is tougher than it looks
 	p_hp -= taken
 	if terr != null and not terr.trail_cells.is_empty():
 		_trail_hit = true  # no Perfect Loop for this trail
@@ -2212,6 +2233,9 @@ func _hurt(amount: float, cause: String, from: Vector2 = Vector2.INF) -> void:
 	if float(stats.get("inflame", 0.0)) > 0.0 and taken > 0.0:
 		_inflame()
 	p_iframes = float(bal.player.iframes_s) * (1.0 + float(stats.get("iframes_pct", 0.0)))  # Lab: Thick Skin
+	if saved:
+		p_iframes = maxf(p_iframes, float(sn.get("iframes_s", 1.0)))
+		_emit({"type": "safety_net", "pos": p_pos})
 	_emit({"type": "hurt", "amount": amount, "from": from, "cause": cause})  # from: where the hit came from (HUD direction glow)
 	if p_hp <= 0.0 and rift_state == RIFT_ACTIVE:
 		p_hp = 1.0  # a rift can't kill you: thrown out at 1 HP with a frozen head start

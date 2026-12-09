@@ -178,6 +178,7 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 		"kills": w.kills, "cause": w.death_cause, "owned": w.owned.duplicate(),
 		"peak_enemies": peak_enemies, "boss_killed": w.boss_killed,
 		"evolutions": w.evolved.size(), "chests": w.chests_opened, "elites": w.elites_killed,
+		"net_saves": w.net_saves, "big_hits": w.big_hits, "max_hit_frac": w.max_hit_frac,
 		"infected": w.terr.infected_fraction() if w.terr != null else 0.0,
 		"clean_goals": w.clean_goal, "boss_called": w.boss_called,
 		"conversions": w.conversions, "peak_allies": peak_allies,
@@ -223,7 +224,13 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 	var goals := 0
 	var called := 0
 	var win_times := []
+	var net_saves := 0
+	var big_hits := 0
+	var hit_fracs := []
 	for r in results:
+		net_saves += r.net_saves
+		big_hits += r.big_hits
+		hit_fracs.append(r.max_hit_frac)
 		waves.append(r.waves_cleared)
 		towers += r.towers
 		core_left += r.core_left
@@ -276,6 +283,7 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 	for t in times:
 		var b := "%d-%ds" % [int(t / 30) * 30, int(t / 30) * 30 + 30]
 		buckets[b] = int(buckets.get(b, 0)) + 1
+	hit_fracs.sort()
 	return {
 		"time_p10": snappedf(_pct(times, 0.1), 0.1),
 		"time_p50": snappedf(_pct(times, 0.5), 0.1),
@@ -300,6 +308,10 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 		"mean_gems_harvested": snappedf(float(harvested) / maxf(results.size(), 1), 0.1),
 		"mean_order_changes": snappedf(float(order_n) / maxf(results.size(), 1), 0.1),
 		"mean_chests": snappedf(float(chests) / maxf(results.size(), 1), 0.1),
+		"mean_net_saves": snappedf(float(net_saves) / maxf(results.size(), 1), 0.01),  # safety net: hits it softened per run
+		"mean_big_hits": snappedf(float(big_hits) / maxf(results.size(), 1), 0.01),  # hits from >= guard_above HP that would leave < leave_frac
+		"max_hit_frac_p50": snappedf(_pct(hit_fracs, 0.5), 0.01),  # biggest single hit / max HP
+		"max_hit_frac_p90": snappedf(_pct(hit_fracs, 0.9), 0.01),
 		"mean_evolutions": snappedf(float(evos) / maxf(results.size(), 1), 0.01),
 		"waves_cleared_p50": _pct(waves, 0.5),
 		"waves_cleared_p10": _pct(waves, 0.1),

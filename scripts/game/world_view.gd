@@ -507,6 +507,9 @@ func consume(events: Array) -> void:
 					var a := TAU * n / 8.0
 					_add_fx({"kind": "dot", "pos": ev.pos + Vector2(cos(a), sin(a)) * world.p_radius * 1.6, "vel": Vector2(cos(a), sin(a)) * 200.0, "color": Color("#7cc6ff"), "r": 4.0, "life": 0.3}, max_fx + 12)
 				add_shake(4.0)
+			"safety_net":
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": world.p_radius * 2.8, "life": 0.4, "color": Color("#ffd166"), "w": 7.0}, max_fx + 4)
+				add_shake(6.0)
 			"second_wind":
 				_add_fx({"kind": "ring", "pos": ev.pos, "r": ev.radius * 0.6, "life": 0.5, "color": Color.WHITE, "w": 8.0}, max_fx + 4)
 				add_shake(14.0)
