@@ -1802,11 +1802,17 @@ func _dailies_open() -> bool:
 func _next_teaser() -> Control:
 	if not overhaul or not bool(data.onboarding.get("hide_locked", false)) or not Onboarding.prologue_done(Save.profile):
 		return null
-	var u := Onboarding.next_unlock(data, Save.profile)
-	if u.is_empty():
+	var batch := Onboarding.next_batch(data, Save.profile)
+	if batch.is_empty():
 		return null
+	var u: Dictionary = batch[0]
+	var names := []
+	for b in batch.slice(0, 2):
+		names.append(GameData.text(bal, str(b.name)))
+	var what := ", ".join(names) + (" + %d more" % (batch.size() - 2) if batch.size() > 2 else "")
 	var left := maxi(int(u.runs) - int(Save.profile.stats.runs), 1)
-	var l := UiKit.label("NEXT:  %s in %d run%s" % [GameData.text(bal, str(u.name)), left, "" if left == 1 else "s"], 22, Color(pal.text, 0.75))
+	var when := "AFTER THIS RUN" if left == 1 else "IN %d RUNS" % left
+	var l := UiKit.label("%s:  %s" % [when, what], 22, Color(pal.text, 0.75))
 	l.add_theme_font_override("font", UiKit.display_font())
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if landscape else HORIZONTAL_ALIGNMENT_CENTER
 	l.tooltip_text = str(u.get("desc", ""))

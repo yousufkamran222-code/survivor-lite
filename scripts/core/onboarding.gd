@@ -126,6 +126,19 @@ static func next_unlock(d: Dictionary, p: Profile, kind: String = "") -> Diction
 	return best
 
 
+## WF: every locked teaser entry that opens at the same run count as
+## next_unlock (several open together after the first run).
+static func next_batch(d: Dictionary, p: Profile) -> Array:
+	var first := next_unlock(d, p)
+	var out := []
+	if first.is_empty():
+		return out
+	for u in d.onboarding.get("unlocks", []):
+		if u.has("runs") and int(u.runs) == int(first.runs) and bool(u.get("teaser", true)) and not unlocked(d, p, str(u.id)):
+			out.append(u)
+	return out
+
+
 ## WF: a player's first session (the first `runs` real runs, overhaul
 ## onboarding.first_session_runs): the menu and results stay simple. Off when
 ## the key is missing (other builds) and for veterans (onboarding.all).

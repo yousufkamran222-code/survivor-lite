@@ -26,11 +26,12 @@ func test_data_is_valid() -> void:
 func test_reveal_schedule() -> void:
 	var d := _ov()
 	# {runs: tiles that are open}
+	var after_one := ["shop", "infection", "profile", "style", "dailies", "arsenal", "handbook", "classic"]
 	var want := {
 		0: ["shop", "infection"],
-		1: ["shop", "infection", "profile"],
-		2: ["shop", "infection", "profile", "style", "dailies"],
-		3: ["shop", "infection", "profile", "style", "dailies", "arsenal", "handbook", "classic"],
+		1: after_one,
+		2: after_one + ["swarm"],
+		3: after_one + ["swarm", "nucleus"],
 	}
 	var all_ids := ["shop", "infection", "profile", "style", "dailies", "arsenal", "handbook", "classic", "swarm", "nucleus", "lab", "virulence"]
 	for runs in want:
@@ -48,7 +49,7 @@ func test_locked_tiles_are_hidden_and_only_the_next_mode_shows() -> void:
 	check(Onboarding.visible(d, p, "infection"))
 	check(Onboarding.visible(d, p, "classic"), "the next locked mode shows (with its lock)")
 	check(not Onboarding.visible(d, p, "swarm") and not Onboarding.visible(d, p, "nucleus"))
-	p.stats.runs = 3
+	p.stats.runs = 1
 	check(Onboarding.visible(d, p, "swarm"), "after Classic opens, Swarm is next")
 	check(not Onboarding.visible(d, p, "nucleus"))
 	check(not Onboarding.visible(d, p, "lab"), "the Lab stays hidden until Genes")
@@ -61,20 +62,23 @@ func test_locked_tiles_are_hidden_and_only_the_next_mode_shows() -> void:
 
 func test_next_unlock_is_the_soonest() -> void:
 	var d := _ov()
-	check_eq(str(Onboarding.next_unlock(d, _new_player(0)).id), "style", "Profile is never the teaser")
-	check_eq(str(Onboarding.next_unlock(d, _new_player(1)).id), "style")
-	check_eq(str(Onboarding.next_unlock(d, _new_player(2)).id), "classic")
-	check_eq(str(Onboarding.next_unlock(d, _new_player(3)).id), "swarm")
+	check_eq(str(Onboarding.next_unlock(d, _new_player(0)).id), "classic")
+	check_eq(str(Onboarding.next_unlock(d, _new_player(1)).id), "swarm")
+	check_eq(str(Onboarding.next_unlock(d, _new_player(2)).id), "nucleus")
 	check_eq(str(Onboarding.next_unlock(d, _new_player(0), "mode").id), "classic")
-	check(Onboarding.next_unlock(d, _new_player(7)).is_empty(), "nothing run-based left")
+	check(Onboarding.next_unlock(d, _new_player(3)).is_empty(), "nothing run-based left")
+	var ids := []
+	for u in Onboarding.next_batch(d, _new_player(0)):
+		ids.append(str(u.id))
+	ids.sort()
+	check_eq(ids, ["arsenal", "classic", "dailies", "handbook", "style"], "everything after the first run (not Profile: no teaser)")
 
 
 func test_first_session_window() -> void:
 	var d := _ov()
 	check(Onboarding.first_session(d, _new_player(0)))
-	check(Onboarding.first_session(d, _new_player(2)))
-	check(not Onboarding.first_session(d, _new_player(3)))
-	check(Onboarding.first_session(d, _new_player(3), 1), "slack: the results of run 3")
+	check(not Onboarding.first_session(d, _new_player(1)))
+	check(Onboarding.first_session(d, _new_player(1), 1), "slack: the results of run 1")
 	check(not Onboarding.first_session(data(), _new_player(0)), "other builds: off")
 	var vet := Profile.from_dict({"version": 7, "gold": 900, "stats": {"runs": 1}})
 	check(not Onboarding.first_session(d, vet), "onboarding.all: off")
