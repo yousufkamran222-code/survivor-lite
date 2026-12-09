@@ -431,8 +431,8 @@
       {"id": "dailies", "kind": "tile", "name": "Daily missions", "desc": "Goals that pay Genes and styles. New ones every day.", "runs": 1, "quiet_from_runs": 5},
       {"id": "handbook", "kind": "tile", "name": "Handbook", "desc": "Tips and every weapon, mode and germ.", "runs": 1, "quiet_from_runs": 6}
     ],
-    "_safety_net": "2026-12-09 (his call): the low-health safety net (balance.safety_net) for new players, Virulence 1 only. GameData.apply_overhaul merges this into balance.safety_net.",
-    "safety_net": {"enabled": true, "max_virulence": 1},
+    "_safety_net": "2026-12-09 (his call): the low-health safety net (balance.safety_net) for new players, Virulence 1 only. GameData.apply_overhaul merges this into balance.safety_net. guard_above 0.4 (not 0.6) also catches most two-hit bursts (sim: ~4x the saves; Infection fresh win 25% -> 29%).",
+    "safety_net": {"enabled": true, "max_virulence": 1, "guard_above": 0.4},
     "_classic_xp": "2026-12-09 (his call): faster early levels in Classic (overhaul.mode_overrides.classic.xp): base 3, linear 1.5, quad 0.17 instead of 5 / 3 / 0.1, so level 5 needs ~40% less XP, level 10 ~33% less, level 20 ~17% less, and level 35+ about the same.",
     "_first_session": "WF (2026-12-04, docs/CRAZYGAMESV3_PLAN.md 'WF'): a simple first ten minutes. hide_locked: locked menu tiles aren't shown (no padlocks) and only the next locked mode is; runs: the player's first `runs` real runs are the first session (PLAY skips Mode Select while one mode is open, compact results, a NEXT teaser on the menu); side_effects_from_runs: Side Effect cards are off before that many real runs (Main switches them off in the run's balance; World and the sims are untouched).",
     "first_session": {"hide_locked": true, "runs": 1, "side_effects_from_runs": 2},

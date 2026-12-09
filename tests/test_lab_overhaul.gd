@@ -112,7 +112,7 @@ func test_thick_skin_rams_while_invulnerable() -> void:
 
 func test_second_wind_gives_inflammation() -> void:
 	var w := _world(["mem_second_wind"])
-	w.p_hp = w.p_max_hp * 0.5  # below the V1 safety net's guard line, so the hit is lethal
+	w.p_hp = w.p_max_hp * 0.3  # below the V1 safety net's guard line, so the hit is lethal
 	w._hurt(1.0e5, "grunt")
 	check_eq(w.state, "playing")
 	check_near(w.p_hp, w.p_max_hp * 0.4, 0.01)

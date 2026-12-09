@@ -530,6 +530,9 @@ His notes: (1) the lightning (Neural Storm) is noticeable but lacks weight; (2) 
 - Plain particles (`"dot"` effects, ~80% of effects late game) now live in packed arrays in `WorldView` (`_pd_*`, `fx_count()`), so the effects loops skip them: late view 1.50 -> 1.25 ms desktop, 10.05 -> 8.59 ms in the throttled browser. Same look (no gameplay change). Sound-player reuse was measured and dropped (no gain). Details: CRAZYGAMESV3_PLAN "W8".
 - Part 2 on his phone: standard 49 -> 54 fps, late 38 -> 42 fps. Part 3: grid lookups inline `World._key()` (bullets, `query()`, separation): sim.bullets 0.32 -> 0.22 ms desktop, balance sim output identical.
 
+### 2026-12-09 crazygamesv3: faster Classic levels + a V1 safety net
+His call. Classic's XP curve front-loaded (level 10 ~33% cheaper, late game unchanged); `balance.safety_net` at V1 (a hit at ≥ 40% HP never leaves you below 10% + 1 s grace; ×0.75 damage at ≤ 25% HP). Bot V1 fresh: Classic 6% → 29% (level 11 → 22), Infection 21% → 29%. Extending the net to all levels was evaluated and not recommended (high-V deaths are bursts, not single hits; details and numbers in `docs/CRAZYGAMESV3_PLAN.md` "WF done"). New sim stats: big hits, max hit share, burst deaths.
+
 ### 2026-12-09 crazygamesv3: WF revised (faster reveals) + Virulence 1 check
 His playtest: reveals took too long. Now almost everything opens after the first real run, Swarm after 2, Nucleus after 3, Side Effects from run 2; the menu teaser lists the batch. Padlock hiding, one-click PLAY and the short first day of dailies stay. V1 for fresh accounts measured (Classic 6% bot win, slow levelling; Infection 21%; the Mother Cell kills most); numbers and candidates in `docs/CRAZYGAMESV3_PLAN.md` "WF done".
 
