@@ -173,6 +173,8 @@ var dodges := 0
 var net_saves := 0
 var big_hits := 0
 var max_hit_frac := 0.0
+var burst_deaths := 0  # deaths within safety_net.burst_window_s of a hit taken from a healthy bar (sims)
+var _healthy_hit_t := -99.0
 # New-player start (data/onboarding.json, Tutorial): scripted beats, fixed
 # offers, an XP boost and the evolution showcase. Null/empty in normal runs.
 var tut: Tutorial = null
@@ -2206,6 +2208,8 @@ func _hurt(amount: float, cause: String, from: Vector2 = Vector2.INF) -> void:
 		max_hit_frac = maxf(max_hit_frac, taken / maxf(p_max_hp, 1.0))
 		var healthy := p_hp >= p_max_hp * float(sn.guard_above)
 		var floor_hp := p_max_hp * float(sn.leave_frac)
+		if healthy:
+			_healthy_hit_t = time
 		if healthy and p_hp - taken < floor_hp:
 			big_hits += 1
 		if bool(sn.get("enabled", false)) and int(bal.get("virulence", 1)) <= int(sn.get("max_virulence", 1)):
@@ -2246,6 +2250,8 @@ func _hurt(amount: float, cause: String, from: Vector2 = Vector2.INF) -> void:
 		return
 	if p_hp <= 0.0:
 		p_hp = 0.0
+		if time - _healthy_hit_t <= float(sn.get("burst_window_s", 1.5)):
+			burst_deaths += 1  # healthy to dead in a moment
 		if def_on:
 			# Nucleus mode: you reform at the nucleus; only losing it ends the run.
 			p_down = float(dcfg.respawn_s)

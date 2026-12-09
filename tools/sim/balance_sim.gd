@@ -178,7 +178,7 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 		"kills": w.kills, "cause": w.death_cause, "owned": w.owned.duplicate(),
 		"peak_enemies": peak_enemies, "boss_killed": w.boss_killed,
 		"evolutions": w.evolved.size(), "chests": w.chests_opened, "elites": w.elites_killed,
-		"net_saves": w.net_saves, "big_hits": w.big_hits, "max_hit_frac": w.max_hit_frac,
+		"net_saves": w.net_saves, "big_hits": w.big_hits, "max_hit_frac": w.max_hit_frac, "burst_deaths": w.burst_deaths,
 		"infected": w.terr.infected_fraction() if w.terr != null else 0.0,
 		"clean_goals": w.clean_goal, "boss_called": w.boss_called,
 		"conversions": w.conversions, "peak_allies": peak_allies,
@@ -226,9 +226,11 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 	var win_times := []
 	var net_saves := 0
 	var big_hits := 0
+	var bursts := 0
 	var hit_fracs := []
 	for r in results:
 		net_saves += r.net_saves
+		bursts += r.burst_deaths
 		big_hits += r.big_hits
 		hit_fracs.append(r.max_hit_frac)
 		waves.append(r.waves_cleared)
@@ -310,6 +312,7 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 		"mean_chests": snappedf(float(chests) / maxf(results.size(), 1), 0.1),
 		"mean_net_saves": snappedf(float(net_saves) / maxf(results.size(), 1), 0.01),  # safety net: hits it softened per run
 		"mean_big_hits": snappedf(float(big_hits) / maxf(results.size(), 1), 0.01),  # hits from >= guard_above HP that would leave < leave_frac
+		"burst_death_rate": snappedf(float(bursts) / maxf(results.size(), 1), 0.01),  # healthy to dead within burst_window_s
 		"max_hit_frac_p50": snappedf(_pct(hit_fracs, 0.5), 0.01),  # biggest single hit / max HP
 		"max_hit_frac_p90": snappedf(_pct(hit_fracs, 0.9), 0.01),
 		"mean_evolutions": snappedf(float(evos) / maxf(results.size(), 1), 0.01),

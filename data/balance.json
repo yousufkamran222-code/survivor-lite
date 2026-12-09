@@ -127,14 +127,15 @@
     "gold_victory_bonus": 50
   },
   "safety_net": {
-    "_doc": "World._hurt. A hit taken with at least guard_above of max HP never leaves you below leave_frac (then iframes_s of grace, event safety_net); at or below low_hp_frac, hits are x low_hp_mult. Only while enabled and at Virulence max_virulence or lower. Off here; the overhaul turns it on (balance.overhaul.safety_net). World always counts big_hits / max_hit_frac for the sims.",
+    "_doc": "World._hurt. A hit taken with at least guard_above of max HP never leaves you below leave_frac (then iframes_s of grace, event safety_net); at or below low_hp_frac, hits are x low_hp_mult. Only while enabled and at Virulence max_virulence or lower. Off here; the overhaul turns it on (balance.overhaul.safety_net). World always counts big_hits / max_hit_frac / burst_deaths (dead within burst_window_s of a hit taken from a healthy bar) for the sims.",
     "enabled": false,
     "max_virulence": 1,
     "guard_above": 0.6,
     "leave_frac": 0.1,
     "iframes_s": 1.0,
     "low_hp_frac": 0.25,
-    "low_hp_mult": 0.75
+    "low_hp_mult": 0.75,
+    "burst_window_s": 1.5
   },
   "revive": {
     "max_per_run": 1,
