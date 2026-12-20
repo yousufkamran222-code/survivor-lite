@@ -2565,7 +2565,9 @@ func _pressure(per_infected: float) -> float:
 
 
 func _update_territory(dt: float) -> void:
-	director.budget_mult = _pressure(float(bal.territory.get("pressure_budget_per_infected", 0.0)))
+	# budget_base (experimental overhaul, 2026-12-20): a bigger crowd all run long
+	# in the dish (it spreads out over a far bigger area than a screen). 1 = before.
+	director.budget_mult = float(bal.territory.get("budget_base", 1.0)) * _pressure(float(bal.territory.get("pressure_budget_per_infected", 0.0)))
 	var lost_before := terr.trails_lost
 	if terr.trail_cells.is_empty():
 		_trail_hit = false  # a new trail starts clean

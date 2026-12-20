@@ -38,6 +38,7 @@
     "trail_point_spacing": 18,
     "claim_burst_frac": 0.4,
     "claim_xp_per_tile": 0.15,
+    "budget_base": 1.0,
     "pressure_budget_per_infected": 2.0,
     "pressure_hp_per_infected": 1.5,
     "enemy_slow": 0.25,
@@ -415,7 +416,7 @@
     "_mode_overrides": "crazygamesv2 V2 (2026-11-29, Yousuf: A1): gameplay per mode, merged into data/modes.json overrides with the overhaul on (sims: --overhaul). Disinfection: clean-land milestones with rewards; the third calls the Mother Cell early; killing the Mother Cell wins (after cure_delay_s), 5:00 is still a win too. A claim pops basic germs inside (claim_burst_frac 1.0, elites lose claim_burst_elite_frac).",
     "mode_overrides": {
       "classic": {"xp": {"base": 3, "linear": 1.5, "quad": 0.17}},
-      "infection": {"territory": {"claim_burst_frac": 1.0, "claim_burst_elite_frac": 0.3,
+      "infection": {"territory": {"budget_base": 1.5, "claim_burst_frac": 1.0, "claim_burst_elite_frac": 0.3,
         "objective": {"boss_kill_wins": true, "cure_delay_s": 1.5, "milestones": [
           {"at": 0.10, "heal": 0.5, "surge": true, "name": "10% CLEAN", "reward": "Healed + Immune Surge ready"},
           {"at": 0.25, "heal": 0.25, "chest": 2, "name": "25% CLEAN", "reward": "A treasure chest"},
@@ -440,7 +441,7 @@
     "text_in": {"online": {"Pandemic": "Eradicator"}},
     "_presentation": "Merged into balance when the overhaul is on (GameData.apply_overhaul): juice + palette only (drawn bolt size, kill flash/burst, colours). Visual, never gameplay (a test checks only juice/palette are touched).",
     "presentation": {
-      "juice": {"bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25, "splat_max": 160, "splat_s": 14.0, "splat_darken": -0.3, "splat_alpha": 0.22, "num_max": 22, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5},
+      "juice": {"bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25, "splat_max": 160, "splat_s": 14.0, "splat_darken": -0.3, "splat_alpha": 0.22, "num_max": 22, "gem_scale": 1.5, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5},
       "palette": {"background": "#10223a"}
     },
     "_art": "R1 (2026-11-27): 'darkfield' = the dark-field microscope art (assets/processed/overhaul/, built by tools/build_assets.py --overhaul: rim-lit germ atlas with one row per enemy type, player cell, slide floor with a counting grid; bullets/particles/gems/shots drawn additive). '' = the old art. enemy_colors replace data/enemies.json colours (visual only).",
@@ -683,6 +684,7 @@
     "hit_squash_ref": 350,
     "num_crit_scale": 0.6,
     "num_max": 999,
+    "gem_scale": 1.0,
     "kill_pitch_radius": 18,
     "mega_kill_count": 25,
     "mega_kill_window_s": 0.3,

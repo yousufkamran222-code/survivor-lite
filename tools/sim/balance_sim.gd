@@ -149,6 +149,8 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 		w.set_ally_order(force_order)
 	var peak_enemies := 0
 	var peak_allies := 0
+	var near_sum := 0
+	var near_n := 0
 	var hp_at_boss := -1.0
 	var levels_2min := -1
 	while w.state in ["playing", "levelup", "chest", "defense_won"] and w.time < 1800.0:
@@ -168,6 +170,13 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 			continue
 		w.step(DT, bot.move(w))
 		peak_enemies = maxi(peak_enemies, w.enemy_count())
+		if fmod(w.time, 0.5) < DT and w.time >= 15.0:  # on-screen density: hostiles within 650 of the cell (about a desktop view)
+			var near := 0
+			for i in w.e_pos.size():
+				if w.e_team[i] == 0 and w.e_pos[i].distance_squared_to(w.p_pos) < 650.0 * 650.0:
+					near += 1
+			near_sum += near
+			near_n += 1
 		peak_allies = maxi(peak_allies, w.ally_count)
 		if levels_2min < 0 and w.time >= 120.0:
 			levels_2min = w.level - 1
@@ -176,7 +185,7 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 	return {
 		"seed": seed_value, "time": w.time, "won": w.state == "won", "level": w.level,
 		"kills": w.kills, "cause": w.death_cause, "owned": w.owned.duplicate(),
-		"peak_enemies": peak_enemies, "boss_killed": w.boss_killed,
+		"peak_enemies": peak_enemies, "near_mean": near_sum / maxf(near_n, 1.0), "boss_killed": w.boss_killed,
 		"evolutions": w.evolved.size(), "chests": w.chests_opened, "elites": w.elites_killed,
 		"net_saves": w.net_saves, "big_hits": w.big_hits, "max_hit_frac": w.max_hit_frac, "burst_deaths": w.burst_deaths,
 		"infected": w.terr.infected_fraction() if w.terr != null else 0.0,
@@ -228,6 +237,7 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 	var big_hits := 0
 	var bursts := 0
 	var hit_fracs := []
+	var near_total := 0.0
 	for r in results:
 		net_saves += r.net_saves
 		bursts += r.burst_deaths
@@ -239,6 +249,7 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 		times.append(r.time)
 		levels.append(r.level)
 		peak = maxi(peak, r.peak_enemies)
+		near_total += float(r.near_mean)
 		gold += r.gold
 		kills += r.kills
 		evos += r.evolutions
@@ -321,6 +332,7 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 		"mean_towers": snappedf(float(towers) / maxf(results.size(), 1), 0.1),
 		"mean_core_left": snappedf(core_left / maxf(results.size(), 1), 0.01),
 		"peak_enemies": peak,
+		"near_mean": snappedf(near_total / maxf(results.size(), 1), 0.1),  # hostiles within 650 of the cell, sampled every 0.5 s from 0:15
 		"death_causes": causes,
 		"death_time_buckets": buckets,
 		"upgrade_mean_time": impact,

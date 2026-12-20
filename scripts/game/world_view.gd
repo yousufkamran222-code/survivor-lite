@@ -1345,6 +1345,7 @@ func _fill_gems(view: Rect2) -> void:
 	_gems.begin()
 	var hop_s := float(juice.get("gem_hop_s", 0.0))
 	var hop_h := float(juice.get("gem_hop_h", 0.0))
+	var gem_k := float(juice.get("gem_scale", 1.0))
 	for i in world.g_pos.size():
 		var p := world.g_pos[i]
 		if not view.has_point(p):
@@ -1357,6 +1358,7 @@ func _fill_gems(view: Rect2) -> void:
 			var k := age / hop_s
 			p.y -= sin(k * PI) * hop_h
 			sz = 0.4 + 0.8 * k if k < 0.5 else 1.0 + 0.25 * sin((k - 0.5) * 2.0 * PI)
+		sz *= gem_k * (1.0 + 0.08 * sin(_view_t * 6.0 + float(i)))  # overhaul: bigger gems that twinkle
 		if v >= 10.0:
 			_gems.add(p, 18.0 * sz, pal.gem_large)
 		elif v >= 3.0:
@@ -1723,6 +1725,9 @@ func _draw_top_layer() -> void:
 			ci.draw_texture_rect(orb_tex, Rect2(p - Vector2(os, os), Vector2(os, os) * 2.0), false, oc)
 		else:
 			_dot(ci, p, world.orbit_size, oc)
+			if _darkfield and not orbit_evo:  # overhaul: a glossy bead (shade + glint), like the germs
+				_dot(ci, p + Vector2(0.18, 0.22) * world.orbit_size, world.orbit_size * 0.72, Color(oc.darkened(0.25), 0.5))
+				_dot(ci, p + Vector2(-0.32, -0.36) * world.orbit_size, world.orbit_size * 0.3, Color(1, 1, 1, 0.8))
 		if orbit_evo:
 			_dot(ci, p, world.orbit_size * 0.45, Color(1, 1, 1, 0.85))
 	Prof.add("view.top_loop", tp)
