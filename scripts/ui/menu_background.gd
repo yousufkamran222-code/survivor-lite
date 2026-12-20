@@ -156,7 +156,12 @@ func _draw_hero() -> void:
 	else:
 		_disc_at(hc, hr + 6.0 * hk, Color(body, 0.25 * body.a))
 		_disc_at(hc, hr, body)
-	_disc_at(hc + Vector2(cos(_t * 0.7), sin(_t * 0.9)) * 6.0 * hk, hr * 0.42, nuc)
+	if darkfield:  # overhaul: nucleus back, googly eyes front (the in-game hero)
+		var face := Vector2.from_angle(-0.35 + 0.25 * sin(_t * 0.6))
+		_disc_at(hc - face * hr * 0.22 + Vector2(cos(_t * 0.7), sin(_t * 0.9)) * 3.0 * hk, hr * 0.36, nuc)
+		CosmeticArt.draw_eyes(self, _disc, hc, face, Vector2.from_angle(_t * 0.8).lerp(face, 0.6).normalized(), hr)
+	else:
+		_disc_at(hc + Vector2(cos(_t * 0.7), sin(_t * 0.9)) * 6.0 * hk, hr * 0.42, nuc)
 	if not deck_colors.is_empty():  # your deck, each weapon on its own ring
 		var n := deck_colors.size()
 		for k in n:

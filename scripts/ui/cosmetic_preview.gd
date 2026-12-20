@@ -269,7 +269,7 @@ func _draw() -> void:
 			var lk := CosmeticArt.pdot_look(f)
 			var hs: float = lk[0] / 2.0
 			draw_texture_rect(ttex, Rect2(f.pos - Vector2(hs, hs), Vector2(hs, hs) * 2.0), false, lk[1])
-	CosmeticArt.draw_cell(self, cp, r, look.get("skin", {}), _t, pal, _cell_tex, _disc, _glow, face)
+	CosmeticArt.draw_cell(self, cp, r, look.get("skin", {}), _t, pal, _cell_tex, _disc, _glow, face, darkfield)
 	var oc := _wc("orbit", pal.get("orbit", Color.LIGHT_BLUE))
 	for k in 3:
 		var op := cp + Vector2.from_angle(_t * 2.4 + TAU * k / 3.0) * r * 2.1

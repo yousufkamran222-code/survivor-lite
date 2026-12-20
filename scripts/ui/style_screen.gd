@@ -399,7 +399,7 @@ class Swatch extends Control:
 		var lk: Dictionary = item.get("look", {})
 		match str(item.get("cat", "")):
 			"skin":
-				CosmeticArt.draw_cell(self, c, 30.0, lk, 0.8, pal, _cell, _disc, _glow, -0.6)
+				CosmeticArt.draw_cell(self, c, 30.0, lk, 0.8, pal, _cell, _disc, _glow, -0.6, _cell_df)
 			"weapon":  # WD D3: this weapon's shot in the style's colour and shape, its evolved colour beside it
 				var base: Color = pal.get(weapon, IconArt.COLORS.get(weapon, Color.WHITE))
 				var col: Color = GameData.color(str(lk.color)) if lk.has("color") else base

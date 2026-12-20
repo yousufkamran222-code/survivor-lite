@@ -147,9 +147,25 @@ static func _disc(ci: CanvasItem, disc: Texture2D, at: Vector2, rr: float, c: Co
 	ci.draw_texture_rect(disc, Rect2(at - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, c)
 
 
+## Experimental overhaul (2026-12-20): the white cell's googly eyes, the same
+## look as the germs' (dark rim, white, pupil looking along `look`, a glint).
+## `c` = the cell centre, `face` = the way the face points, `r` = body radius.
+static func draw_eyes(ci: CanvasItem, disc: Texture2D, c: Vector2, face: Vector2, look: Vector2, r: float) -> void:
+	var side := face.orthogonal()
+	for k: float in [-1.0, 1.0]:
+		var ec: Vector2 = c + face * r * 0.5 + side * r * 0.3 * k
+		var er := r * 0.25
+		_disc(ci, disc, ec, er * 1.22, Color("#123048"))
+		_disc(ci, disc, ec, er, Color.WHITE)
+		var pc: Vector2 = ec + look * er * 0.38
+		var pr := er * 0.56
+		_disc(ci, disc, pc, pr, Color("#0b1622"))
+		_disc(ci, disc, pc + Vector2(-0.35, -0.4) * pr, pr * 0.36, Color.WHITE)
+
+
 ## A whole cell in one call (Style screen preview, menu hero, swatches):
 ## glow, cilia, body, pattern, nucleus. No weapons or HUD bits.
-static func draw_cell(ci: CanvasItem, p: Vector2, r: float, skin: Dictionary, t: float, pal: Dictionary, cell_tex: Texture2D, disc: Texture2D, glow_tex: Texture2D, face: float = 0.0) -> void:
+static func draw_cell(ci: CanvasItem, p: Vector2, r: float, skin: Dictionary, t: float, pal: Dictionary, cell_tex: Texture2D, disc: Texture2D, glow_tex: Texture2D, face: float = 0.0, eyes: bool = false) -> void:
 	var body := body_color(skin, pal.get("player", Color.WHITE), t)
 	var breathe := 0.03 * float(skin.get("breathe", 1.0)) * sin(t * 2.4)
 	var q := r / ShapeTextures.CELL_BODY
@@ -160,10 +176,12 @@ static func draw_cell(ci: CanvasItem, p: Vector2, r: float, skin: Dictionary, t:
 	ci.draw_texture_rect(cell_tex, Rect2(-q, -q, q * 2.0, q * 2.0), false, body)
 	draw_pattern(ci, disc, r, skin, t)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var nr := r * 0.44
-	var nc := p + Vector2.from_angle(face) * r * 0.28 + nucleus_jitter(skin, t, r)
+	var nr := r * (0.36 if eyes else 0.44)
+	var nc := p + Vector2.from_angle(face) * r * (-0.22 if eyes else 0.28) + nucleus_jitter(skin, t, r)
 	_disc(ci, disc, nc, nr, nucleus_color(skin, pal.get("player_nucleus", Color.CYAN)))
 	_disc(ci, disc, nc + Vector2(-0.35, -0.35) * nr, nr * 0.3, Color(1, 1, 1, 0.55))
+	if eyes:
+		draw_eyes(ci, disc, p, Vector2.from_angle(face), Vector2.from_angle(face), r)
 
 
 # ---------------------------------------------------------------- weapons

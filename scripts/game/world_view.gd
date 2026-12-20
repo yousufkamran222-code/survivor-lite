@@ -1957,21 +1957,10 @@ func _draw_player(ci: CanvasItem) -> void:
 	var hl := nc + Vector2(-0.35, -0.35) * nr
 	ci.draw_texture_rect(_disc_tex, Rect2(hl - Vector2(nr, nr) * 0.3, Vector2(nr, nr) * 0.6), false, Color(1, 1, 1, 0.55))
 	if _player_eyes:  # overhaul: the hero gets the same googly eyes as the germs, looking where it heads
-		var fd := Vector2.from_angle(_face)
-		var side := fd.orthogonal()
-		var look := fd
+		var look := Vector2.from_angle(_face)
 		if world.p_vel.length_squared() > 1.0:
 			look = world.p_vel.normalized()
-		for k: float in [-1.0, 1.0]:
-			var ec: Vector2 = fd * r * 0.5 + side * r * 0.3 * k
-			var er := r * 0.25
-			ci.draw_texture_rect(_disc_tex, Rect2(ec - Vector2(er, er) * 1.22, Vector2(er, er) * 2.44), false, Color("#123048"))
-			ci.draw_texture_rect(_disc_tex, Rect2(ec - Vector2(er, er), Vector2(er, er) * 2.0), false, Color.WHITE)
-			var pc: Vector2 = ec + look * er * 0.38
-			var pr := er * 0.56
-			ci.draw_texture_rect(_disc_tex, Rect2(pc - Vector2(pr, pr), Vector2(pr, pr) * 2.0), false, Color("#0b1622"))
-			var gc: Vector2 = pc + Vector2(-0.35, -0.4) * pr
-			ci.draw_texture_rect(_disc_tex, Rect2(gc - Vector2(pr, pr) * 0.36, Vector2(pr, pr) * 0.72), false, Color.WHITE)
+		CosmeticArt.draw_eyes(ci, _disc_tex, Vector2.ZERO, Vector2.from_angle(_face), look, r)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_weapon_auras_front(ci, p, r, nc, nr)
 	if world.p_hp < world.p_max_hp:
