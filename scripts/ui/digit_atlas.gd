@@ -9,6 +9,7 @@ extends Node
 const FONT_SIZE := 30
 const OUTLINE := 7
 const GLYPHS := "0123456789.KM"
+const DISPLAY_FONT := "res://assets/raw/lilita_one/LilitaOne-Regular.ttf"  # = UiKit.DISPLAY_FONT
 
 var texture: Texture2D
 var baked := false
@@ -18,7 +19,10 @@ var _adv := PackedFloat32Array()  # per-glyph advance (the dot is narrow)
 
 
 func bake() -> void:
-	var font: Font = UiKit.display_font()
+	# The display font by path (not UiKit: tool scripts compile this without the autoloads UiKit uses).
+	var font: Font = load(DISPLAY_FONT)
+	if font == null:
+		font = ThemeDB.fallback_font
 	var w := 0.0
 	for ch in GLYPHS:
 		w = maxf(w, font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x)
