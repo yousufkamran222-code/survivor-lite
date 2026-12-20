@@ -480,6 +480,17 @@ def build_overhaul_germs() -> None:
     _save_rgba(atlas, ROOT / "assets" / "processed" / "overhaul" / "germs_df.png")
 
 
+def build_overhaul_boss(n: int = 128) -> None:
+    """boss_df.png: the Mother Cell at twice the germ frame size (she is drawn
+    ~260 px wide): row 0 body (tinted), row 1 detail (eyes + gloss), DF_DIRS facings."""
+    atlas = np.zeros((n * 2, n * DF_DIRS, 4))
+    for k in range(DF_DIRS):
+        b, d = _vivid_frames("boss", 2 * np.pi * k / DF_DIRS, n)
+        atlas[0:n, k * n:(k + 1) * n] = b
+        atlas[n:2 * n, k * n:(k + 1) * n] = d
+    _save_rgba(atlas, ROOT / "assets" / "processed" / "overhaul" / "boss_df.png")
+
+
 def build_overhaul_player(n: int = 128) -> None:
     """player_df.png: the white cell (nucleus drawn by the game): an opaque,
     softly shaded body with a darker membrane line, granules, a gloss and a
@@ -546,6 +557,7 @@ def build_overhaul_background(size: int = 512) -> None:
 
 def build_overhaul_art() -> None:
     build_overhaul_germs()
+    build_overhaul_boss()
     build_overhaul_player()
     build_overhaul_background()
 

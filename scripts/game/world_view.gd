@@ -16,6 +16,8 @@ const DF_BODY := 0.6  # overhaul germ atlas: body radius / frame half-width (too
 var world: World
 var bal: Dictionary
 var juice: Dictionary
+var _boss_type := -1  # overhaul: the boss's enemy index (drawn from its own hi-res atlas)
+var _boss_batch: SpriteBatch
 var _detail_row0 := 0  # overhaul atlas: first detail row (eyes + gloss), 0 = no detail layer
 var _player_eyes := false  # overhaul: googly eyes on the player cell (balance.overhaul.player_eyes)
 var _player_scale := 1.0  # overhaul: the player cell drawn bigger than its hit circle (balance.overhaul.player_draw_scale)
@@ -190,6 +192,12 @@ func setup(game_data: Dictionary) -> void:
 		# Two sprites per germ (tinted body, then untinted eyes + gloss from the detail rows below).
 		_enemies = _batch(atlas, (int(game_data.waves.max_alive) + 120) * 2, ENEMY_DIRS, game_data.enemies.size() * 2)
 		_detail_row0 = game_data.enemies.size()
+		# The Mother Cell: her own 128 px atlas (row 0 body, row 1 detail) in a batch right after the germs.
+		for k in game_data.enemies.size():
+			if str(game_data.enemies[k].get("behavior", "")) == "boss":
+				_boss_type = k
+		if _boss_type >= 0 and ResourceLoader.exists("res://assets/processed/overhaul/boss_df.png"):
+			_boss_batch = _batch(load("res://assets/processed/overhaul/boss_df.png"), 16, ENEMY_DIRS, 2)
 		_germ_scale = float(bal.get("overhaul", {}).get("germ_draw_scale", 1.0))
 		_player_scale = float(bal.get("overhaul", {}).get("player_draw_scale", 1.0))
 		_player_eyes = bool(bal.get("overhaul", {}).get("player_eyes", false))
@@ -1432,7 +1440,10 @@ func _fill_ghosts() -> void:
 
 
 func _fill_enemies(view: Rect2) -> void:
+	var flash_mix := float(juice.get("flash_mix", 1.0))  # overhaul: hit flash tints toward white, keeps the germ's colour
 	_enemies.begin()
+	if _boss_batch != null:
+		_boss_batch.begin()
 	_allies.begin()
 	var white := Color.WHITE
 	var pp := world.p_pos
@@ -1521,7 +1532,7 @@ func _fill_enemies(view: Rect2) -> void:
 			_allies.add(p, r * 2.0 / ShapeTextures.BLOB_OUTER, c)
 			continue
 		if e_flash[i] > 0.0:
-			c = white
+			c = white if flash_mix >= 1.0 else c.lerp(white, flash_mix * (0.6 if world.e_elite[i] == 1 or t == _boss_type else 1.0))
 		elif e_phase[i] == 1 and tbeh[t] == World.BEH_DASH:
 			c = c.lerp(white, 0.5 + 0.5 * sin(world.time * 40.0))
 		elif e_stun[i] > 0.0:
@@ -1551,12 +1562,18 @@ func _fill_enemies(view: Rect2) -> void:
 			asp = 1.0 - m * (absf(kn.x) - absf(kn.y)) / kl  # pushed sideways = narrower and taller
 		var face := (pp - p).angle()
 		var sz := r * _blob_scale * pulse * _germ_scale
+		if t == _boss_type and _boss_batch != null:
+			_boss_batch.add(p, sz, c, face, asp, 0)
+			_boss_batch.add(p, sz, Color(1, 1, 1, c.a), face, asp, 1)
+			continue
 		_enemies.add(p, sz, c, face, asp, t if _darkfield else 0)
 		if _detail_row0 > 0:
 			_enemies.add(p, sz, Color(1, 1, 1, c.a), face, asp, _detail_row0 + t)
 	if _detail_row0 > 0:
 		_fill_ghosts()
 	_enemies.commit()
+	if _boss_batch != null:
+		_boss_batch.commit()
 	_allies.commit()
 	_bubbles.commit()
 

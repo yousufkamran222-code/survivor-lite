@@ -4242,7 +4242,7 @@ func _story_card(won: bool, animate: bool) -> Control:
 	elif world.best_streak >= 10:
 		best = "Best streak: x%d" % world.best_streak
 	elif world.biggest_hit > 0.0:
-		best = "Biggest hit: %d" % roundi(world.biggest_hit)
+		best = "Biggest hit: %s" % DigitAtlas.compact(roundi(world.biggest_hit))
 	if best != "":
 		var bl := UiKit.display(UiKit.label(best, 22, Color.WHITE), 4)
 		v.add_child(bl)
@@ -4322,7 +4322,7 @@ func _highlights_card(animate: bool) -> Control:
 	chips.add_theme_constant_override("h_separation", 8)
 	chips.add_theme_constant_override("v_separation", 8)
 	if world.biggest_hit > 0.0:
-		chips.add_child(UiKit.chip("Biggest hit %d  (%s)" % [roundi(world.biggest_hit), _dmg_label(world.biggest_src)[0]], Color("#ff5a7a"), Color(0.1, 0.05, 0.1), 18))
+		chips.add_child(UiKit.chip("Biggest hit %s  (%s)" % [DigitAtlas.compact(roundi(world.biggest_hit)), _dmg_label(world.biggest_src)[0]], Color("#ff5a7a"), Color(0.1, 0.05, 0.1), 18))
 	if world.best_streak > 0:
 		chips.add_child(UiKit.chip("Best streak x%d" % world.best_streak, Color("#5ce1e6"), Color(0.05, 0.08, 0.12), 18))
 	var top := ""
