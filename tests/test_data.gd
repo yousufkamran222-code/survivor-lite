@@ -130,9 +130,10 @@ func test_overhaul_toggle() -> void:
 	check(ov.art in ["", "darkfield"], "overhaul.art")
 	for id in ov.enemy_colors:
 		check(data().enemies.any(func(e: Dictionary) -> bool: return e.id == id), "enemy_colors names a real enemy: %s" % id)
-	# The dark-field atlas has one row per enemy type (tools/build_assets.py --overhaul).
+	# The overhaul atlas has a body row and a detail row (eyes + gloss) per enemy type (tools/build_assets.py --overhaul).
 	var atlas: Texture2D = load("res://assets/processed/overhaul/germs_df.png")
-	check_eq(atlas.get_height(), 64 * data().enemies.size(), "germ atlas rows = enemy types (re-run build_assets.py --overhaul)")
+	check_eq(atlas.get_height(), 64 * data().enemies.size() * 2, "germ atlas rows = 2 x enemy types (re-run build_assets.py --overhaul)")
+	check_eq(atlas.get_width(), 64 * 16, "germ atlas: 16 facings of 64 px")
 	check_eq(atlas.get_width(), 64 * 16, "16 facings")
 	GameData.apply_overhaul(d, false)
 	check_eq(float(d.balance.juice.bullet_scale), 1.0, "off: bolts at their real size")

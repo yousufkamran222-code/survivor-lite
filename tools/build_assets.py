@@ -371,72 +371,175 @@ def _save_rgba(arr: np.ndarray, out: Path) -> None:
     print(f"wrote {out.relative_to(ROOT)}")
 
 
+def _aa_mask(d: np.ndarray, aa: float) -> np.ndarray:
+    return np.clip(0.5 - d / aa, 0, 1)
+
+
+def _periodic_noise(size: int, rng, lo: float, hi: float) -> np.ndarray:
+    """Band-limited noise in [-1, 1] (FFT-filtered white noise, so it tiles)."""
+    w = rng.normal(0, 1, (size, size))
+    fy = np.fft.fftfreq(size)[:, None] * size
+    fx = np.fft.fftfreq(size)[None, :] * size
+    f = np.hypot(fx, fy)
+    mask = np.exp(-((np.log(np.maximum(f, 1e-3)) - np.log((lo * hi) ** 0.5)) / (0.5 * np.log(hi / lo) + 1e-6)) ** 2)
+    mask[0, 0] = 0
+    n = np.real(np.fft.ifft2(np.fft.fft2(w) * mask))
+    return n / (np.abs(n).max() + 1e-9)
+
+
+# Experimental overhaul (2026-12-20): "vivid" germs. Opaque, cel-shaded
+# bodies with an ink outline and a soft contact shadow (tinted in game), and a
+# second, untinted detail layer (googly eyes that look at you + a gloss
+# highlight). Both layers live in one atlas (body rows, then detail rows) so
+# the view draws them interleaved from one texture: one draw call, and each
+# germ's eyes stay on its own body.
+def _vivid_frames(kind: str, ang: float, n: int):
+    B = DF_BODY
+    c = (np.arange(n) + 0.5) / n * 2 - 1
+    px, py = np.meshgrid(c, c)
+    rotates = kind in ("runner", "spitter", "charger")
+    ca, sa = np.cos(-ang), np.sin(-ang)
+    lx, ly = px * ca - py * sa, px * sa + py * ca  # local: +x faces the target
+    sx, sy = (lx, ly) if rotates else (px, py)
+    d = _germ_sdf(kind, sx, sy)
+    aa = 2.0 / n
+    ow = 0.085  # ink outline width (frame units)
+    inside = _aa_mask(d, aa)
+    body = _aa_mask(d + ow, aa)
+    depth = np.clip(-(d + ow) / (0.5 * B), 0, 1)
+    lam = np.clip((px * 0.55 + py * 0.8) / B, -1, 1) * -1  # light from the top left (screen space)
+    v = 0.80 + 0.14 * lam + 0.06 * depth - 0.25 * (1 - depth) ** 4
+    orgs, nuc, nuc_rot = _GERM_INSIDE[kind]
+    ox, oy = (lx, ly) if nuc_rot else (px, py)
+    for (gx, gy, gr) in orgs:
+        v = v * (1 - _aa_mask(_circ(ox, oy, gx * B, gy * B, gr * B), aa) * body * 0.28)
+    nuclei = [nuc] if nuc else []
+    if kind == "splitter":
+        nuclei = [(0.0, -0.42, 0.24), (0.0, 0.42, 0.24)]
+    for (nx, ny, nr) in nuclei:
+        v = v * (1 - _aa_mask(_circ(ox, oy, nx * B, ny * B, nr * B), aa) * body * 0.16)
+    ol = inside * (1 - body)
+    v = v * (1 - ol) + 0.2 * ol
+    if rotates:  # contact shadow: the shape moved down a little, dark, outside the body
+        qx, qy = px, py - 0.08
+        sd = _germ_sdf(kind, qx * ca - qy * sa, qx * sa + qy * ca)
+    else:
+        sd = _germ_sdf(kind, px, py - 0.08)
+    sh = np.clip(1 - (sd + 0.02) / 0.1, 0, 1) * 0.5 * (1 - inside)
+    a_body = np.clip(inside + sh, 0, 1)
+    v_body = np.where(inside > 0, v * inside / np.maximum(a_body, 1e-6), 0.0)
+    fade = np.clip((1.0 - np.hypot(px, py)) / 0.08, 0, 1)
+    body_f = np.dstack([v_body, v_body, v_body, a_body * fade])
+    dv = np.zeros_like(px)
+    da = np.zeros_like(px)
+
+    def over(val, alpha):
+        nonlocal dv, da
+        na = alpha + da * (1 - alpha)
+        dv = np.where(na > 0, (val * alpha + dv * da * (1 - alpha)) / np.maximum(na, 1e-6), 0)
+        da = na
+
+    hd = np.hypot(px + 0.34 * B, (py + 0.44 * B) / 0.6)
+    over(1.0, np.clip(1 - hd / (0.22 * B), 0, 1) ** 1.2 * body * 0.55)  # gloss
+    er, ex, eys = 0.23 * B, 0.36 * B, 0.31 * B
+    if kind == "swarm":
+        er, ex, eys = 0.24 * B, 0.3 * B, 0.3 * B
+    elif kind == "charger":
+        er, ex, eys = 0.2 * B, 0.55 * B, 0.26 * B
+    elif kind == "boss":
+        er, ex, eys = 0.2 * B, 0.44 * B, 0.36 * B
+    elif kind == "brute":
+        er, ex = 0.19 * B, 0.42 * B
+    elif kind == "splitter":
+        ex = 0.3 * B
+    for side in (-1, 1):
+        ey = side * eys
+        ed = _circ(lx, ly, ex, ey, er)
+        over(0.08, _aa_mask(ed - 0.07 * B, aa))  # dark eye rim
+        over(1.0, _aa_mask(ed, aa))  # white
+        over(0.04, _aa_mask(_circ(lx, ly, ex + 0.36 * er, ey, 0.58 * er), aa))  # pupil, looking at you
+        over(1.0, _aa_mask(_circ(lx, ly, ex + 0.2 * er, ey - 0.3 * er, 0.2 * er), aa))  # glint
+    det_f = np.dstack([dv, dv, dv, da * fade])
+    return body_f, det_f
+
+
 def build_overhaul_germs() -> None:
-    """germs_df.png: one row per enemy (data/enemies.json order), DF_DIRS facings."""
+    """germs_df.png: body rows (one per enemy, data/enemies.json order, tinted
+    in game), then the same number of detail rows (eyes + gloss, untinted);
+    DF_DIRS facings per row."""
     import json
     ids = [e["id"] for e in json.loads((ROOT / "data" / "enemies.json").read_text())]
     n = DF_FRAME
-    atlas = np.zeros((n * len(ids), n * DF_DIRS, 4))
+    rows = len(ids)
+    atlas = np.zeros((n * rows * 2, n * DF_DIRS, 4))
     for row, kind in enumerate(ids):
         for k in range(DF_DIRS):
-            atlas[row * n:(row + 1) * n, k * n:(k + 1) * n] = _germ_frame(kind, 2 * np.pi * k / DF_DIRS, n)
+            b, d = _vivid_frames(kind, 2 * np.pi * k / DF_DIRS, n)
+            atlas[row * n:(row + 1) * n, k * n:(k + 1) * n] = b
+            atlas[(rows + row) * n:(rows + row + 1) * n, k * n:(k + 1) * n] = d
     _save_rgba(atlas, ROOT / "assets" / "processed" / "overhaul" / "germs_df.png")
 
 
 def build_overhaul_player(n: int = 128) -> None:
-    """player_df.png: the rim-lit white cell (nucleus drawn by the game)."""
+    """player_df.png: the white cell (nucleus drawn by the game): an opaque,
+    softly shaded body with a darker membrane line, granules, a gloss and a
+    soft outer glow so it is the brightest thing on the dish."""
     c = (np.arange(n) + 0.5) / n * 2 - 1
     x, y = np.meshgrid(c, c)
     body = DF_CELL_BODY
     d = np.hypot(x, y) - body * (1 + 0.015 * np.cos(9 * np.arctan2(y, x)))
     aa = 2.0 / n
-    inside = np.clip(0.5 - d / aa, 0, 1)
-    rim = np.exp(-((d + 0.02) / 0.03) ** 2)
-    v = np.where(inside > 0, 0.55 + 0.4 * np.clip(1 + d / 0.3, 0, 1) ** 2, 1.0)
-    a = np.maximum(inside * 0.62, 0.55 * np.exp(-np.maximum(d, 0) / 0.07) * (d > 0))
+    ow = 0.06
+    inside = _aa_mask(d, aa)
+    core = _aa_mask(d + ow, aa)
+    depth = np.clip(-(d + ow) / 0.45, 0, 1)
+    lam = -np.clip((x * 0.55 + y * 0.8) / body, -1, 1)
+    v = 0.93 + 0.07 * lam + 0.04 * depth - 0.16 * (1 - depth) ** 4
     for (gx, gy, gr) in [(0.32, 0.36, 0.06), (-0.38, 0.22, 0.05), (0.12, -0.45, 0.045), (-0.2, 0.5, 0.04), (0.45, -0.1, 0.035)]:
-        g = np.clip(0.5 - _circ(x, y, gx, gy, gr) / aa, 0, 1) * inside
-        v = v * (1 - g) + 1.0 * g
-        a = np.maximum(a, g * 0.9)
-    v = np.maximum(v, rim)
-    a = np.maximum(a, rim)
+        g = _aa_mask(_circ(x, y, gx, gy, gr), aa) * core
+        v = v * (1 - g) + 0.72 * g
+    hd = np.hypot(x + 0.36, (y + 0.42) / 0.6)
+    gl = np.clip(1 - hd / 0.2, 0, 1) ** 1.2 * core
+    v = v + (1.0 - v) * gl
+    ol = inside * (1 - core)
+    v = v * (1 - ol) + 0.42 * ol
+    glow = 0.42 * np.exp(-np.maximum(d, 0) / 0.08) * (d > 0)
+    a = np.maximum(inside, glow)
+    v = np.where(inside > 0, v, 1.0)
+    a = a * np.clip((1.0 - np.hypot(x, y)) / 0.06, 0, 1)
     _save_rgba(np.dstack([v, v, v, a]), ROOT / "assets" / "processed" / "overhaul" / "player_df.png")
 
 
 def build_overhaul_background(size: int = 512) -> None:
-    """bg_df.png: a dark-field slide: near-black, out-of-focus debris, faint
-    specks and a counting-chamber grid (lines every 128 px, triple lines at
-    the tile edge). Seamless (everything wraps)."""
-    rng = np.random.default_rng(11)
+    """bg_df.png: a living agar plate: deep teal-blue with big soft blotches,
+    a faint cell-wall network, out-of-focus cells and specks. Seamless (FFT
+    noise and wrapped distances)."""
+    rng = np.random.default_rng(7)
     yy, xx = np.mgrid[0:size, 0:size].astype(float)
-    base = np.array([5, 8, 18], float)
-    img = np.zeros((size, size, 3)) + base
 
     def wrap_d(cx, cy):
         dx = np.abs(xx - cx); dx = np.minimum(dx, size - dx)
         dy = np.abs(yy - cy); dy = np.minimum(dy, size - dy)
         return np.hypot(dx, dy)
 
-    for _ in range(9):  # out-of-focus cells: soft rings, barely there
-        cx, cy, r = rng.uniform(0, size), rng.uniform(0, size), rng.uniform(26, 60)
+    img = np.zeros((size, size, 3)) + np.array([16, 34, 52], float)
+    low = _periodic_noise(size, rng, 1.5, 4)
+    mid = _periodic_noise(size, rng, 6, 14)
+    img += low[..., None] * np.array([4, 8, 10]) + mid[..., None] * np.array([2, 3, 4])
+    ridge = 1 - np.abs(_periodic_noise(size, rng, 5, 9))
+    img += (np.clip(ridge - 0.86, 0, 1) / 0.14)[..., None] ** 2 * np.array([3, 8, 9])
+    cols = [np.array([40, 120, 140]), np.array([70, 60, 140]), np.array([30, 110, 90])]
+    for i in range(12):
+        cx, cy, r = rng.uniform(0, size), rng.uniform(0, size), rng.uniform(18, 52)
         dd = wrap_d(cx, cy)
-        ring = np.exp(-((dd - r) / 7.0) ** 2) * 0.9 + np.exp(-(dd / r) ** 2) * 0.35
-        img += ring[..., None] * np.array([3, 6, 12]) * rng.uniform(0.5, 1.0)
-    for _ in range(70):  # specks of debris
+        disc = 1 / (1 + np.exp((dd - r) / 2.5))
+        rim = np.exp(-((dd - r * 0.92) / 3.0) ** 2)
+        img += (disc * 0.5 + rim * 0.8)[..., None] * cols[i % 3] * rng.uniform(0.05, 0.11)
+    for _ in range(90):
         cx, cy = rng.uniform(0, size), rng.uniform(0, size)
         dd = wrap_d(cx, cy)
-        img += (np.exp(-(dd / rng.uniform(0.8, 1.8)) ** 2) * rng.uniform(25, 60))[..., None] * np.array([0.6, 0.85, 1.0])
-    # Counting-chamber grid.
-    def line_mask(coord, period, offs, width):
-        m = np.zeros_like(coord)
-        for o in offs:
-            dd = np.abs(((coord - o + period / 2) % period) - period / 2)
-            m = np.maximum(m, np.exp(-(dd / width) ** 2))
-        return m
-    fine = np.maximum(line_mask(xx, 128, [0], 0.7), line_mask(yy, 128, [0], 0.7))
-    edge = np.maximum(line_mask(xx, 512, [0, 6, 12], 0.8), line_mask(yy, 512, [0, 6, 12], 0.8))
-    img += fine[..., None] * np.array([8, 16, 30]) + edge[..., None] * np.array([10, 20, 38])
-    img += rng.normal(0, 1.2, (size, size, 1))
+        img += (np.exp(-(dd / rng.uniform(0.7, 1.6)) ** 2) * rng.uniform(14, 34))[..., None] * np.array([0.6, 0.9, 1.0])
+    img += rng.normal(0, 1.0, (size, size, 1))
     Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGB").save(ROOT / "assets" / "processed" / "overhaul" / "bg_df.png", optimize=True)
     print("wrote assets/processed/overhaul/bg_df.png")
 

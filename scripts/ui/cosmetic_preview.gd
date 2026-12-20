@@ -235,11 +235,12 @@ func _draw() -> void:
 		if g.dead_t > 0.0:
 			continue
 		if darkfield:  # the in-game rim-lit germ of its type, facing you (16 facings, body = 0.6 of the frame)
-			var fw := float(_df_germs.get_height()) / float(maxi(germ_row_count, 1))
+			var fw := float(_df_germs.get_width()) / 16.0
 			var f16 := posmod(roundi((cp0 - g.pos).angle() / TAU * 16.0), 16)
 			var q: float = g.r / 0.6
-			draw_texture_rect(_glow, Rect2(g.pos - Vector2(q, q), Vector2(q, q) * 2.0), false, Color(g.c, 0.12))
-			draw_texture_rect_region(_df_germs, Rect2(g.pos - Vector2(q, q), Vector2(q, q) * 2.0), Rect2(f16 * fw, int(g.row) * fw, fw, fw), g.c)
+			var rect := Rect2(g.pos - Vector2(q, q), Vector2(q, q) * 2.0)
+			draw_texture_rect_region(_df_germs, rect, Rect2(f16 * fw, int(g.row) * fw, fw, fw), g.c)
+			draw_texture_rect_region(_df_germs, rect, Rect2(f16 * fw, (int(g.row) + germ_row_count) * fw, fw, fw), Color(1, 1, 1, g.c.a))  # eyes + gloss
 			continue
 		draw_texture_rect(_disc, Rect2(g.pos - Vector2(g.r + 2, g.r + 2), Vector2(g.r + 2, g.r + 2) * 2.0), false, Color(0.08, 0.04, 0.14))
 		draw_texture_rect(_disc, Rect2(g.pos - Vector2(g.r, g.r), Vector2(g.r, g.r) * 2.0), false, g.c)

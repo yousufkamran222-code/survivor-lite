@@ -440,11 +440,15 @@
     "text_in": {"online": {"Pandemic": "Eradicator"}},
     "_presentation": "Merged into balance when the overhaul is on (GameData.apply_overhaul): juice + palette only (drawn bolt size, kill flash/burst, colours). Visual, never gameplay (a test checks only juice/palette are touched).",
     "presentation": {
-      "juice": {"bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25, "splat_max": 160, "splat_s": 14.0, "splat_darken": -0.1, "splat_alpha": 0.32, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5},
-      "palette": {"background": "#05070f"}
+      "juice": {"bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25, "splat_max": 160, "splat_s": 14.0, "splat_darken": -0.3, "splat_alpha": 0.22, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5},
+      "palette": {"background": "#10223a"}
     },
     "_art": "R1 (2026-11-27): 'darkfield' = the dark-field microscope art (assets/processed/overhaul/, built by tools/build_assets.py --overhaul: rim-lit germ atlas with one row per enemy type, player cell, slide floor with a counting grid; bullets/particles/gems/shots drawn additive). '' = the old art. enemy_colors replace data/enemies.json colours (visual only).",
     "art": "darkfield",
+    "_germ_draw_scale": "Experimental overhaul (2026-12-20): germs are drawn this much bigger than their hit circle (the vivid art has an ink outline + contact shadow around the body). Visual only.",
+    "germ_draw_scale": 1.12,
+    "player_draw_scale": 1.3,
+    "player_eyes": true,
     "enemy_colors": {"grunt": "#5dff8f", "swarm": "#d4ff4a", "runner": "#ffd84a", "brute": "#ff5a4a", "spitter": "#ffa040", "charger": "#ff4fd8", "splitter": "#3cf2e0", "boss": "#ff2d55"},
     "_weapon_fx_kill_flavor": "S5 (2026-11-28): a kill by an evolved weapon adds n particles of that weapon's own (Fever embers rising, Neural zap ring + sparks, Storm pink shards, Wall green motes drifting to the cell), at most per_frame kills a frame. Hit/kill events carry src (World._src). Visual only.",
     "_weapon_fx_neural": "S4 (2026-11-28): Neural Storm (evolved chain, weapon_fx.neural): jagged bolts (kinks per jump, offsets jag x segment length, reshaped every reshape_s so they crackle, a side twig with chance branch_p) that stay life_s and flicker; forks start stagger_s apart; every germ hit gets a node flash (node_r) and sparks; germs hit crackle (zap_col flicker) for zap_s; static arcs around the cell once the next storm is aura_from charged. Sound neural (build_assets.build_evolution_sfx), pitched up with the jumps. Visual only.",

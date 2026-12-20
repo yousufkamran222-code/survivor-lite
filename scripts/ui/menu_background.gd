@@ -114,10 +114,13 @@ func _draw() -> void:
 		else:
 			var dir: Vector2 = g.v
 			if darkfield:  # rim-lit germ of its own type (16 facings, body = 0.6 of the frame)
-				var fw2 := float(_df_germs.get_height()) / _germ_rows
+				var fw2 := float(_df_germs.get_width()) / 16.0
 				var f16 := posmod(roundi(dir.angle() / TAU * 16.0), 16)
 				var q := r / 0.6
-				draw_texture_rect_region(_df_germs, Rect2(p - Vector2(q, q), Vector2(q, q) * 2.0), Rect2(f16 * fw2, int(g.row) * fw2, fw2, fw2), Color(c, lerpf(0.45, 0.85, g.depth)))
+				var ga := lerpf(0.45, 0.85, g.depth)
+				var rect := Rect2(p - Vector2(q, q), Vector2(q, q) * 2.0)
+				draw_texture_rect_region(_df_germs, rect, Rect2(f16 * fw2, int(g.row) * fw2, fw2, fw2), Color(c, ga))
+				draw_texture_rect_region(_df_germs, rect, Rect2(f16 * fw2, (int(g.row) + _germ_rows) * fw2, fw2, fw2), Color(1, 1, 1, ga))  # eyes + gloss
 				continue
 			var frame := posmod(roundi(dir.angle() / TAU * BLOB_DIRS), BLOB_DIRS)
 			var fw := float(_blob.get_height())

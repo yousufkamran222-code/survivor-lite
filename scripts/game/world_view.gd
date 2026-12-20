@@ -16,6 +16,10 @@ const DF_BODY := 0.6  # overhaul germ atlas: body radius / frame half-width (too
 var world: World
 var bal: Dictionary
 var juice: Dictionary
+var _detail_row0 := 0  # overhaul atlas: first detail row (eyes + gloss), 0 = no detail layer
+var _player_eyes := false  # overhaul: googly eyes on the player cell (balance.overhaul.player_eyes)
+var _player_scale := 1.0  # overhaul: the player cell drawn bigger than its hit circle (balance.overhaul.player_draw_scale)
+var _germ_scale := 1.0  # overhaul: germs drawn a little bigger than their hit circle (balance.overhaul.germ_draw_scale)
 var _darkfield := false  # overhaul art on (balance.overhaul.art "darkfield" with the overhaul on)
 var _bg_tex: Texture2D = BG_TILE
 var _floor: Node2D  # draws the tiled floor (the only repeat-enabled node)
@@ -183,7 +187,12 @@ func setup(game_data: Dictionary) -> void:
 	if _darkfield:  # R1: one atlas row per germ type, so each type has its own shape
 		_bg_tex = load("res://assets/processed/overhaul/bg_df.png")
 		var atlas: Texture2D = load("res://assets/processed/overhaul/germs_df.png")
-		_enemies = _batch(atlas, int(game_data.waves.max_alive) + 120, ENEMY_DIRS, game_data.enemies.size())
+		# Two sprites per germ (tinted body, then untinted eyes + gloss from the detail rows below).
+		_enemies = _batch(atlas, (int(game_data.waves.max_alive) + 120) * 2, ENEMY_DIRS, game_data.enemies.size() * 2)
+		_detail_row0 = game_data.enemies.size()
+		_germ_scale = float(bal.get("overhaul", {}).get("germ_draw_scale", 1.0))
+		_player_scale = float(bal.get("overhaul", {}).get("player_draw_scale", 1.0))
+		_player_eyes = bool(bal.get("overhaul", {}).get("player_eyes", false))
 	else:
 		_enemies = _batch(ShapeTextures.blob(64, ENEMY_DIRS), int(game_data.waves.max_alive) + 120, ENEMY_DIRS)
 	_allies = _batch(ShapeTextures.ally_cell(), 64)
@@ -1478,7 +1487,11 @@ func _fill_enemies(view: Rect2) -> void:
 			var m := minf(kn.length() * sq_ref, 1.0) * sq_max
 			var kl := absf(kn.x) + absf(kn.y)
 			asp = 1.0 - m * (absf(kn.x) - absf(kn.y)) / kl  # pushed sideways = narrower and taller
-		_enemies.add(p, r * _blob_scale * pulse, c, (pp - p).angle(), asp, t if _darkfield else 0)
+		var face := (pp - p).angle()
+		var sz := r * _blob_scale * pulse * _germ_scale
+		_enemies.add(p, sz, c, face, asp, t if _darkfield else 0)
+		if _detail_row0 > 0:
+			_enemies.add(p, sz, Color(1, 1, 1, c.a), face, asp, _detail_row0 + t)
 	_enemies.commit()
 	_allies.commit()
 	_bubbles.commit()
@@ -1901,7 +1914,7 @@ func _draw_player(ci: CanvasItem) -> void:
 	if world.p_down > 0.0:
 		return  # reforming at the nucleus
 	var p := world.p_pos
-	var r := world.p_radius
+	var r := world.p_radius * _player_scale  # drawn bigger than the hit circle in the overhaul (visual only)
 	var body: Color = CosmeticArt.body_color(_skin, pal.player, _cell_t)
 	if _hurt_t > 0.0 and fmod(_hurt_t, 0.12) < 0.06:
 		body = pal.player_hurt
@@ -1937,11 +1950,27 @@ func _draw_player(ci: CanvasItem) -> void:
 		ci.draw_arc(Vector2.ZERO, r * 1.3, 0, TAU, 24, Color(IconArt.COLORS.dash, 0.6), 2.0)  # Lab: Slipstream
 	ci.draw_set_transform(p, 0.0, Vector2(sx * 0.5 + 0.5, sy * 0.5 + 0.5))
 	# Nucleus leads the turn, with a small highlight.
-	var nc := Vector2.from_angle(_face) * r * 0.28 + CosmeticArt.nucleus_jitter(_skin, _cell_t, r)
-	var nr := r * 0.44
+	var nc := Vector2.from_angle(_face) * r * (-0.22 if _player_eyes else 0.28) + CosmeticArt.nucleus_jitter(_skin, _cell_t, r)
+	var nr := r * (0.36 if _player_eyes else 0.44)
 	ci.draw_texture_rect(_disc_tex, Rect2(nc - Vector2(nr, nr), Vector2(nr, nr) * 2.0), false, CosmeticArt.nucleus_color(_skin, pal.player_nucleus))
 	var hl := nc + Vector2(-0.35, -0.35) * nr
 	ci.draw_texture_rect(_disc_tex, Rect2(hl - Vector2(nr, nr) * 0.3, Vector2(nr, nr) * 0.6), false, Color(1, 1, 1, 0.55))
+	if _player_eyes:  # overhaul: the hero gets the same googly eyes as the germs, looking where it heads
+		var fd := Vector2.from_angle(_face)
+		var side := fd.orthogonal()
+		var look := fd
+		if world.p_vel.length_squared() > 1.0:
+			look = world.p_vel.normalized()
+		for k: float in [-1.0, 1.0]:
+			var ec: Vector2 = fd * r * 0.5 + side * r * 0.3 * k
+			var er := r * 0.25
+			ci.draw_texture_rect(_disc_tex, Rect2(ec - Vector2(er, er) * 1.22, Vector2(er, er) * 2.44), false, Color("#123048"))
+			ci.draw_texture_rect(_disc_tex, Rect2(ec - Vector2(er, er), Vector2(er, er) * 2.0), false, Color.WHITE)
+			var pc: Vector2 = ec + look * er * 0.38
+			var pr := er * 0.56
+			ci.draw_texture_rect(_disc_tex, Rect2(pc - Vector2(pr, pr), Vector2(pr, pr) * 2.0), false, Color("#0b1622"))
+			var gc: Vector2 = pc + Vector2(-0.35, -0.4) * pr
+			ci.draw_texture_rect(_disc_tex, Rect2(gc - Vector2(pr, pr) * 0.36, Vector2(pr, pr) * 0.72), false, Color.WHITE)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_weapon_auras_front(ci, p, r, nc, nr)
 	if world.p_hp < world.p_max_hp:
