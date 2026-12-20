@@ -261,6 +261,12 @@ func set_world(w: World) -> void:
 	_sp_t.clear()
 	_sp_next = 0
 	_damage_numbers = 0
+	_gh_pos.clear()
+	_gh_type.clear()
+	_gh_size.clear()
+	_gh_t0.clear()
+	_gh_face.clear()
+	_gh_next = 0
 
 
 ## Applies the equipped cosmetics ({skin, weapon, pop} looks, see
@@ -308,6 +314,8 @@ func consume(events: Array) -> void:
 			"kill":
 				var c := GameData.color(ev.color)
 				_kills_this_frame += 1
+				if _detail_row0 > 0 and ev.has("etype"):  # overhaul: the germ pops like a balloon (swells + fades)
+					_add_ghost(ev.pos, int(ev.etype), float(ev.radius))
 				_kill_sum += ev.pos
 				if _wfx.has("kill_flavor") and _kills_this_frame <= int(_wfx.kill_flavor.get("per_frame", 6)):
 					_evo_kill(ev, max_fx)
@@ -1378,6 +1386,51 @@ func _fill_shots() -> void:
 	_shots.commit()
 
 
+## Overhaul kill pop: a dead germ's own sprite swells and fades for
+## juice.pop_ghost_s (ring buffer of POP_GHOSTS, drawn in the enemy batch).
+const POP_GHOSTS := 48
+var _gh_pos := PackedVector2Array()
+var _gh_type := PackedInt32Array()
+var _gh_size := PackedFloat32Array()
+var _gh_t0 := PackedFloat32Array()
+var _gh_face := PackedFloat32Array()
+var _gh_next := 0
+
+
+func _add_ghost(pos: Vector2, t: int, r: float) -> void:
+	if t < 0 or t >= enemy_colors.size():
+		return
+	if _gh_pos.size() < POP_GHOSTS:
+		_gh_pos.append(pos)
+		_gh_type.append(t)
+		_gh_size.append(r * _blob_scale * _germ_scale)
+		_gh_t0.append(_view_t)
+		_gh_face.append((world.p_pos - pos).angle())
+		return
+	_gh_pos[_gh_next] = pos
+	_gh_type[_gh_next] = t
+	_gh_size[_gh_next] = r * _blob_scale * _germ_scale
+	_gh_t0[_gh_next] = _view_t
+	_gh_face[_gh_next] = (world.p_pos - pos).angle()
+	_gh_next = (_gh_next + 1) % POP_GHOSTS
+
+
+func _fill_ghosts() -> void:
+	var life := float(juice.get("pop_ghost_s", 0.0))
+	if life <= 0.0:
+		return
+	var swell := float(juice.get("pop_ghost_swell", 0.45))
+	for i in _gh_pos.size():
+		var k := (_view_t - _gh_t0[i]) / life
+		if k < 0.0 or k >= 1.0:
+			continue
+		var t := _gh_type[i]
+		var a := 1.0 - k * k
+		var sz := _gh_size[i] * (1.0 + swell * sqrt(k))
+		_enemies.add(_gh_pos[i], sz, Color(enemy_colors[t].lerp(Color.WHITE, 0.55), a), _gh_face[i], 1.0, t)
+		_enemies.add(_gh_pos[i], sz, Color(1, 1, 1, a), _gh_face[i], 1.0, _detail_row0 + t)
+
+
 func _fill_enemies(view: Rect2) -> void:
 	_enemies.begin()
 	_allies.begin()
@@ -1501,6 +1554,8 @@ func _fill_enemies(view: Rect2) -> void:
 		_enemies.add(p, sz, c, face, asp, t if _darkfield else 0)
 		if _detail_row0 > 0:
 			_enemies.add(p, sz, Color(1, 1, 1, c.a), face, asp, _detail_row0 + t)
+	if _detail_row0 > 0:
+		_fill_ghosts()
 	_enemies.commit()
 	_allies.commit()
 	_bubbles.commit()
