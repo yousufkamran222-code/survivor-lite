@@ -1458,6 +1458,13 @@ func _fill_enemies(view: Rect2) -> void:
 				c = white
 			if world.e_life[i] < 3.0 and fmod(world.time, 0.3) < 0.15:
 				c.a = 0.35
+			if _detail_row0 > 0:  # overhaul: the converted germ keeps its shape, in our colour, with eyes and a soft ring
+				var asz := r * _blob_scale * _germ_scale
+				var af := (pp - p).angle() if world.e_dir[i].length_squared() < 0.01 else world.e_dir[i].angle()
+				_bubbles.add(p, r * 2.5, Color(ally_base, 0.35 * c.a))
+				_enemies.add(p, asz, c.lerp(white, 0.35), af, 1.0, t)
+				_enemies.add(p, asz, Color(1, 1, 1, c.a), af, 1.0, _detail_row0 + t)
+				continue
 			_allies.add(p, r * 2.0 / ShapeTextures.BLOB_OUTER, c)
 			continue
 		if e_flash[i] > 0.0:

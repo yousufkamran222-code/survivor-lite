@@ -441,7 +441,7 @@
     "text_in": {"online": {"Pandemic": "Eradicator"}},
     "_presentation": "Merged into balance when the overhaul is on (GameData.apply_overhaul): juice + palette only (drawn bolt size, kill flash/burst, colours). Visual, never gameplay (a test checks only juice/palette are touched).",
     "presentation": {
-      "juice": {"bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25, "splat_max": 160, "splat_s": 14.0, "splat_darken": -0.35, "splat_alpha": 0.14, "num_max": 22, "gem_scale": 1.5, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5},
+      "juice": {"bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25, "splat_max": 90, "splat_s": 8.0, "splat_darken": -0.35, "splat_alpha": 0.14, "num_max": 22, "gem_scale": 1.5, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5},
       "palette": {"background": "#10223a"}
     },
     "_art": "R1 (2026-11-27): 'darkfield' = the dark-field microscope art (assets/processed/overhaul/, built by tools/build_assets.py --overhaul: rim-lit germ atlas with one row per enemy type, player cell, slide floor with a counting grid; bullets/particles/gems/shots drawn additive). '' = the old art. enemy_colors replace data/enemies.json colours (visual only).",
