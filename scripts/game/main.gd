@@ -1230,7 +1230,7 @@ func _set_screen(s: String) -> void:
 		hud.coach = {}  # the coach line must not show through an overlay (it comes back next frame in play)
 	pause_btn.visible = s == "playing"
 	if _cheat_btn != null:
-		_cheat_btn.visible = s in ["playing", "menu", "paused"]
+		_cheat_btn.visible = s in ["menu", "paused"]  # overhaul: never over gameplay (F2 still opens it)
 	_update_skip_btn()
 	view.visible = s != "menu"
 	if s != "playing":

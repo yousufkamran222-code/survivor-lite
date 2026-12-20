@@ -356,8 +356,8 @@ func _draw_hud() -> void:
 		_keys_layer.queue_redraw()  # clears the chips
 	Prof.add("hud.buttons", tp)
 	tp = Prof.t()
-	# Toasts.
-	var ty := 290.0
+	# Toasts (below the first-launch title while it shows, so STAGE 1 never sits on the name).
+	var ty := 290.0 if title_t < 0.0 or title_text == "" else 370.0
 	for t in toasts:
 		var k: float = t.t / t.life
 		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - t.t * 6.0)

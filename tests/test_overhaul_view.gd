@@ -1,0 +1,21 @@
+extends TestCase
+## Experimental overhaul (2026-12-20): view helpers that the unit tests can
+## reach without a renderer.
+
+
+func test_damage_numbers_are_compact() -> void:
+	check_eq(DigitAtlas.compact(0), "0", "zero")
+	check_eq(DigitAtlas.compact(9999), "9999", "four digits stay exact")
+	check_eq(DigitAtlas.compact(10000), "10.0K", "ten thousand")
+	check_eq(DigitAtlas.compact(26890), "26.9K", "one decimal under 100K")
+	check_eq(DigitAtlas.compact(123456), "123K", "no decimal from 100K")
+	check_eq(DigitAtlas.compact(3140000), "3.1M", "millions")
+	for v in [5, 42, 9999, 10000, 26890, 123456, 999999, 3140000, 250000000]:
+		for ch in DigitAtlas.compact(v):
+			check(DigitAtlas.GLYPHS.contains(ch), "every glyph is baked: %s in %d" % [ch, v])
+
+
+func test_overhaul_presentation_knobs_are_visual() -> void:
+	var ov: Dictionary = data().balance.overhaul
+	check(float(ov.get("germ_draw_scale", 1.0)) >= 1.0, "germs are never drawn smaller than their hit circle")
+	check(float(ov.get("player_draw_scale", 1.0)) >= 1.0, "the player is never drawn smaller than its hit circle")

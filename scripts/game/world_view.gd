@@ -1545,7 +1545,8 @@ func _fill_bolts_df(fx_cfg: Dictionary, bc: Color, evo: bool) -> void:
 	var n := maxi(1, roundi(n0 * q_tail)) if q_tail < 1.0 else n0  # W1 auto quality: fewer discs = a shorter tail (spreading them out reads as beads)
 	var scale := float(fx_cfg.get("evo_scale", 1.3)) if evo else 1.0
 	var gap := float(fx_cfg.get("tail_gap_evo" if evo else "tail_gap", 1.3))  # evolved: close discs = a smooth streak, not beads
-	var tail_a := float(fx_cfg.get("tail_alpha", 0.45))
+	var tail_a := float(fx_cfg.get("tail_alpha_evo" if evo else "tail_alpha", 0.45)) if fx_cfg.has("tail_alpha_evo") else float(fx_cfg.get("tail_alpha", 0.45))
+	var sw := float(fx_cfg.get("streak_w_evo" if evo else "streak_w", 0.95)) if fx_cfg.has("streak_w_evo") else 0.95  # streak width / head width
 	var core := Color(1, 1, 1, float(fx_cfg.get("core_alpha_evo" if evo else "core_alpha", 0.7)))
 	var glow := Color(bc, float(fx_cfg.get("glow_alpha", 0.12)))
 	var white := Color(1, 1, 1, 0.9)
@@ -1576,7 +1577,7 @@ func _fill_bolts_df(fx_cfg: Dictionary, bc: Color, evo: bool) -> void:
 			fin = clampf((life0 - b_life[i]) / fade_s, 0.0, 1.0)
 		if own and not _shaped:  # W8: glow + head + core as one baked sprite (was three)
 			if nt > 0:
-				_streaks.add_streak(p, p - back * (gap * float(nt) + 1.0), r * 2.0 * 0.95, Color(bc, minf(tail_a * streak_k, 1.0)))
+				_streaks.add_streak(p, p - back * (gap * float(nt) + 1.0), r * 2.0 * sw, Color(bc, minf(tail_a * streak_k, 1.0)))
 			_bolt_core.add(p, r * 2.0 * core_out, Color.WHITE)
 			continue
 		if own and evo:
@@ -2247,7 +2248,7 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 			old.frac += float(ev.get("frac", 0.0))
 			old.t = 0.0
 			old.vel = Vector2(old.vel.x * 0.5, -float(juice.get("num_rise", 0.0)) * 0.6)  # hop again
-		elif _damage_numbers < int(bal.perf.max_damage_numbers) and fx_count() < max_fx:  # a refused number must not be registered
+		elif _damage_numbers < mini(int(bal.perf.max_damage_numbers), int(juice.get("num_max", 999))) and fx_count() < max_fx:  # a refused number must not be registered
 			_damage_numbers += 1
 			# Numbers hop out sideways and fall back under gravity (instead of
 			# a straight rise), so a burst of hits sprays instead of stacking.
