@@ -62,13 +62,30 @@ func _initialize() -> void:
 				plan.append([at + 420 + nn * 55, func() -> void: _shot("s%d_boss%d" % [k, nn])])
 			plan.append([at + 700, func() -> void: _shot("s%d_boss" % k)])
 			at += 720
+	if only == "fresh":  # a brand-new player's first launch: straight into Stage 1 with the coach
+		plan.append([at, func() -> void:
+			var sv := root.get_node("Save")
+			sv.profile = Profile.new()
+			sv.meta_levels = {}
+			seed(5)
+			main._campaign_first_launch()
+			main.hud.show_perf = false
+			main.autopilot = func(ww: World) -> Vector2:
+				var c := ww.coach()
+				if str(c.get("target", "")) == "dash" and ww.can_dash():
+					ww.dash()
+				return bot.move(ww)])
+		for n in 24:
+			var nn := n
+			plan.append([at + 30 + nn * 90, func() -> void: _shot("fresh_%02d" % nn)])
+		at += 30 + 24 * 90 + 10
 	if only == "" or only == "end":
 		plan.append([at, func() -> void: _profile(1); main._select_stage(1); seed(3); main._start_run(false); _setup_run(0.0); main.world.time = 20.0])
 		plan.append([at + 60, func() -> void: auto_pick = false; main.world.xp = main.world.xp_next + 1.0])
 		plan.append([at + 110, func() -> void: _shot("levelup")])
 		plan.append([at + 120, func() -> void:
 			while main.world.state == "levelup":
-				main.world.choose_upgrade(bot.pick(main.world))
+				main._pick(bot.pick(main.world))  # (Main hides the cards)
 			auto_pick = true
 			main.world.bal.debug["invincible"] = false
 			main.world.p_hp = 0.0

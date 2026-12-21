@@ -1203,6 +1203,11 @@ func _start_run(prologue: bool = false) -> void:
 		world = World.new(_landscape_run(sd), randi(), Progression.meta_bonus(data.meta, Save.meta_levels))  # the shop only (the Lab is cut)
 		if int(Save.profile.stats.runs) == 0 and not data.stages.get("coach", []).is_empty():
 			world.start_tutorial(data.stages.coach)  # a few coach lines on the very first run
+		var fresh_c := str(Save.profile.settings.get("fresh_weapon", ""))
+		if fresh_c != "":  # a stage's new weapon is the next run's first level-up card
+			Save.profile.settings.erase("fresh_weapon")
+			if world.upgrade_defs.has(fresh_c) and not world.owned.has(fresh_c):
+				world.forced_offers.push_front([fresh_c])
 	else:
 		var meta := Progression.run_bonus(data, Save.meta_levels, Save.profile.lab)
 		var rd := GameData.apply_virulence(GameData.apply_mode(data, mode_id), Save.profile.virulence_selected(mode_id))
@@ -4118,6 +4123,10 @@ func _show_results(won: bool) -> void:
 	if won and Save.profile.virulence_cleared(mid) > prev_cleared:
 		_virulence_cleared = Save.profile.virulence_cleared(mid)
 		Save.profile.set_virulence(mid, _virulence_cleared + 1)  # next run defaults to the new level
+		if campaign:
+			var uw := str(GameData.stage_def(data, _virulence_cleared - 1).get("unlock_weapon", ""))
+			if uw != "":
+				Save.profile.settings["fresh_weapon"] = uw  # first card of the next run: try the new toy
 	_new_best = int(_summary.score) > prev_best
 	# W7: personal bests worth a fanfare (not on a mode's very first run: everything is a best then).
 	_pbs = []
@@ -5303,6 +5312,8 @@ func _update_hints() -> void:
 			_queue_hint(hint)
 	if _hint_queue.is_empty() or hud.hint_showing():
 		return
+	if campaign and (not world.coach().is_empty() or (world.tut != null and world.time < 24.0)):
+		return  # a first run's coach lines go first; tips wait their turn (round 3: 3 texts in the first 12 s)
 	var next: Dictionary = _hint_queue.pop_front()
 	hud.show_hint(_desk(str(next.text)))
 	Save.hints_seen.append(next.id)
