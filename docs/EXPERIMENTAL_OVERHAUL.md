@@ -26,7 +26,7 @@ Rendered the first launch (hot start), a fresh Disinfection run, a late-game hor
 | 12 | **A crisp Mother Cell**: her own 128 px atlas (`boss_df.png`, 2048x256, one small batch drawn only while she lives; she was a 64 px frame stretched ~4x). **Hit flash keeps the colour** (`juice.flash_mix` 0.65, x0.6 on elites/boss; she read as a white blob under fire). | `build_overhaul_boss`, `WorldView` | no |
 | 13 | **Nucleus**: the core is a shaded cell with a glossy nucleus that looks at you; tower orbs are glossy beads. | `WorldView._draw_defense` | no |
 | 14 | **Disinfection balance**: the x1.5 crowd fades out by Virulence (`territory.budget_base_until_v` 4: whole at V1, none from V4; `World.dish_budget_base`), and the mode's damage taken x2.0 → x1.6 (overhaul override). Found while checking #8: Disinfection at V5 with half the shop was a wall (bot median death 36 s to plain grunts; Classic 204 s, Swarm 160 s), because its own x2.0 compounds with the Virulence ramp. | `World`, `overhaul.mode_overrides.infection` | **yes** |
-| 15 | **New covers** (16:9, 2:3, 1:1) from a new `keyart` showcase shot, and a new landscape trailer from the same clips as before. In `build/store_kit/` (container only; regenerate with `tools/footage/`). | `tools/footage/showcase.gd` | no |
+| 15 | **New covers** (16:9, 2:3, 1:1) from a new `keyart` showcase shot, and both trailers (16:9, and 2:3 rendered with `--crazygames` at 1080x1620 so it shows the new art in the phone layout). In `build/store_kit/` (container only; regenerate with `tools/footage/`). | `tools/footage/showcase.gd` | no |
 | 16 | **A death moment**: the white cell bursts (flash, rings, particles, shake; `WorldView.player_burst`) and the results wait 1.1 s (`overhaul.death_beat_s`; not in Nucleus). Before, the results replaced the run on the frame you died. | `Main` "dead", `WorldView` | no |
 | 17 | HUD: the SURGE READY toast goes away when the Surge starts; toasts spaced for their pop-in; the streak counter tops out at 88 px (was 104). | `HudOverlay`, `Main` | no |
 | 9 | Perf baseline accepted for the new art (see below); DigitAtlas loads its font by path (via UiKit it pulled the `Sfx` autoload into tool scripts and `bench_cost` failed to compile). | `tools/qa/perf/` | no |
@@ -55,6 +55,7 @@ ms total 3.26 → 3.18, draw calls 126.6 → 123.8, sprites +5%, **fill +14%** (
 - Only the Disinfection crowd: remove `"budget_base": 1.5` from `overhaul.mode_overrides.infection.territory`.
 
 ## Checks run
+- Layout checker (`tools/qa/layout_check.sh`): 18 sizes, 0 problems. Edge states (`tools/qa/edges.gd`): 0 failures.
 - Tests: 497 pass; keyboard walk (`tools/ui/key_walk.gd`) 0 failures (new: `test_overhaul_view.gd`, `test_overhaul_gameplay.gd`).
 - Monkey (`tools/qa/monkey.gd`, 2000 steps): desktop fresh profile and phone rich profile, no failures. (The desktop fresh-profile monkey never leaves the menu; same on the base commit, so it's the monkey's profile, not a regression.)
 - Web build (`tools/qa/web_check.js`): all 5 checks pass.

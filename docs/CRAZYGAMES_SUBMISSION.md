@@ -57,7 +57,7 @@ Action, Survival, Roguelite, Bullet hell, Upgrade, Arcade, Casual, Io (category 
 ## Resubmitting from `experimental-overhaul` (2026-12-21)
 If Yousuf keeps the experimental overhaul (`docs/EXPERIMENTAL_OVERHAUL.md`):
 1. **Turn the cheat menu off** (`balance.crazygames.cheats` false), commit, then `tools/crazygames_build.sh`.
-2. New covers + landscape trailer with the new art are in `build/store_kit/` (rebuilt 2026-12-21: `showcase.gd --shot keyart` + `cover.py`; trailer from `trailer_landscape.json`). The portrait trailer was not re-rendered: rebuild it with `trailer_portrait.json` at 1080x1620 (about 1.5 h) or upload only the 16:9 one.
+2. New covers + landscape trailer with the new art are in `build/store_kit/` (rebuilt 2026-12-21: `showcase.gd --shot keyart` + `cover.py`; trailer from `trailer_landscape.json`). Both trailers were re-rendered (16:9 and 2:3, ~20 s each; the 2:3 clips use `--crazygames` at 1080x1620 so they show the overhaul in the phone layout).
 3. Notes for QA, in short: a new art direction (characterful cartoon germs with eyes on a living agar dish, a hero with a face), readable combat (compact numbers, clearer late-game effects), a death moment, a busier and fairer default mode, and the earlier first-minute fixes (hot start, desktop layouts, keyboard menus).
 
 ## Resubmitting (Phase R overhaul, 2026-11-27)
