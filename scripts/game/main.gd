@@ -1120,14 +1120,20 @@ func _stages_cleared() -> int:
 	return mini(Save.profile.virulence_cleared("classic"), _stage_count())
 
 
-## The stage PLAY starts (0-based): the selected one, never past the next uncleared.
+## Stages you may play: every cleared one and the next (all with the
+## developer's "All Virulence levels").
+func _stages_open() -> int:
+	return mini(Save.profile.virulence_unlocked("classic"), _stage_count())
+
+
+## The stage PLAY starts (0-based): the selected one, never past the open ones.
 func _stage_idx() -> int:
 	var sel := Save.profile.virulence_selected("classic") - 1
-	return clampi(sel, 0, mini(_stages_cleared(), _stage_count() - 1))
+	return clampi(sel, 0, _stages_open() - 1)
 
 
 func _select_stage(idx: int) -> void:
-	idx = clampi(idx, 0, mini(_stages_cleared(), _stage_count() - 1))
+	idx = clampi(idx, 0, _stages_open() - 1)
 	Save.profile.set_virulence("classic", idx + 1)
 	Save.write()
 
@@ -1537,6 +1543,11 @@ func _show_menu() -> void:
 	UiKit.clear(col)
 	col.add_theme_constant_override("separation", 14 if UiKit.trim <= 0.0 else 8)
 	_menu_bg.deck_colors = []
+	if campaign:  # experimental overhaul: the stage map menu (both layouts)
+		_build_campaign_menu(col)
+		_menu[0].visible = true
+		UiKit.screen_in(col, "menu")
+		return
 	if landscape and overhaul:  # crazygamesv3 W2: the desktop menu hub
 		_build_hub(col)
 		_menu[0].visible = true
@@ -1626,6 +1637,215 @@ func _show_menu() -> void:
 	_menu[0].visible = true
 	UiKit.screen_in(col, "menu")
 	_announce_next()
+
+
+# ------------------------------------------- campaign menu (experimental overhaul)
+
+var _stage_card: VBoxContainer = null  # the selected stage's info (rebuilt in place)
+var _stage_nodes: Array = []  # the map's stage buttons
+var _stage_play: Button = null
+var _stage_shown := 0
+
+
+## The whole menu in the campaign: title, the stage map (one node per organ:
+## cleared, next, locked), the selected stage's card (what it throws at you,
+## its boss, the weapon it unlocks), PLAY, and three buttons. Desktop: the
+## list left, the map + card right. Phone: one column.
+func _build_campaign_menu(menu_col: VBoxContainer) -> void:
+	_menu_bg.show_hero = false
+	_stage_shown = _stage_idx()
+	var wide := landscape
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	if wide:
+		col.custom_minimum_size.x = minf(get_viewport().get_visible_rect().size.x - 120.0, 1480.0)
+	menu_col.add_child(col)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	if not wide:
+		top.add_child(_icon_button("settings", pal.player_nucleus, _show_settings))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(gap)
+	top.add_child(_gold_pill())
+	col.add_child(top)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 10)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 14)
+	if wide:
+		var body := HBoxContainer.new()
+		body.add_theme_constant_override("separation", 48)
+		col.add_child(body)
+		left.custom_minimum_size.x = 470
+		left.alignment = BoxContainer.ALIGNMENT_CENTER
+		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		right.alignment = BoxContainer.ALIGNMENT_CENTER
+		body.add_child(left)
+		body.add_child(right)
+	else:
+		col.add_child(left)
+		col.add_child(right)
+	var title := UiKit.display(UiKit.label(str(bal.title).to_upper(), 92 if wide else 78, pal.ui_accent), 14)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	left.add_child(title)
+	var tag := UiKit.label("Fight the infection organ by organ.", 24 if wide else 22, Color(pal.text, 0.7))
+	tag.horizontal_alignment = title.horizontal_alignment
+	left.add_child(tag)
+	# The map and the card.
+	right.add_child(_stage_map())
+	_stage_card = VBoxContainer.new()
+	right.add_child(_stage_card)
+	# PLAY + the rest.
+	_stage_play = _hub_button("mode_classic", Color("#3a2a00"), "PLAY", func() -> void: _start_run(), "primary", "")
+	if wide:
+		var pad := Control.new()
+		pad.custom_minimum_size.y = 14
+		left.add_child(pad)
+		left.add_child(KeyNav.first(_stage_play))
+		left.add_child(_shop_nudge(_hub_button("gold", pal.ui_accent, "UPGRADES", _show_shop), "shop"))
+		left.add_child(_hub_button("style", Color("#ff7ac8"), "STYLE", _show_style))
+		left.add_child(_hub_button("settings", pal.player_nucleus, "SETTINGS", _show_settings))
+	else:
+		right.add_child(KeyNav.first(_stage_play))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		row.add_child(_shop_nudge(_tile_button("gold", pal.ui_accent, "UPGRADES", _show_shop), "shop"))
+		row.add_child(_tile_button("style", Color("#ff7ac8"), "STYLE", _show_style))
+		right.add_child(row)
+	var build := UiKit.label(_build_label(), 15, Color(pal.text, 0.3))
+	build.mouse_filter = Control.MOUSE_FILTER_STOP
+	build.gui_input.connect(_on_build_label_input)
+	left.add_child(build)
+	_refresh_stage_card()
+
+
+## One node per stage on a line: green = cleared, gold = selected, dim +
+## lock = not reached yet. Click a reached one to pick it.
+func _stage_map() -> Control:
+	var box := HBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 0)
+	_stage_nodes = []
+	var cleared := _stages_cleared()
+	var n := _stage_count()
+	for k in n:
+		var st := GameData.stage_def(data, k)
+		var open := k < _stages_open()
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 4)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(92, 92)
+		b.text = str(k + 1) if open else ""
+		UiKit.style_button(b, "positive" if k < cleared else "secondary")
+		b.add_theme_font_override("font", UiKit.display_font())
+		b.add_theme_font_size_override("font_size", 46)
+		UiKit.press_feedback(b)
+		b.set_meta("nav_id", "stage_%d" % k)
+		b.disabled = not open
+		if not open:
+			var lk := UpgradeIcon.make("lock", Color(0.6, 0.55, 0.75), 40)
+			lk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lk.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+			lk.position -= Vector2(20, 24)
+			b.add_child(lk)
+		b.pressed.connect(func() -> void:
+			Sfx.play("click", 0.0)
+			_select_stage(k)
+			_stage_shown = k
+			_refresh_stage_card())
+		v.add_child(b)
+		var nm := UiKit.label(str(st.get("organ", st.get("name", ""))).to_upper(), 16, Color(pal.text, 0.85 if open else 0.4))
+		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+		v.add_child(nm)
+		_stage_nodes.append(b)
+		box.add_child(v)
+		if k < n - 1:
+			var line := ColorRect.new()
+			line.custom_minimum_size = Vector2(34 if landscape else 22, 6)
+			line.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			line.position.y = 44
+			line.color = Color("#7cff9b", 0.8) if k < cleared else Color(1, 1, 1, 0.15)
+			var holder := MarginContainer.new()
+			holder.add_theme_constant_override("margin_top", 43)
+			holder.add_child(line)
+			box.add_child(holder)
+	return box
+
+
+## The selected stage's card and PLAY's line, rebuilt in place.
+func _refresh_stage_card() -> void:
+	if _stage_card == null or not is_instance_valid(_stage_card):
+		return
+	var k := _stage_shown
+	var st := GameData.stage_def(data, k)
+	for i in _stage_nodes.size():
+		var nb: Button = _stage_nodes[i]
+		if is_instance_valid(nb) and not nb.disabled:
+			UiKit.style_button(nb, "primary" if i == k else ("positive" if i < _stages_cleared() else "secondary"))
+	UiKit.clear(_stage_card)
+	var panel := PanelContainer.new()
+	var accent := GameData.color(str(st.get("accent", "#5ce1e6")))
+	panel.add_theme_stylebox_override("panel", UiKit.card(Color("#221a40"), Color(accent, 0.85), 26, 22))
+	_stage_card.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	panel.add_child(v)
+	var head := UiKit.display(UiKit.label("STAGE %d  ·  %s" % [k + 1, str(st.get("name", ""))], 40, accent), 8)
+	v.add_child(head)
+	v.add_child(UiKit.label(str(st.get("desc", "")), 22, Color(pal.text, 0.85)))
+	var chips := HFlowContainer.new()
+	chips.alignment = FlowContainer.ALIGNMENT_CENTER
+	chips.add_theme_constant_override("h_separation", 8)
+	chips.add_theme_constant_override("v_separation", 8)
+	var boss: Dictionary = st.get("boss", {})
+	chips.add_child(UiKit.chip("BOSS: %s" % str(boss.get("name", "MOTHER CELL")), GameData.color(str(boss.get("color", "#ff2d55"))), Color.WHITE, 18))
+	if str(st.get("rule", "")) != "":
+		chips.add_child(UiKit.chip(str(st.rule), Color("#3a2f66"), Color.WHITE, 18))
+	var uw := str(st.get("unlock_weapon", ""))
+	if uw != "":
+		var u := Arsenal.def_of(data.upgrades, uw)
+		var got := k < _stages_cleared()
+		chips.add_child(UiKit.chip(("UNLOCKED: %s" if got else "CLEAR TO UNLOCK: %s") % str(u.get("name", uw)).to_upper(), Color("#7cff9b") if got else pal.ui_accent, Color(0.1, 0.06, 0.15), 18))
+	elif k == _stage_count() - 1:
+		chips.add_child(UiKit.chip("THE FINAL STAGE", pal.ui_accent, Color(0.1, 0.06, 0.15), 18))
+	v.add_child(chips)
+	if k < _stages_cleared():
+		var done := UiKit.label("CLEARED  ·  replay it for gold", 20, Color("#7cff9b"))
+		v.add_child(done)
+	_set_play_sub("Stage %d  ·  %s" % [k + 1, str(st.get("name", "")).capitalize()])
+
+
+func _set_play_sub(txt: String) -> void:
+	if _stage_play == null or not is_instance_valid(_stage_play):
+		return
+	for l in _stage_play.find_children("*", "Label", true, false):
+		var lab: Label = l
+		if lab.text != "PLAY":
+			lab.text = txt
+			return
+	# PLAY was made without a sub line: add one under the label.
+	var labels := _stage_play.find_children("*", "Label", true, false)
+	if not labels.is_empty():
+		var v: Node = (labels[0] as Label).get_parent()
+		var sl := UiKit.label(txt, 20, Color(0.16, 0.1, 0.0, 0.8))
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		sl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(sl)
+		_stage_play.custom_minimum_size.y = 118
+
+
+## The cheapest next tier in the gold shop (a big number when all are maxed).
+func _cheapest_upgrade() -> int:
+	var best := 1 << 30
+	for m in data.meta:
+		var lv := int(Save.meta_levels.get(m.id, 0))
+		var costs: Array = m.get("costs", [])
+		if lv < costs.size():
+			best = mini(best, int(costs[lv]))
+	return best
 
 
 # ------------------------------------------- desktop menu hub (W2)
@@ -2995,9 +3215,10 @@ func _show_levelup() -> void:
 	reroll.visible = world.free_rerolls > 0 or (Ads.is_rewarded_available() and Onboarding.ads_allowed(data, Save.profile) and not _prologue)
 	row.add_child(reroll)
 	buttons.append(reroll)
-	var later := _text_button("Pick later (E)" if hud.show_keys else "Later (keep %d)" % world.pending_levelups, _later)
-	row.add_child(later)
-	buttons.append(later)
+	if not campaign:  # the campaign opens every level-up at once: nothing to bank
+		var later := _text_button("Pick later (E)" if hud.show_keys else "Later (keep %d)" % world.pending_levelups, _later)
+		row.add_child(later)
+		buttons.append(later)
 	col.add_child(row)
 	if not _levelup[0].visible:
 		var root: Control = _levelup[0]
@@ -3026,7 +3247,7 @@ func _levelup_key(code: int) -> void:
 		var b := _pick_keys[k]
 		if is_instance_valid(b) and b.visible and not b.disabled:
 			b.pressed.emit()
-	elif hud.show_keys and code in [KEY_E, KEY_TAB] and not _picking:
+	elif hud.show_keys and code in [KEY_E, KEY_TAB] and not _picking and not campaign:
 		_later()
 
 
@@ -3798,6 +4019,9 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	if world.def_on:
 		head = "NUCLEUS DEFENDED!" if won and not world.free_mode else ("FREE MODE OVER" if world.free_mode else "NUCLEUS LOST")
 	var vl := int(world.bal.get("virulence", 1))
+	var stage_k := int(world.bal.get("stage", -1))
+	if campaign and stage_k >= 0:
+		head = ("FINAL STAGE CLEARED!" if stage_k == _stage_count() - 1 else "STAGE CLEARED!") if won else "RUN OVER"
 	var banner := PanelContainer.new()
 	banner.add_theme_stylebox_override("panel", UiKit.gloss(pal.ui_accent if won else Color("#b8324f")))
 	var bv := VBoxContainer.new()
@@ -3806,7 +4030,10 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	if won:
 		title.add_theme_constant_override("outline_size", 0)
 	bv.add_child(title)
-	var sub := UiKit.display(UiKit.label("%s  ·  VIRULENCE %d" % [str(_current_mode().name).to_upper(), vl], 20, Color("#5a3a00") if won else Color(1, 1, 1, 0.85)), 0 if won else 4)
+	var sub_text := "%s  ·  VIRULENCE %d" % [str(_current_mode().name).to_upper(), vl]
+	if campaign and stage_k >= 0:
+		sub_text = "STAGE %d  ·  %s" % [stage_k + 1, str(GameData.stage_def(data, stage_k).get("name", ""))]
+	var sub := UiKit.display(UiKit.label(sub_text, 20, Color("#5a3a00") if won else Color(1, 1, 1, 0.85)), 0 if won else 4)
 	bv.add_child(sub)
 	banner.add_child(bv)
 	col.add_child(banner)
@@ -3834,7 +4061,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		ti += 1
 	col.add_child(grid)
 	col.add_child(_highlights_card(animate))
-	if overhaul:
+	if overhaul and not campaign:
 		col.add_child(_story_card(won, animate))
 	# Score (counts up), NEW BEST stamp.
 	var score_row := HBoxContainer.new()
@@ -3890,9 +4117,17 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	var extra := HBoxContainer.new()
 	extra.alignment = BoxContainer.ALIGNMENT_CENTER
 	extra.add_theme_constant_override("separation", 10)
-	if Save.profile.last_genes > 0:
+	if Save.profile.last_genes > 0 and not campaign:  # Genes feed the Lab (cut from the campaign)
 		extra.add_child(UiKit.chip("+%d GENES" % Save.profile.last_genes, LabScreen.GENE, Color(0.04, 0.12, 0.08), 22))
-	if _virulence_cleared > 0:
+	if campaign and _virulence_cleared > 0:  # a first clear: the next organ opens, and maybe a weapon
+		var cst := GameData.stage_def(data, _virulence_cleared - 1)
+		var uw := str(cst.get("unlock_weapon", ""))
+		if uw != "":
+			var wchip := UiKit.chip("NEW WEAPON: %s" % str(Arsenal.def_of(data.upgrades, uw).get("name", uw)).to_upper(), Color("#7cff9b"), Color(0.03, 0.12, 0.06), 24)
+			extra.add_child(wchip)
+		if _virulence_cleared < _stage_count():
+			extra.add_child(UiKit.chip("%s OPEN" % str(GameData.stage_def(data, _virulence_cleared).get("name", "")), Color("#ff5a7a"), Color(0.1, 0.04, 0.08), 22))
+	elif _virulence_cleared > 0 and not campaign:
 		var txt := "V%d CLEARED!" % _virulence_cleared
 		if _virulence_cleared < Profile.MAX_VIRULENCE:
 			txt += "  V%d UNLOCKED" % (_virulence_cleared + 1)
@@ -3952,7 +4187,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	var split_at := col.get_child_count()  # desktop: rewards and what's next go in the right column
 	col.add_child(rewards)
 	# "What next": one or two concrete goals, so PLAY AGAIN has a reason.
-	var goals := _next_goals(won)
+	var goals := _next_goals(won) if not campaign else []
 	if not goals.is_empty():
 		var gp := UiKit.panel(Color(0.08, 0.05, 0.14, 0.6), Color(1, 1, 1, 0.08), 18, 12)
 		var gv := VBoxContainer.new()
@@ -3999,9 +4234,23 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 					_build_results(won, false, before)
 				else:
 					_build_results(won, false)), 96, "positive"))
-	var again := KeyNav.first(UiKit.button("PLAY AGAIN", _collect.bind(true), 120, "primary"))
+	var again_text := "PLAY AGAIN"
+	var again_fn := _collect.bind(true)
+	if campaign and stage_k >= 0:
+		if won and stage_k + 1 < _stages_open():
+			again_text = "NEXT STAGE"
+			again_fn = func() -> void:
+				_select_stage(stage_k + 1)
+				_collect(true)
+		elif not won:
+			again_text = "TRY AGAIN"
+	var again := KeyNav.first(UiKit.button(again_text, again_fn, 120, "primary"))
 	again.add_theme_font_size_override("font_size", 44)
 	col.add_child(again)
+	if campaign and not won and Save.gold >= _cheapest_upgrade():  # a loss: spend the gold first
+		col.add_child(UiKit.button("UPGRADES", func() -> void:
+			await _collect(false)
+			_show_shop(), 84, "secondary"))
 	var menu := _text_button("Menu", _collect.bind(false))
 	col.add_child(menu)
 	_two_columns(col, split_at)

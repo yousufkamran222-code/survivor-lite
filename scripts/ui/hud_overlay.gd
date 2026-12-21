@@ -677,7 +677,9 @@ func _draw_bars(ci: CanvasItem) -> void:
 	# Timer (red in the final minute) and the Virulence level under it.
 	_text(ci, Vector2(372, 74), UiKit.fmt_time(world.time), 156.0, 46, pal.player_hurt if world.final_minute else Color.WHITE, 9, HORIZONTAL_ALIGNMENT_CENTER)
 	var vlev := int(world.bal.get("virulence", 1))
-	if vlev > 1:
+	if world.bal.has("stage"):  # campaign: the stage, not a Virulence level
+		_text(ci, Vector2(372, 98), "STAGE %d" % (int(world.bal.stage) + 1), 156.0, 16, Color("#7cff9b"), 4, HORIZONTAL_ALIGNMENT_CENTER)
+	elif vlev > 1:
 		_text(ci, Vector2(372, 98), "VIRULENCE %d" % vlev, 156.0, 16, Color("#ff5a7a"), 4, HORIZONTAL_ALIGNMENT_CENTER)
 	# Kills and run gold (gold brightens in a frenzy).
 	_text(ci, Vector2(530, 50), str(world.kills), 72.0, 24, Color.WHITE, 5, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -1487,6 +1489,8 @@ func _coach_line(w: float, txt: String, a: float, pop: float, dy: float) -> void
 	while base > 30 and font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, base).x > room:
 		base -= 2
 	var y := (500.0 if size.x <= size.y else size.y * 0.36) + dy  # landscape (CrazyGames): keep it above the cell
+	if title_t >= 0.0 and title_text != "" and size.x > size.y:
+		y += 70.0  # under a stage's title card
 	var pivot := Vector2(w / 2.0, y - base * 0.35)
 	draw_set_transform(pivot * (1.0 - pop), 0.0, Vector2(pop, pop))
 	if font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, base).x > room:

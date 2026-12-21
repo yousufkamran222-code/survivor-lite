@@ -71,6 +71,8 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 	var cmp: Dictionary = d.get("stages", {})
 	_merge(out.balance, cmp.get("overrides", {}).duplicate(true))
 	_merge(out.balance, st.get("overrides", {}).duplicate(true))
+	if cmp.has("budget_curve"):
+		out.waves["budget_curve"] = cmp.budget_curve.duplicate(true)
 	var sw: Dictionary = st.get("spawn_weights", {})
 	for row in out.waves.get("pool", []):
 		if sw.has(row.enemy):

@@ -521,11 +521,29 @@ def build_overhaul_player(n: int = 128) -> None:
     _save_rgba(np.dstack([v, v, v, a]), ROOT / "assets" / "processed" / "overhaul" / "player_df.png")
 
 
-def build_overhaul_background(size: int = 512) -> None:
+# Campaign floors (experimental overhaul): one per organ stage, data/stages.json
+# "floor_tex". (name, base RGB, blotch RGB, network RGB, bokeh colours, seed)
+STAGE_FLOORS = [
+    ("blood", (44, 10, 18), (12, 3, 5), (16, 4, 8), [(150, 30, 50), (120, 20, 60), (170, 60, 60)], 21),
+    ("lungs", (26, 18, 52), (6, 5, 12), (9, 7, 20), [(110, 80, 170), (70, 60, 150), (140, 100, 190)], 22),
+    ("gut", (24, 34, 14), (6, 9, 4), (10, 14, 6), [(110, 140, 50), (80, 120, 40), (140, 150, 60)], 23),
+    ("brain", (44, 14, 42), (11, 4, 11), (16, 6, 16), [(170, 60, 150), (120, 50, 160), (190, 90, 170)], 24),
+]
+
+
+def build_stage_floors() -> None:
+    for (name, base, blot, net, cols, seed) in STAGE_FLOORS:
+        build_overhaul_background(512, base=base, blot=blot, net=net, cols=cols, seed=seed,
+                                  out=f"bg_{name}.png")
+
+
+def build_overhaul_background(size: int = 512, base=(16, 34, 52), blot=(4, 8, 10), net=(3, 8, 9),
+                              cols=None, seed: int = 7, out: str = "bg_df.png") -> None:
     """bg_df.png: a living agar plate: deep teal-blue with big soft blotches,
     a faint cell-wall network, out-of-focus cells and specks. Seamless (FFT
-    noise and wrapped distances)."""
-    rng = np.random.default_rng(7)
+    noise and wrapped distances). The campaign's organ floors reuse it with
+    their own colours (build_stage_floors)."""
+    rng = np.random.default_rng(seed)
     yy, xx = np.mgrid[0:size, 0:size].astype(float)
 
     def wrap_d(cx, cy):
@@ -533,13 +551,13 @@ def build_overhaul_background(size: int = 512) -> None:
         dy = np.abs(yy - cy); dy = np.minimum(dy, size - dy)
         return np.hypot(dx, dy)
 
-    img = np.zeros((size, size, 3)) + np.array([16, 34, 52], float)
+    img = np.zeros((size, size, 3)) + np.array(base, float)
     low = _periodic_noise(size, rng, 1.5, 4)
     mid = _periodic_noise(size, rng, 6, 14)
-    img += low[..., None] * np.array([4, 8, 10]) + mid[..., None] * np.array([2, 3, 4])
+    img += low[..., None] * np.array(blot, float) + mid[..., None] * np.array(blot, float) * 0.45
     ridge = 1 - np.abs(_periodic_noise(size, rng, 5, 9))
-    img += (np.clip(ridge - 0.86, 0, 1) / 0.14)[..., None] ** 2 * np.array([3, 8, 9])
-    cols = [np.array([40, 120, 140]), np.array([70, 60, 140]), np.array([30, 110, 90])]
+    img += (np.clip(ridge - 0.86, 0, 1) / 0.14)[..., None] ** 2 * np.array(net, float)
+    cols = [np.array(c, float) for c in (cols or [(40, 120, 140), (70, 60, 140), (30, 110, 90)])]
     for i in range(12):
         cx, cy, r = rng.uniform(0, size), rng.uniform(0, size), rng.uniform(18, 52)
         dd = wrap_d(cx, cy)
@@ -551,13 +569,14 @@ def build_overhaul_background(size: int = 512) -> None:
         dd = wrap_d(cx, cy)
         img += (np.exp(-(dd / rng.uniform(0.7, 1.6)) ** 2) * rng.uniform(14, 34))[..., None] * np.array([0.6, 0.9, 1.0])
     img += rng.normal(0, 1.0, (size, size, 1))
-    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGB").save(ROOT / "assets" / "processed" / "overhaul" / "bg_df.png", optimize=True)
-    print("wrote assets/processed/overhaul/bg_df.png")
+    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGB").save(ROOT / "assets" / "processed" / "overhaul" / out, optimize=True)
+    print(f"wrote assets/processed/overhaul/{out}")
 
 
 def build_overhaul_art() -> None:
     build_overhaul_germs()
     build_overhaul_boss()
+    build_stage_floors()
     build_overhaul_player()
     build_overhaul_background()
 

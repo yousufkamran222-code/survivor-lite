@@ -9,6 +9,8 @@
     "side_effects": {"enabled": false},
     "rift": {"enabled": false}
   },
+  "_budget_curve": "Replaces waves.budget_curve in every stage: more germs in the first two minutes than the old Classic (an empty opening read as a slow game); from 3:00 the same as before.",
+  "budget_curve": [[0, 5.0], [30, 5.5], [90, 7.0], [150, 9.5], [180, 13.5], [210, 16.9], [240, 24.0], [300, 30.0]],
   "base_weapons": ["bolt", "orbit", "nova", "chain"],
   "_coach": "Coach lines on a player's very first run (World.start_tutorial beats; Main swaps touch wording for keys on desktop).",
   "coach": [
@@ -22,17 +24,17 @@
      "floor": "#d9f2ff", "accent": "#5ce1e6", "ramp": 0, "mods": {}, "curveballs": [], "boss_s": 240,
      "boss": {"name": "MOTHER CELL", "color": "#ff2d55", "min_life_s": 16}, "unlock_weapon": "lash", "rule": "",
      "overrides": {"difficulty": {"damage_taken_mult": 0.85}}},
-    {"id": "blood", "name": "BLOODSTREAM", "organ": "Blood", "desc": "Fast germs ride the current. Some split when popped.",
+    {"id": "blood", "floor_tex": "blood", "name": "BLOODSTREAM", "organ": "Blood", "desc": "Fast germs ride the current. Some split when popped.",
      "floor": "#ffc4c4", "accent": "#ff5a6e", "ramp": 1, "mods": {"enemy_speed_mult": 1.1}, "curveballs": ["fragments"], "boss_s": 250,
      "spawn_weights": {"runner": 4.0},
      "boss": {"name": "CLOT QUEEN", "color": "#c81d4a"}, "unlock_weapon": "mines", "rule": "Fragments: small germs burst into tiny fast ones"},
-    {"id": "lungs", "name": "THE LUNGS", "organ": "Lungs", "desc": "Spitters fill the air. Keep moving.",
+    {"id": "lungs", "floor_tex": "lungs", "name": "THE LUNGS", "organ": "Lungs", "desc": "Spitters fill the air. Keep moving.",
      "floor": "#e6dcff", "accent": "#b48cff", "ramp": 2, "mods": {"ranged_weight_mult": 2.0, "shot_speed_mult": 1.2}, "curveballs": ["shielded"], "boss_s": 260,
      "boss": {"name": "SPORE MOTHER", "color": "#9a5cff"}, "unlock_weapon": "tcells", "rule": "Shielded: some germs block the first hit"},
-    {"id": "gut", "name": "THE GUT", "organ": "Gut", "desc": "A swarming, regrowing mess. Finish what you start.",
+    {"id": "gut", "floor_tex": "gut", "name": "THE GUT", "organ": "Gut", "desc": "A swarming, regrowing mess. Finish what you start.",
      "floor": "#e8ffc9", "accent": "#a5e05a", "ramp": 3, "mods": {"budget_mult": 1.2}, "curveballs": ["regrowth", "twin"], "boss_s": 270,
      "boss": {"name": "GUT LORD", "color": "#6fbf3a"}, "unlock_weapon": "ray", "rule": "Regrowth + twin-affix elites"},
-    {"id": "brain", "name": "THE BRAIN", "organ": "Brain", "desc": "The infection's last stand. Everything it has.",
+    {"id": "brain", "floor_tex": "brain", "name": "THE BRAIN", "organ": "Brain", "desc": "The infection's last stand. Everything it has.",
      "floor": "#ffe0f4", "accent": "#ff7ad9", "ramp": 4, "mods": {"boss_burst_mult": 1.5}, "curveballs": ["commander", "daughter"], "boss_s": 280,
      "boss": {"name": "THE OVERMIND", "color": "#ff3df0"}, "unlock_weapon": "", "rule": "Commander elites; the boss splits off a daughter"}
   ]

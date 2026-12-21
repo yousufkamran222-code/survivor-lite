@@ -24,6 +24,7 @@ var _player_scale := 1.0  # overhaul: the player cell drawn bigger than its hit 
 var _germ_scale := 1.0  # overhaul: germs drawn a little bigger than their hit circle (balance.overhaul.germ_draw_scale)
 var _darkfield := false  # overhaul art on (balance.overhaul.art "darkfield" with the overhaul on)
 var _bg_tex: Texture2D = BG_TILE
+var _bg_default: Texture2D = null  # the overhaul's own floor (stages swap theirs in)
 var _floor: Node2D  # draws the tiled floor (the only repeat-enabled node)
 var _bullet_scale := 1.0  # juice.bullet_scale: bolts drawn bigger than their hit radius
 var pal := {}
@@ -241,6 +242,19 @@ func _batch(tex: Texture2D, cap: int, dirs: int = 1, rows: int = 1) -> SpriteBat
 
 func set_world(w: World) -> void:
 	world = w
+	if w.data.has("enemies") and w.data.enemies.size() == enemy_colors.size():  # a run's own colours (campaign bosses)
+		for k in w.data.enemies.size():
+			enemy_colors[k] = GameData.color(w.data.enemies[k].color)
+	if _darkfield:  # campaign: each organ stage has its own floor (data/stages.json floor_tex)
+		if _bg_default == null:
+			_bg_default = _bg_tex
+		_bg_tex = _bg_default
+		if w.bal.has("stage") and w.data.has("stages"):
+			var ft := str(GameData.stage_def(w.data, int(w.bal.stage)).get("floor_tex", ""))
+			var path := "res://assets/processed/overhaul/bg_%s.png" % ft
+			if ft != "" and ResourceLoader.exists(path):
+				_bg_tex = load(path)
+		_floor.queue_redraw()
 	_seq_zoom = 0.0
 	_seq_glow = 0.0
 	_claim_pending.clear()
