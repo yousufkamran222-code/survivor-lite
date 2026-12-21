@@ -792,6 +792,11 @@ func _handle_events(events: Array) -> void:
 				hitstop = maxf(hitstop, float(bal.juice.hitstop_boss_kill_s))
 				_start_slowmo(float(bal.juice.get("slowmo_boss_s", 0.0)), float(bal.juice.get("slowmo_scale", 1.0)))
 				Analytics.event("boss_killed", {"t": int(world.time)})
+				if campaign and bool(world.bal.get("boss_kill_wins", false)):  # the stage is won: say so in the dish
+					hud.toast("STAGE CLEARED!", pal.ui_accent, 2.0, 84.0)
+					view.mega_kill(ev.pos)
+					Sfx.play("mega", 0.0)
+					Sfx.vibrate(120)
 			"death":
 				Sfx.play("death", 0.0)
 				Sfx.vibrate(200)
