@@ -126,6 +126,9 @@ func _shot_cfg(name: String) -> Dictionary:
 		"cover":  # key art: no HUD, camera pushed in, everything evolved, a ring of germs bursting
 			return {"mode": "classic", "time": 200.0, "vir": 4, "shop": 0.5, "loadout": strong, "evolve": ["bolt", "orbit", "nova", "chain"], "warm": 8.0, "dur": 2.0,
 				"hide_hud": true, "zoom": 1.45, "no_numbers": true}
+		"keyart":  # experimental overhaul cover: the hero with its eyes, a few orbs, a colourful crowd closing in (no HUD, close camera)
+			return {"mode": "classic", "time": 150.0, "vir": 2, "shop": 0.3, "loadout": {"bolt": 2, "orbit": 3, "might": 2}, "evolve": [], "warm": 0.5, "dur": 1.2,
+				"hide_hud": true, "zoom": 2.3, "no_numbers": true}
 		"nucleus":  # towers holding the line on a late wave
 			return {"mode": "nucleus", "time": 0.0, "vir": 2, "shop": 0.5, "loadout": {"bolt": 4, "nova": 3, "orbit": 3}, "evolve": [], "warm": 12.0, "dur": 8.0, "wave": 8}
 	return {"mode": "classic", "time": 120.0, "loadout": {}, "evolve": [], "warm": 3.0, "dur": 5.0}
@@ -176,6 +179,14 @@ func _setup() -> void:
 	main._hints = []
 	main._hint_queue = []
 	match shot:
+		"keyart":  # a colourful crowd in rings around the hero (cover art)
+			var ids := ["grunt", "runner", "spitter", "charger", "splitter", "brute", "grunt", "swarm"]
+			for ring in 3:
+				var n := 9 + ring * 4
+				for k in n:
+					var a := TAU * k / n + ring * 0.4
+					var id: String = ids[(k + ring * 3) % ids.size()]
+					w._add_enemy(id, w.p_pos + Vector2(cos(a), sin(a)) * (250.0 + ring * 120.0 + (k % 2) * 25.0))
 		"swarm":
 			w.set_ally_order(0)  # Guard: a visible bodyguard ring
 		"nucleus":
