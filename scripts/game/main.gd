@@ -25,6 +25,7 @@ var hitstop := 0.0
 var _claim_chain := 0  # crazygamesv2 V2: claims in quick succession (pitch ladder)
 var _claim_last_t := -99.0
 var _screen_since := 0  # ms when the current screen was set (_key_grace)
+var _death_beat := -1.0  # overhaul: real seconds left of the death beat (-1 = none running)
 var _stage_clear_t := -99.0  # crazygamesv2 V8: run time of the last STAGE CLEAR
 var _neural_stop_t := -100.0  # run time of the last Neural Storm freeze (rate limit)
 const MAX_STEP_DT := 1.0 / 30.0
@@ -595,6 +596,17 @@ func _process(delta: float) -> void:
 		"chest":
 			_show_chest()
 		"dead":
+			# Overhaul: a beat to see the cell burst before the results (real time).
+			var beat := float(bal.get("overhaul", {}).get("death_beat_s", 0.0)) if overhaul and not world.def_on else 0.0
+			if beat > 0.0 and _death_beat < 0.0:
+				_death_beat = beat
+				view.player_burst(world.p_pos)
+				return
+			if _death_beat > 0.0:
+				_death_beat -= delta
+				if _death_beat > 0.0:
+					return
+			_death_beat = -1.0
 			_on_death()
 		"won":
 			if _prologue:
@@ -1079,6 +1091,7 @@ func _on_streak_milestone(ev: Dictionary) -> void:
 ## scripted run with no shop bonuses, so medals are fair). The first real run
 ## of a mode with a coach (data/onboarding.json coaches) carries its beats.
 func _start_run(prologue: bool = false) -> void:
+	_death_beat = -1.0
 	_claim_chain = 0
 	_claim_last_t = -99.0
 	_stage_clear_t = -99.0
@@ -3660,6 +3673,7 @@ func _revive() -> void:
 		if not ok:
 			return
 		world.revive()
+		view.player_popped = false
 		view.consume(world.events)
 		world.events.clear()
 		_dead[0].visible = false

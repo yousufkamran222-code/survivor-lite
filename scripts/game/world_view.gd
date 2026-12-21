@@ -269,6 +269,7 @@ func set_world(w: World) -> void:
 	_sp_t.clear()
 	_sp_next = 0
 	_damage_numbers = 0
+	player_popped = false
 	_gh_pos.clear()
 	_gh_type.clear()
 	_gh_size.clear()
@@ -792,6 +793,26 @@ func mega_kill(at: Vector2) -> void:
 	_add_fx({"kind": "pop", "pos": at, "color": Color.WHITE, "r": 70.0, "life": 0.3}, max_fx)
 	_add_fx({"kind": "ring", "pos": at, "r": float(juice.get("mega_ring_r", 700.0)), "life": 0.6, "color": Color.WHITE, "w": 14.0}, max_fx)
 	_add_fx({"kind": "ring", "pos": at, "r": float(juice.get("mega_ring_r", 700.0)) * 0.6, "life": 0.5, "color": pal.ui_accent, "w": 8.0}, max_fx)
+
+
+## Experimental overhaul: the white cell bursts when the run ends in death
+## (Main holds the results for balance.overhaul.death_beat_s). Presentation only.
+var player_popped := false
+
+
+func player_burst(at: Vector2) -> void:
+	player_popped = true
+	var max_fx := _fx_cap() + 40
+	add_shake(16.0)
+	add_zoom_punch(float(juice.get("cam_punch_mega", 0.0)) * 1.4)
+	_add_fx({"kind": "pop", "pos": at, "color": Color.WHITE, "r": 60.0, "life": 0.35}, max_fx)
+	_add_fx({"kind": "ring", "pos": at, "r": 260.0, "life": 0.55, "color": pal.player_hurt, "w": 10.0}, max_fx)
+	_add_fx({"kind": "ring", "pos": at, "r": 150.0, "life": 0.4, "color": Color.WHITE, "w": 6.0}, max_fx)
+	for k in 26:
+		var a := TAU * k / 26.0 + randf_range(-0.12, 0.12)
+		var c: Color = pal.player if k % 3 else pal.player_nucleus
+		_add_fx({"kind": "dot", "pos": at, "vel": Vector2(cos(a), sin(a)) * randf_range(220, 560), "drag": 3.2,
+			"color": c, "r": randf_range(4.0, 9.0), "life": randf_range(0.6, 1.0)}, max_fx)
 
 
 ## crazygamesv2 V2: a Disinfection milestone (or the Mother Cell called):
@@ -2010,8 +2031,8 @@ func _update_cell_pose(delta: float) -> void:
 
 
 func _draw_player(ci: CanvasItem) -> void:
-	if world.p_down > 0.0:
-		return  # reforming at the nucleus
+	if world.p_down > 0.0 or player_popped:
+		return  # reforming at the nucleus / burst at death
 	var p := world.p_pos
 	var r := world.p_radius * _player_scale  # drawn bigger than the hit circle in the overhaul (visual only)
 	var body: Color = CosmeticArt.body_color(_skin, pal.player, _cell_t)
