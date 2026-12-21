@@ -2564,10 +2564,22 @@ func _pressure(per_infected: float) -> float:
 	return 1.0 + per_infected * terr.infected_fraction()
 
 
+## territory.budget_base, faded out by Virulence: whole at V1, none from
+## V`budget_base_until_v` (0 = no fade), so the bigger crowd livens the early
+## levels without stacking on the high ones' ramp.
+func dish_budget_base() -> float:
+	var base := float(bal.territory.get("budget_base", 1.0))
+	var until := int(bal.territory.get("budget_base_until_v", 0))
+	if until <= 1:
+		return base
+	var v := int(bal.get("virulence", 1))
+	return 1.0 + (base - 1.0) * clampf(float(until - v) / float(until - 1), 0.0, 1.0)
+
+
 func _update_territory(dt: float) -> void:
 	# budget_base (experimental overhaul, 2026-12-20): a bigger crowd all run long
 	# in the dish (it spreads out over a far bigger area than a screen). 1 = before.
-	director.budget_mult = float(bal.territory.get("budget_base", 1.0)) * _pressure(float(bal.territory.get("pressure_budget_per_infected", 0.0)))
+	director.budget_mult = dish_budget_base() * _pressure(float(bal.territory.get("pressure_budget_per_infected", 0.0)))
 	var lost_before := terr.trails_lost
 	if terr.trail_cells.is_empty():
 		_trail_hit = false  # a new trail starts clean

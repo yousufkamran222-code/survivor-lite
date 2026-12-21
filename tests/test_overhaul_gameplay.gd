@@ -20,3 +20,16 @@ func test_dish_budget_base_scales_spawns() -> void:
 	check(base > 1.0, "the overhaul's Disinfection has a bigger crowd")
 	# Both start on the same home land, so the land pressure part is the same.
 	check_near(ov.director.budget_mult / plain.director.budget_mult, base, 0.001, "budget_base multiplies the spawn budget")
+
+
+func test_dish_budget_base_fades_with_virulence() -> void:
+	var d := _dish(true)
+	var until := int(d.balance.territory.get("budget_base_until_v", 0))
+	check(until > 1, "the overhaul fades the bigger crowd out by Virulence")
+	var base := float(d.balance.territory.budget_base)
+	var w1 := World.new(GameData.apply_virulence(d, 1), 5)
+	check_near(w1.dish_budget_base(), base, 0.001, "V1: the whole boost")
+	var wu := World.new(GameData.apply_virulence(d, until), 5)
+	check_near(wu.dish_budget_base(), 1.0, 0.001, "none from V%d" % until)
+	var w2 := World.new(GameData.apply_virulence(d, 2), 5)
+	check(w2.dish_budget_base() < base and w2.dish_budget_base() > 1.0, "V2: part of it")
