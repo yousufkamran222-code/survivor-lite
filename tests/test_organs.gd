@@ -225,3 +225,33 @@ func test_boss_lands_near_you_and_clears_the_crowd() -> void:
 		if w._tbeh[w.e_type[i]] != World.BEH_BOSS and w.e_hp[i] > 0.0 and w.e_pos[i].distance_to(w.p_pos) < 300.0:
 			near += 1
 	check_eq(near, 0, "her landing pops the germs around you")
+	var loose := 0
+	for g in w.g_pos.size():
+		if w.g_pull[g] == 0 and w.g_pos[g].distance_to(w.p_pos) < 900.0:
+			loose += 1
+	check_eq(loose, 0, "the gems her shockwave dropped fly to you (critic round 4: the pulse ran before the drops)")
+
+
+func test_landing_kills_give_part_xp_and_elites_are_capped() -> void:
+	var sd := GameData.apply_stage(_ov(), 1)
+	var w := World.new(sd, 9)
+	w._landing_clear = true
+	w._drop_gem(w.p_pos + Vector2(400, 0), 10.0)
+	check_near(w.g_val[w.g_val.size() - 1], 10.0 * float(sd.balance.boss_entrance.xp_mult), 0.001, "her landing's drops are worth part XP")
+	w._landing_clear = false
+	w.cheat_no_spawn = false
+	var cap := int(sd.balance.elite_cap)
+	check(cap > 0, "the campaign caps live elites")
+	w.time = 120.0  # (elite types are in the pool by now)
+	var spawned := 0
+	for k in cap + 3:
+		w.director._next_elite_t = w.time  # an elite is due every step
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		for ev in w.events:
+			if ev.type == "elite_spawn":
+				spawned += 1
+		w.events.clear()
+		if w.state == "levelup":
+			w.choose_upgrade(w.offers[0])
+	check_eq(spawned, cap, "elites came until the cap")
+	check(w._elites_alive() <= cap, "never more than %d elites at once (%d)" % [cap, w._elites_alive()])

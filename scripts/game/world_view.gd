@@ -147,6 +147,10 @@ var q_tail := 1.0  # share of the bolt tail discs (a shorter tail)
 var q_glow := true  # false: skip the faint wide glow under chains, Neural Storm, Fever rings, the Lash and the Ray
 
 
+var _num_big := false
+var _num_cap := 999
+
+
 func setup(game_data: Dictionary) -> void:
 	bal = game_data.balance
 	juice = bal.juice
@@ -242,6 +246,9 @@ func _batch(tex: Texture2D, cap: int, dirs: int = 1, rows: int = 1) -> SpriteBat
 
 func set_world(w: World) -> void:
 	world = w
+	var wj: Dictionary = w.bal.get("juice", {})
+	_num_big = bool(wj.get("num_only_big", false))  # campaign: numbers only for crits, elites and bosses (critic round 4)
+	_num_cap = int(wj.get("num_max", juice.get("num_max", 999)))
 	if _boss_batch != null:  # campaign: each stage boss has her own silhouette (stages.json boss.sprite)
 		var spr := str(w.boss_def.get("sprite", ""))
 		var path := "res://assets/processed/overhaul/boss_df%s.png" % ("_" + spr if spr != "" else "")
@@ -2250,7 +2257,11 @@ func _draw_threats(ci: CanvasItem) -> void:
 		ci.draw_rect(Rect2(at, Vector2(bw * f, 6)), elite_color)
 		var pd := p.distance_to(world.p_pos)  # critic round 1: big aura rings only when they concern you
 		if cmd_r > 0.0 and pd < cmd_r:  # W6 Commander: the aura it rallies germs in
-			ci.draw_arc(p, cmd_r, 0, TAU, 48, Color(cmd_col, 0.2 + 0.08 * sin(t * 3.0)), 3.0)
+			ci.draw_circle(p, cmd_r, Color(cmd_col, 0.07))  # a soft zone, not a stray arc (critic round 4)
+			ci.draw_arc(p, cmd_r, 0, TAU, 48, Color(cmd_col, 0.14 + 0.06 * sin(t * 3.0)), 2.0)
+		if cmd_r > 0.0:  # what that crown is (critic round 4: unexplained circles)
+			ci.draw_string_outline(font, at + Vector2(bw / 2.0 - 80.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 160, 16, 6, Color(0, 0, 0, 0.7))
+			ci.draw_string(font, at + Vector2(bw / 2.0 - 80.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 160, 16, cmd_col)
 		if world.affix2_id(i) == "magnet" and pd < float(aff.magnet.radius):  # W6 Twin affixes: a passive second affix
 			ci.draw_arc(p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
 		if world.e_affix[i] == World.AFFIX_NONE:
@@ -2406,7 +2417,7 @@ func _draw_trail(ci: CanvasItem, now: float) -> void:
 ## instead of a spray), and each hit throws a couple of sparks (budgeted per
 ## frame).
 func _on_hit(ev: Dictionary, max_fx: int) -> void:
-	if juice.damage_numbers:
+	if juice.damage_numbers and (not _num_big or ev.get("crit", false) or ev.get("big", false)):
 		var uid := int(ev.get("uid", -1))
 		var old: Variant = _num_by_uid.get(uid)
 		if old != null and old.t < float(juice.get("num_merge_s", 0.0)) and not old.killed:
@@ -2416,7 +2427,7 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 			old.frac += float(ev.get("frac", 0.0))
 			old.t = 0.0
 			old.vel = Vector2(old.vel.x * 0.5, -float(juice.get("num_rise", 0.0)) * 0.6)  # hop again
-		elif _damage_numbers < mini(int(bal.perf.max_damage_numbers), int(juice.get("num_max", 999))) and fx_count() < max_fx:  # a refused number must not be registered
+		elif _damage_numbers < mini(int(bal.perf.max_damage_numbers), mini(int(juice.get("num_max", 999)), _num_cap)) and fx_count() < max_fx:  # a refused number must not be registered
 			_damage_numbers += 1
 			# Numbers hop out sideways and fall back under gravity (instead of
 			# a straight rise), so a burst of hits sprays instead of stacking.

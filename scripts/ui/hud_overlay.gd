@@ -408,11 +408,17 @@ func _draw_hud() -> void:
 		return
 	# Toasts (below the first-launch title while it shows, so STAGE 1 never sits on the name).
 	var ty := 290.0 if title_t < 0.0 or title_text == "" else 370.0
+	var tsc := 0.72 if lean and w > size.y else 1.0  # campaign desktop: a smaller card in a lane clear of the fight (critic round 4)
+	if lean and not toasts.is_empty():
+		ty = _toast_lane(w, tsc)
 	for t in toasts:
 		var k: float = t.t / t.life
 		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - t.t * 6.0)
 		var a := clampf((1.0 - k) * 3.0, 0.0, 1.0)
-		var px: float = t.get("px", 40.0)
+		var px: float = t.get("px", 40.0) * (tsc if t.get("px", 40.0) > 30.0 else 1.0)
+		if lean:  # a dark plate under each line: readable over any floor or hazard
+			var tw := _stext_w(t.text, px) + 36.0
+			draw_rect(Rect2(w / 2.0 - tw / 2.0, ty - px * 0.92, tw, px * 1.22), Color(0.02, 0.03, 0.08, 0.5 * a))
 		_stext(t.text, Vector2(w / 2.0, ty), 1, px * pop, 8.0 * px / 40.0, Color(t.color, a), 0.6)
 		ty += px * 1.45  # room for the pop-in (x1.25) without touching the next line
 	_draw_pops()
@@ -471,7 +477,10 @@ func _draw_evolution(w: float) -> void:
 		return
 	var k := t - burst
 	if k < 0.3:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.85 * (1.0 - k / 0.3)))
+		if lean:  # campaign: a short flash in the weapon's colour, not a white-out (critic round 4: it read as a grey wash)
+			draw_rect(Rect2(Vector2.ZERO, size), Color(col.lightened(0.4), 0.3 * (1.0 - k / 0.3)))
+		else:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.85 * (1.0 - k / 0.3)))
 	var pop := 1.0 + 0.6 * exp(-9.0 * k) * cos(14.0 * k)
 	var a := clampf(k / 0.08, 0.0, 1.0) * fade_out
 	var ip := 120.0 * minf(pop, 1.3)
@@ -720,7 +729,8 @@ func _draw_bars(ci: CanvasItem) -> void:
 		var due := world.boss_due_t()
 		var bcol := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
 		if due > 0.0 and not world.boss_killed and world.boss_spawn_t < 0.0:
-			_text(ci, Vector2(372, 100), "BOSS IN %s" % UiKit.fmt_time(maxf(due - world.time, 0.0)), 156.0, 20, bcol, 5, HORIZONTAL_ALIGNMENT_CENTER)
+			var soon := world.boss_arrive_t > 0.0 or due - world.time < 1.0  # (critic round 4: "BOSS IN 0:00" sat through her telegraph)
+			_text(ci, Vector2(372, 100), "INCOMING!" if soon else "BOSS IN %s" % UiKit.fmt_time(maxf(due - world.time, 0.0)), 156.0, 20, bcol, 5, HORIZONTAL_ALIGNMENT_CENTER)
 			var bar := Rect2(TOP_PANEL.position.x + 14.0, TOP_PANEL.end.y - 4.0, TOP_PANEL.size.x - 28.0, 6.0)
 			ci.draw_rect(bar.grow(2.0), Color(0, 0, 0, 0.55))
 			ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(world.time / due, 0.0, 1.0), bar.size.y)), Color(bcol, 0.9))
@@ -1309,6 +1319,8 @@ func _streak_style(n: int) -> Array:
 
 
 func _draw_streak(w: float) -> void:
+	if lean and _big_toast():
+		return  # a boss name card is up: the combo counter waits (critic round 4: they collided on phones)
 	var right := w - 24.0
 	var base_y := 380.0  # right edge, below the toasts and the boss bar
 	# The last streak floats up and fades after it breaks.
@@ -1420,6 +1432,33 @@ func _text_base(fs: float) -> int:
 ## Outlined text at any (animated) size: anchor is the left (align 0),
 ## centre (1) or right (2) end of the baseline; the outline keeps roughly
 ## its on-screen width (quantised to even pixels at the base size).
+func _stext_w(txt: String, fs: float) -> float:
+	var base := _text_base(fs)
+	return font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, base).x * fs / base
+
+
+## Campaign: the toast block sits on the half of the screen away from your
+## cell (critic round 4: the boss name card covered the player when the camera
+## leaned toward her). Returns the first baseline.
+func _toast_lane(w: float, tsc: float) -> float:
+	var hgt := 0.0
+	for t in toasts:
+		hgt += float(t.get("px", 40.0)) * (tsc if float(t.get("px", 40.0)) > 30.0 else 1.0) * 1.45
+	var first := float(toasts[0].get("px", 40.0)) * (tsc if float(toasts[0].get("px", 40.0)) > 30.0 else 1.0)
+	var py: float = ((world.p_pos - cam_pos) * cam_zoom + size / 2.0).y if world != null else size.y / 2.0
+	var top := (128.0 if w > size.y else 290.0) + first * 0.9
+	if py < size.y * 0.5 and py < top + hgt + 60.0:
+		return size.y - (150.0 if w > size.y else 330.0) - hgt + first
+	return top
+
+
+func _big_toast() -> bool:
+	for t in toasts:
+		if float(t.get("px", 40.0)) >= 50.0:
+			return true
+	return false
+
+
 func _stext(txt: String, anchor: Vector2, align: int, fs: float, outline_px: float, col: Color, outline_a: float = 0.7) -> void:
 	var base := _text_base(fs)
 	var s := fs / base
@@ -1436,6 +1475,10 @@ func _stext(txt: String, anchor: Vector2, align: int, fs: float, outline_px: flo
 func show_hint(text: String) -> void:
 	_hint_text = text
 	_hint_t = 0.0
+
+
+func clear_hint() -> void:
+	_hint_t = HINT_S
 
 
 func hint_showing() -> bool:
@@ -1554,8 +1597,13 @@ func _coach_line(w: float, txt: String, a: float, pop: float, dy: float) -> void
 	while base > 30 and font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, base).x > room:
 		base -= 2
 	var y := (500.0 if size.x <= size.y else size.y * 0.36) + dy  # landscape (CrazyGames): keep it above the cell
-	if title_t >= 0.0 and title_text != "" and size.x > size.y:
+	if lean and size.x > size.y:
+		y = size.y - 110.0 + dy  # campaign desktop: low, under the WASD keys, off the cell (critic round 4: it lay across the player)
+	elif title_t >= 0.0 and title_text != "" and size.x > size.y:
 		y += 70.0  # under a stage's title card
+	if lean:  # a dark plate (readable over any floor)
+		var tw := minf(font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, base).x, room) + 48.0
+		draw_rect(Rect2(w / 2.0 - tw / 2.0, y - base * 1.0, tw, base * 1.4), Color(0.02, 0.03, 0.08, 0.55 * a))
 	var pivot := Vector2(w / 2.0, y - base * 0.35)
 	draw_set_transform(pivot * (1.0 - pop), 0.0, Vector2(pop, pop))
 	if font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, base).x > room:

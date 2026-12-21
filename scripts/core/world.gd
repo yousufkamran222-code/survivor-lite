@@ -727,6 +727,11 @@ func step(dt: float, move: Vector2) -> void:
 	Prof.add("sim.shots", tb)
 	tb = Prof.t()
 	_process_dead()
+	if _landing_clear:  # one magnet pulse after her shockwave's drops: the gems around you fly in (no vacuum chore)
+		var lr := float(_entrance.get("clear_radius", 700.0))
+		for g in g_pull.size():
+			if g_pos[g].distance_squared_to(p_pos) < lr * lr:
+				g_pull[g] = 1
 	_landing_clear = false
 	Prof.add("sim.dead", tb)
 	if not _streak_hits.is_empty():
@@ -1248,6 +1253,8 @@ func _spawn(dt: float) -> void:
 					boss_arrive_at = _valid_spawn(p_pos + Vector2(la.x, la.y * float(_entrance.get("y_squash", 0.6))) * float(_entrance.get("dist", 340.0)))  # flatter: in view on a wide screen
 					_emit({"type": "boss_incoming", "pos": boss_arrive_at})
 					continue
+				if elite and int(bal.get("elite_cap", 0)) > 0 and _elites_alive() >= int(bal.elite_cap):
+					continue  # campaign: at most a few elites at once (critic round 4: 5-7 crowded her arrival)
 				_add_enemy(order.id, _spawn_point(), elite)
 				if elite:
 					_emit({"type": "elite_spawn", "id": order.id, "affix": affix_id(e_pos.size() - 1), "affix2": affix2_id(e_pos.size() - 1)})
@@ -1263,6 +1270,14 @@ func _spawn(dt: float) -> void:
 
 ## Campaign boss entrance: the telegraph counts down, she lands, and a
 ## shockwave pops every other germ near you (balance.boss_entrance).
+func _elites_alive() -> int:
+	var n := 0
+	for i in e_elite.size():
+		if e_elite[i] == 1 and e_team[i] == 0:
+			n += 1
+	return n
+
+
 func _update_boss_arrival(dt: float) -> void:
 	boss_arrive_t -= dt
 	if boss_arrive_t > 0.0:
@@ -1278,9 +1293,6 @@ func _update_boss_arrival(dt: float) -> void:
 	var r := float(_entrance.get("clear_radius", 700.0))
 	boss_landed_t = time
 	_landing_clear = true
-	for g in g_pull.size():  # one magnet pulse: the gems around you fly in (no vacuum chore)
-		if g_pos[g].distance_squared_to(p_pos) < r * r:
-			g_pull[g] = 1
 	var prev := _src
 	_src = "other"
 	for i in e_pos.size():
@@ -1713,7 +1725,7 @@ func _damage(i: int, amount: float, knock: Vector2, show: bool = true, flash: bo
 		resist = maxf(resist, minf(resist + _v_resist, 0.95))
 	e_knock[i] += knock * (1.0 - resist)
 	if show:
-		_emit({"type": "hit", "pos": e_pos[i], "amount": amount, "uid": e_uid[i], "frac": amount / maxf(e_maxhp[i], 1.0), "crit": crit, "dir": knock.normalized(), "src": _src})
+		_emit({"type": "hit", "pos": e_pos[i], "amount": amount, "uid": e_uid[i], "frac": amount / maxf(e_maxhp[i], 1.0), "crit": crit, "dir": knock.normalized(), "src": _src, "big": e_elite[i] == 1 or _tbeh[e_type[i]] == BEH_BOSS})
 	if e_hp[i] <= 0.0:
 		_dead[i] = true
 
@@ -2399,6 +2411,8 @@ func _contact_damage() -> void:
 
 
 func _drop_gem(pos: Vector2, value: float) -> void:
+	if _landing_clear:  # her landing's kills give part XP (no level-up cascade during her intro)
+		value *= float(_entrance.get("xp_mult", 1.0))
 	if g_pos.size() >= int(bal.xp.max_gems):
 		# At the cap: fold the gem farthest from the player into its nearest
 		# neighbour, then drop this one normally where the germ died. (It used

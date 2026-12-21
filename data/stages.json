@@ -11,12 +11,14 @@
     "rift": {"enabled": false},
     "boss_fight": {"budget_mult": 0.6, "elites": false, "hazards": false, "phase_chest_items": 1},
     "free_rerolls": 1,
-    "boss_entrance": {"warn_s": 1.3, "dist": 340, "clear_radius": 650},
+    "boss_entrance": {"warn_s": 1.3, "dist": 340, "clear_radius": 1000, "xp_mult": 0.5},
+    "elite_cap": 2,
+    "juice": {"num_only_big": true, "num_max": 12},
     "perf": {"max_enemy_radius": 96}
   },
   "_waves_overrides": "Merged into every stage's waves: no final minute (a stage ends on its boss, not at 5:00).",
-  "_opening": "Extra wave events in every stage: a ring of small swarm germs at 0.6 s (grunts made Bloodstream a wall: bot 17% -> 0%) (the dish was empty for the first seconds).",
-  "opening": [{"t": 0.3, "enemy": "swarm", "count": 20, "pattern": "ring", "radius": 300}],
+  "_opening": "Extra wave events in every stage: rings of small swarm germs at 0.3, 11 and 22 s (critic round 4: one ring, then a flat 0:10-0:30) (grunts made Bloodstream a wall: bot 17% -> 0%) (the dish was empty for the first seconds).",
+  "opening": [{"t": 0.3, "enemy": "swarm", "count": 12, "pattern": "ring", "radius": 300}, {"t": 11, "enemy": "swarm", "count": 14, "pattern": "ring", "radius": 340}, {"t": 22, "enemy": "swarm", "count": 16, "pattern": "ring", "radius": 360}],
   "waves_overrides": {"final_minute_s": 99999, "elites": {"final_from_s": 99999}},
   "_hazard": "A stage's `hazard` (merged as balance.hazard, World \"Organs\"): its arena hazard. flow = a current that carries you (flow px/s; germs/gems drift germ_share/gem_share) and turns every shift_every_s; mucus = slow patches ahead of you (slow = speed mult); acid = pools that hurt you (dmg per tick_s) and germs (germ_frac of max HP per tick); zap = telegraphed synapse lines (dmg, germ_frac). A boss `sig` is its signature move (replaces the slam): rush (telegraphed charge leaving slowing clots), spores (telegraphed bursts around you + a ring of shots), acid (acid pools lobbed toward you), blink (lands near you in a ring of shots, then synapse lines fan out). every_s / count per HP phase.",
   "_budget_curve": "Replaces waves.budget_curve in every stage: more germs in the first two minutes than the old Classic (an empty opening read as a slow game); from 3:00 the same as before.",
@@ -36,7 +38,7 @@
   "base_weapons": ["bolt", "orbit", "nova", "chain"],
   "_coach": "Coach lines on a player's very first run (World.start_tutorial beats; Main swaps touch wording for keys on desktop).",
   "coach": [
-    {"id": "move", "text": "Drag anywhere to move. Your cell fires by itself", "target": "move", "max_s": 6, "start": {"ambient": 1.0}, "until": {"moved": 200}},
+    {"id": "move", "text": "Drag anywhere to move. Your cell fires by itself", "target": "move", "max_s": 6, "start": {"ambient": 1.0, "offers": [["nova", "chain", "orbit"]]}, "until": {"moved": 200}},
     {"id": "gems", "text": "Grab the gems to level up", "show_s": 4, "max_s": 5, "start": {"ambient": 1.0}, "until": {"time": 5}},
     {"id": "dash", "text": "Tap DASH to burst through a crowd", "target": "dash", "max_s": 20, "start": {"ambient": 1.0}, "until": {"dashes": 1}},
     {"id": "goal", "text": "Survive until the boss comes. Kill it to clear the stage", "show_s": 5, "max_s": 6, "start": {"ambient": 1.0}, "until": {"time": 6}}
@@ -47,21 +49,21 @@
      "boss": {"name": "MOTHER CELL", "intro": "hunts you, pulls you in, slams where you stand", "color": "#ff2d55", "min_life_s": 16}, "unlock_weapon": "lash", "rule": "",
      "overrides": {"difficulty": {"damage_taken_mult": 0.7}}},
     {"id": "blood", "floor_tex": "blood", "name": "BLOODSTREAM", "organ": "Blood", "desc": "Fast germs ride the current. Some split when popped.",
-     "floor": "#ffc4c4", "accent": "#ff5a6e", "ramp": 0.5, "mods": {"enemy_speed_mult": 1.05}, "curveballs": ["fragments"], "boss_s": 250,
+     "floor": "#ffc4c4", "accent": "#ff5a6e", "ramp": 0.4, "mods": {"enemy_speed_mult": 1.05}, "curveballs": ["fragments"], "boss_s": 220,
      "spawn_weights": {"runner": 4.0},
      "hazard": {"kind": "flow", "hint": "The current carries you. Watch the arrows when it turns", "flow": 32, "shift_every_s": 20, "turn_rate": 0.7, "germ_share": 0.45, "gem_share": 1.0},
      "boss": {"name": "CLOT QUEEN", "min_life_s": 20, "sprite": "clot", "intro": "watch her lane: she charges and leaves sticky clots", "color": "#f4efe6", "sig": {"id": "rush", "every_s": [7.0, 6.0, 5.0], "windup_s": 1.0, "speed": 800, "s": 0.6, "range": 650, "clot_every_s": 0.08, "clot_r": 58, "clot_life_s": 5, "slow": 0.65}}, "unlock_weapon": "mines", "rule": "Fragments: small germs burst into tiny fast ones"},
     {"id": "lungs", "floor_tex": "lungs", "name": "THE LUNGS", "organ": "Lungs", "desc": "Spitters fill the air. Keep moving.",
-     "floor": "#f5dce8", "accent": "#ff9ec8", "ramp": 1.3, "mods": {"ranged_weight_mult": 1.8, "shot_speed_mult": 1.1}, "curveballs": ["shielded"], "boss_s": 260,
+     "floor": "#f5dce8", "accent": "#ff9ec8", "ramp": 1.2, "mods": {"ranged_weight_mult": 1.8, "shot_speed_mult": 1.1}, "curveballs": ["shielded"], "boss_s": 260,
      "hazard": {"kind": "mucus", "hint": "Mucus slows you down. Go around it", "first_s": 20, "every_s": 8, "max": 4, "radius": [80, 120], "near": [320, 520], "warm_s": 1.0, "life_s": 12, "slow": 0.78},
      "boss": {"name": "SPORE MOTHER", "min_life_s": 20, "sprite": "spore", "intro": "spores rain where you stand: keep moving", "color": "#7cffc4", "sig": {"id": "spores", "every_s": [5.5, 4.5, 3.8], "windup_s": 0.4, "count": [2, 3, 4], "radius": 85, "warm_s": 1.4, "spread": 260, "dmg": 12, "germ_frac": 0.5, "shots": 0, "shot_speed": 150, "shot_dmg": 7, "range": 800}}, "unlock_weapon": "tcells", "rule": "Shielded: some germs block the first hit"},
     {"id": "gut", "floor_tex": "gut", "name": "THE GUT", "organ": "Gut", "desc": "A swarming, regrowing mess. Finish what you start.",
      "floor": "#f5e8c9", "accent": "#e0b45a", "ramp": 2.8, "mods": {"budget_mult": 1.2}, "curveballs": ["regrowth", "twin"], "spawn_weights": {"splitter": 2.5, "brute": 3.0}, "overrides": {"xp": {"gain_mult": 0.6}}, "boss_s": 270,
      "hazard": {"kind": "acid", "hint": "Acid burns you AND the germs. Lure them in", "first_s": 15, "every_s": 6, "max": 5, "radius": [70, 110], "near": [320, 520], "warm_s": 1.4, "life_s": 9, "dmg": 6, "tick_s": 0.5, "germ_frac": 0.08, "elite_mult": 0.2, "boss_mult": 0.02},
-     "boss": {"name": "GUT LORD", "min_life_s": 20, "sprite": "gut", "intro": "lobs acid pools at you; lure germs through them", "color": "#9b5cff", "sig": {"id": "acid", "every_s": [5.0, 4.0, 3.2], "windup_s": 0.5, "count": [3, 4, 5], "radius": 85, "warm_s": 0.9, "life_s": 7, "dmg": 8, "germ_frac": 0.1, "range": 800}}, "unlock_weapon": "ray", "rule": "Regrowth + twin-affix elites"},
+     "boss": {"name": "GUT LORD", "min_life_s": 20, "sprite": "gut", "intro": "lobs acid pools at you; lure germs through them", "color": "#9b5cff", "sig": {"id": "acid", "every_s": [5.0, 4.0, 3.2], "windup_s": 0.5, "count": [3, 4, 5], "radius": 85, "warm_s": 0.9, "life_s": 7, "dmg": 8, "germ_frac": 0.1, "range": 800}}, "unlock_weapon": "ray", "rule": "Germs regrow if you leave them; elites carry two powers"},
     {"id": "brain", "floor_tex": "brain", "name": "THE BRAIN", "organ": "Brain", "desc": "The infection's last stand. Everything it has.",
      "floor": "#ffe0f4", "accent": "#ff7ad9", "ramp": 3.6, "mods": {"boss_burst_mult": 1.5}, "curveballs": ["commander", "daughter"], "spawn_weights": {"charger": 4.0}, "overrides": {"symptoms": {"from_virulence": 99}}, "boss_s": 280,
      "hazard": {"kind": "zap", "hint": "Synapse lines fire after a flash. Step off them", "first_s": 20, "every_s": 7, "count": 1, "max": 3, "len": 900, "width": 34, "off": 140, "warm_s": 1.3, "dmg": 16, "germ_frac": 0.3, "elite_mult": 0.2, "boss_mult": 0.02},
-     "boss": {"name": "THE OVERMIND", "min_life_s": 20, "sprite": "mind", "intro": "blinks beside you; synapse lines fan out", "color": "#5ff4ff", "sig": {"id": "blink", "every_s": [6.0, 5.0, 4.0], "windup_s": 0.9, "dist": 300, "shots": 14, "zaps": [1, 2, 4], "zap_len": 900, "zap_w": 30, "zap_warm": 1.1, "dmg": 18, "range": 900}}, "unlock_weapon": "", "rule": "Commander elites; the Overmind splits off a daughter"}
+     "boss": {"name": "THE OVERMIND", "min_life_s": 20, "sprite": "mind", "intro": "blinks beside you; synapse lines fan out", "color": "#5ff4ff", "sig": {"id": "blink", "every_s": [6.0, 5.0, 4.0], "windup_s": 0.9, "dist": 300, "shots": 14, "zaps": [1, 2, 4], "zap_len": 900, "zap_w": 30, "zap_warm": 1.1, "dmg": 18, "range": 900}}, "unlock_weapon": "", "rule": "Commander elites rally the germs near them: kill them first. The Overmind splits in two"}
   ]
 }

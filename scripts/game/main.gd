@@ -597,7 +597,7 @@ func _process(delta: float) -> void:
 		_tick_countdown()
 	_update_hints()
 	_boss_warning()
-	if campaign and world.state == "playing" and world.pending_levelups > 0 and (world.tut == null or not world.tut.paused()):
+	if campaign and world.state == "playing" and world.pending_levelups > 0 and (world.tut == null or not world.tut.paused()) and not _boss_intro():
 		_open_banked()  # campaign: a level-up opens its cards at once (no banking)
 	match world.state:
 		"defense_won":
@@ -784,6 +784,7 @@ func _handle_events(events: Array) -> void:
 				Sfx.play("boss", 0.0, 1.2)
 				Sfx.vibrate(60)
 				view.glance(ev.pos)
+				hud.clear_hint()  # her arrival owns the screen (critic round 4: a tip sat over her telegraph)
 			"boss_spawn":
 				if ev.get("landing", false):  # she lands: a beat of slow motion and a shockwave through the crowd
 					_start_slowmo(0.45, 0.3)
@@ -1939,6 +1940,9 @@ func _refresh_stage_card() -> void:
 				Save.write()
 				_refresh_stage_card())
 			srow.add_child(wb)
+		var sn := UiKit.label(str(Arsenal.def_of(data.upgrades, str(pool[0])).get("name", pool[0])), 16, pal.ui_accent)  # (critic round 4: the icons alone were unlabeled)
+		sn.autowrap_mode = TextServer.AUTOWRAP_OFF
+		srow.add_child(sn)
 		v.add_child(srow)
 	if k < _stages_open():  # round 2: the three star goals and which you have
 		var have := Campaign.stars_of(Save.profile, str(st.id))
@@ -1980,6 +1984,16 @@ func _set_play_sub(txt: String) -> void:
 		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(sl)
 		_stage_play.custom_minimum_size.y = 118
+
+
+## How many shop upgrades the wallet can buy right now (next tiers).
+func _affordable_upgrades() -> int:
+	var n := 0
+	for md in GameData.shop_items(data, Save.profile):
+		var c := Progression.meta_next_cost(md, Save.profile.meta_level(str(md.id)))
+		if c > 0 and c <= Save.gold:
+			n += 1
+	return n
 
 
 ## The cheapest next tier in the gold shop (a big number when all are maxed).
@@ -4476,9 +4490,11 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	again.add_theme_font_size_override("font_size", 44)
 	col.add_child(again)
 	if campaign and not won and Save.gold >= _cheapest_upgrade():  # a loss: spend the gold first
-		col.add_child(UiKit.button("UPGRADES", func() -> void:
+		var ub := UiKit.button("UPGRADES", func() -> void:
 			await _collect(false)
-			_show_shop(), 84, "secondary"))
+			_show_shop(), 84, "secondary")
+		col.add_child(ub)
+		_badge(ub, "%d READY" % _affordable_upgrades())  # (critic round 4: say what the gold buys)
 	var menu := _text_button("Menu", _collect.bind(false))
 	col.add_child(menu)
 	_two_columns(col, split_at)
@@ -4536,6 +4552,19 @@ func _stage_progress_card(k: int) -> Control:
 	bar.add_theme_stylebox_override("fill", fill)
 	bar.add_theme_stylebox_override("background", bg)
 	v.add_child(bar)
+	if world.death_cause != "":  # (critic round 4: a loss said nothing about why)
+		var kb := UiKit.label("Popped by: %s" % _cause_name(world.death_cause).capitalize(), 18, Color("#ff8fa3"))
+		v.add_child(kb)
+	var tid := Handbook.run_tip({"time": world.time, "won": false, "dashes": world.dashes, "evolutions": world.evolved.size(),
+		"chests": world.chests_opened, "outbreaks": 1, "deck": 0, "level": world.level})  # (the Surge is automatic here)
+	var tip := Handbook.entry(data, tid)
+	if not tip.is_empty():
+		var opts := {"tap": "Click" if UiKit.hover else "Tap", "dash": "Press SPACE" if UiKit.hover else "Tap DASH",
+			"outbreak": GameData.text(bal, "Outbreak"), "move": "Use WASD or the arrow keys" if UiKit.hover else "Drag anywhere",
+			"slots": int(bal.upgrades.max_weapons)}
+		var tb := UiKit.label("TIP · %s: %s" % [str(tip.title).to_upper(), Handbook.fill(str(tip.body), opts)], 16, Color(pal.text, 0.75))
+		tb.custom_minimum_size.x = 440
+		v.add_child(tb)
 	return card
 
 
@@ -5323,6 +5352,11 @@ func _load_hints(mode_id: String) -> void:
 			continue
 		if not skill_tip and data.onboarding.get("coaches", {}).has(mode_id) and h.get(mode_id, []).has(hint):
 			continue  # the mode's coach replaces its text tips
+		if campaign and int(Save.profile.stats.runs) == 0 and str(hint.id) in ["build_menu", "skill_perfect"]:
+			continue  # a first run: no B tip, no dodge tip before you've even been hit (critic round 4)
+		if campaign and str(hint.id) == "skill_perfect":
+			hint = hint.duplicate()
+			hint["event"] = "hurt"  # the dodge tip right after a hit, when it means something
 		if not Save.hints_seen.has(hint.id):
 			_hints.append(hint)
 	# Campaign organs: the first time you meet an organ's hazard, say what it does.
@@ -5351,6 +5385,11 @@ func _hint_event(type: String) -> void:
 
 ## W7: "something big is coming" a few seconds before the Mother Cell
 ## (timed modes; Nucleus has its own MOTHER CELL INCOMING).
+## Campaign: her telegraph and the first seconds after she lands (critic round 4: level-up cards chained over her name card).
+func _boss_intro() -> bool:
+	return world != null and (world.boss_arrive_t > 0.0 or (world.boss_landed_t >= 0.0 and world.time - world.boss_landed_t < 3.0))
+
+
 func _boss_warning() -> void:
 	if _boss_warn_at < 0.0 or world.def_on or world.state != "playing" or world.time < _boss_warn_at:
 		return
