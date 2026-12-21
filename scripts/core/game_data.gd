@@ -3,7 +3,7 @@ extends RefCounted
 ## Loads the JSON tables in res://data and validates cross-references.
 ## Every tunable number lives in data/, never in code.
 
-const FILES := ["balance", "enemies", "upgrades", "waves", "meta", "evolutions", "modes", "online", "towers", "hints", "difficulty", "lab", "cosmetics", "onboarding", "missions", "guide"]
+const FILES := ["balance", "enemies", "upgrades", "waves", "meta", "evolutions", "modes", "online", "towers", "hints", "difficulty", "lab", "cosmetics", "onboarding", "missions", "guide", "stages"]
 const VIRULENCE_MODS := ["enemy_speed_mult", "knock_resist_add", "budget_mult", "ranged_weight_mult", "shot_speed_mult", "iframes_mult",
 	"final_minute_s", "breather_mult", "boss_time_s", "boss_burst_mult", "damage_taken_mult", "enemy_hp_mult"]
 
@@ -40,6 +40,76 @@ static func apply_mode(d: Dictionary, mode_id: String) -> Dictionary:
 			for row in out.waves.get("pool", []):
 				if sw.has(row.enemy):
 					row["weight"] = float(sw[row.enemy])
+	return out
+
+
+## Experimental overhaul campaign (data/stages.json): true when the build
+## plays stages instead of modes + Virulence (overhaul builds only).
+static func campaign_on(d: Dictionary) -> bool:
+	return bool(d.balance.get("overhaul_on", false)) and bool(d.get("stages", {}).get("enabled", false)) and not stage_list(d).is_empty()
+
+
+static func stage_list(d: Dictionary) -> Array:
+	return d.get("stages", {}).get("stages", [])
+
+
+static func stage_def(d: Dictionary, idx: int) -> Dictionary:
+	var l := stage_list(d)
+	if l.is_empty():
+		return {}
+	return l[clampi(idx, 0, l.size() - 1)]
+
+
+## A copy of the game data set up for one campaign stage (0-based): Classic,
+## the campaign's and the stage's own overrides, its spawn mix, the shared
+## difficulty ladder (ramp steps + mods + curveballs), its boss (name,
+## colour, arrival time). balance.stage = idx.
+static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
+	var st := stage_def(d, idx)
+	idx = clampi(idx, 0, maxi(stage_list(d).size() - 1, 0))
+	var out := apply_mode(d, str(st.get("mode", "classic")))
+	var cmp: Dictionary = d.get("stages", {})
+	_merge(out.balance, cmp.get("overrides", {}).duplicate(true))
+	_merge(out.balance, st.get("overrides", {}).duplicate(true))
+	var sw: Dictionary = st.get("spawn_weights", {})
+	for row in out.waves.get("pool", []):
+		if sw.has(row.enemy):
+			row["weight"] = float(sw[row.enemy])
+	var ids := []
+	for id in st.get("curveballs", []):
+		if d.get("difficulty", {}).get("curveballs", {}).has(str(id)):
+			ids.append(str(id))
+	_apply_ladder(d, out, idx + 1, st.get("mods", {}), float(st.get("ramp", 0.0)), ids, float(st.get("cb_dmg", 1.0)))
+	var bs: Dictionary = st.get("boss", {})
+	for e in out.enemies:
+		if e.behavior == "boss":
+			if bs.has("name"):
+				e["name"] = str(bs.name)
+			if bs.has("color"):
+				e["color"] = str(bs.color)
+	if out.balance.has("overhaul") and bs.has("color"):
+		out.balance.overhaul.get("enemy_colors", {})["boss"] = str(bs.color)
+	if st.has("boss_s"):
+		for ev in out.waves.events:
+			if str(ev.enemy) == "boss":
+				ev["t"] = float(st.boss_s)
+	out.balance["stage"] = idx
+	out.balance["stage_id"] = str(st.get("id", ""))
+	return out
+
+
+## The weapons a campaign run may offer: the base four, each cleared stage's
+## unlock, and any weapon bought in the old Arsenal (owned stays owned).
+static func stage_weapons(d: Dictionary, cleared: int, bought: Array) -> Array:
+	var out: Array = d.get("stages", {}).get("base_weapons", []).duplicate()
+	var l := stage_list(d)
+	for k in mini(cleared, l.size()):
+		var w := str(l[k].get("unlock_weapon", ""))
+		if w != "" and not out.has(w):
+			out.append(w)
+	for w in bought:
+		if not out.has(str(w)):
+			out.append(str(w))
 	return out
 
 
@@ -320,6 +390,22 @@ static func apply_virulence(d: Dictionary, level: int) -> Dictionary:
 	var levels: Array = d.get("difficulty", {}).get("levels", [])
 	level = clampi(level, 1, maxi(levels.size(), 1))
 	var m := virulence_mods(d, level)
+	var steps := (level - 1) * float(d.difficulty.get("ramp_scale", {}).get(str(out.balance.get("mode_id", "")), 1.0))
+	var cb_ids := []
+	var cb_dmg := 1.0
+	if bool(d.difficulty.get("curveballs_on", false)):
+		cb_ids = curveballs_at(d, level, str(out.balance.get("mode_id", "")))
+		for k in range(1, level):
+			cb_dmg *= float(levels[k].get("curveball_dmg_mult", 1.0))
+	_apply_ladder(d, out, level, m, steps, cb_ids, cb_dmg)
+	return out
+
+
+## The shared difficulty step (Virulence levels and campaign stages): `m` =
+## the modifiers (VIRULENCE_MODS keys), `steps` = how many compounding HP /
+## damage ramp steps, `cb_ids` = the curveball rules, `cb_dmg` = their damage
+## offset. Changes `out` in place.
+static func _apply_ladder(d: Dictionary, out: Dictionary, level: int, m: Dictionary, steps: float, cb_ids: Array, cb_dmg: float) -> void:
 	var b: Dictionary = out.balance
 	var w: Dictionary = out.waves
 	if not b.has("difficulty"):
@@ -335,10 +421,9 @@ static func apply_virulence(d: Dictionary, level: int) -> Dictionary:
 	# The base ramp under every level's own modifier: tougher, harder-hitting
 	# germs (and Mother Cell), compounding per level (gentle early, steep late).
 	# Per-mode strength (Nucleus already scales enemies per wave, so it ramps less).
-	var steps := (level - 1) * float(d.difficulty.get("ramp_scale", {}).get(str(b.get("mode_id", "")), 1.0))
 	var hp_ramp := pow(float(d.difficulty.get("hp_growth", 1.0)), steps)
 	var dmg_ramp := pow(float(d.difficulty.get("damage_growth", 1.0)), steps)
-	if level > 1:
+	if steps > 0.0:
 		diff["enemy_hp_mult"] = float(diff.get("enemy_hp_mult", 1.0)) * hp_ramp
 		diff["damage_taken_mult"] = float(diff.get("damage_taken_mult", 1.0)) * dmg_ramp
 		diff["boss_hp_mult"] = float(diff.get("boss_hp_mult", 1.0)) * hp_ramp
@@ -378,19 +463,16 @@ static func apply_virulence(d: Dictionary, level: int) -> Dictionary:
 		for e in out.enemies:
 			if e.behavior == "boss":
 				e["burst_count"] = int(round(float(e.burst_count) * float(m.boss_burst_mult)))
-	# crazygamesv3 W6: curveballs (new rules from V4, stacking; overhaul only).
-	# balance.curveballs = {id: config} is what World reads; each level's
-	# curveball_dmg_mult eases the germ damage ramp to offset the stack.
-	if bool(d.difficulty.get("curveballs_on", false)):
+	# crazygamesv3 W6: curveballs (new rules; overhaul only). balance.curveballs
+	# = {id: config} is what World reads; cb_dmg eases the germ damage ramp
+	# to offset the stack.
+	if not cb_ids.is_empty() or bool(d.difficulty.get("curveballs_on", false)):
 		var cb := {}
-		for id in curveballs_at(d, level, str(b.get("mode_id", ""))):
+		for id in cb_ids:
 			cb[id] = d.difficulty.curveballs[id].duplicate(true)
 		b["curveballs"] = cb
-		for k in range(1, level):
-			var cm := float(levels[k].get("curveball_dmg_mult", 1.0))
-			if cm != 1.0:
-				diff["damage_taken_mult"] = float(diff.get("damage_taken_mult", 1.0)) * cm
-	return out
+		if cb_dmg != 1.0:
+			diff["damage_taken_mult"] = float(diff.get("damage_taken_mult", 1.0)) * cb_dmg
 
 
 static func elite_cfg_has(d: Dictionary, affix: String) -> bool:
@@ -611,6 +693,31 @@ static func validate(d: Dictionary) -> Array:
 				errors.append("waves.elites references unknown enemy '%s'" % t)
 			elif float(enemy_ids[t].radius) * float(d.waves.elites.radius_mult) > float(d.balance.perf.max_enemy_radius):
 				errors.append("elite %s radius exceeds perf.max_enemy_radius" % t)
+	# Experimental overhaul campaign (data/stages.json).
+	var cb_table: Dictionary = d.get("difficulty", {}).get("curveballs", {})
+	var weapon_ids := {}
+	for u in d.upgrades:
+		if str(u.get("type", "")) == "weapon":
+			weapon_ids[u.id] = true
+	for w in d.get("stages", {}).get("base_weapons", []):
+		if not weapon_ids.has(w):
+			errors.append("stages.base_weapons: unknown weapon '%s'" % w)
+	for st in stage_list(d):
+		for key in ["id", "name", "desc", "ramp"]:
+			if not st.has(key):
+				errors.append("stage %s missing '%s'" % [st.get("id", "?"), key])
+		for id in st.get("curveballs", []):
+			if not cb_table.has(id):
+				errors.append("stage %s: unknown curveball '%s'" % [st.get("id", "?"), id])
+		for k in st.get("mods", {}):
+			if not VIRULENCE_MODS.has(k):
+				errors.append("stage %s: unknown mod '%s'" % [st.get("id", "?"), k])
+		for k in st.get("spawn_weights", {}):
+			if not enemy_ids.has(k):
+				errors.append("stage %s: spawn_weights names unknown enemy '%s'" % [st.get("id", "?"), k])
+		var uw := str(st.get("unlock_weapon", ""))
+		if uw != "" and not weapon_ids.has(uw):
+			errors.append("stage %s: unlock_weapon '%s' is not a weapon" % [st.get("id", "?"), uw])
 	return errors
 
 

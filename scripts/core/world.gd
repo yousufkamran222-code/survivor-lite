@@ -605,6 +605,8 @@ func step(dt: float, move: Vector2) -> void:
 		if outbreak_t <= 0.0:
 			outbreak_t = 0.0
 			_emit({"type": "outbreak_end"})
+	elif bool(bal.get("outbreak", {}).get("auto", false)) and outbreak_ready() and tut == null:
+		trigger_outbreak()  # campaign: the Surge fires itself when the meter is full (no button)
 	if terr != null:
 		_src = "land"
 		_update_territory(dt)
@@ -2151,6 +2153,8 @@ func _process_dead() -> void:
 			boss_killed = true
 			if terr != null and bool(bal.territory.get("objective", {}).get("boss_kill_wins", false)) and _cure_t < 0.0:
 				_cure_t = float(bal.territory.objective.get("cure_delay_s", 1.5))
+			elif bool(bal.get("boss_kill_wins", false)) and _cure_t < 0.0 and not def_on:  # campaign: the stage boss's death clears the stage
+				_cure_t = float(bal.get("boss_kill_delay_s", 1.5))
 			_drop_gem(pos, float(d.xp))
 			_drop_chest(pos, int(bal.chests.boss_items))
 			_emit({"type": "boss_killed", "pos": pos})

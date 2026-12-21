@@ -1,0 +1,31 @@
+{
+  "_doc": "Experimental overhaul (2026-12-21): the campaign. A run is one stage: a body organ with its own floor, germ mix and rule, built on Classic plus the shared difficulty ladder (GameData.apply_stage: `ramp` = compounding HP/damage steps like Virulence levels, `mods` = VIRULENCE_MODS keys, `curveballs` = rules from difficulty.json). The stage boss arrives at `boss_s` and killing it clears the stage (balance.boss_kill_wins). Clearing stage N opens stage N+1 and adds `unlock_weapon` to every later run's weapon pool. Progress is stored as Classic's Virulence cleared/selected (Profile v4), so no save change. `overrides` (top level) are merged into every stage's balance; a stage's own `overrides` after them.",
+  "enabled": true,
+  "overrides": {
+    "boss_kill_wins": true,
+    "boss_kill_delay_s": 1.6,
+    "run_length_s": 3600,
+    "outbreak": {"auto": true},
+    "side_effects": {"enabled": false},
+    "rift": {"enabled": false}
+  },
+  "base_weapons": ["bolt", "orbit", "nova", "chain"],
+  "stages": [
+    {"id": "wound", "name": "THE WOUND", "organ": "Skin", "desc": "Germs pour in through a fresh cut. Hold the line.",
+     "floor": "#d9f2ff", "accent": "#5ce1e6", "ramp": 0, "mods": {}, "curveballs": [], "boss_s": 240,
+     "boss": {"name": "MOTHER CELL", "color": "#ff2d55"}, "unlock_weapon": "lash", "rule": ""},
+    {"id": "blood", "name": "BLOODSTREAM", "organ": "Blood", "desc": "Fast germs ride the current. Some split when popped.",
+     "floor": "#ffc4c4", "accent": "#ff5a6e", "ramp": 1, "mods": {"enemy_speed_mult": 1.1}, "curveballs": ["fragments"], "boss_s": 250,
+     "spawn_weights": {"runner": 4.0},
+     "boss": {"name": "CLOT QUEEN", "color": "#c81d4a"}, "unlock_weapon": "mines", "rule": "Fragments: small germs burst into tiny fast ones"},
+    {"id": "lungs", "name": "THE LUNGS", "organ": "Lungs", "desc": "Spitters fill the air. Keep moving.",
+     "floor": "#e6dcff", "accent": "#b48cff", "ramp": 2, "mods": {"ranged_weight_mult": 2.0, "shot_speed_mult": 1.2}, "curveballs": ["shielded"], "boss_s": 260,
+     "boss": {"name": "SPORE MOTHER", "color": "#9a5cff"}, "unlock_weapon": "tcells", "rule": "Shielded: some germs block the first hit"},
+    {"id": "gut", "name": "THE GUT", "organ": "Gut", "desc": "A swarming, regrowing mess. Finish what you start.",
+     "floor": "#e8ffc9", "accent": "#a5e05a", "ramp": 3, "mods": {"budget_mult": 1.2}, "curveballs": ["regrowth", "twin"], "boss_s": 270,
+     "boss": {"name": "GUT LORD", "color": "#6fbf3a"}, "unlock_weapon": "ray", "rule": "Regrowth + twin-affix elites"},
+    {"id": "brain", "name": "THE BRAIN", "organ": "Brain", "desc": "The infection's last stand. Everything it has.",
+     "floor": "#ffe0f4", "accent": "#ff7ad9", "ramp": 4, "mods": {"boss_burst_mult": 1.5}, "curveballs": ["commander", "daughter"], "boss_s": 280,
+     "boss": {"name": "THE OVERMIND", "color": "#ff3df0"}, "unlock_weapon": "", "rule": "Commander elites; the boss splits off a daughter"}
+  ]
+}

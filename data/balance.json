@@ -214,6 +214,7 @@
     "rewards": []
   },
   "outbreak": {
+    "auto": false,
     "enabled": true,
     "kills_to_fill": 300,
     "vacuum_radius": 700,
