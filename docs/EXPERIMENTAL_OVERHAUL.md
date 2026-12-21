@@ -21,6 +21,12 @@ Rendered the first launch (hot start), a fresh Disinfection run, a late-game hor
 | 6 | **First minute**: toasts start below the title while it shows; the CHEATS button is never over gameplay (menu + pause only; F2 works); a busier opening (hot start move beat 54 germs, faster fire beat). | `HudOverlay`, `Main._set_screen`, `overhaul.hot_start` | opening only |
 | 7 | **Bigger, twinkling gems** (`juice.gem_scale` 1.5), glossy orbit orbs (shade + glint), fainter kill splats. | `WorldView` | no |
 | 8 | **A bigger crowd in Disinfection**: `territory.budget_base` (new, default 1.0) multiplies the dish's spawn budget; the overhaul's Disinfection uses 1.5. | `World._update_territory`, `overhaul.mode_overrides.infection` | **yes** |
+| 10 | **Swarm allies** drawn as their own germ type in our colour (eyes + a soft ring) from the same atlas/batch (they were tiny white rings). | `WorldView._fill_enemies` | no |
+| 11 | **Kill pop**: a dead germ's own sprite swells and fades (`juice.pop_ghost_s` 0.13, 48-slot ring buffer in the enemy batch; the kill event carries `etype`). | `WorldView._add_ghost/_fill_ghosts` | no |
+| 12 | **A crisp Mother Cell**: her own 128 px atlas (`boss_df.png`, 2048x256, one small batch drawn only while she lives; she was a 64 px frame stretched ~4x). **Hit flash keeps the colour** (`juice.flash_mix` 0.65, x0.6 on elites/boss; she read as a white blob under fire). | `build_overhaul_boss`, `WorldView` | no |
+| 13 | **Nucleus**: the core is a shaded cell with a glossy nucleus that looks at you; tower orbs are glossy beads. | `WorldView._draw_defense` | no |
+| 14 | **Disinfection balance**: the x1.5 crowd fades out by Virulence (`territory.budget_base_until_v` 4: whole at V1, none from V4; `World.dish_budget_base`), and the mode's damage taken x2.0 → x1.6 (overhaul override). Found while checking #8: Disinfection at V5 with half the shop was a wall (bot median death 36 s to plain grunts; Classic 204 s, Swarm 160 s), because its own x2.0 compounds with the Virulence ramp. | `World`, `overhaul.mode_overrides.infection` | **yes** |
+| 15 | **New covers** (16:9, 2:3, 1:1) from a new `keyart` showcase shot, and a new landscape trailer from the same clips as before. In `build/store_kit/` (container only; regenerate with `tools/footage/`). | `tools/footage/showcase.gd` | no |
 | 9 | Perf baseline accepted for the new art (see below); DigitAtlas loads its font by path (via UiKit it pulled the `Sfx` autoload into tool scripts and `bench_cost` failed to compile). | `tools/qa/perf/` | no |
 
 ### Sim for #8 (bot, overhaul, V1, fresh account, seeds 600+700 x 16 = 32 runs)
@@ -31,7 +37,7 @@ Rendered the first launch (hot start), a fresh Disinfection run, a late-game hor
 | level p50 (per seed) | 25 / 25 | 24 / 33 |
 | kills | ~1,900 | ~2,870 |
 | hostiles within 650 of the cell (`near_mean`, new sim stat) | 27.7 | 35.2 |
-Classic is untouched (`near_mean` 87, win 38% at 16 runs, seed 500). 16-run variants tried first (seed 500): budget 1.6 / damage 1.6 → 44%, 1.6 / 2.0 → 50%, 1.8 / 1.6 → 50% (base 25%); 1.5 with the mode's damage unchanged was the gentlest.
+**After #14** (same seeds): V1 win 59% (44% / 75% per seed), time p10/p50/p90 128-241 / 241-248 / 253-254 s, kills ~3,230, `near_mean` 35.4; V5 half shop (seed 800 x 12) win 8% → 25%, median death 36 → 56 s (still many deaths in the first 30 s: worth his eye). Classic is untouched (`near_mean` 87, win 38% at 16 runs, seed 500). 16-run variants tried first (seed 500): budget 1.6 / damage 1.6 → 44%, 1.6 / 2.0 → 50%, 1.8 / 1.6 → 50% (base 25%); 1.5 with the mode's damage unchanged was the gentlest.
 
 ### Performance (perf_guard vs `eac9268`, 2 rounds, late-game fight 1280x720)
 ms total 3.26 → 3.18, draw calls 126.6 → 123.8, sprites +5%, **fill +14%** (1.9x → 2.2x the screen: bigger opaque germs). CPU cost is flat; fill this low is cheap for any GPU, so the new baseline was accepted (`--accept`, `29f33af`). The web build passes `tools/qa/web_check.js` (load, audio unlock, focus pause, resize, memory).
@@ -45,8 +51,21 @@ ms total 3.26 → 3.18, draw calls 126.6 → 123.8, sprites +5%, **fill +14%** (
 - Only the art: `git checkout eac9268 -- assets/processed/overhaul tools/build_assets.py` and set `overhaul.germ_draw_scale` / `player_draw_scale` to 1.0, `player_eyes` false (the view also reads the atlas height, so the old 512-tall atlas needs the old `WorldView` lines back: revert commit `d797ecc`).
 - Only the Disinfection crowd: remove `"budget_base": 1.5` from `overhaul.mode_overrides.infection.territory`.
 
+## Checks run
+- Tests: 497 pass (new: `test_overhaul_view.gd`, `test_overhaul_gameplay.gd`).
+- Monkey (`tools/qa/monkey.gd`, 2000 steps): desktop fresh profile and phone rich profile, no failures. (The desktop fresh-profile monkey never leaves the menu; same on the base commit, so it's the monkey's profile, not a regression.)
+- Web build (`tools/qa/web_check.js`): all 5 checks pass.
+- Rendered and looked at: hot start, a fresh Disinfection run, horde, boss, Swarm, Nucleus, every menu at 1280x720 and 720x1280.
+
+## Not changed on purpose
+- `overhaul.all_builds` stays false (his rule: other builds get the overhaul only after CrazyGames approves; a test enforces it). Flipping it is the one switch that gives the APK all of this.
+- The cheat menu (`balance.crazygames.cheats`) is still on for his playtests: **turn it off before uploading to CrazyGames** (its button no longer shows over gameplay).
+- Things he rejected before (germ wobble, spawn pop-ins, per-type deaths): the kill pop is one generic swell, not per type.
+
 ## Still to check (his playtest)
 1. Does the new look feel like a real game at first glance (PC and phone)? Any germ type hard to tell apart?
 2. Is Disinfection now busy enough, or too easy (bot +9 points)?
 3. Do the slimmer Cytotoxic Storm bolts still feel powerful?
-4. Anything that looks out of place next to the new art (old textures still used: Swarm allies, Nucleus core, chest/pickup icons)?
+4. Anything that looks out of place next to the new art (chest/pickup icons, tower pads, effects)?
+5. Disinfection V5+: still too punishing early?
+6. The new covers: use them for the resubmission?
