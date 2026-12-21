@@ -29,6 +29,8 @@ His reaction to part 1 (below): **"I don't think this is overhaul enough."** Ask
 | 5 The Brain | 42% | 38% | 155 / 205 / 309 | 22 | 744 |
 About 20-25 runs from a fresh account to clearing the Brain. Stage 1 alone on a fresh account: 31-56% depending on the seed (boss HP floor 16 s of your DPS there, damage x0.85).
 
+**Checks (part 2):** 502 tests; monkey 1500 steps desktop (rich profile) and phone (new profile → campaign first launch): ok; keyboard walk: 0 failures (the campaign menu's 9 buttons, stage nodes included); web checks: 5/5; playtest build pushed to light213/petri-cg. Also added: the hero with your weapon pool orbiting on the menu, a STAGE CLEARED! shockwave in the dish when the boss dies.
+
 **Open questions for him:** Is the campaign the right spine? Is Stage 1 clearable in 1-3 tries for a new player? Should the Brain unlock an Endless mode? Do auto level-up popups feel better than the banked button he once asked for (feedback #8 in the handoff)? If not, `Main.campaign` gates it: one line.
 
 ## Part 1 (2026-12-20)
