@@ -1,6 +1,37 @@
 # Experimental overhaul (branch `experimental-overhaul`, from 2026-12-20)
 
-> **Resume here.** Branch `experimental-overhaul`, made from `ccr-07a4afab-eu5y9r` (the newest line: `crazygamesv3` + WF + the V1 safety net) at `eac9268`. Yousuf's brief (2026-12-20, before going to sleep): "full freedom to do whatever you want with the game ... make it a lot better in all aspects (performance, gameplay, balancing, combat, visuals) ... the primary goal is getting the game on CrazyGames; Google Play later ... I can revert to the previous branch if I think the game is ruined." Work and push only on `experimental-overhaul`. Every change stays behind the existing overhaul toggle (`Main.overhaul` / `balance.overhaul`), so the old look and rules are one flag away, and his previous branches are untouched.
+> **Resume here (2026-12-21): read "Part 2" first (the campaign redesign).** Branch `experimental-overhaul`, made from `ccr-07a4afab-eu5y9r` (the newest line: `crazygamesv3` + WF + the V1 safety net) at `eac9268`. Yousuf's brief (2026-12-20, before going to sleep): "full freedom to do whatever you want with the game ... make it a lot better in all aspects (performance, gameplay, balancing, combat, visuals) ... the primary goal is getting the game on CrazyGames; Google Play later ... I can revert to the previous branch if I think the game is ruined." Work and push only on `experimental-overhaul`. Every change stays behind the existing overhaul toggle (`Main.overhaul` / `balance.overhaul`), so the old look and rules are one flag away, and his previous branches are untouched.
+
+## Part 2 (2026-12-21): the campaign redesign
+His reaction to part 1 (below): **"I don't think this is overhaul enough."** Asked what to rebuild: "Up to you. Remember, full overhaul"; cutting: "Cut freely". So the game was restructured, not just reskinned:
+
+| What | Before | Now (overhaul builds) |
+|---|---|---|
+| Goal | pick a mode (Classic / Disinfection / Swarm / Nucleus / Patient Zero) + a Virulence level 1-10, survive 5:00 | **a campaign of five organ stages**: The Wound → Bloodstream → The Lungs → The Gut → The Brain. Each stage ends when you **kill its boss** (Mother Cell, Clot Queen, Spore Mother, Gut Lord, The Overmind) |
+| First launch | a scripted ~90 s hot start (3 tutorial stages) | straight into Stage 1 with four coach lines (`stages.coach`) and the stage's title card |
+| Level-ups | banked behind an UPGRADE button, "Pick later" | open at once, pick 1 of 3 (keys 1-3) |
+| Surge (Outbreak) | its own button | fires itself when the meter is full; the meter is a ring around DASH |
+| In-run buttons | UPGRADE, Surge, ability, DASH | **DASH only** |
+| Menu | 8-row hub / carousel: PLAY, Arsenal, Upgrades, Lab, Style, Handbook, Profile, Settings, Dailies pill, Mode Select, Virulence | **stage map + PLAY + Upgrades + Style + Settings** |
+| Weapons | bought in the Arsenal, a 4-slot deck | the base four, plus one more per stage cleared (Phago Lash, Interferon Mines, Killer T-Cells, Complement Ray); weapons bought before stay |
+| Cut from the campaign | | the Lab + abilities + Genes, Arsenal/deck bonus, Dailies, Handbook, Profile screen, Mode Select, Virulence, Side Effects, the hot start, Swarm / Nucleus / Disinfection modes (their code and tests remain; other builds still have everything) |
+| Stage identity | one dish | each organ: its own floor (`bg_blood/lungs/gut/brain.png`), germ mix, rule (curveballs: Fragments, Shielded, Regrowth + Twin affixes, Commander + Daughter Cell; Symptoms in the Brain), boss name + colour, title card |
+
+**How it's built (data first):** `data/stages.json` (stages, campaign `overrides`: `boss_kill_wins`, `outbreak.auto`, Side Effects off, economy; `budget_curve` for a busier opening; `base_weapons`; `coach`). `GameData.apply_stage(d, idx)` = Classic + overrides + spawn mix + `_apply_ladder` (the body of `apply_virulence`, shared: `ramp` compounding HP/damage steps, `mods`, `curveballs`) + boss name/colour/time/HP floor. `GameData.campaign_on`, `stage_list`, `stage_def`, `stage_weapons`. World: `balance.boss_kill_wins` (the boss's death wins after `boss_kill_delay_s`), `outbreak.auto`. Main: `campaign`, `_campaign_first_launch`, `_stage_idx/_stages_open/_stages_cleared/_select_stage`, `_build_campaign_menu` + `_stage_map` + `_refresh_stage_card`, campaign branches in `_start_run`, `_build_results`, the level-up (no Later) and an auto-open of pending level-ups. HUD: `HudOverlay.lean` (no UPGRADE/Surge buttons, `_draw_surge_ring`, STAGE N under the timer). View: per-stage floor and colours from each run's data. **Saves: no change** — stage progress is Classic's Virulence cleared/selected (Profile v4), so existing Classic progress maps onto stages; the developer "All Virulence levels" opens every stage. Sim: `balance_sim --overhaul --stage N`. Tests: `tests/test_campaign.gd`.
+
+**Balance (bot, overhaul, seed 700 x 16 runs per stage, with the shop share a player can afford by then):**
+| Stage | shop | win | time p10/p50/p90 | level p50 | gold/run |
+|---|---|---|---|---|---|
+| 1 The Wound | 0% | 38% | 167 / 254 / 339 s | 19 | 389 |
+| 2 Bloodstream | 8% | 25% | 139 / 254 / 283 | 17 | 549 |
+| 3 The Lungs | 18% | 44% | 138 / 280 / 313 | 21 | 594 |
+| 4 The Gut | 30% | 44% | 162 / 290 / 317 | 37 | 802 |
+| 5 The Brain | 42% | 38% | 155 / 205 / 309 | 22 | 744 |
+About 20-25 runs from a fresh account to clearing the Brain. Stage 1 alone on a fresh account: 31-56% depending on the seed (boss HP floor 16 s of your DPS there, damage x0.85).
+
+**Open questions for him:** Is the campaign the right spine? Is Stage 1 clearable in 1-3 tries for a new player? Should the Brain unlock an Endless mode? Do auto level-up popups feel better than the banked button he once asked for (feedback #8 in the handoff)? If not, `Main.campaign` gates it: one line.
+
+## Part 1 (2026-12-20)
 
 ## The diagnosis (fresh eyes, as a CrazyGames reviewer)
 Rendered the first launch (hot start), a fresh Disinfection run, a late-game horde and every screen at 1280x720 (`tools/footage/showcase.gd`, `tools/ui/ui_shots.gd`):
