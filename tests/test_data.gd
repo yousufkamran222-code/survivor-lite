@@ -168,7 +168,7 @@ func test_crazygames_landscape_data() -> void:
 	check(float(lp.spawn_box_y) > float(cg.landscape_view_height) / 2.0, "box below/above the view")
 	check(float(lp.spawn_box_x) >= float(lp.spawn_min_distance) - 20.0, "box beside the widest view")
 	check(Vector2(float(lp.spawn_box_x), float(lp.spawn_box_y)).length() + float(lp.spawn_max_distance) - float(lp.spawn_min_distance) < float(lp.despawn_distance), "box spawns never despawn at once")
-	var src := FileAccess.get_file_as_string("res://data/onboarding.json") + FileAccess.get_file_as_string("res://data/hints.json")
+	var src := FileAccess.get_file_as_string("res://data/onboarding.json") + FileAccess.get_file_as_string("res://data/hints.json") + FileAccess.get_file_as_string("res://data/stages.json")
 	for line in cg.desktop_text:
 		check(src.contains(JSON.stringify(line)), "desktop_text line not found in onboarding/hints: %s" % line)
 

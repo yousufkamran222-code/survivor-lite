@@ -10,10 +10,18 @@
     "rift": {"enabled": false}
   },
   "base_weapons": ["bolt", "orbit", "nova", "chain"],
+  "_coach": "Coach lines on a player's very first run (World.start_tutorial beats; Main swaps touch wording for keys on desktop).",
+  "coach": [
+    {"id": "move", "text": "Drag anywhere to move. Your cell fires by itself", "target": "move", "max_s": 6, "start": {"ambient": 1.0}, "until": {"moved": 200}},
+    {"id": "gems", "text": "Grab the gems to level up", "show_s": 4, "max_s": 5, "start": {"ambient": 1.0}, "until": {"time": 5}},
+    {"id": "dash", "text": "Tap DASH to burst through a crowd", "target": "dash", "max_s": 20, "start": {"ambient": 1.0}, "until": {"dashes": 1}},
+    {"id": "goal", "text": "Survive until the boss comes. Kill it to clear the stage", "show_s": 5, "max_s": 6, "start": {"ambient": 1.0}, "until": {"time": 6}}
+  ],
   "stages": [
     {"id": "wound", "name": "THE WOUND", "organ": "Skin", "desc": "Germs pour in through a fresh cut. Hold the line.",
      "floor": "#d9f2ff", "accent": "#5ce1e6", "ramp": 0, "mods": {}, "curveballs": [], "boss_s": 240,
-     "boss": {"name": "MOTHER CELL", "color": "#ff2d55"}, "unlock_weapon": "lash", "rule": ""},
+     "boss": {"name": "MOTHER CELL", "color": "#ff2d55", "min_life_s": 16}, "unlock_weapon": "lash", "rule": "",
+     "overrides": {"difficulty": {"damage_taken_mult": 0.85}}},
     {"id": "blood", "name": "BLOODSTREAM", "organ": "Blood", "desc": "Fast germs ride the current. Some split when popped.",
      "floor": "#ffc4c4", "accent": "#ff5a6e", "ramp": 1, "mods": {"enemy_speed_mult": 1.1}, "curveballs": ["fragments"], "boss_s": 250,
      "spawn_weights": {"runner": 4.0},

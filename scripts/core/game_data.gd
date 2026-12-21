@@ -87,6 +87,8 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 				e["name"] = str(bs.name)
 			if bs.has("color"):
 				e["color"] = str(bs.color)
+			if bs.has("min_life_s"):
+				e["min_life_s"] = float(bs.min_life_s)  # the boss's HP floor in seconds of your single-target DPS
 	if out.balance.has("overhaul") and bs.has("color"):
 		out.balance.overhaul.get("enemy_colors", {})["boss"] = str(bs.color)
 	if st.has("boss_s"):

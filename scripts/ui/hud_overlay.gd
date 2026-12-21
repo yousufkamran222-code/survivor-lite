@@ -124,8 +124,13 @@ func upgrade_center() -> Vector2:
 	return outbreak_center() + Vector2(0, -(OUTBREAK_R + UPGRADE_R + 26.0))
 
 
+## Experimental overhaul campaign: level-ups open by themselves and the
+## Surge fires itself, so the only button is DASH (the Surge meter rings it).
+var lean := false
+
+
 func in_upgrade_button(p: Vector2) -> bool:
-	return p.distance_to(upgrade_center()) <= UPGRADE_R * 1.2
+	return not lean and p.distance_to(upgrade_center()) <= UPGRADE_R * 1.2
 
 
 ## The Outbreak button sits above DASH (right thumb owns both).
@@ -137,7 +142,7 @@ func outbreak_center() -> Vector2:
 
 
 func outbreak_on() -> bool:
-	return world != null and bool(world.bal.get("outbreak", {}).get("enabled", false))
+	return not lean and world != null and bool(world.bal.get("outbreak", {}).get("enabled", false))
 
 
 func in_outbreak_button(p: Vector2) -> bool:
@@ -781,7 +786,7 @@ func _gloss_disc(ci: CanvasItem, c: Vector2, r: float, face: Color) -> void:
 ## Desktop (show_keys): a small key chip under each button and a soft ring
 ## around the one under the mouse. Fixed font size, a handful of quads.
 func _draw_keys() -> void:
-	var btns := [[dash_center(), dash_radius, "SPACE"], [upgrade_center(), UPGRADE_R, "E"]]
+	var btns := [[dash_center(), dash_radius, "SPACE"]] if lean else [[dash_center(), dash_radius, "SPACE"], [upgrade_center(), UPGRADE_R, "E"]]
 	if outbreak_on():
 		btns.append([outbreak_center(), OUTBREAK_R, "Q"])
 	if world.ability != "":
@@ -807,7 +812,7 @@ func _draw_keys() -> void:
 func _draw_key_chips(ci: CanvasItem) -> void:
 	if not show_keys:
 		return
-	var btns := [[dash_center(), dash_radius, "SPACE"], [upgrade_center(), UPGRADE_R, "E"]]
+	var btns := [[dash_center(), dash_radius, "SPACE"]] if lean else [[dash_center(), dash_radius, "SPACE"], [upgrade_center(), UPGRADE_R, "E"]]
 	if outbreak_on():
 		btns.append([outbreak_center(), OUTBREAK_R, "Q"])
 	if world.ability != "":
@@ -842,6 +847,8 @@ func hovering_button() -> bool:
 func _draw_strip(ci: CanvasItem) -> void:
 	var dc := dash_center()
 	_text(ci, dc + Vector2(-dash_radius, 10), "DASH", dash_radius * 2.0, 28, Color(1, 1, 1, 1.0 if world.can_dash() else 0.45), 7 if world.can_dash() else 0, HORIZONTAL_ALIGNMENT_CENTER)
+	if lean:
+		return
 	var uc := upgrade_center()
 	var n := world.pending_levelups
 	var on := n > 0
@@ -962,6 +969,9 @@ func _draw_dash_button() -> void:
 
 
 func _draw_upgrade_button() -> void:
+	if lean:
+		_draw_surge_ring()
+		return
 	var c := upgrade_center()
 	var n := world.pending_levelups
 	var on := n > 0
@@ -973,6 +983,22 @@ func _draw_upgrade_button() -> void:
 	if _notice_t > 0.0:
 		var a := clampf(_notice_t / 0.5, 0.0, 1.0)
 		draw_string(font, Vector2(c.x - UPGRADE_R - 372.0, c.y + 8.0), _notice_text, HORIZONTAL_ALIGNMENT_RIGHT, 360.0, 24, Color(accent, a))
+
+
+## Lean HUD: the Surge meter as a ring around DASH (fills with kills, white
+## while the Surge runs). It fires by itself, so there is nothing to tap.
+func _draw_surge_ring() -> void:
+	if world == null or not bool(world.bal.get("outbreak", {}).get("enabled", false)):
+		return
+	var c := dash_center()
+	var r := dash_radius + 12.0
+	var col: Color = pal.get("outbreak", Color("#ff5dd6"))
+	draw_arc(c, r, 0.0, TAU, 48, Color(0, 0, 0, 0.35), 7.0)
+	if world.outbreak_t > 0.0:
+		var left := world.outbreak_t / float(world.bal.outbreak.duration_s)
+		draw_arc(c, r, -PI / 2.0, -PI / 2.0 + TAU * left, 48, Color.WHITE, 7.0)
+	elif world.outbreak > 0.0:
+		draw_arc(c, r, -PI / 2.0, -PI / 2.0 + TAU * world.outbreak, 48, Color(col, 0.95), 7.0)
 
 
 ## Outbreak: the rim fills with kills, the button glows when ready, and

@@ -16,6 +16,7 @@ var skip_btn: Button  # CrazyGames build only: SKIP TUTORIAL during a first Pati
 var crazygames := GameData.is_crazygames()  # the CrazyGames web build (docs/CRAZYGAMES_PLAN.md)
 var _cloud_wait: Profile = null  # a CrazyGames cloud save that arrived mid-run (merged at the next menu)
 var _hot_start := false  # this run is the overhaul's hot start (balance.overhaul.hot_start), not Patient Zero
+var campaign := false  # experimental overhaul: stages (data/stages.json) instead of modes + Virulence
 var overhaul := false  # the CrazyGames overhaul (balance.overhaul): CrazyGames build, or every build with all_builds
 var autopilot := Callable()  # tools/footage/showcase.gd steers the cell (unset in the game)
 var _hud_hand := false  # the mouse is on a HUD button (pointing-hand cursor)
@@ -116,6 +117,7 @@ func _ready() -> void:
 	overhaul = GameData.overhaul_on(data, crazygames)
 	UiKit.motion = overhaul  # W7 polish: screen slides, hover ticks, display-font item names
 	GameData.apply_overhaul(data, overhaul)
+	campaign = GameData.campaign_on(data)
 	GameData.apply_web_build(data, OS.has_feature("web"))
 	Sfx.configure(data.balance.get("sfx", {}))  # W8: the web starts fewer frequent sounds (balance.web.sfx)
 	# The Lab was reshaped (2026-11-05): refund Genes for removed/repriced nodes.
@@ -125,6 +127,8 @@ func _ready() -> void:
 		Analytics.event("lab_migrated", {"genes": lab_back})
 	if int(Save.profile.stats.runs) == 0:
 		Save.mode = GameData.default_mode(data)  # a fresh player starts in the default mode
+	if campaign:
+		Save.mode = "classic"  # the campaign's progress lives in Classic's Virulence records
 	Portal.cloud_profile.connect(_on_cloud_profile)
 	for k in bal.palette:
 		pal[k] = GameData.color(bal.palette[k])
@@ -252,6 +256,9 @@ func _ready() -> void:
 	if not Onboarding.prologue_done(Save.profile) and Portal.state == "pending":
 		await Portal.resolved  # CrazyGames: a cloud save may say this isn't a first launch (≤ Portal.TIMEOUT_S, usually < 1 s)
 		_merge_cloud()
+	if campaign and not Onboarding.prologue_done(Save.profile):
+		_campaign_first_launch()
+		return
 	if Onboarding.prologue_done(Save.profile):
 		_show_menu()
 	else:
@@ -588,6 +595,8 @@ func _process(delta: float) -> void:
 		_tick_countdown()
 	_update_hints()
 	_boss_warning()
+	if campaign and world.state == "playing" and world.pending_levelups > 0 and (world.tut == null or not world.tut.paused()):
+		_open_banked()  # campaign: a level-up opens its cards at once (no banking)
 	match world.state:
 		"defense_won":
 			_show_defense_won()
@@ -1090,7 +1099,42 @@ func _on_streak_milestone(ev: Dictionary) -> void:
 ## Starts a run in the selected mode, or the Patient Zero prologue (a
 ## scripted run with no shop bonuses, so medals are fair). The first real run
 ## of a mode with a coach (data/onboarding.json coaches) carries its beats.
+# ---------------------------------------------------------------- campaign
+
+## Experimental overhaul: a first launch goes straight into Stage 1 (no
+## scripted tutorial; the coach lines teach moving and dashing), and the
+## staged menu unlocks are skipped (the campaign menu is small).
+func _campaign_first_launch() -> void:
+	Save.profile.onboarding["prologue_done"] = true
+	Save.profile.onboarding["all"] = true
+	Save.write()
+	_start_run(false)
+
+
+func _stage_count() -> int:
+	return GameData.stage_list(data).size()
+
+
+## Stages cleared so far (Classic's Virulence cleared, Profile v4).
+func _stages_cleared() -> int:
+	return mini(Save.profile.virulence_cleared("classic"), _stage_count())
+
+
+## The stage PLAY starts (0-based): the selected one, never past the next uncleared.
+func _stage_idx() -> int:
+	var sel := Save.profile.virulence_selected("classic") - 1
+	return clampi(sel, 0, mini(_stages_cleared(), _stage_count() - 1))
+
+
+func _select_stage(idx: int) -> void:
+	idx = clampi(idx, 0, mini(_stages_cleared(), _stage_count() - 1))
+	Save.profile.set_virulence("classic", idx + 1)
+	Save.write()
+
+
 func _start_run(prologue: bool = false) -> void:
+	if campaign:
+		prologue = false  # the campaign has no prologue
 	_death_beat = -1.0
 	_claim_chain = 0
 	_claim_last_t = -99.0
@@ -1105,6 +1149,14 @@ func _start_run(prologue: bool = false) -> void:
 		_hot_start = first_launch and overhaul and bool(bal.overhaul.get("hot_start", {}).get("enabled", false))
 		world = World.new(_landscape_run(GameData.apply_prologue(data, cgp)), randi(), {})
 		world.start_tutorial(GameData.hot_start_beats(data) if _hot_start else GameData.prologue_beats(data, cgp), Onboarding.prologue_opts(data, Save.profile))
+	elif campaign:
+		mode_id = "classic"
+		var sk := _stage_idx()
+		var sd := GameData.apply_stage(data, sk)
+		GameData.apply_deck(sd, GameData.stage_weapons(data, _stages_cleared(), Save.profile.weapons.keys()))
+		world = World.new(_landscape_run(sd), randi(), Progression.meta_bonus(data.meta, Save.meta_levels))  # the shop only (the Lab is cut)
+		if int(Save.profile.stats.runs) == 0 and not data.stages.get("coach", []).is_empty():
+			world.start_tutorial(data.stages.coach)  # a few coach lines on the very first run
 	else:
 		var meta := Progression.run_bonus(data, Save.meta_levels, Save.profile.lab)
 		var rd := GameData.apply_virulence(GameData.apply_mode(data, mode_id), Save.profile.virulence_selected(mode_id))
@@ -1130,10 +1182,16 @@ func _start_run(prologue: bool = false) -> void:
 	hud.title_t = 0.0 if first_launch else -1.0
 	hud.title_text = str(bal.title).to_upper()
 	hud.title_sub = _tagline()
+	if campaign:  # every stage opens on its title card
+		var st := GameData.stage_def(data, _stage_idx())
+		hud.title_t = 0.0
+		hud.title_text = str(st.get("name", ""))
+		hud.title_sub = "STAGE %d  ·  %s" % [_stage_idx() + 1, str(st.get("desc", ""))]
 	view.set_world(world)
 	view.set_look(Cosmetics.look(data.cosmetics, Save.profile))
 	_pop_sound = Cosmetics.look(data.cosmetics, Save.profile).get("pop", {})
 	hud.world = world
+	hud.lean = campaign
 	hitstop = 0.0
 	_slowmo = 0.0
 	_mega_kills.clear()

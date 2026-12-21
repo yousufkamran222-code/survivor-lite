@@ -32,7 +32,12 @@ func _initialize() -> void:
 		GameData.apply_overhaul(d, true)
 		if args.has("no-curveballs"):  # W6: the overhaul without the Virulence curveballs (before/after)
 			d.difficulty["curveballs_on"] = false
-	d = GameData.apply_mode(d, mode_id)
+	if args.has("stage"):  # experimental overhaul campaign: --stage N (1-based), with --overhaul; weapon pool = base + earlier stages' unlocks
+		var sk := int(args.stage) - 1
+		d = GameData.apply_stage(d, sk)
+		GameData.apply_deck(d, GameData.stage_weapons(d, sk, []))
+	else:
+		d = GameData.apply_mode(d, mode_id)
 	if args.has("level"):  # Virulence level (data/difficulty.json)
 		d = GameData.apply_virulence(d, int(args.level))
 	if args.has("set"):
