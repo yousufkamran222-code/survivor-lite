@@ -678,6 +678,8 @@ func _handle_events(events: Array) -> void:
 				else:
 					Sfx.play("hit")
 			"kill":
+				if ev.get("quiet", false):
+					continue  # her landing's shockwave: no MEGA KILL or streak sounds on top of her entrance
 				kills += 1
 				kill_sum += ev.pos
 				_on_kill_streak(float(ev.radius))
@@ -938,7 +940,8 @@ func _handle_events(events: Array) -> void:
 				Sfx.play("boss", 0.0, 1.1)
 				Sfx.vibrate(150)
 				hitstop = maxf(hitstop, 0.06)
-				hud.toast("THE MOTHER CELL SPLITS!", pal.player_hurt, 2.2)
+				var dn := str(world.boss_def.get("name", "Mother Cell")).to_upper()
+				hud.toast((dn if dn.begins_with("THE ") else "THE " + dn) + " SPLITS!", pal.player_hurt, 2.2)
 			"shield_pop":
 				Sfx.play("hit", 0.05, 1.7)
 			"resist":  # W6 curveball: germs adapt to your strongest weapon
@@ -1172,6 +1175,17 @@ func _stage_idx() -> int:
 	return clampi(sel, 0, _stages_open() - 1)
 
 
+## The campaign's weapon pool, the chosen starting weapon first (critic
+## round 3: every run opened on Pulse Bolt). settings.start_weapon, no save change.
+func _campaign_pool() -> Array:
+	var pool := GameData.stage_weapons(data, _stages_cleared(), Save.profile.weapons.keys())
+	var sw := str(Save.profile.settings.get("start_weapon", ""))
+	if sw != "" and pool.has(sw):
+		pool.erase(sw)
+		pool.push_front(sw)
+	return pool
+
+
 func _select_stage(idx: int) -> void:
 	idx = clampi(idx, 0, _stages_open() - 1)
 	Save.profile.set_virulence("classic", idx + 1)
@@ -1199,7 +1213,7 @@ func _start_run(prologue: bool = false) -> void:
 		mode_id = "classic"
 		var sk := _stage_idx()
 		var sd := GameData.apply_stage(data, sk)
-		GameData.apply_deck(sd, GameData.stage_weapons(data, _stages_cleared(), Save.profile.weapons.keys()))
+		GameData.apply_deck(sd, _campaign_pool())
 		world = World.new(_landscape_run(sd), randi(), Progression.meta_bonus(data.meta, Save.meta_levels))  # the shop only (the Lab is cut)
 		if int(Save.profile.stats.runs) == 0 and not data.stages.get("coach", []).is_empty():
 			world.start_tutorial(data.stages.coach)  # a few coach lines on the very first run
@@ -1237,7 +1251,8 @@ func _start_run(prologue: bool = false) -> void:
 		var st := GameData.stage_def(data, _stage_idx())
 		hud.title_t = 0.0
 		hud.title_text = str(st.get("name", ""))
-		hud.title_sub = "STAGE %d  ·  %s" % [_stage_idx() + 1, str(st.get("desc", ""))]
+		var rule := str(st.get("rule", ""))
+		hud.title_sub = "STAGE %d  ·  %s" % [_stage_idx() + 1, ("NEW RULE  ·  " + rule) if rule != "" else str(st.get("desc", ""))]
 	view.set_world(world)
 	view.set_look(Cosmetics.look(data.cosmetics, Save.profile))
 	_pop_sound = Cosmetics.look(data.cosmetics, Save.profile).get("pop", {})
@@ -1897,6 +1912,34 @@ func _refresh_stage_card() -> void:
 	if bool(st.get("relapse", false)):
 		chips.add_child(UiKit.chip("x%s GOLD" % str(data.stages.get("relapse", {}).get("gold_mult", 2)).trim_suffix(".0"), pal.ui_accent, Color(0.1, 0.06, 0.15), 18))
 	v.add_child(chips)
+	var pool := _campaign_pool()
+	if pool.size() > 1 and _stages_cleared() > 0:  # round 3: pick what the run starts with (after a first clear)
+		var srow := HBoxContainer.new()
+		srow.alignment = BoxContainer.ALIGNMENT_CENTER
+		srow.add_theme_constant_override("separation", 8)
+		var sl := UiKit.label("START WITH", 16, Color(pal.text, 0.7))
+		sl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		srow.add_child(sl)
+		for wid in pool:
+			var wd := Arsenal.def_of(data.upgrades, str(wid))
+			var wb := Button.new()
+			wb.custom_minimum_size = Vector2(54, 54)
+			UiKit.style_button(wb, "primary" if wid == pool[0] else "secondary")
+			wb.set_meta("nav_id", "start_%s" % str(wid))
+			var ic := UpgradeIcon.make(str(wid), IconArt.color_for(wd), 34)
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ic.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+			ic.position -= Vector2(17, 19)
+			wb.add_child(ic)
+			UiKit.tip(wb, "Start with %s" % str(wd.get("name", wid)))
+			UiKit.press_feedback(wb)
+			wb.pressed.connect(func() -> void:
+				Sfx.play("click", 0.0)
+				Save.profile.settings["start_weapon"] = str(wid)
+				Save.write()
+				_refresh_stage_card())
+			srow.add_child(wb)
+		v.add_child(srow)
 	if k < _stages_open():  # round 2: the three star goals and which you have
 		var have := Campaign.stars_of(Save.profile, str(st.id))
 		var goals := Campaign.goals(data)
@@ -4130,7 +4173,9 @@ func _show_results(won: bool) -> void:
 	_new_best = int(_summary.score) > prev_best
 	# W7: personal bests worth a fanfare (not on a mode's very first run: everything is a best then).
 	_pbs = []
-	if overhaul and prev_runs > 0:
+	if campaign:
+		view.player_popped = true  # the cell doesn't float between the results columns (critic round 3)
+	if overhaul and prev_runs > 0 and not campaign:  # (the campaign's measure is its stars; best times were Classic-wide)
 		if _new_best:
 			_pbs.append("BEST SCORE")
 		if not world.def_on and world.time > prev_time + 0.5 and not won:
@@ -4181,9 +4226,21 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		var stars := StarRow.make(Campaign.stars_of(Save.profile, str(GameData.stage_def(data, stage_k).id)), 46.0, _stars_new if animate else [], t + 0.5)
 		stars.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(stars)
-		if _stars_gold > 0:
-			var sg := UiKit.label("NEW %s  +%d gold" % ["STAR" if _stars_new.size() == 1 else "STARS", _stars_gold], 20, pal.ui_accent)
-			col.add_child(sg)
+		var have := Campaign.stars_of(Save.profile, str(GameData.stage_def(data, stage_k).id))
+		var goals := Campaign.goals(data)
+		var grow := HBoxContainer.new()
+		grow.alignment = BoxContainer.ALIGNMENT_CENTER
+		grow.add_theme_constant_override("separation", 18)
+		for gi in goals.size():  # which goals, and what the new ones paid (drawn stars: no glyph font needed)
+			var got: bool = gi < have.size() and have[gi]
+			var item := HBoxContainer.new()
+			item.add_theme_constant_override("separation", 6)
+			item.add_child(StarRow.make([got], 18.0))
+			var gl := UiKit.label(str(goals[gi].get("short", goals[gi].text)) + (("  +%d" % Campaign.star_gold(data, stage_k)) if _stars_new.has(gi) else ""), 18, pal.ui_accent if _stars_new.has(gi) else Color(pal.text, 0.8 if got else 0.5))
+			gl.autowrap_mode = TextServer.AUTOWRAP_OFF
+			item.add_child(gl)
+			grow.add_child(item)
+		col.add_child(grow)
 	if animate and not _pbs.is_empty():  # W7: personal-best fanfare
 		col.add_child(_pb_ribbon(t + 0.5))
 	# Stat tiles: big numbers that count up.
@@ -5274,7 +5331,7 @@ func _load_hints(mode_id: String) -> void:
 		_hints.append({"id": "hz_" + str(hz.kind), "at": maxf(float(hz.get("first_s", 4.0)) - 1.0, 4.0), "text": str(hz.hint)})
 	# crazygamesv3 W6: the first time you meet a Virulence curveball, say what it does.
 	var k := 0
-	for id in world.cb:
+	for id in (world.cb if not campaign else {}):  # (the campaign names its rule on the stage's title card)
 		if not Save.hints_seen.has("cb_" + str(id)):
 			var c: Dictionary = world.cb[id]
 			_hints.append({"id": "cb_" + str(id), "at": 1.5 + k, "text": "New rule: %s. %s." % [str(c.name), str(c.desc)]})
@@ -5312,7 +5369,7 @@ func _update_hints() -> void:
 			_queue_hint(hint)
 	if _hint_queue.is_empty() or hud.hint_showing():
 		return
-	if campaign and (not world.coach().is_empty() or (world.tut != null and world.time < 24.0)):
+	if campaign and (not world.coach().is_empty() or (world.tut != null and world.time < 24.0) or world.boss_index >= 0 or world.boss_arrive_t > 0.0 or world.time < 6.0):
 		return  # a first run's coach lines go first; tips wait their turn (round 3: 3 texts in the first 12 s)
 	var next: Dictionary = _hint_queue.pop_front()
 	hud.show_hint(_desk(str(next.text)))

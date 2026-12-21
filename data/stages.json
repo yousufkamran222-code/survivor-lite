@@ -5,7 +5,7 @@
     "boss_kill_wins": true,
     "boss_kill_delay_s": 1.6,
     "run_length_s": 3600,
-    "economy": {"gold_per_kill": 0.07, "gold_boss_bonus": 150, "gold_victory_bonus": 150},
+    "economy": {"gold_per_kill": 0.07, "gold_per_minute": 25, "distance_gold": 120, "gold_boss_bonus": 150, "gold_victory_bonus": 150},
     "outbreak": {"auto": true},
     "side_effects": {"enabled": false},
     "rift": {"enabled": false},
@@ -25,9 +25,9 @@
   "shop_cut": ["meta_convert"],
   "_stars": "Round 2 (Campaign.gd): three goals per stage, each paying gold x stage number the first time (x relapse.gold_mult on a Relapse). Kept in settings.stage_stars.",
   "stars": {"gold": 40, "goals": [
-    {"id": "clear", "text": "Clear the stage"},
-    {"id": "healthy", "text": "Clear it with half your HP left", "hp_frac": 0.5},
-    {"id": "fast", "text": "Kill the boss within 30 s of her arrival", "boss_s": 30}
+    {"id": "clear", "short": "Clear", "text": "Clear the stage"},
+    {"id": "healthy", "short": "Half HP", "text": "Clear it with half your HP left", "hp_frac": 0.5},
+    {"id": "fast", "short": "Fast boss", "text": "Kill the boss within 30 s of her arrival", "boss_s": 30}
   ]},
   "_relapse": "Round 2: after the Brain, each organ again (GameData.relapse_list): ramp = ramp_base + ramp_step x organ (the Brain is 3.6; adding to each organ's own ramp made Relapse Brain a wall: bot 0%), gold x gold_mult, no weapon unlock; stages 6-10 = Classic Virulence 6-10, so Symptoms (from Virulence 5) flare up in them.",
   "relapse": {"enabled": true, "prefix": "RELAPSE", "ramp_base": 4.0, "ramp_step": 0.5, "gold_mult": 2.0, "desc": "The infection is back, and stronger. Symptoms flare up."},
@@ -58,10 +58,10 @@
     {"id": "gut", "floor_tex": "gut", "name": "THE GUT", "organ": "Gut", "desc": "A swarming, regrowing mess. Finish what you start.",
      "floor": "#f5e8c9", "accent": "#e0b45a", "ramp": 2.8, "mods": {"budget_mult": 1.2}, "curveballs": ["regrowth", "twin"], "spawn_weights": {"splitter": 2.5, "brute": 3.0}, "overrides": {"xp": {"gain_mult": 0.6}}, "boss_s": 270,
      "hazard": {"kind": "acid", "hint": "Acid burns you AND the germs. Lure them in", "first_s": 15, "every_s": 6, "max": 5, "radius": [70, 110], "near": [320, 520], "warm_s": 1.4, "life_s": 9, "dmg": 6, "tick_s": 0.5, "germ_frac": 0.08, "elite_mult": 0.2, "boss_mult": 0.02},
-     "boss": {"name": "GUT LORD", "min_life_s": 20, "sprite": "gut", "intro": "lobs acid pools at you; lure germs through them", "color": "#ff9f1c", "sig": {"id": "acid", "every_s": [5.0, 4.0, 3.2], "windup_s": 0.5, "count": [3, 4, 5], "radius": 85, "warm_s": 0.9, "life_s": 7, "dmg": 8, "germ_frac": 0.1, "range": 800}}, "unlock_weapon": "ray", "rule": "Regrowth + twin-affix elites"},
+     "boss": {"name": "GUT LORD", "min_life_s": 20, "sprite": "gut", "intro": "lobs acid pools at you; lure germs through them", "color": "#9b5cff", "sig": {"id": "acid", "every_s": [5.0, 4.0, 3.2], "windup_s": 0.5, "count": [3, 4, 5], "radius": 85, "warm_s": 0.9, "life_s": 7, "dmg": 8, "germ_frac": 0.1, "range": 800}}, "unlock_weapon": "ray", "rule": "Regrowth + twin-affix elites"},
     {"id": "brain", "floor_tex": "brain", "name": "THE BRAIN", "organ": "Brain", "desc": "The infection's last stand. Everything it has.",
      "floor": "#ffe0f4", "accent": "#ff7ad9", "ramp": 3.6, "mods": {"boss_burst_mult": 1.5}, "curveballs": ["commander", "daughter"], "spawn_weights": {"charger": 4.0}, "overrides": {"symptoms": {"from_virulence": 99}}, "boss_s": 280,
      "hazard": {"kind": "zap", "hint": "Synapse lines fire after a flash. Step off them", "first_s": 20, "every_s": 7, "count": 1, "max": 3, "len": 900, "width": 34, "off": 140, "warm_s": 1.3, "dmg": 16, "germ_frac": 0.3, "elite_mult": 0.2, "boss_mult": 0.02},
-     "boss": {"name": "THE OVERMIND", "min_life_s": 20, "sprite": "mind", "intro": "blinks beside you; synapse lines fan out", "color": "#5ff4ff", "sig": {"id": "blink", "every_s": [6.0, 5.0, 4.0], "windup_s": 0.9, "dist": 300, "shots": 14, "zaps": [1, 2, 4], "zap_len": 900, "zap_w": 30, "zap_warm": 1.1, "dmg": 18, "range": 900}}, "unlock_weapon": "", "rule": "Commander elites; the boss splits off a daughter"}
+     "boss": {"name": "THE OVERMIND", "min_life_s": 20, "sprite": "mind", "intro": "blinks beside you; synapse lines fan out", "color": "#5ff4ff", "sig": {"id": "blink", "every_s": [6.0, 5.0, 4.0], "windup_s": 0.9, "dist": 300, "shots": 14, "zaps": [1, 2, 4], "zap_len": 900, "zap_w": 30, "zap_warm": 1.1, "dmg": 18, "range": 900}}, "unlock_weapon": "", "rule": "Commander elites; the Overmind splits off a daughter"}
   ]
 }

@@ -74,6 +74,8 @@ var boss_spawn_t := -1.0  # campaign stars: when the (first) boss arrived
 var boss_arrive_t := -1.0  # campaign entrance: telegraph left (s); -9 once she has landed
 var boss_arrive_at := Vector2.ZERO
 var _entrance: Dictionary = {}  # bal.boss_entrance
+var _landing_clear := false  # this step's deaths are her landing's: no streak, chests or Surge fill (critic round 3)
+var boss_landed_t := -1.0  # when she landed (the auto-Surge and tips wait a beat after)
 var boss_kill_t := -1.0  # and when she died
 var boss_index := -1  # enemy index of a live boss, for the HUD bar
 var death_cause := ""
@@ -660,7 +662,7 @@ func step(dt: float, move: Vector2) -> void:
 		if outbreak_t <= 0.0:
 			outbreak_t = 0.0
 			_emit({"type": "outbreak_end"})
-	elif bool(bal.get("outbreak", {}).get("auto", false)) and outbreak_ready() and tut == null:
+	elif bool(bal.get("outbreak", {}).get("auto", false)) and outbreak_ready() and tut == null and (boss_landed_t < 0.0 or time - boss_landed_t > 4.0):
 		trigger_outbreak()  # campaign: the Surge fires itself when the meter is full (no button)
 	if terr != null:
 		_src = "land"
@@ -725,6 +727,7 @@ func step(dt: float, move: Vector2) -> void:
 	Prof.add("sim.shots", tb)
 	tb = Prof.t()
 	_process_dead()
+	_landing_clear = false
 	Prof.add("sim.dead", tb)
 	if not _streak_hits.is_empty():
 		_streak_rewards()
@@ -1273,6 +1276,11 @@ func _update_boss_arrival(dt: float) -> void:
 	if boss_spawn_t < 0.0:
 		boss_spawn_t = time
 	var r := float(_entrance.get("clear_radius", 700.0))
+	boss_landed_t = time
+	_landing_clear = true
+	for g in g_pull.size():  # one magnet pulse: the gems around you fly in (no vacuum chore)
+		if g_pos[g].distance_squared_to(p_pos) < r * r:
+			g_pull[g] = 1
 	var prev := _src
 	_src = "other"
 	for i in e_pos.size():
@@ -2208,7 +2216,8 @@ func _process_dead() -> void:
 		if rift_power != "" and rift_state != RIFT_ACTIVE:
 			rp_kills = minf(rp_kills + 1.0, rift_power_cost())
 		kills += 1
-		_add_streak()
+		if not _landing_clear:
+			_add_streak()
 		if ability != "":
 			if ab_t > 0.0:
 				if ability == "stasis":
@@ -2239,15 +2248,16 @@ func _process_dead() -> void:
 				biomass += float(dcfg.biomass_boss)
 			else:
 				biomass += float(d.cost) * float(dcfg.biomass_per_cost)
-		_emit({"type": "kill", "pos": pos, "color": d.color, "radius": e_rad[i], "elite": elite, "gilded": e_gild[i] == 1, "uid": e_uid[i], "src": _src, "etype": e_type[i]})
+		_emit({"type": "kill", "pos": pos, "color": d.color, "radius": e_rad[i], "elite": elite, "gilded": e_gild[i] == 1, "uid": e_uid[i], "src": _src, "etype": e_type[i], "quiet": _landing_clear})
 		if elite:
 			elites_killed += 1
 			_drop_gem(pos, float(data.waves.elites.xp))
-			var items := int(bal.chests.elite_items)
+			var items := int(bal.chests.elite_items) if not _landing_clear else 0  # her landing: XP, not loot
 			var tr := float(stats.get("treasure", 0.0))  # Lab: Treasure Sense
 			if tr > 0.0 and rng.randf() < tr:
 				items += int(lab_cfg.get("treasure_items", 1))
-			_drop_chest(pos, items)
+			if items > 0:
+				_drop_chest(pos, items)
 			if float(stats.get("dash_reset", 0.0)) > 0.0:
 				p_dash_charges = dash_max_charges()
 				p_dash_cd = 0.0
@@ -4705,7 +4715,7 @@ func _volatile_bursts(bursts: Array) -> void:
 # ================================================================ Outbreak
 
 func _fill_outbreak(elite: bool, boss: bool) -> void:
-	if not bal.get("outbreak", {}).get("enabled", false) or outbreak_t > 0.0 or outbreak >= 1.0:
+	if not bal.get("outbreak", {}).get("enabled", false) or outbreak_t > 0.0 or outbreak >= 1.0 or _landing_clear:
 		return
 	if tut != null and tut.meter_locked():
 		return  # the tutorial hands the meter over at its Surge beat

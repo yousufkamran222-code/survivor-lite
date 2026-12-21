@@ -143,6 +143,7 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 	if out.balance.has("overhaul") and bs.has("color"):
 		out.balance.overhaul.get("enemy_colors", {})["boss"] = str(bs.color)
 	if st.has("boss_s"):
+		out.balance.economy["distance_s"] = float(st.boss_s)
 		for ev in out.waves.events:
 			if str(ev.enemy) == "boss":
 				ev["t"] = float(st.boss_s)

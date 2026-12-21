@@ -13,6 +13,8 @@ static func xp_needed(balance: Dictionary, level: int) -> float:
 static func run_gold(balance: Dictionary, kills: int, time_s: float, boss_killed: bool, won: bool, gold_gain: float, bonus_kills: float = 0.0) -> int:
 	var e: Dictionary = balance.economy
 	var g := (kills + bonus_kills) * float(e.gold_per_kill) + time_s / 60.0 * float(e.gold_per_minute)
+	if float(e.get("distance_gold", 0.0)) > 0.0:  # campaign: how far toward the stage's boss you got (a loss still pays)
+		g += float(e.distance_gold) * clampf(time_s / maxf(float(e.get("distance_s", 240.0)), 1.0), 0.0, 1.0)
 	if boss_killed:
 		g += float(e.gold_boss_bonus)
 	if won:

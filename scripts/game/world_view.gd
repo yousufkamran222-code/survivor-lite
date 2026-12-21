@@ -1185,6 +1185,9 @@ func _process_view(delta: float) -> void:
 	# Camera: leads a little where you're heading, eases out as the crowd
 	# grows, and punches in on big moments (add_zoom_punch). Knobs in juice.
 	var lead := world.p_vel * float(juice.get("cam_lead_s", 0.0))
+	var bi := world.boss_index
+	if bi >= 0 and bi < world.e_pos.size() and world.bal.has("stage"):  # campaign: lean toward her so she stays in view (critic round 3)
+		lead += (0.35 * (world.e_pos[bi] - world.p_pos)).limit_length(200.0)
 	_look = _look.lerp(lead, 1.0 - exp(-float(juice.get("cam_lead_rate", 4.0)) * delta))
 	var crowd_k := clampf((float(world.hostile_count()) - float(juice.get("cam_crowd_from", 60))) / maxf(float(juice.get("cam_crowd_span", 100)), 1.0), 0.0, 1.0)
 	_zoom_crowd = lerpf(_zoom_crowd, 1.0 - float(juice.get("cam_crowd_zoom", 0.0)) * crowd_k, 1.0 - exp(-0.8 * delta))
@@ -2246,9 +2249,9 @@ func _draw_threats(ci: CanvasItem) -> void:
 		ci.draw_rect(Rect2(at - Vector2(2, 2), Vector2(bw + 4, 10)), Color(0, 0, 0, 0.6))
 		ci.draw_rect(Rect2(at, Vector2(bw * f, 6)), elite_color)
 		var pd := p.distance_to(world.p_pos)  # critic round 1: big aura rings only when they concern you
-		if cmd_r > 0.0 and pd < cmd_r + 100.0:  # W6 Commander: the aura it rallies germs in
+		if cmd_r > 0.0 and pd < cmd_r:  # W6 Commander: the aura it rallies germs in
 			ci.draw_arc(p, cmd_r, 0, TAU, 48, Color(cmd_col, 0.2 + 0.08 * sin(t * 3.0)), 3.0)
-		if world.affix2_id(i) == "magnet" and pd < float(aff.magnet.radius) + 100.0:  # W6 Twin affixes: a passive second affix
+		if world.affix2_id(i) == "magnet" and pd < float(aff.magnet.radius):  # W6 Twin affixes: a passive second affix
 			ci.draw_arc(p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
 		if world.e_affix[i] == World.AFFIX_NONE:
 			continue
@@ -2266,7 +2269,7 @@ func _draw_threats(ci: CanvasItem) -> void:
 					var k := 1.0 - world.e_atimer[i] / maxf(float(aff.volley.windup_s), 0.01)
 					ci.draw_arc(p, r * (2.2 - 0.9 * k), 0, TAU, 28, Color(1.0, 0.85, 0.3, 0.4 + 0.5 * k), 4.0)
 			"magnet":
-				if pd < float(aff.magnet.radius) + 100.0:
+				if pd < float(aff.magnet.radius):  # only while it pulls you (critic round 3)
 					ci.draw_arc(p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
 	if world.boss_slam == 1:
 		var d := world.boss_def

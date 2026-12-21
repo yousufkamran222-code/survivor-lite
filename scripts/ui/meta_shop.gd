@@ -67,6 +67,14 @@ func setup(meta_defs: Array, palette: Dictionary, layer: Control, back: Callable
 		_close_popup()
 		on_back.call(), 90))
 	_build_tiles(true)
+	if sections:  # a cue that the list goes on (the Evolutions section sat below the fold)
+		var more := UiKit.label("Scroll for more", 17, Color(pal.text, 0.45))
+		more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(more)
+		move_child(more, get_child_count() - 2)
+		_scroll.get_v_scroll_bar().changed.connect(func() -> void:
+			if is_instance_valid(more):
+				more.visible = _scroll.get_v_scroll_bar().max_value > _scroll.size.y + 4.0)
 
 
 # ------------------------------------------------------------------ tiles
@@ -128,6 +136,10 @@ func _tile(m: Dictionary) -> Button:
 	var col := _icon_color(m)
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 246 if UiKit.wide else 282)  # W3 desktop: 3 rows of 7 fit without scrolling
+	if sections:
+		b.custom_minimum_size.y = 284 if UiKit.wide else 316  # room for the total line: the price sat on the border (critic round 3)
+		if not can_buy and not maxed:
+			b.modulate = Color(1, 1, 1, 0.62)  # what you can't afford yet steps back
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.mouse_filter = Control.MOUSE_FILTER_PASS  # lets DragScroll see the drag
 	b.focus_mode = Control.FOCUS_NONE

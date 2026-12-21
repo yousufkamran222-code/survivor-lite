@@ -124,7 +124,7 @@ func pop(text: String, color: Color, life: float = 1.0) -> void:
 
 
 func _draw_pops() -> void:
-	if pops.is_empty() or world == null:
+	if pops.is_empty() or world == null or not evo_seq.is_empty():  # (nothing under an evolution reveal)
 		return
 	var base: Vector2 = (world.p_pos - cam_pos) * cam_zoom + size / 2.0 - Vector2(0, (world.p_radius + 46.0) * cam_zoom)
 	var y := 0.0
@@ -720,7 +720,7 @@ func _draw_bars(ci: CanvasItem) -> void:
 		var due := world.boss_due_t()
 		var bcol := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
 		if due > 0.0 and not world.boss_killed and world.boss_spawn_t < 0.0:
-			_text(ci, Vector2(372, 98), "BOSS IN %s" % UiKit.fmt_time(maxf(due - world.time, 0.0)), 156.0, 16, bcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(ci, Vector2(372, 100), "BOSS IN %s" % UiKit.fmt_time(maxf(due - world.time, 0.0)), 156.0, 20, bcol, 5, HORIZONTAL_ALIGNMENT_CENTER)
 			var bar := Rect2(TOP_PANEL.position.x + 14.0, TOP_PANEL.end.y - 4.0, TOP_PANEL.size.x - 28.0, 6.0)
 			ci.draw_rect(bar.grow(2.0), Color(0, 0, 0, 0.55))
 			ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(world.time / due, 0.0, 1.0), bar.size.y)), Color(bcol, 0.9))
@@ -883,7 +883,7 @@ func _draw_key_chips(ci: CanvasItem) -> void:
 	for b in btns:
 		_key_chip(ci, (b[0] as Vector2) + Vector2(0, float(b[1]) + 2.0), str(b[2]))
 	var br := build_rect()
-	_key_chip(ci, Vector2(br.end.x + 22.0, br.position.y + br.size.y / 2.0 - 10.0), "B BUILD")
+	_key_chip(ci, Vector2(br.end.x + 52.0, br.position.y + br.size.y / 2.0 - 10.0), "B BUILD")  # clear of the strip (it read "3 BUILD")
 
 
 func _key_chip(ci: CanvasItem, at: Vector2, key: String) -> void:
@@ -1315,14 +1315,14 @@ func _draw_streak(w: float) -> void:
 	if _streak_end_t < 0.6 and world.streak < streak_show:
 		var k := _streak_end_t / 0.6
 		var st0 := _streak_style(_streak_end_n)
-		_stext("x%d" % _streak_end_n, Vector2(right, base_y - 50.0 * k), 2, _streak_font(_streak_end_n), 10.0, Color(st0[0], 1.0 - k))
+		_stext("x%d" % _streak_end_n, Vector2(right, base_y - 50.0 * k), 2, _streak_font(_streak_end_n) * (0.6 if lean else 1.0), 10.0, Color(st0[0], 1.0 - k))
 	var n := world.streak
 	if n < streak_show:
 		return
 	var st := _streak_style(n)
 	var col: Color = st[0]
 	var tier: int = st[2]
-	var fs := _streak_font(n) * (1.0 + 0.32 * _streak_pop * _streak_pop)
+	var fs := _streak_font(n) * (1.0 + 0.32 * _streak_pop * _streak_pop) * (0.6 if lean else 1.0)  # campaign: quieter than the fight (critic round 3)
 	var jit := Vector2.ZERO
 	if _streak_pop > 0.0:
 		jit = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (1.0 + tier * 1.3) * _streak_pop
@@ -1330,7 +1330,7 @@ func _draw_streak(w: float) -> void:
 	var txt := "x%d" % n
 	var fb := _text_base(fs)
 	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fb).x * fs / fb
-	if _streak_burst > 0.0:
+	if _streak_burst > 0.0 and not lean:
 		var c := pos + Vector2(-tw / 2.0, -fs * 0.35)
 		var rk := 1.0 - _streak_burst
 		draw_arc(c, tw * 0.6 + 120.0 * rk, 0, TAU, 40, Color(col, 0.9 * _streak_burst), 6.0 * _streak_burst + 1.0)
@@ -1451,6 +1451,8 @@ func _draw_hint(w: float) -> void:
 	var sz := font.get_multiline_string_size(_hint_text, HORIZONTAL_ALIGNMENT_CENTER, width - 40.0, fs)
 	# Above the DASH/UPGRADE buttons; higher when the Nucleus tower bar is up.
 	var bottom := size.y - (660.0 if tower_bar_visible() else (520.0 if orders_on() else 360.0))  # above the Swarm order fan
+	if lean and size.y > size.x:
+		bottom = size.y - 150.0  # campaign phone: low, beside DASH, out of the space you dodge into (critic round 3)
 	var rect := Rect2(24.0, bottom - sz.y - 28.0 + 12.0 * (1.0 - a), width, sz.y + 28.0)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.08, 0.05, 0.14, 0.88 * a)
