@@ -255,3 +255,46 @@ func test_landing_kills_give_part_xp_and_elites_are_capped() -> void:
 			w.choose_upgrade(w.offers[0])
 	check_eq(spawned, cap, "elites came until the cap")
 	check(w._elites_alive() <= cap, "never more than %d elites at once (%d)" % [cap, w._elites_alive()])
+
+
+func test_loose_gems_drift_to_you() -> void:
+	var sd := GameData.apply_stage(_ov(), 0)
+	var w := World.new(sd, 10)
+	w.cheat_no_spawn = true
+	var drift := float(sd.balance.xp.drift_after_s)
+	check(drift > 0.0, "the campaign pulls in old gems")
+	w._drop_gem(w.p_pos + Vector2(1500, 0), 1.0)
+	var g := w.g_pos.size() - 1
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check_eq(int(w.g_pull[g]), 0, "a fresh far gem waits")
+	w.time += drift + 0.1
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check_eq(int(w.g_pull[g]), 1, "after %ss it flies to you" % drift)
+
+
+func test_boss_death_purges_the_dish() -> void:
+	var sd := GameData.apply_stage(_ov(), 0)
+	var w := World.new(sd, 11)
+	w.bal.debug["invincible"] = true
+	w.cheat_no_spawn = true
+	var boss_id := ""
+	for e in w.enemy_defs:
+		if e.behavior == "boss":
+			boss_id = str(e.id)
+	w._add_enemy(boss_id, w.p_pos + Vector2(300, 0))
+	for k in 30:
+		w._add_enemy("grunt", w.p_pos + Vector2.from_angle(k * 0.7) * (200.0 + 40.0 * k))
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var bi := w.boss_index
+	check(bi >= 0, "the boss is up")
+	var kills0 := w.kills
+	w._damage(bi, 1.0e7, Vector2.ZERO, false)
+	var hostiles := 99
+	for n in 90:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		if w.state != "playing":
+			break
+		hostiles = w.hostile_count()
+	check(w.boss_killed, "she died")
+	check_eq(hostiles, 0, "her death wave popped every germ")
+	check(w.kills <= kills0 + 1 + 2, "the purge doesn't pad the kill count")

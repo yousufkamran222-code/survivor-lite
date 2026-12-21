@@ -597,7 +597,7 @@ func _process(delta: float) -> void:
 		_tick_countdown()
 	_update_hints()
 	_boss_warning()
-	if campaign and world.state == "playing" and world.pending_levelups > 0 and (world.tut == null or not world.tut.paused()) and not _boss_intro():
+	if campaign and world.state == "playing" and world.pending_levelups > 0 and (world.tut == null or not world.tut.paused()) and not _boss_intro() and not world.boss_killed:
 		_open_banked()  # campaign: a level-up opens its cards at once (no banking)
 	match world.state:
 		"defense_won":
@@ -1849,6 +1849,12 @@ func _stage_row(from: int, to: int, px: int) -> Control:
 			_select_stage(k)
 			_stage_shown = k
 			_refresh_stage_card())
+		if overhaul:  # round 5: the stage's boss peeks over its node (a dark silhouette until you reach it)
+			var bsz := px * 1.25  # (her sprite fills about half its atlas cell)
+			var bp := _boss_portrait(st, open, bsz)
+			bp.position = Vector2(px * 0.86, px * 0.02) - Vector2(bsz, bsz) / 2.0
+			bp.z_index = 1
+			b.add_child(bp)
 		v.add_child(b)
 		if px >= 90 or open:
 			var nm := UiKit.label(str(st.get("organ", st.get("name", ""))).to_upper(), 16 if px >= 90 else 13, Color(pal.text, 0.85 if open else 0.4))
@@ -1871,6 +1877,34 @@ func _stage_row(from: int, to: int, px: int) -> Control:
 			holder.add_child(line)
 			box.add_child(holder)
 	return box
+
+
+## A stage boss's face for the map: her campaign sprite (the dark-field boss
+## atlas, facing down) in her colour, or a dark silhouette while locked.
+func _boss_portrait(st: Dictionary, open: bool, sz: float) -> Control:
+	var boss: Dictionary = st.get("boss", {})
+	var spr := str(boss.get("sprite", ""))
+	var tex: Texture2D = load("res://assets/processed/overhaul/boss_df%s.png" % ("_" + spr if spr != "" else ""))
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.size = Vector2(sz, sz)
+	if tex == null:
+		return root
+	var cell := tex.get_height() / 2
+	for row in (2 if open else 1):
+		var at := AtlasTexture.new()
+		at.atlas = tex
+		at.region = Rect2(4 * cell, row * cell, cell, cell)  # direction 4 of 16: facing down, at you
+		var tr := TextureRect.new()
+		tr.texture = at
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.size = Vector2(sz, sz)
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var bc := GameData.color(str(boss.get("color", "#ff2d55")))
+		tr.modulate = (bc if open else Color(0.3, 0.24, 0.42, 0.9)) if row == 0 else Color.WHITE
+		root.add_child(tr)
+	return root
 
 
 ## The selected stage's card and PLAY's line, rebuilt in place.

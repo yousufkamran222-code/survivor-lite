@@ -74,6 +74,8 @@ var boss_spawn_t := -1.0  # campaign stars: when the (first) boss arrived
 var boss_arrive_t := -1.0  # campaign entrance: telegraph left (s); -9 once she has landed
 var boss_arrive_at := Vector2.ZERO
 var _entrance: Dictionary = {}  # bal.boss_entrance
+var _purge_r := -1.0  # campaign victory purge (balance.victory_purge): the death wave's radius, < 0 = none
+var _purge_at := Vector2.ZERO
 var _landing_clear := false  # this step's deaths are her landing's: no streak, chests or Surge fill (critic round 3)
 var boss_landed_t := -1.0  # when she landed (the auto-Surge and tips wait a beat after)
 var boss_kill_t := -1.0  # and when she died
@@ -733,6 +735,8 @@ func step(dt: float, move: Vector2) -> void:
 			if g_pos[g].distance_squared_to(p_pos) < lr * lr:
 				g_pull[g] = 1
 	_landing_clear = false
+	if _purge_r >= 0.0:
+		_update_purge(dt)
 	Prof.add("sim.dead", tb)
 	if not _streak_hits.is_empty():
 		_streak_rewards()
@@ -1270,6 +1274,28 @@ func _spawn(dt: float) -> void:
 
 ## Campaign boss entrance: the telegraph counts down, she lands, and a
 ## shockwave pops every other germ near you (balance.boss_entrance).
+## Round 5: the stage boss's death sends a wave out from her that pops every
+## germ it reaches (no XP, gold or streak: the stage is over) and clears
+## their shots, so the win lands instead of fizzling under a live crowd.
+func _update_purge(dt: float) -> void:
+	var vp: Dictionary = bal.victory_purge
+	if _purge_r == 0.0:
+		s_pos.clear(); s_vel.clear(); s_life.clear(); s_dmg.clear()
+	_purge_r += float(vp.get("speed", 1400.0)) * dt
+	var r2 := _purge_r * _purge_r
+	var removed := false
+	for i in range(e_pos.size() - 1, -1, -1):
+		if e_team[i] == 0 and _tbeh[e_type[i]] != BEH_BOSS and e_pos[i].distance_squared_to(_purge_at) < r2:
+			_emit({"type": "kill", "pos": e_pos[i], "color": enemy_defs[e_type[i]].color, "radius": e_rad[i], "elite": e_elite[i] == 1, "gilded": false,
+				"uid": e_uid[i], "src": "other", "etype": e_type[i], "quiet": true})
+			_remove_enemy(i)
+			removed = true
+	if removed:
+		_rebuild_grid()
+	if _purge_r > float(vp.get("radius", 1800.0)):
+		_purge_r = -9.0
+
+
 func _elites_alive() -> int:
 	var n := 0
 	for i in e_elite.size():
@@ -2280,6 +2306,9 @@ func _process_dead() -> void:
 				_cure_t = float(bal.territory.objective.get("cure_delay_s", 1.5))
 			elif bool(bal.get("boss_kill_wins", false)) and _cure_t < 0.0 and not def_on:  # campaign: the stage boss's death clears the stage
 				_cure_t = float(bal.get("boss_kill_delay_s", 1.5))
+				if not bal.get("victory_purge", {}).is_empty():  # round 5: her death wave pops the dish
+					_purge_r = 0.0
+					_purge_at = pos
 			_drop_gem(pos, float(d.xp))
 			_drop_chest(pos, int(bal.chests.boss_items))
 			if boss_kill_t < 0.0:
@@ -2454,11 +2483,12 @@ func _update_gems(dt: float) -> void:
 	var gain := (1.0 + float(stats.xp_gain)) * float(bal.xp.get("gain_mult", 1.0)) * tut_xp_mult
 	if outbreak_t > 0.0:
 		gain *= float(bal.outbreak.get("xp_mult", 1.0))  # frenzy: boosted XP
+	var drift := float(bal.xp.get("drift_after_s", 0.0))  # campaign: a gem left lying this long flies to you (no vacuum chore, less clutter)
 	var i := 0
 	while i < g_pos.size():
 		var off := p_pos - g_pos[i]
 		var d := off.length()
-		if g_pull[i] == 0 and d < pr:
+		if g_pull[i] == 0 and (d < pr or (drift > 0.0 and time - g_born[i] > drift)):
 			g_pull[i] = 1
 		if g_pull[i] == 1:
 			if d < p_radius + 8.0:

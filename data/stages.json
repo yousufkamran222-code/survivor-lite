@@ -13,6 +13,8 @@
     "free_rerolls": 1,
     "boss_entrance": {"warn_s": 1.3, "dist": 340, "clear_radius": 1000, "xp_mult": 0.5},
     "elite_cap": 2,
+    "victory_purge": {"speed": 1400, "radius": 1800},
+    "xp": {"drift_after_s": 14},
     "juice": {"num_only_big": true, "num_max": 12},
     "perf": {"max_enemy_radius": 96}
   },
@@ -54,7 +56,7 @@
      "hazard": {"kind": "flow", "hint": "The current carries you. Watch the arrows when it turns", "flow": 32, "shift_every_s": 20, "turn_rate": 0.7, "germ_share": 0.45, "gem_share": 1.0},
      "boss": {"name": "CLOT QUEEN", "min_life_s": 20, "sprite": "clot", "intro": "watch her lane: she charges and leaves sticky clots", "color": "#f4efe6", "sig": {"id": "rush", "every_s": [7.0, 6.0, 5.0], "windup_s": 1.0, "speed": 800, "s": 0.6, "range": 650, "clot_every_s": 0.08, "clot_r": 58, "clot_life_s": 5, "slow": 0.65}}, "unlock_weapon": "mines", "rule": "Fragments: small germs burst into tiny fast ones"},
     {"id": "lungs", "floor_tex": "lungs", "name": "THE LUNGS", "organ": "Lungs", "desc": "Spitters fill the air. Keep moving.",
-     "floor": "#f5dce8", "accent": "#ff9ec8", "ramp": 1.2, "mods": {"ranged_weight_mult": 1.8, "shot_speed_mult": 1.1}, "curveballs": ["shielded"], "boss_s": 260,
+     "floor": "#f5dce8", "accent": "#ff9ec8", "ramp": 1.3, "mods": {"ranged_weight_mult": 1.8, "shot_speed_mult": 1.1}, "curveballs": ["shielded"], "overrides": {"xp": {"gain_mult": 0.55}}, "boss_s": 260,
      "hazard": {"kind": "mucus", "hint": "Mucus slows you down. Go around it", "first_s": 20, "every_s": 8, "max": 4, "radius": [80, 120], "near": [320, 520], "warm_s": 1.0, "life_s": 12, "slow": 0.78},
      "boss": {"name": "SPORE MOTHER", "min_life_s": 20, "sprite": "spore", "intro": "spores rain where you stand: keep moving", "color": "#7cffc4", "sig": {"id": "spores", "every_s": [5.5, 4.5, 3.8], "windup_s": 0.4, "count": [2, 3, 4], "radius": 85, "warm_s": 1.4, "spread": 260, "dmg": 12, "germ_frac": 0.5, "shots": 0, "shot_speed": 150, "shot_dmg": 7, "range": 800}}, "unlock_weapon": "tcells", "rule": "Shielded: some germs block the first hit"},
     {"id": "gut", "floor_tex": "gut", "name": "THE GUT", "organ": "Gut", "desc": "A swarming, regrowing mess. Finish what you start.",
