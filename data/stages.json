@@ -10,6 +10,7 @@
     "side_effects": {"enabled": false},
     "rift": {"enabled": false}
   },
+  "_hazard": "A stage's `hazard` (merged as balance.hazard, World \"Organs\"): its arena hazard. flow = a current that carries you (flow px/s; germs/gems drift germ_share/gem_share) and turns every shift_every_s; mucus = slow patches ahead of you (slow = speed mult); acid = pools that hurt you (dmg per tick_s) and germs (germ_frac of max HP per tick); zap = telegraphed synapse lines (dmg, germ_frac). A boss `sig` is its signature move (replaces the slam): rush (telegraphed charge leaving slowing clots), spores (telegraphed bursts around you + a ring of shots), acid (acid pools lobbed toward you), blink (lands near you in a ring of shots, then synapse lines fan out). every_s / count per HP phase.",
   "_budget_curve": "Replaces waves.budget_curve in every stage: more germs in the first two minutes than the old Classic (an empty opening read as a slow game); from 3:00 the same as before.",
   "budget_curve": [[0, 5.0], [30, 5.5], [90, 7.0], [150, 9.5], [180, 13.5], [210, 16.9], [240, 24.0], [300, 30.0]],
   "base_weapons": ["bolt", "orbit", "nova", "chain"],
@@ -23,20 +24,24 @@
   "stages": [
     {"id": "wound", "name": "THE WOUND", "organ": "Skin", "desc": "Germs pour in through a fresh cut. Hold the line.",
      "floor": "#d9f2ff", "accent": "#5ce1e6", "ramp": 0, "mods": {}, "curveballs": [], "boss_s": 240,
-     "boss": {"name": "MOTHER CELL", "color": "#ff2d55", "min_life_s": 16}, "unlock_weapon": "lash", "rule": "",
+     "boss": {"name": "MOTHER CELL", "intro": "hunts you, pulls you in, slams where you stand", "color": "#ff2d55", "min_life_s": 16}, "unlock_weapon": "lash", "rule": "",
      "overrides": {"difficulty": {"damage_taken_mult": 0.85}}},
     {"id": "blood", "floor_tex": "blood", "name": "BLOODSTREAM", "organ": "Blood", "desc": "Fast germs ride the current. Some split when popped.",
      "floor": "#ffc4c4", "accent": "#ff5a6e", "ramp": 0.8, "mods": {"enemy_speed_mult": 1.05}, "curveballs": ["fragments"], "boss_s": 250,
      "spawn_weights": {"runner": 4.0},
-     "boss": {"name": "CLOT QUEEN", "color": "#c81d4a"}, "unlock_weapon": "mines", "rule": "Fragments: small germs burst into tiny fast ones"},
+     "hazard": {"kind": "flow", "flow": 32, "shift_every_s": 20, "turn_rate": 0.7, "germ_share": 0.45, "gem_share": 1.0},
+     "boss": {"name": "CLOT QUEEN", "intro": "watch her lane: she charges and leaves sticky clots", "color": "#c81d4a", "sig": {"id": "rush", "every_s": [6.5, 5.5, 4.5], "windup_s": 0.9, "speed": 880, "s": 0.6, "range": 650, "clot_every_s": 0.08, "clot_r": 58, "clot_life_s": 5, "slow": 0.65}}, "unlock_weapon": "mines", "rule": "Fragments: small germs burst into tiny fast ones"},
     {"id": "lungs", "floor_tex": "lungs", "name": "THE LUNGS", "organ": "Lungs", "desc": "Spitters fill the air. Keep moving.",
      "floor": "#e6dcff", "accent": "#b48cff", "ramp": 1.6, "mods": {"ranged_weight_mult": 2.0, "shot_speed_mult": 1.2}, "curveballs": ["shielded"], "boss_s": 260,
-     "boss": {"name": "SPORE MOTHER", "color": "#9a5cff"}, "unlock_weapon": "tcells", "rule": "Shielded: some germs block the first hit"},
+     "hazard": {"kind": "mucus", "first_s": 20, "every_s": 8, "max": 4, "radius": [80, 120], "near": [180, 420], "warm_s": 1.0, "life_s": 12, "slow": 0.7},
+     "boss": {"name": "SPORE MOTHER", "intro": "spores rain where you stand: keep moving", "color": "#9a5cff", "sig": {"id": "spores", "every_s": [5.5, 4.5, 3.8], "windup_s": 0.4, "count": [2, 3, 4], "radius": 85, "warm_s": 1.4, "spread": 260, "dmg": 12, "germ_frac": 0.5, "shots": 0, "shot_speed": 150, "shot_dmg": 7, "range": 800}}, "unlock_weapon": "tcells", "rule": "Shielded: some germs block the first hit"},
     {"id": "gut", "floor_tex": "gut", "name": "THE GUT", "organ": "Gut", "desc": "A swarming, regrowing mess. Finish what you start.",
      "floor": "#e8ffc9", "accent": "#a5e05a", "ramp": 2.4, "mods": {"budget_mult": 1.2}, "curveballs": ["regrowth", "twin"], "boss_s": 270,
-     "boss": {"name": "GUT LORD", "color": "#6fbf3a"}, "unlock_weapon": "ray", "rule": "Regrowth + twin-affix elites"},
+     "hazard": {"kind": "acid", "first_s": 15, "every_s": 6, "max": 5, "radius": [70, 110], "near": [140, 380], "warm_s": 1.4, "life_s": 9, "dmg": 6, "tick_s": 0.5, "germ_frac": 0.08, "elite_mult": 0.2, "boss_mult": 0.02},
+     "boss": {"name": "GUT LORD", "intro": "lobs acid pools at you; lure germs through them", "color": "#6fbf3a", "sig": {"id": "acid", "every_s": [5.0, 4.0, 3.2], "windup_s": 0.5, "count": [3, 4, 5], "radius": 85, "warm_s": 0.9, "life_s": 7, "dmg": 8, "germ_frac": 0.1, "range": 800}}, "unlock_weapon": "ray", "rule": "Regrowth + twin-affix elites"},
     {"id": "brain", "floor_tex": "brain", "name": "THE BRAIN", "organ": "Brain", "desc": "The infection's last stand. Everything it has.",
      "floor": "#ffe0f4", "accent": "#ff7ad9", "ramp": 3.2, "mods": {"boss_burst_mult": 1.5}, "curveballs": ["commander", "daughter"], "boss_s": 280,
-     "boss": {"name": "THE OVERMIND", "color": "#ff3df0"}, "unlock_weapon": "", "rule": "Commander elites; the boss splits off a daughter"}
+     "hazard": {"kind": "zap", "first_s": 20, "every_s": 7, "count": 1, "max": 3, "len": 900, "width": 34, "off": 140, "warm_s": 1.3, "dmg": 16, "germ_frac": 0.3, "elite_mult": 0.2, "boss_mult": 0.02},
+     "boss": {"name": "THE OVERMIND", "intro": "blinks beside you; synapse lines fan out", "color": "#ff3df0", "sig": {"id": "blink", "every_s": [6.0, 5.0, 4.0], "windup_s": 0.9, "dist": 300, "shots": 14, "zaps": [1, 2, 4], "zap_len": 900, "zap_w": 30, "zap_warm": 1.1, "dmg": 18, "range": 900}}, "unlock_weapon": "", "rule": "Commander elites; the boss splits off a daughter"}
   ]
 }

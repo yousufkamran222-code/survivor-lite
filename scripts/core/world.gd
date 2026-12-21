@@ -161,6 +161,40 @@ var _boss_aim_t := 0.0
 var _boss_slam_cd := 0.0
 var _boss_spiral_t := 0.0
 var _boss_spiral_a := 0.0
+# Campaign organs (experimental overhaul round 1): each stage boss's own move
+# (boss_def.sig) and each organ's arena hazard (bal.organ). See "Organs".
+var boss_sig := 0  # 0 idle, 1 windup (telegraphed), 2 acting
+var boss_sig_t := 0.0
+var boss_sig_at := Vector2.ZERO  # rush: start; blink: where she lands
+var boss_sig_dir := Vector2.RIGHT  # rush lane
+var _boss_sig_cd := 3.0
+var _sig_drop := 0.0
+const HZ_SLOW := 0  # mucus / clots: you move slower inside
+const HZ_ACID := 1  # acid: hurts everything inside, in ticks
+const HZ_BURST := 2  # spore: telegraphed circle, one hit + a ring of shots
+const HZ_ZAP := 3  # synapse: telegraphed line, one hit along it
+const HZ_MAX := 28
+var org: Dictionary = {}  # bal.hazard ({} = no hazards: other modes are unchanged)
+var flow := Vector2.ZERO  # Bloodstream current on you (px/s); germs and gems drift a share
+var flow_angle := 0.0
+var _flow_to := 0.0
+var _flow_t := 0.0
+var _flow_germ := 0.0
+var _flow_gem := 0.0
+var _hz_t := 0.0
+var _hz_tick := 0.0
+var hz_kind := PackedInt32Array()
+var hz_a := PackedVector2Array()
+var hz_b := PackedVector2Array()  # zap: the far end
+var hz_r := PackedFloat32Array()
+var hz_warm := PackedFloat32Array()  # telegraph left (s): harmless while > 0
+var hz_warm0 := PackedFloat32Array()
+var hz_life := PackedFloat32Array()  # life left once live
+var hz_life0 := PackedFloat32Array()
+var hz_dmg := PackedFloat32Array()
+var hz_fx := PackedFloat32Array()  # slow: speed mult; acid/burst/zap: share of a germ's max HP
+var p_slow_mult := 1.0  # this step's slow from mucus / clots
+var _org_rng := RandomNumberGenerator.new()  # own stream: runs without organs stay byte-identical
 var lull := 0  # timed modes: 0 normal, 1 lull, 2 surge (waves.lulls)
 var momentum := 0.0  # Lab: Momentum, 0..1 (builds while moving)
 var clot_pool := 0.0  # Lab: Clotting, HP still to heal back
@@ -472,6 +506,7 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	rng.seed = seed_value
 	_side_rng.seed = seed_value * 7919 + 17
 	_sym_rng.seed = seed_value * 104729 + 31
+	_org_rng.seed = seed_value * 15485863 + 7
 	meta_bonus = meta
 	run_length = float(bal.run_length_s)
 	_max_er = float(bal.perf.max_enemy_radius)
@@ -519,6 +554,14 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 		if e.behavior == "boss":
 			boss_def = e
 	_boss_slam_cd = float(boss_def.get("slam_every_s", 6.5))
+	org = bal.get("hazard", {})
+	if not org.is_empty():
+		_hz_t = float(org.get("first_s", 15.0))
+		flow_angle = _org_rng.randf() * TAU
+		_flow_to = flow_angle
+		_flow_t = float(org.get("shift_every_s", 20.0))
+		_flow_germ = float(org.get("germ_share", 0.5))
+		_flow_gem = float(org.get("gem_share", 1.0))
 	cb = bal.get("curveballs", {})
 	_cb_frag = cb.get("fragments", {})
 	_cb_shield = cb.get("shielded", {})
@@ -624,6 +667,8 @@ func step(dt: float, move: Vector2) -> void:
 		Prof.add("sim.spawn", ts)
 	if sym_on and not frozen and tut == null:
 		_update_symptoms(dt)
+	if (not org.is_empty() or not hz_kind.is_empty()) and not frozen:
+		_update_organ(dt)
 	var tg := Prof.t()
 	_rebuild_grid()
 	Prof.add("sim.grid", tg)
@@ -1039,6 +1084,8 @@ func _update_player(dt: float, move: Vector2) -> void:
 		_update_ram(dt)
 	if p_pull != Vector2.ZERO and p_dash_t <= 0.0:
 		p_pos += p_pull * dt  # Magnet elites / the Mother Cell drag you in
+	if flow != Vector2.ZERO and p_dash_t <= 0.0:
+		p_pos += flow * dt  # Bloodstream: the current carries you
 	if float(stats.get("momentum", 0.0)) > 0.0:
 		var build := float(lab_cfg.get("momentum_build_s", 2.0))
 		momentum = clampf(momentum + (dt / build if m.length_squared() > 0.09 else -dt * 2.0 / build), 0.0, 1.0)
@@ -1064,7 +1111,7 @@ func _update_player(dt: float, move: Vector2) -> void:
 		# Leave the dash still moving that way (eases out instead of a dead stop).
 		p_vel = p_dash_dir * float(bal.player.speed) * (1.0 + float(stats.move))
 	else:
-		var spd := float(bal.player.speed) * (1.0 + float(stats.move) + skill_buff("speed")) * sym_player_speed
+		var spd := float(bal.player.speed) * (1.0 + float(stats.move) + skill_buff("speed")) * sym_player_speed * p_slow_mult
 		if overdrive_t > 0.0:
 			spd *= float(skill.overdrive.get("speed_mult", 2.0))
 		if slip_t > 0.0:
@@ -1454,6 +1501,8 @@ func _update_enemies(dt: float) -> void:
 			pos += vel * dt
 		if sep != Vector2.ZERO:
 			pos += sep.limit_length(12.0)
+		if flow != Vector2.ZERO and beh != BEH_BOSS:
+			pos += flow * _flow_germ * dt  # germs swim against the current better than you do
 		if dist2 > despawn2 and beh != BEH_BOSS and not def_on:
 			pos = _spawn_point() if e_team[i] == 0 else p_pos + to_p.normalized() * -60.0
 		pos = _in_dish(pos, e_rad[i])
@@ -2346,6 +2395,8 @@ func _update_gems(dt: float) -> void:
 				g_born.resize(last)
 				continue
 			g_pos[i] = g_pos[i] + off / d * minf(d, speed * dt)
+		elif flow != Vector2.ZERO:
+			g_pos[i] += flow * _flow_gem * dt  # loose gems float off with the current
 		i += 1
 	var levelled := false
 	while xp >= xp_next:
@@ -3643,8 +3694,10 @@ func _boss_threat(i: int, d: Dictionary, pos: Vector2, dir: Vector2, dist: float
 	if _boss_aim_t <= 0.0:
 		_boss_aim_t = float(d.aim_every_s)
 		_fan(pos, dir, int(d.aim_shots), deg_to_rad(float(d.aim_spread_deg)), float(d.aim_speed), float(d.shot_damage))
+	if d.has("sig"):
+		vel = _boss_signature(i, d.sig, ph, pos, dir, dist, vel, dt)
 	# Slam (phase 2+): windup on your spot, leap, land in a ring of shots.
-	if ph >= 2:
+	elif ph >= 2:
 		match boss_slam:
 			0:
 				_boss_slam_cd -= dt
@@ -3708,6 +3761,270 @@ func _update_lull() -> void:
 		lull = st
 		_emit({"type": ["lull_end", "lull", "surge"][st]})
 	director.lull_mult = m
+
+
+# ============================================================ Organs
+
+## Campaign stages (data/stages.json `hazard`, merged as bal.hazard): the
+## organ's own hazard, plus the hazards a stage boss's signature leaves.
+## flow = Bloodstream's current (turns every shift_every_s); mucus = slow
+## patches (the Lungs); acid = pools that hurt everything inside (the Gut);
+## zap = telegraphed synapse lines (the Brain). Own random stream.
+func _update_organ(dt: float) -> void:
+	var kind := str(org.get("kind", ""))
+	if kind == "flow":
+		_flow_t -= dt
+		if _flow_t <= 0.0:
+			_flow_t = float(org.get("shift_every_s", 20.0))
+			_flow_to = flow_angle + _org_rng.randf_range(0.6, 1.6) * PI * (1.0 if _org_rng.randf() < 0.5 else -1.0)
+			_emit({"type": "flow_shift", "dir": Vector2.from_angle(_flow_to)})
+		flow_angle = rotate_toward(flow_angle, _flow_to, dt * float(org.get("turn_rate", 0.6)))
+		var strength := float(org.get("flow", 40.0)) * minf(1.0, time / 6.0)
+		flow = Vector2.from_angle(flow_angle) * strength
+	elif kind != "" and time >= float(org.get("first_s", 15.0)) - 0.01 and tut == null:
+		_hz_t -= dt
+		if _hz_t <= 0.0:
+			_hz_t = float(org.get("every_s", 6.0)) * _org_rng.randf_range(0.8, 1.2)
+			_organ_spawn(kind)
+	_update_hazards(dt)
+
+
+func _organ_spawn(kind: String) -> void:
+	var rr: Array = org.get("radius", [80, 120])
+	var near: Array = org.get("near", [120, 360])
+	var aim := p_move if p_move.length_squared() > 0.04 else Vector2.from_angle(_org_rng.randf() * TAU)
+	match kind:
+		"mucus", "acid":
+			if _hz_count(HZ_SLOW if kind == "mucus" else HZ_ACID) >= int(org.get("max", 5)):
+				return
+			# Ahead of where you are going (or anywhere near you when still).
+			var a := aim.angle() + _org_rng.randf_range(-1.1, 1.1)
+			var at := p_pos + Vector2.from_angle(a) * _org_rng.randf_range(float(near[0]), float(near[1]))
+			var r := _org_rng.randf_range(float(rr[0]), float(rr[1]))
+			if kind == "mucus":
+				add_hazard(HZ_SLOW, at, at, r, float(org.get("warm_s", 1.0)), float(org.get("life_s", 14.0)), 0.0, float(org.get("slow", 0.5)))
+			else:
+				add_hazard(HZ_ACID, at, at, r, float(org.get("warm_s", 1.2)), float(org.get("life_s", 9.0)), float(org.get("dmg", 7.0)), float(org.get("germ_frac", 0.12)))
+		"zap":
+			var n := int(org.get("count", 1))
+			for k in n:
+				if _hz_count(HZ_ZAP) >= int(org.get("max", 3)):
+					return
+				var c := p_pos + Vector2.from_angle(_org_rng.randf() * TAU) * _org_rng.randf_range(0.0, float(org.get("off", 140.0)))
+				var dir := Vector2.from_angle(_org_rng.randf() * TAU)
+				var half := float(org.get("len", 900.0)) / 2.0
+				add_hazard(HZ_ZAP, c - dir * half, c + dir * half, float(org.get("width", 34.0)), float(org.get("warm_s", 1.2)), 0.0, float(org.get("dmg", 16.0)), float(org.get("germ_frac", 0.5)))
+
+
+## Adds a hazard (organ or boss). `warm` = telegraph seconds, `life` = seconds
+## once live (burst/zap fire once at the end of the telegraph), `fx` = slow
+## mult (slow) or share of a germ's max HP (acid per tick, burst, zap).
+func add_hazard(kind: int, a: Vector2, b: Vector2, r: float, warm: float, life: float, dmg: float, fx: float) -> void:
+	if hz_kind.size() >= HZ_MAX:
+		return
+	hz_kind.append(kind)
+	hz_a.append(a)
+	hz_b.append(b)
+	hz_r.append(r)
+	hz_warm.append(warm)
+	hz_warm0.append(maxf(warm, 0.01))
+	hz_life.append(life)
+	hz_life0.append(maxf(life, 0.01))
+	hz_dmg.append(dmg)
+	hz_fx.append(fx)
+	_emit({"type": "hazard_warn", "kind": kind, "pos": a})
+
+
+func _hz_count(kind: int) -> int:
+	var n := 0
+	for k in hz_kind:
+		if k == kind:
+			n += 1
+	return n
+
+
+func _hz_remove(k: int) -> void:
+	var last := hz_kind.size() - 1  # packed arrays are values: each one by hand
+	hz_kind[k] = hz_kind[last]
+	hz_a[k] = hz_a[last]
+	hz_b[k] = hz_b[last]
+	hz_r[k] = hz_r[last]
+	hz_warm[k] = hz_warm[last]
+	hz_warm0[k] = hz_warm0[last]
+	hz_life[k] = hz_life[last]
+	hz_life0[k] = hz_life0[last]
+	hz_dmg[k] = hz_dmg[last]
+	hz_fx[k] = hz_fx[last]
+	hz_kind.resize(last)
+	hz_a.resize(last)
+	hz_b.resize(last)
+	hz_r.resize(last)
+	hz_warm.resize(last)
+	hz_warm0.resize(last)
+	hz_life.resize(last)
+	hz_life0.resize(last)
+	hz_dmg.resize(last)
+	hz_fx.resize(last)
+
+
+## Share of a germ's max HP a hazard takes (elites and bosses take far less;
+## our allies are never hit).
+func _hz_germ_mult(i: int) -> float:
+	if _tbeh[e_type[i]] == BEH_BOSS:
+		return float(org.get("boss_mult", 0.02))
+	return float(org.get("elite_mult", 0.2)) if e_elite[i] == 1 else 1.0
+
+
+func _update_hazards(dt: float) -> void:
+	p_slow_mult = 1.0
+	if hz_kind.is_empty():
+		return
+	_hz_tick -= dt
+	var tick := _hz_tick <= 0.0
+	if tick:
+		_hz_tick = float(org.get("tick_s", 0.5))
+	var prev := _src
+	_src = "hazard"
+	var k := hz_kind.size() - 1
+	while k >= 0:
+		if k >= hz_kind.size():
+			k -= 1
+			continue
+		if hz_warm[k] > 0.0:
+			hz_warm[k] -= dt
+			if hz_warm[k] <= 0.0 and (hz_kind[k] == HZ_BURST or hz_kind[k] == HZ_ZAP):
+				_hz_fire(k)
+				_hz_remove(k)
+			k -= 1
+			continue
+		hz_life[k] -= dt
+		if hz_life[k] <= 0.0:
+			_hz_remove(k)
+			k -= 1
+			continue
+		var a := hz_a[k]
+		var r := hz_r[k]
+		match hz_kind[k]:
+			HZ_SLOW:
+				if p_pos.distance_squared_to(a) < (r + p_radius * 0.5) ** 2:
+					p_slow_mult = minf(p_slow_mult, hz_fx[k])
+			HZ_ACID:
+				if tick:
+					if p_down <= 0.0 and p_dash_t <= 0.0 and p_iframes <= 0.0 and p_pos.distance_squared_to(a) < (r + p_radius * 0.3) ** 2:
+						_hurt(hz_dmg[k], "acid", a)
+					for i: int in query(a, r):
+						if e_hp[i] > 0.0:
+							_damage(i, e_maxhp[i] * hz_fx[k] * _hz_germ_mult(i), Vector2.ZERO, true, false)
+		k -= 1
+	_src = prev
+
+
+## A burst or zap goes off: one hit to you if you are in it, a share of max
+## HP to every germ in it (so luring them in pays), and a burst's ring of shots.
+func _hz_fire(k: int) -> void:
+	var a := hz_a[k]
+	var b := hz_b[k]
+	var r := hz_r[k]
+	var kind := hz_kind[k]
+	var hit_p := false
+	if kind == HZ_BURST:
+		hit_p = p_pos.distance_squared_to(a) < (r + p_radius * 0.4) ** 2
+		for i: int in query(a, r):
+			if e_hp[i] > 0.0:
+				_damage(i, e_maxhp[i] * hz_fx[k] * _hz_germ_mult(i), (e_pos[i] - a).normalized() * 180.0)
+		var sg: Dictionary = boss_def.get("sig", {})
+		var n := int(sg.get("shots", 0))
+		for s in n:
+			_enemy_shot(a, Vector2.from_angle(TAU * s / n + _org_rng.randf() * 0.3), float(sg.get("shot_speed", 170.0)), float(sg.get("shot_dmg", 8.0)))
+	else:
+		var seg := b - a
+		var len2 := maxf(seg.length_squared(), 1.0)
+		var tp := clampf((p_pos - a).dot(seg) / len2, 0.0, 1.0)
+		hit_p = p_pos.distance_to(a + seg * tp) < r + p_radius * 0.4
+		var mid := (a + b) / 2.0
+		for i: int in query(mid, sqrt(len2) / 2.0 + r):
+			if e_hp[i] <= 0.0:
+				continue
+			var te := clampf((e_pos[i] - a).dot(seg) / len2, 0.0, 1.0)
+			if e_pos[i].distance_to(a + seg * te) < r + e_rad[i]:
+				_damage(i, e_maxhp[i] * hz_fx[k] * _hz_germ_mult(i), seg.normalized().orthogonal() * 120.0)
+	if hit_p and p_down <= 0.0 and p_dash_t <= 0.0 and p_iframes <= 0.0:
+		_hurt(hz_dmg[k], "spores" if kind == HZ_BURST else "synapse", a)
+	_emit({"type": "hazard_fire", "kind": kind, "a": a, "b": b, "radius": r})
+
+
+## A stage boss's signature move (enemies.json boss + stages.json boss.sig;
+## it replaces the Mother Cell's slam). rush: a telegraphed charge down a
+## lane that leaves slowing clots; spores: telegraphed circles around you that
+## burst; acid: lobs acid pools toward you; blink: vanishes and lands near
+## you in a ring of shots, then synapse lines fan out from her.
+func _boss_signature(i: int, sg: Dictionary, ph: int, pos: Vector2, dir: Vector2, dist: float, vel: Vector2, dt: float) -> Vector2:
+	var every: Array = sg.get("every_s", [6.0, 5.0, 4.0])
+	var id := str(sg.get("id", ""))
+	match boss_sig:
+		0:
+			_boss_sig_cd -= dt
+			if _boss_sig_cd > 0.0 or dist > float(sg.get("range", 700.0)):
+				return vel
+			boss_sig = 1
+			boss_sig_t = float(sg.get("windup_s", 1.0))
+			match id:
+				"rush":
+					boss_sig_dir = dir
+					boss_sig_at = pos
+				"blink":
+					var side := Vector2.from_angle(_org_rng.randf() * TAU)
+					boss_sig_at = p_pos + side * float(sg.get("dist", 300.0))
+				"spores":
+					var n := int((sg.get("count", [3, 4, 5]) as Array)[ph - 1])
+					for k in n:
+						var at := p_pos if k == 0 else p_pos + Vector2.from_angle(_org_rng.randf() * TAU) * _org_rng.randf_range(90.0, float(sg.get("spread", 260.0)))
+						add_hazard(HZ_BURST, at, at, float(sg.get("radius", 85.0)), float(sg.get("warm_s", 1.3)) + 0.12 * k, 0.0, float(sg.get("dmg", 16.0)), float(sg.get("germ_frac", 0.5)))
+				"acid":
+					var n := int((sg.get("count", [3, 4, 5]) as Array)[ph - 1])
+					var toward := (p_pos - pos).normalized()
+					for k in n:
+						var along := (k + 1.0) / n
+						var at := pos.lerp(p_pos + toward * 60.0, along) + Vector2.from_angle(_org_rng.randf() * TAU) * _org_rng.randf_range(0.0, 50.0)
+						add_hazard(HZ_ACID, at, at, float(sg.get("radius", 90.0)), float(sg.get("warm_s", 0.9)) + 0.15 * k, float(sg.get("life_s", 7.0)), float(sg.get("dmg", 8.0)), float(sg.get("germ_frac", 0.1)))
+			_emit({"type": "boss_sig_windup", "id": id, "pos": pos, "at": boss_sig_at})
+		1:
+			boss_sig_t -= dt
+			if id == "rush":
+				boss_sig_dir = boss_sig_dir.slerp(dir, minf(1.0, dt * 1.5))  # tracks you a little while it winds up
+				boss_sig_at = pos
+			vel = Vector2.ZERO if id in ["rush", "blink"] else vel * 0.4
+			if boss_sig_t <= 0.0:
+				boss_sig = 2
+				boss_sig_t = float(sg.get("s", 0.5)) if id == "rush" else 0.0
+				_sig_drop = 0.0
+				if id == "blink":
+					_emit({"type": "boss_blink", "from": pos, "to": boss_sig_at})
+					var n := int(sg.get("shots", 14))
+					for k in n:
+						_enemy_shot(boss_sig_at, Vector2.from_angle(TAU * k / n), float(boss_def.get("shot_speed", 210.0)), float(boss_def.get("shot_damage", 12.0)))
+					var zaps := int((sg.get("zaps", [0, 2, 4]) as Array)[ph - 1])
+					var a0 := _org_rng.randf() * TAU
+					for k in zaps:
+						var zd := Vector2.from_angle(a0 + TAU * k / maxf(zaps, 1.0))
+						add_hazard(HZ_ZAP, boss_sig_at, boss_sig_at + zd * float(sg.get("zap_len", 900.0)), float(sg.get("zap_w", 30.0)), float(sg.get("zap_warm", 1.1)), 0.0, float(sg.get("dmg", 18.0)), 0.3)
+					return (boss_sig_at - pos) / maxf(dt, 0.001)  # she lands there this step
+		2:
+			match id:
+				"rush":
+					boss_sig_t -= dt
+					vel = boss_sig_dir * float(sg.get("speed", 900.0))
+					_sig_drop -= dt
+					if _sig_drop <= 0.0:
+						_sig_drop = float(sg.get("clot_every_s", 0.08))
+						add_hazard(HZ_SLOW, pos, pos, float(sg.get("clot_r", 60.0)), 0.0, float(sg.get("clot_life_s", 7.0)), 0.0, float(sg.get("slow", 0.5)))
+					if boss_sig_t > 0.0:
+						return vel
+				_:
+					pass
+			boss_sig = 0
+			_boss_sig_cd = float(every[ph - 1])
+	return vel
 
 
 # ============================================================ Abilities

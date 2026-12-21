@@ -784,8 +784,9 @@ func _handle_events(events: Array) -> void:
 					view.glance(ev.get("pos", world.p_pos))
 					view.add_shake(8.0)
 					Sfx.vibrate(120)
-					hud.toast("THE MOTHER CELL", pal.player_hurt, 2.6, 64.0)
-					hud.toast("Boss  ·  hunts you, pulls you in, slams where you stand", Color(pal.text, 0.85), 2.6, 24.0)
+					var bn := str(world.boss_def.get("name", "Mother Cell")).to_upper()
+					hud.toast(bn if bn.begins_with("THE ") else "THE " + bn, GameData.color(str(world.boss_def.get("color", "#ff2d55"))).lightened(0.15), 2.6, 64.0)
+					hud.toast("Boss  ·  " + str(world.boss_def.get("intro", "hunts you, pulls you in, slams where you stand")), Color(pal.text, 0.85), 2.6, 24.0)
 			"boss_killed":
 				_moments.append([world.time, "boss_down"])
 				Sfx.play("boss", 0.0)
@@ -945,7 +946,25 @@ func _handle_events(events: Array) -> void:
 			"boss_phase":
 				Sfx.play("boss", 0.0, 0.8)
 				Sfx.vibrate(150)
-				hud.toast("THE MOTHER CELL ENRAGES!" if int(ev.phase) == 3 else "THE MOTHER CELL STIRS!", pal.player_hurt, 2.0)
+				var bn := str(world.boss_def.get("name", "Mother Cell")).to_upper()
+				bn = bn if bn.begins_with("THE ") else "THE " + bn  # campaign: each stage's boss by name
+				hud.toast(bn + (" ENRAGES!" if int(ev.phase) == 3 else " STIRS!"), pal.player_hurt, 2.0)
+			"boss_sig_windup":
+				Sfx.play("boss", 0.0, 1.45)
+				Sfx.vibrate(30)
+			"boss_blink":
+				Sfx.play("neural", 0.0, 0.7)
+				Sfx.vibrate(80)
+			"hazard_warn":
+				if int(ev.kind) == World.HZ_ZAP or int(ev.kind) == World.HZ_BURST:
+					Sfx.play("deny", 0.0, 1.25)
+			"hazard_fire":
+				if int(ev.kind) == World.HZ_ZAP:
+					Sfx.play("neural", 0.0, 1.2)
+				else:
+					Sfx.play("bomb", 0.0, 1.4)
+			"flow_shift":
+				hud.toast("THE CURRENT TURNS", Color("#ffb3c1"), 1.6)
 			"lull":
 				hud.toast("The dish goes quiet...", Color(pal.text, 0.8), 2.5)
 			"surge":
@@ -1309,6 +1328,7 @@ func _set_screen(s: String) -> void:
 	_apply_fps()
 	var in_run := s in ["playing", "levelup", "chest", "dead", "paused", "defense_won", "build", "cheats"]
 	hud.visible = in_run
+	hud.quiet = s != "playing"  # banners and titles never show through an overlay (the level-up cards sat on a stage's title)
 	if s != "playing":
 		hud.coach = {}  # the coach line must not show through an overlay (it comes back next frame in play)
 	pause_btn.visible = s == "playing"

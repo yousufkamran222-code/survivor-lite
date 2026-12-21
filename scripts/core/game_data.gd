@@ -91,6 +91,12 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 				e["color"] = str(bs.color)
 			if bs.has("min_life_s"):
 				e["min_life_s"] = float(bs.min_life_s)  # the boss's HP floor in seconds of your single-target DPS
+			if bs.has("intro"):
+				e["intro"] = str(bs.intro)  # the line under her name card
+			if bs.has("sig"):
+				e["sig"] = bs.sig.duplicate(true)  # her signature move (World._boss_signature)
+	if st.get("hazard") is Dictionary:
+		out.balance["hazard"] = st.hazard.duplicate(true)  # the organ's arena hazard (World "Organs")
 	if out.balance.has("overhaul") and bs.has("color"):
 		out.balance.overhaul.get("enemy_colors", {})["boss"] = str(bs.color)
 	if st.has("boss_s"):

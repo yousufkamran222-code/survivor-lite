@@ -64,6 +64,26 @@ func move(w: World) -> Vector2:
 			var side := rel - w.e_adir[i] * rel.dot(w.e_adir[i])
 			if rel.dot(w.e_adir[i]) > 0.0 and side.length() < 70.0:
 				away += (side.normalized() if side.length_squared() > 1.0 else w.e_adir[i].orthogonal()) * 0.05
+	# Campaign organs: step out of announced bursts, synapse lines, acid and the
+	# Clot Queen's rush lane, like a player reading the telegraphs.
+	for k in w.hz_kind.size():
+		var kind := w.hz_kind[k]
+		var hr := w.hz_r[k] + w.p_radius + 20.0
+		if kind == World.HZ_ZAP and w.hz_warm[k] > 0.0:
+			var seg := w.hz_b[k] - w.hz_a[k]
+			var tp := clampf((w.p_pos - w.hz_a[k]).dot(seg) / maxf(seg.length_squared(), 1.0), 0.0, 1.0)
+			var off := w.p_pos - (w.hz_a[k] + seg * tp)
+			if off.length() < hr:
+				away += (off.normalized() if off.length_squared() > 1.0 else seg.normalized().orthogonal()) * 0.05
+		elif kind == World.HZ_BURST and w.hz_warm[k] > 0.0 or kind == World.HZ_ACID:
+			var off := w.p_pos - w.hz_a[k]
+			if off.length() < hr:
+				away += (off.normalized() if off.length_squared() > 1.0 else Vector2.RIGHT) * (0.05 if kind == World.HZ_BURST else 0.03)
+	if w.boss_sig == 1 and str(w.boss_def.get("sig", {}).get("id", "")) == "rush":
+		var rel := w.p_pos - w.boss_sig_at
+		var side := rel - w.boss_sig_dir * rel.dot(w.boss_sig_dir)
+		if rel.dot(w.boss_sig_dir) > 0.0 and side.length() < 110.0:
+			away += (side.normalized() if side.length_squared() > 1.0 else w.boss_sig_dir.orthogonal()) * 0.05
 	var dir := Vector2.ZERO
 	if away.length_squared() > 0.0:
 		dir = away.normalized()

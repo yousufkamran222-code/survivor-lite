@@ -69,6 +69,7 @@ var _coach_old := ""
 var _coach_old_t := 0.0  # fade-out time left for _coach_old
 const COACH_FADE_S := 0.3
 var title_t := -1.0  # first-launch title over the dish (>= 0 while showing)
+var quiet := false  # an overlay is open (level-up, chest, pause): no banners, titles or toasts under it
 var _hint_t := 0.0  # time the current hint has been up
 const HINT_S := 4.5
 var streak_show := 10
@@ -310,7 +311,7 @@ func _process(delta: float) -> void:
 			_coach_t = 0.0  # a new line pops in fresh
 	if _coach_old_t > 0.0:
 		_coach_old_t = maxf(0.0, _coach_old_t - delta)
-	if title_t >= 0.0:
+	if title_t >= 0.0 and not quiet:  # the title waits under an overlay (it shows again after)
 		title_t += delta
 		if title_t > TITLE_S:
 			title_t = -1.0
@@ -368,6 +369,9 @@ func _draw_hud() -> void:
 		_keys_layer.queue_redraw()  # clears the chips
 	Prof.add("hud.buttons", tp)
 	tp = Prof.t()
+	if quiet and evo_seq.is_empty():
+		Prof.add("hud.text", tp)
+		return
 	# Toasts (below the first-launch title while it shows, so STAGE 1 never sits on the name).
 	var ty := 290.0 if title_t < 0.0 or title_text == "" else 370.0
 	for t in toasts:
@@ -1317,11 +1321,12 @@ func _draw_symptom(w: float) -> void:
 		_stext(desc, Vector2(w / 2.0, cy + 46.0), 1, 28.0, 6.0, Color.WHITE)
 	else:
 		# Running: a compact card under the panel.
-		var r := Rect2(w / 2.0 - 220.0, 190.0, 440.0, 74.0)
+		var oy := 70.0 if world.boss_index >= 0 else 0.0  # under the boss bar while she lives (it sat on her name)
+		var r := Rect2(w / 2.0 - 220.0, 190.0 + oy, 440.0, 74.0)
 		_rrect(self, r, 18.0, Color(0.05, 0.02, 0.1, 0.7))
 		_rrect(self, Rect2(r.position, Vector2(r.size.x * clampf(world.sym_t / maxf(float(ev.get("s", 1.0)), 0.01), 0.0, 1.0), 5.0)), 2.5, col)
-		_stext("%s  %ds" % [name, ceili(world.sym_t)], Vector2(w / 2.0, 228.0), 1, 30.0, 7.0, col)
-		_stext(desc, Vector2(w / 2.0, 255.0), 1, 20.0, 4.0, Color(1, 1, 1, 0.85))
+		_stext("%s  %ds" % [name, ceili(world.sym_t)], Vector2(w / 2.0, 228.0 + oy), 1, 30.0, 7.0, col)
+		_stext(desc, Vector2(w / 2.0, 255.0 + oy), 1, 20.0, 4.0, Color(1, 1, 1, 0.85))
 
 
 ## Right-aligned outlined text ending at pos.x (draw_string's RIGHT alignment

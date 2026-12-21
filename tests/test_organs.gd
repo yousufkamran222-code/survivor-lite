@@ -1,0 +1,156 @@
+extends TestCase
+## Experimental overhaul round 1 (2026-12-21): each campaign organ's arena
+## hazard (stages.json `hazard` -> balance.hazard, World "Organs") and each
+## stage boss's signature move (boss.sig -> World._boss_signature).
+
+
+func _ov() -> Dictionary:
+	var d := data().duplicate(true)
+	GameData.apply_overhaul(d, true)
+	return d
+
+
+func _stage_world(k: int, seed_value: int = 5) -> World:
+	var w := World.new(GameData.apply_stage(_ov(), k), seed_value)
+	w.bal.debug["invincible"] = false
+	return w
+
+
+func _id(k: int) -> String:
+	return str(GameData.stage_def(_ov(), k).get("id", ""))
+
+
+func test_stages_carry_hazards_and_signatures() -> void:
+	var d := _ov()
+	var kinds := {}
+	var sigs := {}
+	for k in GameData.stage_list(d).size():
+		var sd := GameData.apply_stage(d, k)
+		var boss: Dictionary = {}
+		for e in sd.enemies:
+			if e.behavior == "boss":
+				boss = e
+		if k == 0:
+			check(not sd.balance.has("hazard"), "the first stage stays plain")
+			check(not boss.has("sig"), "the Mother Cell keeps her slam")
+			continue
+		check(sd.balance.has("hazard"), "stage %d has a hazard" % (k + 1))
+		check(boss.has("sig"), "stage %d's boss has a signature" % (k + 1))
+		check(str(boss.get("intro", "")) != "", "stage %d's boss says what she does" % (k + 1))
+		kinds[str(sd.balance.hazard.kind)] = true
+		sigs[str(boss.sig.id)] = true
+	check_eq(kinds.size(), 4, "four different organ hazards")
+	check_eq(sigs.size(), 4, "four different boss moves")
+	var plain := World.new(data(), 3)
+	check(plain.org.is_empty(), "modes outside the campaign have no hazards")
+
+
+func test_bloodstream_current_carries_you() -> void:
+	var w := _stage_world(1)
+	w.emit_events = false
+	w.cheat_no_spawn = true
+	var start := w.p_pos
+	for n in 600:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.flow.length() > 10.0, "a current flows")
+	check(w.p_pos.distance_to(start) > 100.0, "standing still, the current moves you (%.0f px)" % w.p_pos.distance_to(start))
+
+
+func test_mucus_slows_you() -> void:
+	var w := _stage_world(2)
+	w.emit_events = false
+	w.cheat_no_spawn = true
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var a := w.p_pos
+	for n in 60:
+		w.step(1.0 / 60.0, Vector2.RIGHT)
+	var free_run := w.p_pos.distance_to(a)
+	w.add_hazard(World.HZ_SLOW, w.p_pos + Vector2(200, 0), w.p_pos, 400.0, 0.0, 20.0, 0.0, 0.5)
+	var b := w.p_pos
+	for n in 60:
+		w.step(1.0 / 60.0, Vector2.RIGHT)
+	check(w.p_pos.distance_to(b) < free_run * 0.7, "slower inside mucus (%.0f vs %.0f)" % [w.p_pos.distance_to(b), free_run])
+
+
+func test_acid_hurts_you_and_germs() -> void:
+	var w := _stage_world(3)
+	w.emit_events = false
+	w.cheat_no_spawn = true
+	w._add_enemy("brute", w.p_pos + Vector2(30, 0))
+	var hp0 := w.p_hp
+	var ehp0 := w.e_hp[0]
+	w.add_hazard(World.HZ_ACID, w.p_pos, w.p_pos, 120.0, 0.0, 5.0, 6.0, 0.08)
+	for n in 70:
+		w.e_pos[0] = w.p_pos + Vector2(30, 0)
+		w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.p_hp < hp0, "acid hurts you")
+	check(w.e_hp.size() == 0 or w.e_hp[0] < ehp0, "acid hurts germs too")
+
+
+func test_burst_and_zap_go_off_once() -> void:
+	var w := _stage_world(4)
+	w.cheat_no_spawn = true
+	var hp0 := w.p_hp
+	w.add_hazard(World.HZ_ZAP, w.p_pos - Vector2(300, 0), w.p_pos + Vector2(300, 0), 30.0, 0.3, 0.0, 16.0, 0.3)
+	var fired := 0
+	for n in 60:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		for ev in w.events:
+			if ev.type == "hazard_fire":
+				fired += 1
+		w.events.clear()
+	check_eq(fired, 1, "the line fires once")
+	check(w.p_hp < hp0, "standing on it hurts")
+	check(w.hz_kind.is_empty(), "then it is gone")
+	# Out of the way: no damage.
+	var w2 := _stage_world(2)
+	w2.cheat_no_spawn = true
+	w2.emit_events = false
+	var hp1 := w2.p_hp
+	w2.add_hazard(World.HZ_BURST, w2.p_pos + Vector2(400, 0), w2.p_pos, 80.0, 0.2, 0.0, 16.0, 0.5)
+	for n in 30:
+		w2.step(1.0 / 60.0, Vector2.ZERO)
+	check_eq(w2.p_hp, hp1, "a burst you are not in misses")
+
+
+func test_every_boss_uses_her_signature() -> void:
+	for k in range(1, GameData.stage_list(_ov()).size()):
+		var w := _stage_world(k, 11)
+		w.bal.debug["invincible"] = true
+		w.cheat_no_spawn = true
+		w._add_enemy("boss", w.p_pos + Vector2(260, 0))
+		var used := false
+		var made_hazard := false
+		for n in 60 * 14:
+			w.step(1.0 / 60.0, Vector2.ZERO)
+			for ev in w.events:
+				if ev.type == "boss_sig_windup":
+					used = true
+				if ev.type == "hazard_warn":
+					made_hazard = true
+			w.events.clear()
+			if w.state == "levelup":
+				w.choose_upgrade(w.offers[0])
+		check(used, "%s: the boss winds up her move" % _id(k))
+		check(made_hazard, "%s: her move leaves something to dodge" % _id(k))
+
+
+func test_hazards_are_deterministic() -> void:
+	var a := _stage_world(3, 9)
+	var b := _stage_world(3, 9)
+	a.emit_events = false
+	b.emit_events = false
+	a.bal.debug["invincible"] = true
+	b.bal.debug["invincible"] = true
+	var seen := 0
+	for n in 60 * 40:
+		a.step(1.0 / 60.0, Vector2(1, 0.3))
+		b.step(1.0 / 60.0, Vector2(1, 0.3))
+		if a.state == "levelup":
+			a.choose_upgrade(a.offers[0])
+		if b.state == "levelup":
+			b.choose_upgrade(b.offers[0])
+		seen = maxi(seen, a.hz_kind.size())
+	check(seen > 0, "acid pools appeared")
+	check_eq(a.hz_a, b.hz_a, "same seed, same hazards")
+	check_eq(a.p_pos, b.p_pos, "same seed, same run")

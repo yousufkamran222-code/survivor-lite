@@ -563,6 +563,25 @@ func consume(events: Array) -> void:
 			"boss_slam":
 				_add_fx({"kind": "ring", "pos": ev.pos, "r": ev.radius * 1.6, "life": 0.35, "color": pal.player_hurt, "w": 9.0}, max_fx + 10)
 				add_shake(12.0)
+			"hazard_fire":  # campaign organs: a spore burst or a synapse line goes off
+				var hc := hazard_color(int(ev.kind))
+				if int(ev.kind) == World.HZ_BURST:
+					_add_fx({"kind": "ring", "pos": ev.a, "r": float(ev.radius) * 1.35, "life": 0.3, "color": hc, "w": 8.0}, max_fx + 10)
+					for n in 8:
+						var sa := randf() * TAU
+						_add_fx({"kind": "dot", "pos": ev.a, "vel": Vector2.from_angle(sa) * randf_range(140, 320), "color": hc, "r": 5.0, "life": 0.35, "drag": 3.0}, max_fx + 20)
+					add_shake(4.0)
+				else:
+					var zp := PackedVector2Array()
+					for n in 9:
+						zp.append(Vector2(ev.a).lerp(ev.b, n / 8.0))
+					_add_fx({"kind": "zap", "points": zp, "life": 0.3, "delay": 0.0, "color": hc, "jag": PackedVector2Array(), "shape": -1}, max_fx + 10)
+					add_shake(5.0)
+			"boss_blink":
+				var bc := GameData.color(str(world.boss_def.get("color", "#ff3df0")))
+				_add_fx({"kind": "ring", "pos": ev.from, "r": 150.0, "life": 0.35, "color": bc, "w": 8.0}, max_fx + 10)
+				_add_fx({"kind": "ring", "pos": ev.to, "r": 220.0, "life": 0.4, "color": bc, "w": 10.0}, max_fx + 10)
+				add_shake(9.0)
 			"boss_phase":
 				_add_fx({"kind": "ring", "pos": ev.pos, "r": 260.0, "life": 0.5, "color": pal.player_hurt, "w": 10.0}, max_fx + 10)
 				add_shake(10.0)
@@ -1231,6 +1250,10 @@ func _draw_world() -> void:
 		draw_arc(World.RIFT_CENTER, ar + 700.0, 0, TAU, 96, Color(0.04, 0.02, 0.08, 0.92), 1400.0)
 		draw_arc(World.RIFT_CENTER, ar, 0, TAU, 128, Color(rc, 0.5 + 0.2 * sin(_view_t * 3.0)), 12.0)
 		draw_arc(World.RIFT_CENTER, ar - 18.0, 0, TAU, 128, Color(rc, 0.15), 22.0)
+	if world.flow != Vector2.ZERO:
+		_draw_flow()
+	if not world.hz_kind.is_empty():
+		_draw_pools()
 	_draw_glows()
 
 
@@ -1863,6 +1886,8 @@ func _draw_top_layer() -> void:
 	_draw_rift(ci, now)
 	_draw_beam(ci, now)
 	_draw_threats(ci)
+	if not world.hz_kind.is_empty() or world.boss_sig == 1:
+		_draw_hazard_tells(ci, now)
 	_draw_clone(ci)
 	_draw_decoy(ci)
 	_draw_player(ci)
@@ -2513,3 +2538,104 @@ func _fill_plague() -> void:
 		var f := 1.0 - world.pt_age[k] / life
 		_plague.add(world.pt_pos[k], r * 2.6 * (0.7 + 0.3 * f), Color(c, 0.45 * f))
 	_plague.commit()
+
+# ---------------------------------------------------------- campaign organs
+
+const HZ_COLORS := {"clot": "#b0123f", "mucus": "#cfe86a", "acid": "#9dff4a", "spore": "#c08cff", "zap": "#ff8ae6"}
+
+
+## The colour of a hazard kind in this run (clots vs mucus share a kind).
+func hazard_color(kind: int) -> Color:
+	match kind:
+		World.HZ_SLOW:
+			return GameData.color(HZ_COLORS.mucus if str(world.org.get("kind", "")) == "mucus" else HZ_COLORS.clot)
+		World.HZ_ACID:
+			return GameData.color(HZ_COLORS.acid)
+		World.HZ_BURST:
+			return GameData.color(HZ_COLORS.spore)
+	return GameData.color(HZ_COLORS.zap)
+
+
+## Bloodstream: faint streaks drifting with the current (anchored to the
+## dish, so they read as the fluid moving, not the camera).
+func _draw_flow() -> void:
+	var d := world.flow.normalized()
+	var spd := world.flow.length()
+	var vp := get_viewport_rect().size / cam_zoom
+	var tl := cam.position - vp / 2.0 - Vector2(80, 80)
+	const T := 640.0
+	var drift := d * fmod(_view_t * spd * 2.4, T)
+	var len := 26.0 + spd * 0.9
+	var col := Color(1.0, 0.78, 0.84, 0.14)
+	var x0 := floorf(tl.x / T)
+	var y0 := floorf(tl.y / T)
+	var nx := int(ceilf((vp.x + 160.0) / T)) + 1
+	var ny := int(ceilf((vp.y + 160.0) / T)) + 1
+	for ty in ny:
+		for tx in nx:
+			var base := Vector2(x0 + tx, y0 + ty) * T
+			for k in 14:
+				var h := Vector2(fposmod(sin(k * 12.9898) * 43758.5453, 1.0), fposmod(sin(k * 78.233 + 1.7) * 23421.631, 1.0))
+				var p := base + Vector2(fposmod(h.x * T + drift.x, T), fposmod(h.y * T + drift.y, T))
+				draw_line(p, p + d * len * (0.6 + 0.8 * h.x), Color(col, col.a * (0.6 + 0.8 * h.y)), 3.0)
+
+
+## Pools on the floor (under the germs): mucus / clots and acid. A ring grows
+## while one is announced; live ones are a soft puddle with a rim, acid bubbles.
+func _draw_pools() -> void:
+	for k in world.hz_kind.size():
+		var kind := world.hz_kind[k]
+		if kind != World.HZ_SLOW and kind != World.HZ_ACID:
+			continue
+		var c := hazard_color(kind)
+		var a := world.hz_a[k]
+		var r := world.hz_r[k]
+		if world.hz_warm[k] > 0.0:
+			var g := 1.0 - world.hz_warm[k] / world.hz_warm0[k]
+			_dot(self, a, r * g, Color(c, 0.14))
+			draw_arc(a, r, 0, TAU, 40, Color(c, 0.35 + 0.3 * sin(_view_t * 16.0)), 3.0)
+			continue
+		var fade := clampf(minf(world.hz_life[k] / 0.8, (world.hz_life0[k] - world.hz_life[k]) / 0.25), 0.0, 1.0)
+		_dot(self, a, r * 1.08, Color(c.darkened(0.4), 0.22 * fade))
+		_dot(self, a, r * 0.92, Color(c, 0.26 * fade))
+		draw_arc(a, r, 0, TAU, 40, Color(c, 0.55 * fade), 3.0)
+		if kind == World.HZ_ACID:
+			for b in 3:
+				var ph := fmod(_view_t * 0.9 + b * 0.37 + k * 0.21, 1.0)
+				var bp := a + Vector2.from_angle(b * 2.1 + k) * r * 0.55 * (0.3 + 0.7 * fposmod(sin(b * 3.3 + k) * 91.7, 1.0))
+				draw_arc(bp, 4.0 + 8.0 * ph, 0, TAU, 12, Color(c.lightened(0.4), 0.7 * (1.0 - ph) * fade), 2.0)
+
+
+## Telegraphs over the germs: spore bursts (a circle filling up), synapse
+## lines (a band brightening), the Clot Queen's rush lane, the Overmind's
+## landing spot.
+func _draw_hazard_tells(ci: CanvasItem, now: float) -> void:
+	for k in world.hz_kind.size():
+		var kind := world.hz_kind[k]
+		if world.hz_warm[k] <= 0.0 or (kind != World.HZ_BURST and kind != World.HZ_ZAP):
+			continue
+		var c := hazard_color(kind)
+		var g := 1.0 - world.hz_warm[k] / world.hz_warm0[k]
+		if kind == World.HZ_BURST:
+			_dot(ci, world.hz_a[k], world.hz_r[k] * g, Color(c, 0.25))
+			ci.draw_arc(world.hz_a[k], world.hz_r[k], 0, TAU, 40, Color(c, 0.55 + 0.35 * sin(now * 18.0)), 4.0)
+		else:
+			ci.draw_line(world.hz_a[k], world.hz_b[k], Color(c, 0.1 + 0.2 * g), world.hz_r[k] * 2.0)
+			ci.draw_line(world.hz_a[k], world.hz_b[k], Color(c, 0.45 + 0.4 * g * (0.5 + 0.5 * sin(now * 22.0))), 3.0)
+	if world.boss_sig == 1:
+		var sg: Dictionary = world.boss_def.get("sig", {})
+		var red: Color = pal.player_hurt
+		var bc := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
+		var g := 1.0 - world.boss_sig_t / maxf(float(sg.get("windup_s", 1.0)), 0.01)
+		match str(sg.get("id", "")):
+			"rush":
+				var len := float(sg.get("speed", 880.0)) * float(sg.get("s", 0.6))
+				var p := world.boss_sig_at
+				var bi := world.boss_index
+				var w := world.e_rad[bi] * 1.8 if bi >= 0 and bi < world.e_rad.size() else 120.0
+				ci.draw_line(p, p + world.boss_sig_dir * len, Color(red, 0.14 + 0.22 * g), w)
+				ci.draw_line(p, p + world.boss_sig_dir * len * g, Color(red, 0.6), 5.0)
+			"blink":
+				var r := 90.0
+				_dot(ci, world.boss_sig_at, r * g, Color(bc, 0.25))
+				ci.draw_arc(world.boss_sig_at, r, 0, TAU, 40, Color(bc, 0.6 + 0.3 * sin(now * 18.0)), 5.0)
