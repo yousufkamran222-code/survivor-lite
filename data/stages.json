@@ -21,6 +21,14 @@
   "budget_curve": [[0, 5.0], [30, 5.5], [90, 7.0], [150, 9.5], [180, 13.5], [210, 16.9], [240, 24.0], [300, 30.0]],
   "_shop_cut": "Shop items hidden in the campaign (their mode is cut).",
   "shop_cut": ["meta_convert"],
+  "_stars": "Round 2 (Campaign.gd): three goals per stage, each paying gold x stage number the first time (x relapse.gold_mult on a Relapse). Kept in settings.stage_stars.",
+  "stars": {"gold": 40, "goals": [
+    {"id": "clear", "text": "Clear the stage"},
+    {"id": "healthy", "text": "Clear it with half your HP left", "hp_frac": 0.5},
+    {"id": "fast", "text": "Kill the boss within 30 s of her arrival", "boss_s": 30}
+  ]},
+  "_relapse": "Round 2: after the Brain, each organ again (GameData.relapse_list): ramp = ramp_base + ramp_step x organ (the Brain is 3.6; adding to each organ's own ramp made Relapse Brain a wall: bot 0%), gold x gold_mult, no weapon unlock; stages 6-10 = Classic Virulence 6-10, so Symptoms (from Virulence 5) flare up in them.",
+  "relapse": {"enabled": true, "prefix": "RELAPSE", "ramp_base": 4.0, "ramp_step": 0.5, "gold_mult": 2.0, "desc": "The infection is back, and stronger. Symptoms flare up."},
   "_boss_radius": "Every stage boss's radius (the Mother Cell's own is 70: elites at 1.7x grow to ~55).",
   "boss_radius": 84,
   "base_weapons": ["bolt", "orbit", "nova", "chain"],

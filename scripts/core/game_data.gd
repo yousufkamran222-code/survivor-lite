@@ -50,7 +50,43 @@ static func campaign_on(d: Dictionary) -> bool:
 
 
 static func stage_list(d: Dictionary) -> Array:
-	return d.get("stages", {}).get("stages", [])
+	var base: Array = d.get("stages", {}).get("stages", [])
+	var rl: Dictionary = d.get("stages", {}).get("relapse", {})
+	if rl.is_empty() or not bool(rl.get("enabled", true)):
+		return base
+	return base + relapse_list(d)
+
+
+## Round 2 (replay): after the last organ, each organ again as a RELAPSE
+## (stages.json relapse): the same stage with ramp_add more steps on the
+## difficulty ladder, gold x gold_mult, no weapon unlock. Stage indices go on
+## from the base list (the Wound's Relapse is stage 6 = Classic Virulence 6).
+static func relapse_list(d: Dictionary) -> Array:
+	var cmp: Dictionary = d.get("stages", {})
+	var rl: Dictionary = cmp.get("relapse", {})
+	var out := []
+	var base: Array = cmp.get("stages", [])
+	for k in base.size():
+		var st: Dictionary = base[k].duplicate(true)
+		st["id"] = "relapse_" + str(st.id)
+		st["name"] = str(rl.get("prefix", "RELAPSE")) + ": " + str(st.name).trim_prefix("THE ")
+		if rl.has("ramp_base"):  # a gentle climb from just past the Brain (ramp steps compound)
+			st["ramp"] = float(rl.ramp_base) + float(rl.get("ramp_step", 0.5)) * k
+		else:
+			st["ramp"] = float(st.get("ramp", 0.0)) + float(rl.get("ramp_add", 4.0))
+		st["unlock_weapon"] = ""
+		st["relapse"] = true
+		st["base_index"] = k
+		st["desc"] = str(rl.get("desc", "The infection is back, and stronger."))
+		if rl.has("boss_s_add"):
+			st["boss_s"] = float(st.get("boss_s", 240)) + float(rl.boss_s_add)
+		var cbs: Array = st.get("curveballs", []).duplicate()
+		for id in rl.get("curveballs_add", []):
+			if not cbs.has(id):
+				cbs.append(id)
+		st["curveballs"] = cbs
+		out.append(st)
+	return out
 
 
 static func stage_def(d: Dictionary, idx: int) -> Dictionary:
@@ -110,6 +146,9 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 		for ev in out.waves.events:
 			if str(ev.enemy) == "boss":
 				ev["t"] = float(st.boss_s)
+	if bool(st.get("relapse", false)):
+		var gm := float(cmp.get("relapse", {}).get("gold_mult", 1.0))
+		out.balance.economy["mode_gold_mult"] = float(out.balance.economy.get("mode_gold_mult", 1.0)) * gm
 	out.balance["stage"] = idx
 	out.balance["stage_id"] = str(st.get("id", ""))
 	return out

@@ -38,9 +38,16 @@ func _initialize() -> void:
 		plan.append([at + 40, func() -> void: _shot("menu_0")])
 		plan.append([at + 50, func() -> void: _profile(2); main._show_menu()])
 		plan.append([at + 90, func() -> void: _shot("menu_2")])
-		plan.append([at + 100, func() -> void: main._show_shop()])
-		plan.append([at + 140, func() -> void: _shot("shop")])
-		at += 160
+		plan.append([at + 92, func() -> void:
+			_profile(6)
+			var sv := root.get_node("Save")
+			sv.profile.settings["stage_stars"] = {"wound": [true, true, true], "blood": [true, false, true], "lungs": [true, true, false], "gut": [true], "brain": [true, false, false], "relapse_wound": [true, false, false]}
+			main._select_stage(6)
+			main._show_menu()])
+		plan.append([at + 135, func() -> void: _shot("menu_relapse")])
+		plan.append([at + 140, func() -> void: main._show_shop()])
+		plan.append([at + 180, func() -> void: _shot("shop")])
+		at += 200
 	if only == "" or only == "run":
 		for s in stages:
 			var k: int = s

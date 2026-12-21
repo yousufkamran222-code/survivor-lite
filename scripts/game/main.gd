@@ -1762,23 +1762,45 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 ## One node per stage on a line: green = cleared, gold = selected, dim +
 ## lock = not reached yet. Click a reached one to pick it.
 func _stage_map() -> Control:
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 6)
+	rows.alignment = BoxContainer.ALIGNMENT_CENTER
+	_stage_nodes = []
+	var nb := _base_stage_count()
+	rows.add_child(_stage_row(0, nb, 92))
+	if _stages_cleared() >= nb and _stage_count() > nb:  # round 2: the Relapse row opens after the Brain
+		var rl := UiKit.display(UiKit.label("RELAPSE", 20, Color("#ff5a7a")), 4)
+		rows.add_child(rl)
+		rows.add_child(_stage_row(nb, _stage_count(), 70))
+	return rows
+
+
+## The Brain, and the last Relapse.
+func _is_final_stage(k: int) -> bool:
+	return k == _base_stage_count() - 1 or k == _stage_count() - 1
+
+
+## Stages in the data before the Relapses.
+func _base_stage_count() -> int:
+	return data.get("stages", {}).get("stages", []).size()
+
+
+func _stage_row(from: int, to: int, px: int) -> Control:
 	var box := HBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 0)
-	_stage_nodes = []
 	var cleared := _stages_cleared()
-	var n := _stage_count()
-	for k in n:
+	for k in range(from, to):
 		var st := GameData.stage_def(data, k)
 		var open := k < _stages_open()
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 4)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(92, 92)
-		b.text = str(k + 1) if open else ""
+		b.custom_minimum_size = Vector2(px, px)
+		b.text = str(k - from + 1) if open else ""
 		UiKit.style_button(b, "positive" if k < cleared else "secondary")
 		b.add_theme_font_override("font", UiKit.display_font())
-		b.add_theme_font_size_override("font_size", 46)
+		b.add_theme_font_size_override("font_size", 46 if px >= 90 else 36)
 		UiKit.press_feedback(b)
 		b.set_meta("nav_id", "stage_%d" % k)
 		b.disabled = not open
@@ -1786,7 +1808,7 @@ func _stage_map() -> Control:
 			var lk := UpgradeIcon.make("lock", Color(0.6, 0.55, 0.75), 40)
 			lk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			lk.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-			lk.position -= Vector2(20, 24)
+			lk.position -= Vector2(20, 24) if px >= 90 else Vector2(20, 22)
 			b.add_child(lk)
 		b.pressed.connect(func() -> void:
 			Sfx.play("click", 0.0)
@@ -1794,19 +1816,24 @@ func _stage_map() -> Control:
 			_stage_shown = k
 			_refresh_stage_card())
 		v.add_child(b)
-		var nm := UiKit.label(str(st.get("organ", st.get("name", ""))).to_upper(), 16, Color(pal.text, 0.85 if open else 0.4))
-		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
-		v.add_child(nm)
+		if px >= 90 or open:
+			var nm := UiKit.label(str(st.get("organ", st.get("name", ""))).to_upper(), 16 if px >= 90 else 13, Color(pal.text, 0.85 if open else 0.4))
+			nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+			v.add_child(nm)
+		if open:  # round 2: the stage's stars under its node
+			var sr := StarRow.make(Campaign.stars_of(Save.profile, str(st.id)), 16.0 if px >= 90 else 13.0)
+			sr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			v.add_child(sr)
 		_stage_nodes.append(b)
 		box.add_child(v)
-		if k < n - 1:
+		if k < to - 1:
 			var line := ColorRect.new()
 			line.custom_minimum_size = Vector2(34 if landscape else 22, 6)
 			line.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 			line.position.y = 44
 			line.color = Color("#7cff9b", 0.8) if k < cleared else Color(1, 1, 1, 0.15)
 			var holder := MarginContainer.new()
-			holder.add_theme_constant_override("margin_top", 43)
+			holder.add_theme_constant_override("margin_top", px / 2 - 3)
 			holder.add_child(line)
 			box.add_child(holder)
 	return box
@@ -1846,9 +1873,27 @@ func _refresh_stage_card() -> void:
 		var u := Arsenal.def_of(data.upgrades, uw)
 		var got := k < _stages_cleared()
 		chips.add_child(UiKit.chip(("UNLOCKED: %s" if got else "CLEAR TO UNLOCK: %s") % str(u.get("name", uw)).to_upper(), Color("#7cff9b") if got else pal.ui_accent, Color(0.1, 0.06, 0.15), 18))
-	elif k == _stage_count() - 1:
+	elif _is_final_stage(k):
 		chips.add_child(UiKit.chip("THE FINAL STAGE", pal.ui_accent, Color(0.1, 0.06, 0.15), 18))
+	if bool(st.get("relapse", false)):
+		chips.add_child(UiKit.chip("x%s GOLD" % str(data.stages.get("relapse", {}).get("gold_mult", 2)).trim_suffix(".0"), pal.ui_accent, Color(0.1, 0.06, 0.15), 18))
 	v.add_child(chips)
+	if k < _stages_open():  # round 2: the three star goals and which you have
+		var have := Campaign.stars_of(Save.profile, str(st.id))
+		var goals := Campaign.goals(data)
+		var gl := VBoxContainer.new()
+		gl.add_theme_constant_override("separation", 2)
+		for gi in goals.size():
+			var row := HBoxContainer.new()
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
+			row.add_theme_constant_override("separation", 8)
+			row.add_child(StarRow.make([gi < have.size() and have[gi]], 18.0))
+			var got: bool = gi < have.size() and have[gi]
+			var gt := UiKit.label(str(goals[gi].text) + ("" if got else "  (+%d gold)" % Campaign.star_gold(data, k)), 18, Color(pal.text, 0.55 if got else 0.9))
+			gt.autowrap_mode = TextServer.AUTOWRAP_OFF
+			row.add_child(gt)
+			gl.add_child(row)
+		v.add_child(gl)
 	if k < _stages_cleared():
 		var done := UiKit.label("CLEARED  ·  replay it for gold", 20, Color("#7cff9b"))
 		v.add_child(done)
@@ -4009,6 +4054,10 @@ func _revive() -> void:
 		_set_screen("playing"))
 
 
+var _stars_new: Array = []  # round 2: stars this run earned (goal indices) and their gold
+var _stars_gold := 0
+
+
 func _show_results(won: bool) -> void:
 	_hide_all()
 	_set_screen("results")
@@ -4016,6 +4065,16 @@ func _show_results(won: bool) -> void:
 		Sfx.play_music("ending")
 	_results_gold = world.run_gold_now(won)
 	_results_doubled = false
+	_stars_new = []
+	_stars_gold = 0
+	if campaign and int(world.bal.get("stage", -1)) >= 0:  # round 2: stage stars (gold on top of the run's)
+		var sr := Campaign.record(Save.profile, data, int(world.bal.stage), {"won": won, "hp_frac": world.p_hp / maxf(world.p_max_hp, 1.0),
+			"boss_fight_s": world.boss_kill_t - world.boss_spawn_t if world.boss_kill_t >= 0.0 and world.boss_spawn_t >= 0.0 else -1.0})
+		_stars_new = sr.new
+		_stars_gold = int(sr.gold)
+		_results_gold += _stars_gold
+		for si in _stars_new:
+			Analytics.event("stage_star", {"stage": int(world.bal.stage) + 1, "star": int(si) + 1})
 	# Progress tracking: lifetime stats, per-mode records, achievements and
 	# leaderboard submissions (local stub until Play Games is connected).
 	var mid: String = _current_mode().id
@@ -4028,7 +4087,7 @@ func _show_results(won: bool) -> void:
 	_new_achievements = Save.profile.record_run(_summary, data.online.achievements, Save.now(), data.lab.genes)
 	_new_cosmetics = Cosmetics.newly_earned(data.cosmetics, had_cosmetics, Cosmetics.earned_ids(data.cosmetics, Save.profile))
 	# Daily missions: progress from this run; finished ones pay their gold now.
-	_missions_done = Missions.record_run(Save.profile, _missions_cfg(), _summary, _today(), _open_modes(), Save.now(), _missions_ctx())
+	_missions_done = [] if campaign else Missions.record_run(Save.profile, _missions_cfg(), _summary, _today(), _open_modes(), Save.now(), _missions_ctx())  # Dailies are cut from the campaign
 	for md in _missions_done:
 		Analytics.event("mission_done", {"id": str(md.id).get_slice(":", 0), "reward": int(md.reward)})
 	if _missions_done.any(func(md: Dictionary) -> bool: return str(md.get("cosmetic", "")) != "" and bool(md.get("paid", true))):  # a daily's style shows as NEW STYLE too
@@ -4071,7 +4130,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	var vl := int(world.bal.get("virulence", 1))
 	var stage_k := int(world.bal.get("stage", -1))
 	if campaign and stage_k >= 0:
-		head = ("FINAL STAGE CLEARED!" if stage_k == _stage_count() - 1 else "STAGE CLEARED!") if won else "RUN OVER"
+		head = ("FINAL STAGE CLEARED!" if _is_final_stage(stage_k) else "STAGE CLEARED!") if won else "RUN OVER"
 	var banner := PanelContainer.new()
 	banner.add_theme_stylebox_override("panel", UiKit.gloss(pal.ui_accent if won else Color("#b8324f")))
 	var bv := VBoxContainer.new()
@@ -4087,6 +4146,13 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	bv.add_child(sub)
 	banner.add_child(bv)
 	col.add_child(banner)
+	if campaign and stage_k >= 0 and won:  # round 2: the stage's stars, new ones popping in
+		var stars := StarRow.make(Campaign.stars_of(Save.profile, str(GameData.stage_def(data, stage_k).id)), 46.0, _stars_new if animate else [], t + 0.5)
+		stars.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(stars)
+		if _stars_gold > 0:
+			var sg := UiKit.label("NEW %s  +%d gold" % ["STAR" if _stars_new.size() == 1 else "STARS", _stars_gold], 20, pal.ui_accent)
+			col.add_child(sg)
 	if animate and not _pbs.is_empty():  # W7: personal-best fanfare
 		col.add_child(_pb_ribbon(t + 0.5))
 	# Stat tiles: big numbers that count up.

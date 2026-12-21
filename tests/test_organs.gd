@@ -24,7 +24,7 @@ func test_stages_carry_hazards_and_signatures() -> void:
 	var d := _ov()
 	var kinds := {}
 	var sigs := {}
-	for k in GameData.stage_list(d).size():
+	for k in d.stages.stages.size():  # the base organs (Relapses copy them)
 		var sd := GameData.apply_stage(d, k)
 		var boss: Dictionary = {}
 		for e in sd.enemies:
@@ -114,7 +114,7 @@ func test_burst_and_zap_go_off_once() -> void:
 
 
 func test_every_boss_uses_her_signature() -> void:
-	for k in range(1, GameData.stage_list(_ov()).size()):
+	for k in range(1, _ov().stages.stages.size()):
 		var w := _stage_world(k, 11)
 		w.bal.debug["invincible"] = true
 		w.cheat_no_spawn = true

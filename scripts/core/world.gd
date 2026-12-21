@@ -70,6 +70,8 @@ var stats: Dictionary = {}  # global stats (passives + meta)
 var meta_bonus: Dictionary = {}
 var revives_used := 0
 var boss_killed := false
+var boss_spawn_t := -1.0  # campaign stars: when the (first) boss arrived
+var boss_kill_t := -1.0  # and when she died
 var boss_index := -1  # enemy index of a live boss, for the HUD bar
 var death_cause := ""
 var elites_killed := 0
@@ -1230,6 +1232,8 @@ func _spawn(dt: float) -> void:
 				if elite:
 					_emit({"type": "elite_spawn", "id": order.id, "affix": affix_id(e_pos.size() - 1), "affix2": affix2_id(e_pos.size() - 1)})
 				elif enemy_defs[enemy_idx[order.id]].behavior == "boss":
+					if boss_spawn_t < 0.0:
+						boss_spawn_t = time
 					_emit({"type": "boss_spawn", "pos": e_pos[e_pos.size() - 1]})
 			_:
 				var c := _spawn_point()
@@ -2213,6 +2217,8 @@ func _process_dead() -> void:
 				_cure_t = float(bal.get("boss_kill_delay_s", 1.5))
 			_drop_gem(pos, float(d.xp))
 			_drop_chest(pos, int(bal.chests.boss_items))
+			if boss_kill_t < 0.0:
+				boss_kill_t = time
 			_emit({"type": "boss_killed", "pos": pos})
 		else:
 			if e_cb[i] & CB_FRAG == 0:  # fragments drop nothing
