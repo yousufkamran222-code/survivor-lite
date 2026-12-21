@@ -945,6 +945,7 @@ func _handle_events(events: Array) -> void:
 				_moments.append([world.time, "outbreak"])
 				Sfx.play("evolve", 0.0)
 				Sfx.vibrate(120)
+				hud.drop_toast(GameData.text(bal, "OUTBREAK READY"))
 				hud.toast(GameData.text(bal, "OUTBREAK!  %d GILDED") % int(ev.get("gilded", 0)), pal.ui_accent, 1.6)
 				Analytics.event("outbreak", {"t": int(world.time), "mode": world.bal.get("mode_id", "")})
 			"volatile":

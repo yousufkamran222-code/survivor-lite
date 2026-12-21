@@ -89,6 +89,13 @@ func hurt_by(text: String) -> void:
 	_hurt_by_t = 1.0
 
 
+## Removes a toast that no longer applies (e.g. "READY" once the thing started).
+func drop_toast(text: String) -> void:
+	for i in range(toasts.size() - 1, -1, -1):
+		if toasts[i].text == text:
+			toasts.remove_at(i)
+
+
 func toast(text: String, color: Color, life: float = 2.0, px: float = 40.0) -> void:
 	for t in toasts:
 		if t.text == text:
@@ -364,7 +371,7 @@ func _draw_hud() -> void:
 		var a := clampf((1.0 - k) * 3.0, 0.0, 1.0)
 		var px: float = t.get("px", 40.0)
 		_stext(t.text, Vector2(w / 2.0, ty), 1, px * pop, 8.0 * px / 40.0, Color(t.color, a), 0.6)
-		ty += px * 1.3
+		ty += px * 1.45  # room for the pop-in (x1.25) without touching the next line
 	_draw_streak(w)
 	_draw_symptom(w)
 	_draw_hint(w)
