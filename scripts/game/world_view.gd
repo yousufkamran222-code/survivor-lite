@@ -1352,6 +1352,16 @@ func _draw_defense() -> void:
 	var hpf := w.core_hp / maxf(w.core_max, 1.0)
 	var body: Color = pal.core.lerp(pal.player_hurt, clampf(_core_flash * 5.0, 0.0, 1.0))
 	_dot(self, c, r + 22.0, Color(pal.core, 0.10))
+	if _darkfield:  # overhaul: a shaded cell (the hero's membrane texture) with a glossy nucleus that looks at you
+		var q := r / ShapeTextures.CELL_BODY
+		draw_texture_rect(_cell_tex, Rect2(c - Vector2(q, q), Vector2(q, q) * 2.0), false, body)
+		var look := (w.p_pos - c).limit_length(r * 0.18) if w.p_pos != c else Vector2.ZERO
+		var nc := c + look + Vector2(cos(now * 0.6), sin(now * 0.8)) * 3.0
+		var nr := r * 0.45
+		_dot(self, nc, nr * 1.12, pal.core_nucleus.darkened(0.55))
+		_dot(self, nc, nr, pal.core_nucleus.darkened(0.4 * (1.0 - hpf)))
+		_dot(self, nc + Vector2(-0.35, -0.4) * nr, nr * 0.3, Color(1, 1, 1, 0.7))
+		return
 	_dot(self, c, r + 8.0, Color(body, 0.35))
 	_dot(self, c, r, body)
 	_dot(self, c + Vector2(cos(now * 0.6), sin(now * 0.8)) * 5.0, r * 0.45, pal.core_nucleus.darkened(0.4 * (1.0 - hpf)))
@@ -1785,6 +1795,10 @@ func _draw_top_layer() -> void:
 		var tc := GameData.color(world.tower_defs[world.tower_orb_type[j]].get("color", "#ffffff"))
 		_dot(ci, world.tower_orbs[j], world.tower_orb_r[j] + 3.0, Color(tc, 0.35))
 		_dot(ci, world.tower_orbs[j], world.tower_orb_r[j], tc)
+		if _darkfield:  # overhaul: glossy beads like the cell's own orbs
+			var tr := world.tower_orb_r[j]
+			_dot(ci, world.tower_orbs[j] + Vector2(0.18, 0.22) * tr, tr * 0.72, Color(tc.darkened(0.25), 0.5))
+			_dot(ci, world.tower_orbs[j] + Vector2(-0.32, -0.36) * tr, tr * 0.3, Color(1, 1, 1, 0.8))
 	var oc: Color = _wcolor("orbit", pal.orbit)
 	var orbit_evo := _evo("orbit")
 	var orb_tex := CosmeticArt.tex(_orb_shape) if _orb_shape != "disc" else null
