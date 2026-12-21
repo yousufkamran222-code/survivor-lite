@@ -21,6 +21,12 @@ var on_back: Callable
 
 var _scroll: DragScroll
 var _grid: GridContainer
+## Campaign (critic round 2): tiles in sections with headers, totals on the
+## tiles ("Now +16%"), two-line descriptions. Set before setup().
+var sections := false
+const SECTIONS := [["BODY", ["max_hp", "armor", "regen", "move", "magnet", "xp_gain", "gold_gain"]],
+	["WEAPONS & DASH", ["might", "haste", "amount", "outbreak_tier", "dash_cd", "dash_charges", "dash_damage", "dash_decoy"]],
+	["EVOLUTIONS", []]]
 var _gold_labels: Array[Label] = []
 var _shown_gold := 0
 var _popup: Control
@@ -67,6 +73,9 @@ func setup(meta_defs: Array, palette: Dictionary, layer: Control, back: Callable
 
 func _build_tiles(animate: bool) -> void:
 	UiKit.clear(_grid)
+	if sections:
+		_build_sections(animate)
+		return
 	var k := 0
 	for m in defs:
 		var t := _tile(m)
@@ -74,6 +83,40 @@ func _build_tiles(animate: bool) -> void:
 		if animate:
 			_pop_in(t, 0.03 * k)
 		k += 1
+
+
+func _build_sections(animate: bool) -> void:
+	_grid.columns = 1
+	var k := 0
+	var placed := {}
+	for sec in SECTIONS:
+		var items := []
+		for m in defs:
+			var st := str(m.stat)
+			if not placed.has(m.id) and ((sec[1] as Array).has(st) or (sec[0] == "EVOLUTIONS" and st.begins_with("evo_")) or (sec[0] == "BODY" and false)):
+				items.append(m)
+		if sec[0] == "WEAPONS & DASH":  # anything not listed lands here
+			for m in defs:
+				if not placed.has(m.id) and not str(m.stat).begins_with("evo_") and not items.has(m) and not (SECTIONS[0][1] as Array).has(str(m.stat)):
+					items.append(m)
+		if items.is_empty():
+			continue
+		var head := UiKit.display(UiKit.label(str(sec[0]), 24, Color(pal.text, 0.75)), 4)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_grid.add_child(head)
+		var g := GridContainer.new()
+		g.columns = 7 if UiKit.wide else COLUMNS
+		g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g.add_theme_constant_override("h_separation", 12)
+		g.add_theme_constant_override("v_separation", 12)
+		_grid.add_child(g)
+		for m in items:
+			placed[m.id] = true
+			var t := _tile(m)
+			g.add_child(t)
+			if animate:
+				_pop_in(t, 0.03 * k)
+			k += 1
 
 
 func _tile(m: Dictionary) -> Button:
@@ -125,7 +168,17 @@ func _tile(m: Dictionary) -> Button:
 	what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	what.clip_text = true
+	if sections:  # two lines instead of an ellipsis, and the total so far
+		what.add_theme_font_size_override("font_size", 15)
+		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		what.clip_text = false
+		what.max_lines_visible = 2
+		what.custom_minimum_size = Vector2(0, 38)
 	v.add_child(what)
+	if sections and lv > 0 and not m.has("tier_text"):
+		var now := _fixed_label("Now " + Progression.meta_total_text(m, lv), 15, Color(1, 1, 1, 0.6))
+		now.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(now)
 	var bar := TierBar.new()
 	bar.have = lv
 	bar.total = total

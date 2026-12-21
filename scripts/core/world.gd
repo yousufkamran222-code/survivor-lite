@@ -71,6 +71,9 @@ var meta_bonus: Dictionary = {}
 var revives_used := 0
 var boss_killed := false
 var boss_spawn_t := -1.0  # campaign stars: when the (first) boss arrived
+var boss_arrive_t := -1.0  # campaign entrance: telegraph left (s); -9 once she has landed
+var boss_arrive_at := Vector2.ZERO
+var _entrance: Dictionary = {}  # bal.boss_entrance
 var boss_kill_t := -1.0  # and when she died
 var boss_index := -1  # enemy index of a live boss, for the HUD bar
 var death_cause := ""
@@ -560,6 +563,10 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	_boss_slam_cd = float(boss_def.get("slam_every_s", 6.5))
 	org = bal.get("hazard", {})
 	_boss_fight = bal.get("boss_fight", {})
+	for e in data.enemies:
+		if e.behavior == "boss" and e.has("sig"):
+			_boss_sig_cd = float(e.sig.get("first_s", 5.0))  # a breath after she lands before her first move
+	_entrance = bal.get("boss_entrance", {})
 	if not org.is_empty():
 		_hz_t = float(org.get("first_s", 15.0))
 		flow_angle = _org_rng.randf() * TAU
@@ -581,7 +588,7 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	sym_next = float(sc.get("first_s", 45.0))
 	if float(stats.get("head_start", 0.0)) > 0.0:
 		_head_start()
-	free_rerolls = int(stats.get("free_rerolls", 0.0))
+	free_rerolls = int(stats.get("free_rerolls", 0.0)) + int(bal.get("free_rerolls", 0))  # campaign: one per stage
 	var bloom := int(stats.get("start_levels", 0.0))  # Lab: Early Bloom
 	if bloom > 0:
 		level += bloom
@@ -668,6 +675,8 @@ func step(dt: float, move: Vector2) -> void:
 	elif not frozen and not cheat_no_spawn:
 		var ts := Prof.t()
 		_update_lull()
+		if boss_arrive_t > 0.0:
+			_update_boss_arrival(dt)
 		if not _boss_fight.is_empty():  # campaign: the boss fight is the event (balance.boss_fight)
 			var fighting := boss_index >= 0
 			director.no_elites = fighting and not bool(_boss_fight.get("elites", true))
@@ -1223,11 +1232,19 @@ func _spawn(dt: float) -> void:
 		match order.pattern:
 			"ring":
 				var a0 := rng.randf() * TAU
+				var rr := float(order.get("radius", 0.0))  # a set ring radius (the campaign's opening), else the spawn edge
 				for k in n:
 					var a := a0 + TAU * k / n
-					_add_enemy(order.id, _valid_spawn(p_pos + _ring_offset(a)))
+					_add_enemy(order.id, _valid_spawn(p_pos + (Vector2.from_angle(a) * rr if rr > 0.0 else _ring_offset(a))))
 			"single":
 				var elite: bool = order.get("elite", false)
+				if not elite and enemy_defs[enemy_idx[order.id]].behavior == "boss" and not _entrance.is_empty() and boss_arrive_t < 0.0:
+					# Campaign: she lands near you on screen after a telegraph (critic round 2: she used to walk in from a corner).
+					boss_arrive_t = float(_entrance.get("warn_s", 1.2))
+					var la := Vector2.from_angle(rng.randf() * TAU)
+					boss_arrive_at = _valid_spawn(p_pos + Vector2(la.x, la.y * float(_entrance.get("y_squash", 0.6))) * float(_entrance.get("dist", 340.0)))  # flatter: in view on a wide screen
+					_emit({"type": "boss_incoming", "pos": boss_arrive_at})
+					continue
 				_add_enemy(order.id, _spawn_point(), elite)
 				if elite:
 					_emit({"type": "elite_spawn", "id": order.id, "affix": affix_id(e_pos.size() - 1), "affix2": affix2_id(e_pos.size() - 1)})
@@ -1239,6 +1256,32 @@ func _spawn(dt: float) -> void:
 				var c := _spawn_point()
 				for k in n:
 					_add_enemy(order.id, c + Vector2(rng.randf_range(-40, 40), rng.randf_range(-40, 40)))
+
+
+## Campaign boss entrance: the telegraph counts down, she lands, and a
+## shockwave pops every other germ near you (balance.boss_entrance).
+func _update_boss_arrival(dt: float) -> void:
+	boss_arrive_t -= dt
+	if boss_arrive_t > 0.0:
+		return
+	boss_arrive_t = -9.0  # landed (never again this run)
+	var id := ""
+	for e in enemy_defs:
+		if e.behavior == "boss":
+			id = str(e.id)
+	_add_enemy(id, boss_arrive_at)
+	if boss_spawn_t < 0.0:
+		boss_spawn_t = time
+	var r := float(_entrance.get("clear_radius", 700.0))
+	var prev := _src
+	_src = "other"
+	for i in e_pos.size():
+		if e_team[i] == 0 and _tbeh[e_type[i]] != BEH_BOSS and e_hp[i] > 0.0 and e_pos[i].distance_squared_to(p_pos) < r * r:
+			e_cb[i] &= ~CB_SHIELD  # (a Shielded germ's shell doesn't stop her landing)
+			_damage(i, 1.0e6, (e_pos[i] - boss_arrive_at).normalized() * 400.0, false)  # (>= 1e5: past armour and resistances)
+	_src = prev
+	s_pos.clear(); s_vel.clear(); s_life.clear(); s_dmg.clear()
+	_emit({"type": "boss_spawn", "pos": boss_arrive_at, "landing": true, "radius": r})
 
 
 func _add_enemy(id: String, pos: Vector2, elite: bool = false) -> void:
@@ -3697,6 +3740,8 @@ func _boss_threat(i: int, d: Dictionary, pos: Vector2, dir: Vector2, dist: float
 	if ph != boss_phase:
 		boss_phase = ph
 		_emit({"type": "boss_phase", "phase": ph, "pos": pos})
+		if int(_boss_fight.get("phase_chest_items", 0)) > 0:  # campaign: no elites in her fight, so she drops the chests
+			_drop_chest(pos + (p_pos - pos).normalized() * (e_rad[i] + 50.0), int(_boss_fight.phase_chest_items))
 	var pulls: Array = d.pull
 	if dist < float(d.pull_radius) and dist > 1.0:
 		p_pull += -dir * float(pulls[ph - 1])
@@ -3800,6 +3845,19 @@ func _update_organ(dt: float) -> void:
 			_hz_t = float(org.get("every_s", 6.0)) * _org_rng.randf_range(0.8, 1.2)
 			_organ_spawn(kind)
 	_update_hazards(dt)
+
+
+## When the stage boss is due (her waves event), or -1 (cached).
+var _boss_due := -2.0
+
+
+func boss_due_t() -> float:
+	if _boss_due == -2.0:
+		_boss_due = -1.0
+		for ev in data.waves.get("events", []):
+			if str(ev.enemy) == "boss":
+				_boss_due = float(ev.t)
+	return _boss_due
 
 
 ## Where the Bloodstream current is turning to (the view's chevrons).

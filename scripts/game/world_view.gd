@@ -582,6 +582,12 @@ func consume(events: Array) -> void:
 						zp.append(Vector2(ev.a).lerp(ev.b, n / 8.0))
 					_add_fx({"kind": "zap", "points": zp, "life": 0.3, "delay": 0.0, "color": hc, "jag": PackedVector2Array(), "shape": -1}, max_fx + 10)
 					add_shake(5.0)
+			"boss_spawn":
+				if ev.get("landing", false):
+					var lc := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
+					_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius), "life": 0.6, "color": lc, "w": 16.0}, max_fx + 20)
+					_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius) * 0.6, "life": 0.45, "color": Color.WHITE, "w": 8.0}, max_fx + 20)
+					add_shake(18.0)
 			"boss_blink":
 				var bc := GameData.color(str(world.boss_def.get("color", "#ff3df0")))
 				_add_fx({"kind": "ring", "pos": ev.from, "r": 150.0, "life": 0.35, "color": bc, "w": 8.0}, max_fx + 10)
@@ -1896,7 +1902,7 @@ func _draw_top_layer() -> void:
 	_draw_rift(ci, now)
 	_draw_beam(ci, now)
 	_draw_threats(ci)
-	if not world.hz_kind.is_empty() or world.boss_sig == 1:
+	if not world.hz_kind.is_empty() or world.boss_sig == 1 or world.boss_arrive_t > 0.0:
 		_draw_hazard_tells(ci, now)
 	_draw_clone(ci)
 	_draw_decoy(ci)
@@ -2269,7 +2275,7 @@ func _draw_threats(ci: CanvasItem) -> void:
 		_dot(ci, world.boss_slam_at, sr * k, Color(red, 0.22))
 		ci.draw_arc(world.boss_slam_at, sr, 0, TAU, 40, Color(red, 0.5 + 0.4 * sin(t * 18.0)), 4.0)
 	var bi := world.boss_index
-	if bi >= 0 and bi < world.e_pos.size() and world.boss_def.has("pull_radius"):
+	if bi >= 0 and bi < world.e_pos.size() and world.boss_def.has("pull_radius") and world.bal.get("stage", -1) == -1:  # (the campaign skips it: too many big rings)
 		ci.draw_arc(world.e_pos[bi], float(world.boss_def.pull_radius), 0, TAU, 64, Color(red, 0.05 + 0.03 * sin(t * 3.0)), 2.0)
 
 
@@ -2553,7 +2559,7 @@ func _fill_plague() -> void:
 
 # ---------------------------------------------------------- campaign organs
 
-const HZ_COLORS := {"clot": "#ffd23f", "mucus": "#cfe86a", "acid": "#f4ff3a", "spore": "#e8ff7a", "zap": "#7df9ff"}  # critic round 1: never the floor hue
+const HZ_COLORS := {"clot": "#f4efe6", "mucus": "#cfe86a", "acid": "#f4ff3a", "spore": "#7cffc4", "zap": "#7df9ff"}  # critic round 1: never the floor hue
 
 
 ## The colour of a hazard kind in this run (clots vs mucus share a kind).
@@ -2579,7 +2585,7 @@ func _draw_flow() -> void:
 	var drift := d * fmod(_view_t * spd * 2.4, T)
 	var len := 26.0 + spd * 0.9
 	var col := Color(1.0, 0.78, 0.84, 0.2)
-	var cell := Color(0.95, 0.28, 0.36, 0.42)
+	var cell := Color(0.95, 0.28, 0.36, 0.35)
 	var x0 := floorf(tl.x / T)
 	var y0 := floorf(tl.y / T)
 	var nx := int(ceilf((vp.x + 160.0) / T)) + 1
@@ -2587,8 +2593,9 @@ func _draw_flow() -> void:
 	for ty in ny:
 		for tx in nx:
 			var base := Vector2(x0 + tx, y0 + ty) * T
+			var tk := (x0 + tx) * 7.31 + (y0 + ty) * 3.17  # each tile scatters its own way (a repeat read as a grid)
 			for k in 14:
-				var h := Vector2(fposmod(sin(k * 12.9898) * 43758.5453, 1.0), fposmod(sin(k * 78.233 + 1.7) * 23421.631, 1.0))
+				var h := Vector2(fposmod(sin(k * 12.9898 + tk) * 43758.5453, 1.0), fposmod(sin(k * 78.233 + 1.7 + tk * 1.3) * 23421.631, 1.0))
 				var p := base + Vector2(fposmod(h.x * T + drift.x, T), fposmod(h.y * T + drift.y, T))
 				if k < 5:  # red cells riding the current (discs with a pale centre)
 					var cr := 9.0 + 6.0 * h.y
@@ -2648,15 +2655,29 @@ func _draw_hazard_tells(ci: CanvasItem, now: float) -> void:
 			_dot(ci, world.hz_a[k], world.hz_r[k] * g, Color(c, 0.25))
 			ci.draw_arc(world.hz_a[k], world.hz_r[k], 0, TAU, 40, Color(c, 0.55 + 0.35 * sin(now * 18.0)), 4.0)
 		else:
+			# A crackling line of lightning that thickens as it charges (critic
+			# round 2: the flat band read as debug drawing).
 			var za := world.hz_a[k]
 			var zb := world.hz_b[k]
-			var side := (zb - za).normalized().orthogonal() * world.hz_r[k]
-			var mid := (za + zb) / 2.0
-			ci.draw_line(za, zb, Color(c, 0.08 + 0.12 * g), world.hz_r[k] * 2.0)
-			ci.draw_line(mid.lerp(za, g), mid.lerp(zb, g), Color(c, 0.3), world.hz_r[k] * 2.0)  # fills from the middle out
-			var blink := 0.55 + 0.4 * (0.5 + 0.5 * sin(now * 22.0))
-			ci.draw_line(za + side, zb + side, Color(1, 1, 1, blink), 2.5)
-			ci.draw_line(za - side, zb - side, Color(1, 1, 1, blink), 2.5)
+			var seg := zb - za
+			var nrm := seg.normalized().orthogonal()
+			var n := 14
+			var pts := PackedVector2Array()
+			var seed_f := floorf(now * 18.0) + k * 7.0  # a new crackle shape 18 times a second
+			for j in n + 1:
+				var jit := 0.0 if j == 0 or j == n else (fposmod(sin((j + seed_f) * 12.9898) * 43758.5453, 1.0) - 0.5) * world.hz_r[k] * 1.6
+				pts.append(za + seg * (j / float(n)) + nrm * jit)
+			ci.draw_line(za, zb, Color(c, 0.06 + 0.1 * g), world.hz_r[k] * 2.0)
+			ci.draw_polyline(pts, Color(c, 0.35 + 0.45 * g), 2.0 + 5.0 * g)
+			ci.draw_polyline(pts, Color(1, 1, 1, 0.3 + 0.6 * g * (0.5 + 0.5 * sin(now * 30.0))), 1.0 + 2.0 * g)
+	if world.boss_arrive_t > 0.0:  # campaign: where the boss will land
+		var bc0 := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
+		var wn := float(world._entrance.get("warn_s", 1.2))
+		var g0 := 1.0 - world.boss_arrive_t / maxf(wn, 0.01)
+		var br := float(world.boss_def.get("radius", 84.0)) * 1.3
+		_dot(ci, world.boss_arrive_at, br * g0, Color(bc0, 0.3))
+		ci.draw_arc(world.boss_arrive_at, br, 0, TAU, 48, Color(bc0, 0.6 + 0.35 * sin(now * 20.0)), 6.0)
+		ci.draw_arc(world.boss_arrive_at, br * (2.2 - 1.2 * g0), 0, TAU, 48, Color(bc0, 0.5 * g0), 4.0)
 	if world.boss_sig == 1:
 		var sg: Dictionary = world.boss_def.get("sig", {})
 		var red: Color = pal.player_hurt

@@ -560,8 +560,8 @@ def build_overhaul_player(n: int = 128) -> None:
 # "floor_tex". (name, base RGB, blotch RGB, network RGB, bokeh colours, seed)
 STAGE_FLOORS = [
     ("blood", (44, 10, 18), (12, 3, 5), (16, 4, 8), [(150, 30, 50), (120, 20, 60), (170, 60, 60)], 21),
-    ("lungs", (30, 34, 48), (7, 8, 12), (10, 11, 16), [(120, 140, 175), (90, 110, 150), (150, 165, 195)], 22),  # airy slate (was violet, too close to the Brain)
-    ("gut", (24, 34, 14), (6, 9, 4), (10, 14, 6), [(110, 140, 50), (80, 120, 40), (140, 150, 60)], 23),
+    ("lungs", (60, 40, 52), (14, 9, 12), (20, 13, 17), [(190, 130, 160), (160, 110, 150), (210, 160, 180)], 22),  # rosy tissue (violet was like the Brain, slate like the Wound)
+    ("gut", (42, 34, 18), (10, 8, 4), (15, 12, 6), [(150, 120, 60), (120, 100, 50), (170, 140, 70)], 23),  # ochre (green hid the green germs)
     ("brain", (44, 14, 42), (11, 4, 11), (16, 6, 16), [(170, 60, 150), (120, 50, 160), (190, 90, 170)], 24),
 ]
 

@@ -341,7 +341,13 @@ static func default_mode(d: Dictionary) -> String:
 
 static func shop_items(d: Dictionary, p: Profile) -> Array:
 	var cut: Array = d.get("stages", {}).get("shop_cut", []) if campaign_on(d) else []  # campaign: no items for cut modes
+	var camp := campaign_on(d)
 	return d.meta.filter(func(m: Dictionary) -> bool:
+		if camp and str(m.stat).begins_with("evo_"):
+			# Campaign: an evolution's upgrade shows once you have seen that evolution (critic
+			# round 2), whether the weapon came from a stage or the old Arsenal.
+			var wid := str(m.stat).trim_prefix("evo_")
+			return not cut.has(str(m.id)) and (int(p.meta_levels.get(m.id, 0)) > 0 or int(p.stats.get("weapon_stats", {}).get(wid, {}).get("evolutions", 0)) > 0)
 		return not cut.has(str(m.id)) and (not m.has("weapon") or Arsenal.owns(d.upgrades, p, str(m.weapon))))
 
 

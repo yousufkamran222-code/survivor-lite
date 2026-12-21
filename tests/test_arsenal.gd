@@ -381,10 +381,10 @@ func test_overhaul_evolution_shop() -> void:
 	# Visibility: new weapons' upgrades wait for the weapon.
 	var p := Profile.new()
 	var ids: Array = GameData.shop_items(d, p).map(func(m: Dictionary) -> String: return str(m.id))
-	check(ids.has("meta_evo_bolt") and not ids.has("meta_evo_lash"), "hidden until bought")
-	p.weapons["lash"] = 1
+	check(not ids.has("meta_evo_bolt") and not ids.has("meta_evo_lash"), "campaign: hidden until that evolution has happened once")
+	p.stats["weapon_stats"] = {"bolt": {"evolutions": 1}, "lash": {"evolutions": 1}}
 	ids = GameData.shop_items(d, p).map(func(m: Dictionary) -> String: return str(m.id))
-	check(ids.has("meta_evo_lash"), "shown once bought")
+	check(ids.has("meta_evo_bolt") and ids.has("meta_evo_lash"), "seen: shown (a stage weapon counts)")
 	# Off: today's shop.
 	var off := data().duplicate(true)
 	GameData.apply_overhaul(off, false)

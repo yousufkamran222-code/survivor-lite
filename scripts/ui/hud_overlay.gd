@@ -103,7 +103,7 @@ func toast(text: String, color: Color, life: float = 2.0, px: float = 40.0) -> v
 			t.t = 0.0
 			return
 	toasts.append({"text": text, "color": color, "t": 0.0, "life": life, "px": px})
-	if toasts.size() > 3:
+	while toasts.size() > (2 if lean else 3):  # campaign: one lane, a title + its line at most (critic round 2)
 		toasts.pop_front()
 
 
@@ -408,8 +408,6 @@ func _draw_hud() -> void:
 		return
 	# Toasts (below the first-launch title while it shows, so STAGE 1 never sits on the name).
 	var ty := 290.0 if title_t < 0.0 or title_text == "" else 370.0
-	if world.boss_index >= 0:
-		ty += 56.0  # one lane under the boss bar while she lives (critic round 1)
 	for t in toasts:
 		var k: float = t.t / t.life
 		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - t.t * 6.0)
@@ -718,8 +716,20 @@ func _draw_bars(ci: CanvasItem) -> void:
 	# Timer (red in the final minute) and the Virulence level under it.
 	_text(ci, Vector2(372, 74), UiKit.fmt_time(world.time), 156.0, 46, pal.player_hurt if world.final_minute else Color.WHITE, 9, HORIZONTAL_ALIGNMENT_CENTER)
 	var vlev := int(world.bal.get("virulence", 1))
-	if world.bal.has("stage"):  # campaign: the stage, not a Virulence level
-		_text(ci, Vector2(372, 98), "STAGE %d" % (int(world.bal.stage) + 1), 156.0, 16, Color("#7cff9b"), 4, HORIZONTAL_ALIGNMENT_CENTER)
+	if world.bal.has("stage"):  # campaign: the stage, and how long until its boss (critic round 2: no visible goal)
+		var due := world.boss_due_t()
+		var bcol := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
+		if due > 0.0 and not world.boss_killed and world.boss_spawn_t < 0.0:
+			_text(ci, Vector2(372, 98), "BOSS IN %s" % UiKit.fmt_time(maxf(due - world.time, 0.0)), 156.0, 16, bcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
+			var bar := Rect2(TOP_PANEL.position.x + 14.0, TOP_PANEL.end.y - 4.0, TOP_PANEL.size.x - 28.0, 6.0)
+			ci.draw_rect(bar.grow(2.0), Color(0, 0, 0, 0.55))
+			ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(world.time / due, 0.0, 1.0), bar.size.y)), Color(bcol, 0.9))
+			_dot(ci, Vector2(bar.end.x, bar.position.y + 3.0), 9.0, bcol)
+			_dot(ci, Vector2(bar.end.x, bar.position.y + 3.0), 4.0, Color(0.1, 0.05, 0.1))
+		elif world.boss_killed:
+			_text(ci, Vector2(372, 98), "STAGE CLEARED", 156.0, 16, Color("#7cff9b"), 4, HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			_text(ci, Vector2(372, 98), "STAGE %d  ·  BOSS!" % (int(world.bal.stage) + 1), 156.0, 16, bcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
 	elif vlev > 1:
 		_text(ci, Vector2(372, 98), "VIRULENCE %d" % vlev, 156.0, 16, Color("#ff5a7a"), 4, HORIZONTAL_ALIGNMENT_CENTER)
 	# Kills and run gold (gold brightens in a frenzy).
@@ -765,6 +775,14 @@ func _draw_bars(ci: CanvasItem) -> void:
 		var f := world.e_hp[world.boss_index] / world.e_maxhp[world.boss_index]
 		var r := Rect2(60, by, w - 120, 20)
 		var bname := str(world.bal.rift.boss.name) if world.rift_state == World.RIFT_ACTIVE else str(world.enemy_defs[world.e_type[world.boss_index]].name)
+		if lean and size.x > size.y:  # campaign desktop: in the top strip beside the panel, out of the fight (critic round 2)
+			r = Rect2(TOP_PANEL.end.x + 40.0, 58.0, w - TOP_PANEL.end.x - 40.0 - 150.0, 20.0)
+			_text(ci, Vector2(r.position.x, 46.0), bname.to_upper(), r.size.x, 24, GameData.color(str(world.boss_def.get("color", "#ffffff"))).lightened(0.3), 6, HORIZONTAL_ALIGNMENT_CENTER)
+			_bar(ci, r, f, pal.hp_bar)
+			for ph in world.boss_def.get("phase_at", []):  # her phase marks
+				var x := r.position.x + r.size.x * float(ph)
+				ci.draw_line(Vector2(x, r.position.y - 3.0), Vector2(x, r.end.y + 3.0), Color(1, 1, 1, 0.7), 3.0)
+			return
 		_text(ci, Vector2(0, by - 8.0), bname.to_upper(), w, 22, Color.WHITE, 6, HORIZONTAL_ALIGNMENT_CENTER)
 		_bar(ci, r, f, pal.hp_bar)
 
@@ -865,7 +883,7 @@ func _draw_key_chips(ci: CanvasItem) -> void:
 	for b in btns:
 		_key_chip(ci, (b[0] as Vector2) + Vector2(0, float(b[1]) + 2.0), str(b[2]))
 	var br := build_rect()
-	_key_chip(ci, Vector2(br.end.x + 22.0, br.position.y + br.size.y / 2.0 - 10.0), "B")
+	_key_chip(ci, Vector2(br.end.x + 22.0, br.position.y + br.size.y / 2.0 - 10.0), "B BUILD")
 
 
 func _key_chip(ci: CanvasItem, at: Vector2, key: String) -> void:

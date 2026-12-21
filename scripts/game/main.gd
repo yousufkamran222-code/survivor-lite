@@ -778,7 +778,16 @@ func _handle_events(events: Array) -> void:
 			"upgrade":
 				var def: Dictionary = world.upgrade_defs[ev.id]
 				hud.notice("%s  Lv %d" % [def.name, ev.level])
+			"boss_incoming":  # campaign: where she will land (the view rings the spot)
+				Sfx.play("boss", 0.0, 1.2)
+				Sfx.vibrate(60)
+				view.glance(ev.pos)
 			"boss_spawn":
+				if ev.get("landing", false):  # she lands: a beat of slow motion and a shockwave through the crowd
+					_start_slowmo(0.45, 0.3)
+					Sfx.play("bomb", 0.0, 0.6)
+					Sfx.play("mega", 0.0, 0.8)
+					hitstop = maxf(hitstop, 0.08)
 				_moments.append([world.time, "boss"])
 				Sfx.play("boss", 0.0)
 				Analytics.event("boss_spawn", {"t": int(world.time)})
@@ -982,13 +991,17 @@ func _handle_events(events: Array) -> void:
 				_evo_moments.append(ev)  # played when the chest closes
 				_moments.append([world.time, "evolution"])
 			"evolution_ready":
-				hud.toast("EVOLUTION READY", pal.ui_accent, 2.4)
-				if world.c_pos.is_empty():  # (a chest already on the floor holds it)
-					hud.toast("Kill an elite for a chest", Color(pal.text, 0.9), 2.4)
+				if campaign and world.boss_index >= 0:  # her phases drop the chests: no toast over her fight
+					hud.pop("EVOLUTION READY", pal.ui_accent, 1.6)
+				else:
+					hud.toast("EVOLUTION READY", pal.ui_accent, 2.4)
+					if world.c_pos.is_empty():  # (a chest already on the floor holds it)
+						hud.toast("Kill an elite for a chest", Color(pal.text, 0.9), 2.4)
 			"outbreak_ready":
 				Sfx.play("chest", 0.0, 1.2)
 				Sfx.vibrate(40)
-				hud.toast(GameData.text(bal, "OUTBREAK READY"), pal.outbreak, 1.6)
+				if not (campaign and bool(world.bal.get("outbreak", {}).get("auto", false))):  # it fires itself next frame in the campaign
+					hud.toast(GameData.text(bal, "OUTBREAK READY"), pal.outbreak, 1.6)
 			"outbreak_start":
 				_moments.append([world.time, "outbreak"])
 				Sfx.play("evolve", 0.0)
@@ -1797,7 +1810,7 @@ func _stage_row(from: int, to: int, px: int) -> Control:
 		v.add_theme_constant_override("separation", 4)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(px, px)
-		b.text = str(k - from + 1) if open else ""
+		b.text = str(k + 1) if open else ""  # Relapses are 6-10, like the card's STAGE n
 		UiKit.style_button(b, "positive" if k < cleared else "secondary")
 		b.add_theme_font_override("font", UiKit.display_font())
 		b.add_theme_font_size_override("font_size", 46 if px >= 90 else 36)
@@ -1821,7 +1834,7 @@ func _stage_row(from: int, to: int, px: int) -> Control:
 			nm.autowrap_mode = TextServer.AUTOWRAP_OFF
 			v.add_child(nm)
 		if open:  # round 2: the stage's stars under its node
-			var sr := StarRow.make(Campaign.stars_of(Save.profile, str(st.id)), 16.0 if px >= 90 else 13.0)
+			var sr := StarRow.make(Campaign.stars_of(Save.profile, str(st.id)), 22.0 if px >= 90 else 17.0)
 			sr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			v.add_child(sr)
 		_stage_nodes.append(b)
@@ -1865,7 +1878,8 @@ func _refresh_stage_card() -> void:
 	chips.add_theme_constant_override("h_separation", 8)
 	chips.add_theme_constant_override("v_separation", 8)
 	var boss: Dictionary = st.get("boss", {})
-	chips.add_child(UiKit.chip("BOSS: %s" % str(boss.get("name", "MOTHER CELL")), GameData.color(str(boss.get("color", "#ff2d55"))), Color.WHITE, 18))
+	var bcol := GameData.color(str(boss.get("color", "#ff2d55")))
+	chips.add_child(UiKit.chip("BOSS: %s" % str(boss.get("name", "MOTHER CELL")), bcol, Color(0.1, 0.06, 0.15) if bcol.get_luminance() > 0.55 else Color.WHITE, 18))  # dark text on a light chip
 	if str(st.get("rule", "")) != "":
 		chips.add_child(UiKit.chip(str(st.rule), Color("#3a2f66"), Color.WHITE, 18))
 	var uw := str(st.get("unlock_weapon", ""))
@@ -3135,6 +3149,7 @@ func _show_shop() -> void:
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
 	var shop := MetaShop.new()
+	shop.sections = campaign
 	shop.setup(GameData.shop_items(data, Save.profile), pal, _menu[0], _show_menu)
 	col.add_child(shop)
 	UiKit.screen_in(shop, "shop")
@@ -3608,7 +3623,7 @@ func _upgrade_card(id: String) -> Button:
 		boosts = boosts or float(world.meta_bonus.get(key, 0.0)) > 0.0
 	if mutated:
 		top.add_child(UiKit.chip("MUTATED +2 LV", LabScreen.GENE))
-	elif nl == 1 and boosts and def.type != "weapon":
+	elif nl == 1 and boosts and def.type != "weapon" and not campaign:  # (the campaign: one tag per card, critic round 2)
 		top.add_child(UiKit.chip("BOOST", Color(1, 1, 1, 0.85)))
 	elif nl == 1:
 		top.add_child(UiKit.chip("NEW", accent))
@@ -3640,6 +3655,12 @@ func _upgrade_card(id: String) -> Button:
 		body.horizontal_alignment = align
 		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(body)
+		var tot := _passive_total(def, nl)
+		if tot != "":  # where this card takes you (critic round 2: passive cards were half empty)
+			var tl := UiKit.label(tot, 22, Color("#9dffc4"))
+			tl.horizontal_alignment = align
+			tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			v.add_child(tl)
 	else:
 		for line in lines:
 			var l := UiKit.label(line, 22, Color("#9dffc4"))
@@ -3953,6 +3974,7 @@ func _play_evolution_moments() -> void:
 		"weapon": ev.weapon, "name": str(def.get("name", "EVOLVED")), "desc": str(def.get("desc", "")),
 		"color": GameData.color(def.get("color", "#ffd166")), "fired": false}
 	hud.evo_seq = _evo_seq
+	hud.toasts.clear()  # nothing lingers behind the reveal (critic round 2)
 	Sfx.play("upgrade", 0.0, 0.75)
 	Sfx.vibrate(40)
 
@@ -4190,7 +4212,8 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	var score := UiKit.label("", 44, Color.WHITE)
 	score.autowrap_mode = TextServer.AUTOWRAP_OFF
 	score_row.add_child(score)
-	col.add_child(score_row)
+	if not campaign:  # stars are the campaign's measure (critic round 2: a bare SCORE meant nothing)
+		col.add_child(score_row)
 	var score_v := int(_summary.score)
 	if animate:
 		UiKit.count_up(score, 0, score_v, 1.1, "SCORE %d", t, 1.0)
@@ -4377,7 +4400,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	var again_fn := _collect.bind(true)
 	if campaign and stage_k >= 0:
 		if won and stage_k + 1 < _stages_open():
-			again_text = "NEXT STAGE"
+			again_text = "NEXT: %s" % str(GameData.stage_def(data, stage_k + 1).get("name", "STAGE")).to_upper()
 			again_fn = func() -> void:
 				_select_stage(stage_k + 1)
 				_collect(true)
@@ -4395,6 +4418,23 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	_two_columns(col, split_at)
 	if not _results[0].visible:
 		UiKit.reveal(_results)
+
+
+## A passive card's running total: "Total +24% » +36%" (one stat per level).
+func _passive_total(def: Dictionary, nl: int) -> String:
+	if str(def.get("type", "")) != "passive" or nl < 2:
+		return ""
+	var lv: Array = def.get("levels", [])
+	if lv.is_empty() or (lv[0] as Dictionary).size() != 1 or nl > lv.size():
+		return ""
+	var key: String = (lv[0] as Dictionary).keys()[0]
+	var have := 0.0
+	for k in nl - 1:
+		have += float(lv[k].get(key, 0.0))
+	var nxt := have + float(lv[nl - 1].get(key, 0.0))
+	var pct := absf(float(lv[0][key])) < 1.0
+	var f := func(x: float) -> String: return ("+%d%%" % roundi(x * 100.0)) if pct else ("+%s" % str(snappedf(x, 0.1)).trim_suffix(".0"))
+	return "Total %s  »  %s" % [f.call(have), f.call(nxt)]
 
 
 ## Campaign loss: a bar from 0:00 to the boss with where you fell, or her HP

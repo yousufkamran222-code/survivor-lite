@@ -192,3 +192,36 @@ func test_boss_sprites_exist() -> void:
 		var bs: Dictionary = GameData.stage_def(_ov(), k).get("boss", {})
 		if bs.has("sprite"):
 			check(ResourceLoader.exists("res://assets/processed/overhaul/boss_df_%s.png" % str(bs.sprite)), "boss sprite %s exists" % str(bs.sprite))
+
+
+func test_boss_lands_near_you_and_clears_the_crowd() -> void:
+	var sd := GameData.apply_stage(_ov(), 2)  # (not Bloodstream: its Fragments rule splits the popped germs)
+	var w := World.new(sd, 8)
+	w.bal.debug["invincible"] = true
+	w.time = w.boss_due_t() - 0.1
+	for k in 20:
+		w._add_enemy("grunt", w.p_pos + Vector2.from_angle(k) * 250.0)
+	var incoming := false
+	var landed := false
+	for n in 60 * 3:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		for ev in w.events:
+			if ev.type == "boss_incoming":
+				incoming = true
+			if ev.type == "boss_spawn" and ev.get("landing", false):
+				landed = true
+		w.events.clear()
+		if w.state == "levelup":
+			w.choose_upgrade(w.offers[0])
+		if landed:
+			w.cheat_no_spawn = true
+			w.step(1.0 / 60.0, Vector2.ZERO)  # (boss_index is refreshed on the next step)
+			break
+	check(incoming, "her landing spot is announced")
+	check(landed, "she lands")
+	check(w.boss_index >= 0 and w.e_pos[w.boss_index].distance_to(w.p_pos) < 420.0, "near you, on screen")
+	var near := 0
+	for i in w.e_pos.size():
+		if w._tbeh[w.e_type[i]] != World.BEH_BOSS and w.e_hp[i] > 0.0 and w.e_pos[i].distance_to(w.p_pos) < 300.0:
+			near += 1
+	check_eq(near, 0, "her landing pops the germs around you")
