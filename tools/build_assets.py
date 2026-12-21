@@ -292,6 +292,19 @@ def _germ_sdf(kind: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
         return _smin(_circ(x, y, 0, -0.42 * B, 0.66 * B), _circ(x, y, 0, 0.42 * B, 0.66 * B), 0.08 * B)
     if kind == "boss":       # wavy mother cell
         return rr - B * (1 + 0.045 * np.cos(11 * th) + 0.03 * np.cos(4 * th))
+    # Campaign stage bosses (experimental overhaul round 1): their own silhouettes.
+    if kind == "boss_clot":  # Clot Queen: a spiky fibrin star
+        return rr - B * (0.84 + 0.2 * np.maximum(np.cos(9 * th), 0) ** 2.5)
+    if kind == "boss_spore":  # Spore Mother: a round body ringed with spore pods
+        d = rr - 0.8 * B
+        for k in range(6):
+            a = 2 * np.pi * k / 6 + 0.3
+            d = _smin(d, _circ(x, y, 0.86 * B * np.cos(a), 0.86 * B * np.sin(a), 0.2 * B), 0.08 * B)
+        return d
+    if kind == "boss_gut":   # Gut Lord: a wide, lumpy sack
+        return (np.hypot(x / 1.08, y / 0.8) - B * (1 + 0.05 * np.cos(6 * th + 0.5))) * 0.9
+    if kind == "boss_mind":  # The Overmind: a brain with deep folds
+        return rr - B * (0.96 + 0.035 * np.cos(15 * th) + 0.025 * np.cos(5 * th + 1.0))
     raise SystemExit(f"build_overhaul_art: no dark-field shape for enemy '{kind}' (add one)")
 
 
@@ -305,6 +318,10 @@ _GERM_INSIDE = {
     "charger": ([(-0.75, 0.0, 0.1), (-0.45, 0.2, 0.06)], (-0.1, 0.0, 0.24), True),
     "splitter": ([(0.25, -0.5, 0.07), (-0.25, 0.5, 0.07)], None, False),
     "boss": ([(-0.5, 0.45, 0.1), (0.3, 0.6, 0.08), (-0.6, -0.3, 0.09), (0.45, -0.55, 0.07), (-0.2, -0.65, 0.06), (0.65, 0.1, 0.06)], (-0.15, 0.05, 0.4), False),
+    "boss_clot": ([(-0.35, 0.35, 0.08), (0.3, 0.4, 0.07), (-0.4, -0.3, 0.08), (0.25, -0.4, 0.06)], (-0.05, 0.0, 0.3), False),
+    "boss_spore": ([(0.86 * np.cos(2 * np.pi * k / 6 + 0.3), 0.86 * np.sin(2 * np.pi * k / 6 + 0.3), 0.1) for k in range(6)], (-0.1, 0.05, 0.34), False),
+    "boss_gut": ([(-0.6, 0.35, 0.1), (-0.3, -0.45, 0.09), (0.2, 0.5, 0.08), (-0.75, -0.1, 0.07)], (-0.3, 0.0, 0.3), False),
+    "boss_mind": ([(-0.5, 0.35, 0.06), (-0.35, -0.5, 0.06), (0.4, 0.55, 0.05), (0.5, -0.45, 0.05), (-0.65, -0.05, 0.05)], None, False),
 }
 
 
@@ -446,13 +463,28 @@ def _vivid_frames(kind: str, ang: float, n: int):
         er, ex, eys = 0.24 * B, 0.3 * B, 0.3 * B
     elif kind == "charger":
         er, ex, eys = 0.2 * B, 0.55 * B, 0.26 * B
-    elif kind == "boss":
+    elif kind in ("boss", "boss_clot", "boss_spore"):
         er, ex, eys = 0.2 * B, 0.44 * B, 0.36 * B
+    elif kind == "boss_gut":
+        er, ex, eys = 0.15 * B, 0.5 * B, 0.46 * B
+    if kind == "boss_mind":  # folds (dark grooves) and one big eye
+        for k in range(7):
+            a = 2 * np.pi * k / 7
+            g = np.abs(np.hypot(px - 0.55 * B * np.cos(a), py - 0.55 * B * np.sin(a)) - 0.32 * B)
+            over(0.12, np.clip(1 - g / (0.035 * B), 0, 1) * body * 0.5)
+    if kind == "boss_gut":  # a wide mouth toward you
+        md = np.hypot((lx - 0.62 * B) / 0.16, ly / 0.5) - B
+        over(0.05, _aa_mask(md * 0.16, aa) * body)
+        for t in (-0.25, 0.0, 0.25):  # teeth
+            over(0.95, _aa_mask(_circ(lx, ly, 0.66 * B, t * B, 0.06 * B), aa) * body)
     elif kind == "brute":
         er, ex = 0.19 * B, 0.42 * B
     elif kind == "splitter":
         ex = 0.3 * B
-    for side in (-1, 1):
+    sides = (-1, 1)
+    if kind == "boss_mind":
+        sides, er, ex, eys = (0,), 0.36 * B, 0.12 * B, 0.0
+    for side in sides:
         ey = side * eys
         ed = _circ(lx, ly, ex, ey, er)
         over(0.08, _aa_mask(ed - 0.07 * B, aa))  # dark eye rim
@@ -482,13 +514,16 @@ def build_overhaul_germs() -> None:
 
 def build_overhaul_boss(n: int = 128) -> None:
     """boss_df.png: the Mother Cell at twice the germ frame size (she is drawn
-    ~260 px wide): row 0 body (tinted), row 1 detail (eyes + gloss), DF_DIRS facings."""
-    atlas = np.zeros((n * 2, n * DF_DIRS, 4))
-    for k in range(DF_DIRS):
-        b, d = _vivid_frames("boss", 2 * np.pi * k / DF_DIRS, n)
-        atlas[0:n, k * n:(k + 1) * n] = b
-        atlas[n:2 * n, k * n:(k + 1) * n] = d
-    _save_rgba(atlas, ROOT / "assets" / "processed" / "overhaul" / "boss_df.png")
+    ~260 px wide): row 0 body (tinted), row 1 detail (eyes + gloss), DF_DIRS facings.
+    boss_df_<sprite>.png: the campaign stage bosses (stages.json boss.sprite)."""
+    for kind, out in [("boss", "boss_df.png"), ("boss_clot", "boss_df_clot.png"), ("boss_spore", "boss_df_spore.png"),
+                      ("boss_gut", "boss_df_gut.png"), ("boss_mind", "boss_df_mind.png")]:
+        atlas = np.zeros((n * 2, n * DF_DIRS, 4))
+        for k in range(DF_DIRS):
+            b, d = _vivid_frames(kind, 2 * np.pi * k / DF_DIRS, n)
+            atlas[0:n, k * n:(k + 1) * n] = b
+            atlas[n:2 * n, k * n:(k + 1) * n] = d
+        _save_rgba(atlas, ROOT / "assets" / "processed" / "overhaul" / out)
 
 
 def build_overhaul_player(n: int = 128) -> None:
@@ -525,7 +560,7 @@ def build_overhaul_player(n: int = 128) -> None:
 # "floor_tex". (name, base RGB, blotch RGB, network RGB, bokeh colours, seed)
 STAGE_FLOORS = [
     ("blood", (44, 10, 18), (12, 3, 5), (16, 4, 8), [(150, 30, 50), (120, 20, 60), (170, 60, 60)], 21),
-    ("lungs", (26, 18, 52), (6, 5, 12), (9, 7, 20), [(110, 80, 170), (70, 60, 150), (140, 100, 190)], 22),
+    ("lungs", (30, 34, 48), (7, 8, 12), (10, 11, 16), [(120, 140, 175), (90, 110, 150), (150, 165, 195)], 22),  # airy slate (was violet, too close to the Brain)
     ("gut", (24, 34, 14), (6, 9, 4), (10, 14, 6), [(110, 140, 50), (80, 120, 40), (140, 150, 60)], 23),
     ("brain", (44, 14, 42), (11, 4, 11), (16, 6, 16), [(170, 60, 150), (120, 50, 160), (190, 90, 170)], 24),
 ]

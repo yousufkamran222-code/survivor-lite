@@ -17,6 +17,8 @@ var budget_mult := 1.0
 var lull_mult := 1.0
 ## Tutorial beats (World.tut) dial the ambient spawning up or down.
 var script_mult := 1.0
+## Campaign: while a stage boss lives, no timed elites (World sets it).
+var no_elites := false
 
 
 func _init(waves_data: Dictionary, enemies_by_id: Dictionary, random: RandomNumberGenerator) -> void:
@@ -74,6 +76,8 @@ func update(dt: float, t: float, alive: int) -> Array:
 	var final_from := float(waves.get("elites", {}).get("final_from_s", INF))
 	if t >= final_from:
 		_next_elite_t = minf(_next_elite_t, t + float(waves.elites.final_every_s))
+	if no_elites and t >= _next_elite_t:
+		_next_elite_t = t + float(waves.elites.every_s)  # held off until the boss fight ends
 	if t >= _next_elite_t:
 		_next_elite_t += float(waves.elites.final_every_s if t >= final_from else waves.elites.every_s)
 		var choices := []

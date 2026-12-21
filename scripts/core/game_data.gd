@@ -73,6 +73,9 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 	_merge(out.balance, st.get("overrides", {}).duplicate(true))
 	if cmp.has("budget_curve"):
 		out.waves["budget_curve"] = cmp.budget_curve.duplicate(true)
+	_merge(out.waves, cmp.get("waves_overrides", {}).duplicate(true))  # e.g. no final minute: a stage ends on its boss
+	for ev in cmp.get("opening", []):  # a ring right away, so the first kill comes in seconds
+		out.waves.events.append(ev.duplicate(true))
 	var sw: Dictionary = st.get("spawn_weights", {})
 	for row in out.waves.get("pool", []):
 		if sw.has(row.enemy):
@@ -91,6 +94,10 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 				e["color"] = str(bs.color)
 			if bs.has("min_life_s"):
 				e["min_life_s"] = float(bs.min_life_s)  # the boss's HP floor in seconds of your single-target DPS
+			if cmp.has("boss_radius"):
+				e["radius"] = float(cmp.boss_radius)  # campaign: a boss reads as a boss next to elites
+			if bs.has("sprite"):
+				e["sprite"] = str(bs.sprite)  # her own silhouette (assets/processed/overhaul/boss_df_<sprite>.png)
 			if bs.has("intro"):
 				e["intro"] = str(bs.intro)  # the line under her name card
 			if bs.has("sig"):
@@ -294,8 +301,9 @@ static func default_mode(d: Dictionary) -> String:
 
 
 static func shop_items(d: Dictionary, p: Profile) -> Array:
+	var cut: Array = d.get("stages", {}).get("shop_cut", []) if campaign_on(d) else []  # campaign: no items for cut modes
 	return d.meta.filter(func(m: Dictionary) -> bool:
-		return not m.has("weapon") or Arsenal.owns(d.upgrades, p, str(m.weapon)))
+		return not cut.has(str(m.id)) and (not m.has("weapon") or Arsenal.owns(d.upgrades, p, str(m.weapon))))
 
 
 static func _retext(x, txt: Dictionary) -> void:

@@ -191,6 +191,8 @@ func _ready() -> void:
 		# tap would leave a phone's button stuck "hovered"). Not
 		# is_touchscreen_available(): mouse-to-touch emulation makes it true.
 		UiKit.hover = _fine_pointer()
+		if UiKit.hover and campaign:
+			hud.dash_radius *= 0.72  # desktop plays with SPACE: a smaller button hides less of the dish (critic round 1)
 		if UiKit.hover:
 			get_tree().node_added.connect(func(n: Node) -> void:
 				if n is BaseButton:
@@ -636,13 +638,13 @@ func _handle_events(events: Array) -> void:
 				Sfx.play("crit", 0.0, 1.3)
 				Sfx.play("upgrade", 0.0, 1.5)
 				Sfx.vibrate(60)
-				hud.toast("PERFECT!", Color("#e8fbff"), 1.0)
+				hud.pop("PERFECT!", Color("#e8fbff"), 1.0)
 				Analytics.event("perfect_dodge", {"cause": ev.cause})
 			"overdrive":
 				Sfx.play("evolve", 0.0, 1.6)
 				Sfx.play("dash", 0.0, 0.7)
 				Sfx.vibrate(110)
-				hud.toast("OVERDRIVE!", Color("#7af0ff"), 1.4)
+				hud.pop("OVERDRIVE!", Color("#7af0ff"), 1.4)
 				Analytics.event("overdrive", {"t": int(world.time)})
 			"streak_buff":
 				Sfx.play("level_up", 0.0, 1.1 + 0.08 * int(ev.tier))  # the power shows under the streak counter
@@ -657,7 +659,7 @@ func _handle_events(events: Array) -> void:
 				Sfx.play("claim", 0.0, 1.4)
 				Sfx.vibrate(90)
 				_start_slowmo(0.25, 0.4)
-				hud.toast("CLUTCH!  %d STUNNED" % int(ev.stunned), Color("#9be7ff"), 1.6)
+				hud.pop("CLUTCH!  %d STUNNED" % int(ev.stunned), Color("#9be7ff"), 1.6)
 				Analytics.event("clutch_claim", {"stunned": int(ev.stunned)})
 			"coach":
 				if str(ev.text) != "":
@@ -736,13 +738,13 @@ func _handle_events(events: Array) -> void:
 				Sfx.play("dash", 0.0, 1.3)
 			"dodge":
 				Sfx.play("dash", 0.0, 1.6)
-				hud.toast("DODGE", Color("#5ce1e6"), 0.6)
+				hud.pop("DODGE", Color("#5ce1e6"), 0.6)
 			"mutation":  # W9: every 3rd level-up with Mutation Lab
 				Sfx.play("evolve", 0.0, 1.3)
 				Sfx.vibrate(60)
 			"inflamed":  # W9 overhaul Lab: Inflammation
 				Sfx.play("crit", 0.0, 0.8)
-				hud.toast("INFLAMED!", Color("#ff5a7a"), 0.9)
+				hud.pop("INFLAMED!", Color("#ff5a7a"), 0.9)
 			"recoil":
 				Sfx.play("nova", 0.0, 1.3)
 			"ability_used":
@@ -884,7 +886,7 @@ func _handle_events(events: Array) -> void:
 			"missile_hit_boss":
 				Sfx.play("bomb", 0.0, 1.1)
 				Sfx.vibrate(90)
-				hud.toast("DIRECT HIT!", Color.WHITE, 1.0)
+				hud.pop("DIRECT HIT!", Color.WHITE, 1.0)
 			"missile_hit_player":
 				Sfx.play("hurt", 0.0, 0.7)
 				Sfx.vibrate(140)
@@ -970,7 +972,7 @@ func _handle_events(events: Array) -> void:
 			"surge":
 				Sfx.play("elite", 0.0, 0.8)
 				Sfx.vibrate(80)
-				hud.toast("SURGE!", pal.player_hurt, 1.8)
+				hud.toast("HORDE INCOMING!" if campaign else "SURGE!", pal.player_hurt, 1.8)
 			"elite_killed":
 				_moments.append([world.time, "elite"])
 				Sfx.play("crunch", 0.06)
@@ -981,7 +983,8 @@ func _handle_events(events: Array) -> void:
 				_moments.append([world.time, "evolution"])
 			"evolution_ready":
 				hud.toast("EVOLUTION READY", pal.ui_accent, 2.4)
-				hud.toast("Kill an elite for a chest", Color(pal.text, 0.9), 2.4)
+				if world.c_pos.is_empty():  # (a chest already on the floor holds it)
+					hud.toast("Kill an elite for a chest", Color(pal.text, 0.9), 2.4)
 			"outbreak_ready":
 				Sfx.play("chest", 0.0, 1.2)
 				Sfx.vibrate(40)
@@ -1028,13 +1031,13 @@ func _handle_events(events: Array) -> void:
 				match ev.kind:
 					"vacuum":
 						Sfx.play("vacuum", 0.0)
-						hud.toast("VACUUM!", pal.gem_small, 1.2)
+						hud.pop("VACUUM!", pal.gem_small, 1.2)
 					"heal":
 						Sfx.play("heal", 0.0)
-						hud.toast("+HEALTH", pal.gem_medium, 1.2)
+						hud.pop("+HEALTH", pal.gem_medium, 1.2)
 					"bomb":
 						Sfx.play("bomb", 0.0)
-						hud.toast("BOOM!", pal.enemy_shot, 1.2)
+						hud.pop("BOOM!", pal.enemy_shot, 1.2)
 						Sfx.vibrate(120)
 				Analytics.event("pickup", {"kind": ev.kind, "t": int(world.time)})
 	if kills > 0:
@@ -1073,7 +1076,7 @@ func _on_kills(n: int, at: Vector2) -> void:
 	Sfx.vibrate(140)
 	view.mega_kill(at)
 	if world.time - _stage_clear_t > 1.5:  # a stage clear already has its banner
-		hud.toast("MEGA KILL  x%d" % count, pal.ui_accent, 1.4)
+		hud.pop("MEGA KILL  x%d" % count, pal.ui_accent, 1.4)
 
 
 ## Slow motion for `secs` real seconds at `scale` (the stronger one wins).
@@ -1105,7 +1108,7 @@ func _on_kill_streak(radius: float = 18.0) -> void:
 	if not _streak_best_called and _life_best_streak >= 25 and n > _life_best_streak:
 		_streak_best_called = true
 		Sfx.play("level_up", 0.0, 1.2)
-		hud.toast("NEW BEST STREAK!", pal.ui_accent, 1.6)
+		hud.pop("NEW BEST STREAK!", pal.ui_accent, 1.6)
 
 
 ## Streak milestone (balance.streak.milestones): a chime that climbs with
@@ -3411,6 +3414,18 @@ func _fit_card(card: Control, slot: Control) -> void:
 	if content == null:
 		return
 	var h := maxf(176.0, content.get_combined_minimum_size().y)
+	var row := slot.get_parent()
+	if row is HBoxContainer:  # desktop: cards side by side share one height (critic round 1: 236 / 200 / 178)
+		for other in row.get_children():
+			var oc: Node = other.get_child(0) if other.get_child_count() > 0 else null
+			var ocon: Control = oc.get_node_or_null("Content") if oc != null else null
+			if ocon != null:
+				h = maxf(h, ocon.get_combined_minimum_size().y)
+		for other in row.get_children():
+			if other.get_child_count() > 0 and other.get_child(0) is Control:
+				(other.get_child(0) as Control).custom_minimum_size.y = h
+				(other as Control).custom_minimum_size.y = h
+		return
 	if absf(h - card.custom_minimum_size.y) > 0.5:
 		card.custom_minimum_size.y = h
 		slot.custom_minimum_size.y = h
@@ -4095,7 +4110,11 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		grid.add_child(_stat_tile(tile[0], float(tile[1]), tile[2], t + 0.08 * ti if animate else -1.0))
 		ti += 1
 	col.add_child(grid)
-	col.add_child(_highlights_card(animate))
+	if campaign and stage_k >= 0 and not won:
+		col.add_child(_stage_progress_card(stage_k))  # how close you got to the boss (and her HP if you met her)
+	var hl := _highlights_card(animate)
+	if hl != null:
+		col.add_child(hl)
 	if overhaul and not campaign:
 		col.add_child(_story_card(won, animate))
 	# Score (counts up), NEW BEST stamp.
@@ -4157,9 +4176,28 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	if campaign and _virulence_cleared > 0:  # a first clear: the next organ opens, and maybe a weapon
 		var cst := GameData.stage_def(data, _virulence_cleared - 1)
 		var uw := str(cst.get("unlock_weapon", ""))
-		if uw != "":
-			var wchip := UiKit.chip("NEW WEAPON: %s" % str(Arsenal.def_of(data.upgrades, uw).get("name", uw)).to_upper(), Color("#7cff9b"), Color(0.03, 0.12, 0.06), 24)
-			extra.add_child(wchip)
+		if uw != "":  # a real card for the new toy (critic round 1: a small chip was easy to miss)
+			var wd := Arsenal.def_of(data.upgrades, uw)
+			var wcard := UiKit.panel(Color("#163a2a"), Color("#7cff9b"), 18, 12)
+			var wrow := HBoxContainer.new()
+			wrow.add_theme_constant_override("separation", 14)
+			wcard.add_child(wrow)
+			wrow.add_child(UiKit.glow_icon(str(wd.get("icon", uw)), IconArt.color_for(wd), 64))
+			var wv := VBoxContainer.new()
+			wv.add_theme_constant_override("separation", 2)
+			wrow.add_child(wv)
+			var wl := UiKit.label("NEW WEAPON", 16, Color("#7cff9b"))
+			wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			wv.add_child(wl)
+			var wn := UiKit.item_name(UiKit.label(str(wd.get("name", uw)).to_upper(), 30, Color.WHITE))
+			wn.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			wv.add_child(wn)
+			var wdesc: Variant = wd.get("desc", "")
+			var wdl := UiKit.label(str(wdesc[0] if wdesc is Array and not wdesc.is_empty() else wdesc), 17, Color(pal.text, 0.85))
+			wdl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			wdl.custom_minimum_size.x = 320
+			wv.add_child(wdl)
+			rv.add_child(wcard)
 		if _virulence_cleared < _stage_count():
 			extra.add_child(UiKit.chip("%s OPEN" % str(GameData.stage_def(data, _virulence_cleared).get("name", "")), Color("#ff5a7a"), Color(0.1, 0.04, 0.08), 22))
 	elif _virulence_cleared > 0 and not campaign:
@@ -4291,6 +4329,42 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	_two_columns(col, split_at)
 	if not _results[0].visible:
 		UiKit.reveal(_results)
+
+
+## Campaign loss: a bar from 0:00 to the boss with where you fell, or her HP
+## left if you reached her (critic round 1: show how close you got).
+func _stage_progress_card(k: int) -> Control:
+	var st := GameData.stage_def(data, k)
+	var boss: Dictionary = st.get("boss", {})
+	var bcol := GameData.color(str(boss.get("color", "#ff2d55")))
+	var card := UiKit.panel(Color("#2a1f4a"), Color(bcol, 0.4), 18, 14)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	card.add_child(v)
+	var boss_t := float(st.get("boss_s", 240.0))
+	var f := clampf(world.time / boss_t, 0.0, 1.0)
+	var txt := "You fell %s before %s arrived" % [UiKit.fmt_time(maxf(boss_t - world.time, 0.0)), str(boss.get("name", "the boss")).capitalize()]
+	if world.boss_index >= 0 and world.boss_index < world.e_hp.size():
+		var hp := world.e_hp[world.boss_index] / maxf(world.e_maxhp[world.boss_index], 1.0)
+		f = 1.0
+		txt = "%s had %d%% HP left" % [str(boss.get("name", "The boss")).capitalize(), ceili(hp * 100.0)]
+	var l := UiKit.label(txt, 20, Color.WHITE)
+	v.add_child(l)
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(420, 16)
+	bar.max_value = 1.0
+	bar.value = f
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = bcol
+	fill.set_corner_radius_all(8)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.35)
+	bg.set_corner_radius_all(8)
+	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", bg)
+	v.add_child(bar)
+	return card
 
 
 ## CrazyGames build: a first-time Patient Zero can be skipped from the run
@@ -4630,11 +4704,14 @@ func _highlights_card(animate: bool) -> Control:
 	var rows := []
 	var total := 0.0
 	for src in world.damage_by:
-		if src in ["revive", "other"]:
+		if src in ["revive", "other", "hazard"]:  # organ hazards are not your weapons
 			continue
 		total += float(world.damage_by[src])
 		rows.append([src, float(world.damage_by[src])])
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
+	if rows.is_empty():
+		card.queue_free()
+		return null  # nothing to show: no empty box
 	var k := 0
 	for r in rows:
 		var share: float = r[1] / maxf(total, 1.0)
@@ -5076,6 +5153,10 @@ func _load_hints(mode_id: String) -> void:
 			continue  # the mode's coach replaces its text tips
 		if not Save.hints_seen.has(hint.id):
 			_hints.append(hint)
+	# Campaign organs: the first time you meet an organ's hazard, say what it does.
+	var hz: Dictionary = world.org
+	if str(hz.get("hint", "")) != "" and not Save.hints_seen.has("hz_" + str(hz.kind)):
+		_hints.append({"id": "hz_" + str(hz.kind), "at": maxf(float(hz.get("first_s", 4.0)) - 1.0, 4.0), "text": str(hz.hint)})
 	# crazygamesv3 W6: the first time you meet a Virulence curveball, say what it does.
 	var k := 0
 	for id in world.cb:

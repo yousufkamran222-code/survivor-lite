@@ -154,3 +154,41 @@ func test_hazards_are_deterministic() -> void:
 	check(seen > 0, "acid pools appeared")
 	check_eq(a.hz_a, b.hz_a, "same seed, same hazards")
 	check_eq(a.p_pos, b.p_pos, "same seed, same run")
+
+
+func test_boss_fight_is_the_event() -> void:
+	var sd := GameData.apply_stage(_ov(), 1)
+	check(float(sd.waves.final_minute_s) > 3000.0, "no final minute in a stage (it ends on its boss)")
+	var bf: Dictionary = sd.balance.get("boss_fight", {})
+	check(not bool(bf.get("elites", true)), "no timed elites while the boss lives")
+	var w := World.new(sd, 4)
+	w.emit_events = false
+	w.bal.debug["invincible"] = true
+	w._add_enemy("boss", w.p_pos + Vector2(400, 0))
+	w.time = 100.0
+	w.step(1.0 / 60.0, Vector2.ZERO)  # she is found on her first step (an overdue elite may come with her)
+	var before := {}
+	for i in w.e_pos.size():
+		if w.e_elite[i] == 1:
+			before[w.e_uid[i]] = true
+	var elites := 0
+	for n in 60 * 50:
+		w.e_hp[w.boss_index if w.boss_index >= 0 else 0] = maxf(w.e_hp[maxi(w.boss_index, 0)], 1.0)
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		if w.state == "levelup":
+			w.choose_upgrade(w.offers[0])
+		for i in w.e_pos.size():
+			if w.e_elite[i] == 1 and not before.has(w.e_uid[i]):
+				elites += 1
+	check(w.boss_index >= 0, "she is still alive")
+	check_eq(elites, 0, "no elite joined the boss fight in 50 s")
+	check(w.director.budget_mult < 1.0, "the crowd thins while she lives")
+	var plain := GameData.apply_stage(_ov(), 0)
+	check(not plain.balance.has("hazard"), "the Wound stays plain")
+
+
+func test_boss_sprites_exist() -> void:
+	for k in GameData.stage_list(_ov()).size():
+		var bs: Dictionary = GameData.stage_def(_ov(), k).get("boss", {})
+		if bs.has("sprite"):
+			check(ResourceLoader.exists("res://assets/processed/overhaul/boss_df_%s.png" % str(bs.sprite)), "boss sprite %s exists" % str(bs.sprite))

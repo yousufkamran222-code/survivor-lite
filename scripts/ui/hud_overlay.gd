@@ -107,6 +107,36 @@ func toast(text: String, color: Color, life: float = 2.0, px: float = 40.0) -> v
 		toasts.pop_front()
 
 
+## A short skill callout (PERFECT!, OVERDRIVE!, MEGA KILL...) that pops just
+## above your cell and rises, instead of joining the centre toasts (critic
+## round 1: text piled up over the fight).
+var pops: Array = []
+
+
+func pop(text: String, color: Color, life: float = 1.0) -> void:
+	for t in pops:
+		if t.text == text:
+			t.t = 0.0
+			return
+	pops.append({"text": text, "color": color, "t": 0.0, "life": life})
+	if pops.size() > 2:
+		pops.pop_front()
+
+
+func _draw_pops() -> void:
+	if pops.is_empty() or world == null:
+		return
+	var base: Vector2 = (world.p_pos - cam_pos) * cam_zoom + size / 2.0 - Vector2(0, (world.p_radius + 46.0) * cam_zoom)
+	var y := 0.0
+	for k in range(pops.size() - 1, -1, -1):
+		var t: Dictionary = pops[k]
+		var f: float = t.t / t.life
+		var pop_s := 1.0 + 0.3 * maxf(0.0, 1.0 - t.t * 8.0)
+		var a := clampf((1.0 - f) * 2.5, 0.0, 1.0)
+		_stext(t.text, base + Vector2(0, y - 30.0 * f), 1, 30.0 * pop_s, 7.0, Color(t.color, a), 0.6)
+		y -= 36.0
+
+
 func dash_center() -> Vector2:
 	return Vector2(size.x - dash_margin - dash_radius, size.y - dash_margin - dash_radius - 40.0)
 
@@ -318,6 +348,10 @@ func _process(delta: float) -> void:
 	if show_perf and world != null:
 		_update_perf(delta)
 	var i := 0
+	for p in pops:
+		p.t += delta
+	while not pops.is_empty() and pops[0].t >= pops[0].life:
+		pops.pop_front()
 	while i < toasts.size():
 		toasts[i].t += delta
 		if toasts[i].t >= toasts[i].life:
@@ -374,6 +408,8 @@ func _draw_hud() -> void:
 		return
 	# Toasts (below the first-launch title while it shows, so STAGE 1 never sits on the name).
 	var ty := 290.0 if title_t < 0.0 or title_text == "" else 370.0
+	if world.boss_index >= 0:
+		ty += 56.0  # one lane under the boss bar while she lives (critic round 1)
 	for t in toasts:
 		var k: float = t.t / t.life
 		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - t.t * 6.0)
@@ -381,6 +417,7 @@ func _draw_hud() -> void:
 		var px: float = t.get("px", 40.0)
 		_stext(t.text, Vector2(w / 2.0, ty), 1, px * pop, 8.0 * px / 40.0, Color(t.color, a), 0.6)
 		ty += px * 1.45  # room for the pop-in (x1.25) without touching the next line
+	_draw_pops()
 	_draw_streak(w)
 	_draw_symptom(w)
 	_draw_hint(w)
@@ -932,7 +969,7 @@ func _draw_arrows() -> void:
 		if world.is_elite(i):
 			targets.append([world.e_pos[i], elite_color, false])
 	if world.boss_index >= 0 and world.boss_index < world.e_pos.size():
-		targets.append([world.e_pos[world.boss_index], pal.hp_bar, false])
+		targets.append([world.e_pos[world.boss_index], GameData.color(str(world.boss_def.get("color", "#ff2d55"))), false, 2.0])  # big: where the fight is
 	if world.def_on:
 		targets.append([world.core_pos, pal.core, false])
 	if world.rift_state == World.RIFT_OPEN:
@@ -952,9 +989,12 @@ func _draw_arrows() -> void:
 		var edge := half + dir * minf(tx, tyy)
 		var c: Color = tg[1]
 		var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 120.0)
-		var tip := edge + dir * 18.0
-		var side := dir.orthogonal() * 13.0
-		draw_colored_polygon(PackedVector2Array([tip, edge - dir * 8.0 + side, edge - dir * 8.0 - side]), Color(c, pulse))
+		var sc: float = tg[3] if tg.size() > 3 else 1.0
+		var tip := edge + dir * 18.0 * sc
+		var side := dir.orthogonal() * 13.0 * sc
+		if sc > 1.0:
+			draw_colored_polygon(PackedVector2Array([tip + dir * 4.0, edge - dir * 12.0 + side * 1.25, edge - dir * 12.0 - side * 1.25]), Color(0, 0, 0, 0.6 * pulse))
+		draw_colored_polygon(PackedVector2Array([tip, edge - dir * 8.0 * sc + side, edge - dir * 8.0 * sc - side]), Color(c, pulse))
 		if tg[2]:
 			draw_rect(Rect2(edge - dir * 28.0 - Vector2(9, 7), Vector2(18, 14)), Color(c, pulse))
 
@@ -1544,5 +1584,8 @@ func _draw_title(w: float) -> void:
 	var rise := 20.0 * (1.0 - clampf(title_t / 0.6, 0.0, 1.0))
 	draw_string_outline(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, 84, 16, Color(UiKit.OUTLINE, a))
 	draw_string(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, 84, Color(pal.ui_accent, a))
-	draw_string_outline(font, Vector2(0, 300 + rise), title_sub, HORIZONTAL_ALIGNMENT_CENTER, w, 30, 8, Color(UiKit.OUTLINE, a))
-	draw_string(font, Vector2(0, 300 + rise), title_sub, HORIZONTAL_ALIGNMENT_CENTER, w, 30, Color(1, 1, 1, a))
+	var fs := 30
+	while fs > 18 and font.get_string_size(title_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40.0:
+		fs -= 2  # a long stage line fits a phone (it ran off both sides)
+	draw_string_outline(font, Vector2(0, 300 + rise), title_sub, HORIZONTAL_ALIGNMENT_CENTER, w, fs, 8, Color(UiKit.OUTLINE, a))
+	draw_string(font, Vector2(0, 300 + rise), title_sub, HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(1, 1, 1, a))

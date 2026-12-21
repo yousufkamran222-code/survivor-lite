@@ -242,6 +242,11 @@ func _batch(tex: Texture2D, cap: int, dirs: int = 1, rows: int = 1) -> SpriteBat
 
 func set_world(w: World) -> void:
 	world = w
+	if _boss_batch != null:  # campaign: each stage boss has her own silhouette (stages.json boss.sprite)
+		var spr := str(w.boss_def.get("sprite", ""))
+		var path := "res://assets/processed/overhaul/boss_df%s.png" % ("_" + spr if spr != "" else "")
+		if ResourceLoader.exists(path):
+			_boss_batch.tex = load(path)
 	if w.data.has("enemies") and w.data.enemies.size() == enemy_colors.size():  # a run's own colours (campaign bosses)
 		for k in w.data.enemies.size():
 			enemy_colors[k] = GameData.color(w.data.enemies[k].color)
@@ -1270,7 +1275,12 @@ func _draw_glows() -> void:
 	var bi := world.boss_index
 	if bi >= 0 and bi < world.e_pos.size():
 		var r := world.e_rad[bi] * 2.4
-		draw_texture_rect(_glow_tex, Rect2(world.e_pos[bi] - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(pal.player_hurt, 0.35))
+		var bc := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
+		draw_texture_rect(_glow_tex, Rect2(world.e_pos[bi] - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(bc, 0.35))
+		# A pulsing ground ring in her colour (critic round 1: bosses blended into the crowd).
+		var pr := world.e_rad[bi] * (1.35 + 0.08 * sin(_view_t * 4.0))
+		draw_arc(world.e_pos[bi], pr, 0, TAU, 48, Color(bc, 0.55), 5.0)
+		draw_arc(world.e_pos[bi], pr + 14.0 + 10.0 * fmod(_view_t, 1.0), 0, TAU, 48, Color(bc, 0.35 * (1.0 - fmod(_view_t, 1.0))), 3.0)
 
 
 func _draw_territory() -> void:
@@ -2229,9 +2239,10 @@ func _draw_threats(ci: CanvasItem) -> void:
 		var at := p + Vector2(-bw / 2.0, -r - 16.0)
 		ci.draw_rect(Rect2(at - Vector2(2, 2), Vector2(bw + 4, 10)), Color(0, 0, 0, 0.6))
 		ci.draw_rect(Rect2(at, Vector2(bw * f, 6)), elite_color)
-		if cmd_r > 0.0:  # W6 Commander: the aura it rallies germs in
+		var pd := p.distance_to(world.p_pos)  # critic round 1: big aura rings only when they concern you
+		if cmd_r > 0.0 and pd < cmd_r + 100.0:  # W6 Commander: the aura it rallies germs in
 			ci.draw_arc(p, cmd_r, 0, TAU, 48, Color(cmd_col, 0.2 + 0.08 * sin(t * 3.0)), 3.0)
-		if world.affix2_id(i) == "magnet":  # W6 Twin affixes: a passive second affix
+		if world.affix2_id(i) == "magnet" and pd < float(aff.magnet.radius) + 100.0:  # W6 Twin affixes: a passive second affix
 			ci.draw_arc(p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
 		if world.e_affix[i] == World.AFFIX_NONE:
 			continue
@@ -2249,7 +2260,8 @@ func _draw_threats(ci: CanvasItem) -> void:
 					var k := 1.0 - world.e_atimer[i] / maxf(float(aff.volley.windup_s), 0.01)
 					ci.draw_arc(p, r * (2.2 - 0.9 * k), 0, TAU, 28, Color(1.0, 0.85, 0.3, 0.4 + 0.5 * k), 4.0)
 			"magnet":
-				ci.draw_arc(p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
+				if pd < float(aff.magnet.radius) + 100.0:
+					ci.draw_arc(p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
 	if world.boss_slam == 1:
 		var d := world.boss_def
 		var k := 1.0 - world.boss_slam_t / maxf(float(d.slam_windup_s), 0.01)
@@ -2258,7 +2270,7 @@ func _draw_threats(ci: CanvasItem) -> void:
 		ci.draw_arc(world.boss_slam_at, sr, 0, TAU, 40, Color(red, 0.5 + 0.4 * sin(t * 18.0)), 4.0)
 	var bi := world.boss_index
 	if bi >= 0 and bi < world.e_pos.size() and world.boss_def.has("pull_radius"):
-		ci.draw_arc(world.e_pos[bi], float(world.boss_def.pull_radius), 0, TAU, 64, Color(red, 0.08 + 0.04 * sin(t * 3.0)), 3.0)
+		ci.draw_arc(world.e_pos[bi], float(world.boss_def.pull_radius), 0, TAU, 64, Color(red, 0.05 + 0.03 * sin(t * 3.0)), 2.0)
 
 
 ## Mitosis clone (Lab ability): a paler copy of the cell beside you.
@@ -2400,7 +2412,7 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 			# Numbers hop out sideways and fall back under gravity (instead of
 			# a straight rise), so a burst of hits sprays instead of stacking.
 			var spread := float(juice.get("num_spread", 0.0))
-			var f := {"kind": "num", "pos": ev.pos + Vector2(randf_range(-8, 8), -14), "text": str(roundi(ev.amount)),
+			var f := {"kind": "num", "pos": ev.pos + Vector2(randf_range(-18, 18), randf_range(-24, -8)), "text": str(roundi(ev.amount)),
 				"value": roundi(ev.amount), "frac": float(ev.get("frac", 0.0)), "uid": uid, "life": float(juice.get("num_life_s", 0.55)),
 				"vel": Vector2(randf_range(-spread, spread), -float(juice.get("num_rise", 0.0))), "grav": float(juice.get("num_grav", 0.0)), "killed": false,
 				"crit": ev.get("crit", false)}
@@ -2541,7 +2553,7 @@ func _fill_plague() -> void:
 
 # ---------------------------------------------------------- campaign organs
 
-const HZ_COLORS := {"clot": "#b0123f", "mucus": "#cfe86a", "acid": "#9dff4a", "spore": "#c08cff", "zap": "#ff8ae6"}
+const HZ_COLORS := {"clot": "#ffd23f", "mucus": "#cfe86a", "acid": "#f4ff3a", "spore": "#e8ff7a", "zap": "#7df9ff"}  # critic round 1: never the floor hue
 
 
 ## The colour of a hazard kind in this run (clots vs mucus share a kind).
@@ -2566,7 +2578,8 @@ func _draw_flow() -> void:
 	const T := 640.0
 	var drift := d * fmod(_view_t * spd * 2.4, T)
 	var len := 26.0 + spd * 0.9
-	var col := Color(1.0, 0.78, 0.84, 0.14)
+	var col := Color(1.0, 0.78, 0.84, 0.2)
+	var cell := Color(0.95, 0.28, 0.36, 0.42)
 	var x0 := floorf(tl.x / T)
 	var y0 := floorf(tl.y / T)
 	var nx := int(ceilf((vp.x + 160.0) / T)) + 1
@@ -2577,7 +2590,20 @@ func _draw_flow() -> void:
 			for k in 14:
 				var h := Vector2(fposmod(sin(k * 12.9898) * 43758.5453, 1.0), fposmod(sin(k * 78.233 + 1.7) * 23421.631, 1.0))
 				var p := base + Vector2(fposmod(h.x * T + drift.x, T), fposmod(h.y * T + drift.y, T))
-				draw_line(p, p + d * len * (0.6 + 0.8 * h.x), Color(col, col.a * (0.6 + 0.8 * h.y)), 3.0)
+				if k < 5:  # red cells riding the current (discs with a pale centre)
+					var cr := 9.0 + 6.0 * h.y
+					_dot(self, p, cr, cell)
+					_dot(self, p, cr * 0.45, Color(1.0, 0.6, 0.65, 0.35))
+				else:
+					draw_line(p, p + d * len * (0.6 + 0.8 * h.x), Color(col, col.a * (0.6 + 0.8 * h.y)), 3.0)
+	# The current is about to turn / turning: chevrons beside you show where to.
+	var to := world.flow_target()
+	if absf(angle_difference(world.flow_angle, to)) > 0.15:
+		var td := Vector2.from_angle(to)
+		for n in 3:
+			var c := world.p_pos + td * (70.0 + 26.0 * n + 10.0 * sin(_view_t * 8.0))
+			var side := td.orthogonal() * 14.0
+			draw_polyline(PackedVector2Array([c - td * 12.0 + side, c, c - td * 12.0 - side]), Color(1.0, 0.75, 0.82, 0.75 - 0.2 * n), 5.0)
 
 
 ## Pools on the floor (under the germs): mucus / clots and acid. A ring grows
@@ -2593,7 +2619,9 @@ func _draw_pools() -> void:
 		if world.hz_warm[k] > 0.0:
 			var g := 1.0 - world.hz_warm[k] / world.hz_warm0[k]
 			_dot(self, a, r * g, Color(c, 0.14))
-			draw_arc(a, r, 0, TAU, 40, Color(c, 0.35 + 0.3 * sin(_view_t * 16.0)), 3.0)
+			for n in 12:  # dashed while announced (solid once live)
+				var a0 := TAU * n / 12.0 + _view_t * 0.8
+				draw_arc(a, r, a0, a0 + TAU / 24.0, 6, Color(c, 0.55 + 0.3 * sin(_view_t * 16.0)), 4.0)
 			continue
 		var fade := clampf(minf(world.hz_life[k] / 0.8, (world.hz_life0[k] - world.hz_life[k]) / 0.25), 0.0, 1.0)
 		_dot(self, a, r * 1.08, Color(c.darkened(0.4), 0.22 * fade))
@@ -2620,8 +2648,15 @@ func _draw_hazard_tells(ci: CanvasItem, now: float) -> void:
 			_dot(ci, world.hz_a[k], world.hz_r[k] * g, Color(c, 0.25))
 			ci.draw_arc(world.hz_a[k], world.hz_r[k], 0, TAU, 40, Color(c, 0.55 + 0.35 * sin(now * 18.0)), 4.0)
 		else:
-			ci.draw_line(world.hz_a[k], world.hz_b[k], Color(c, 0.1 + 0.2 * g), world.hz_r[k] * 2.0)
-			ci.draw_line(world.hz_a[k], world.hz_b[k], Color(c, 0.45 + 0.4 * g * (0.5 + 0.5 * sin(now * 22.0))), 3.0)
+			var za := world.hz_a[k]
+			var zb := world.hz_b[k]
+			var side := (zb - za).normalized().orthogonal() * world.hz_r[k]
+			var mid := (za + zb) / 2.0
+			ci.draw_line(za, zb, Color(c, 0.08 + 0.12 * g), world.hz_r[k] * 2.0)
+			ci.draw_line(mid.lerp(za, g), mid.lerp(zb, g), Color(c, 0.3), world.hz_r[k] * 2.0)  # fills from the middle out
+			var blink := 0.55 + 0.4 * (0.5 + 0.5 * sin(now * 22.0))
+			ci.draw_line(za + side, zb + side, Color(1, 1, 1, blink), 2.5)
+			ci.draw_line(za - side, zb - side, Color(1, 1, 1, blink), 2.5)
 	if world.boss_sig == 1:
 		var sg: Dictionary = world.boss_def.get("sig", {})
 		var red: Color = pal.player_hurt
@@ -2633,8 +2668,15 @@ func _draw_hazard_tells(ci: CanvasItem, now: float) -> void:
 				var p := world.boss_sig_at
 				var bi := world.boss_index
 				var w := world.e_rad[bi] * 1.8 if bi >= 0 and bi < world.e_rad.size() else 120.0
-				ci.draw_line(p, p + world.boss_sig_dir * len, Color(red, 0.14 + 0.22 * g), w)
-				ci.draw_line(p, p + world.boss_sig_dir * len * g, Color(red, 0.6), 5.0)
+				var dd := world.boss_sig_dir
+				ci.draw_line(p, p + dd * len, Color(bc, 0.16 + 0.2 * g), w)
+				var sd := dd.orthogonal() * w * 0.35
+				for n in 6:  # chevrons racing down the lane
+					var f := fmod(n / 6.0 + now * 1.6, 1.0)
+					var c := p + dd * len * f
+					ci.draw_polyline(PackedVector2Array([c - dd * 24.0 + sd, c, c - dd * 24.0 - sd]), Color(bc, 0.75 * (1.0 - f * 0.5)), 6.0)
+				ci.draw_line(p + sd * 1.43, p + sd * 1.43 + dd * len, Color(red, 0.5), 3.0)
+				ci.draw_line(p - sd * 1.43, p - sd * 1.43 + dd * len, Color(red, 0.5), 3.0)
 			"blink":
 				var r := 90.0
 				_dot(ci, world.boss_sig_at, r * g, Color(bc, 0.25))

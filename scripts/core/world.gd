@@ -180,6 +180,8 @@ var flow_angle := 0.0
 var _flow_to := 0.0
 var _flow_t := 0.0
 var _flow_germ := 0.0
+var _boss_fight: Dictionary = {}  # bal.boss_fight (campaign): spawn budget / elites / hazards while the boss lives
+var _base_budget_mult := 1.0
 var _flow_gem := 0.0
 var _hz_t := 0.0
 var _hz_tick := 0.0
@@ -555,6 +557,7 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 			boss_def = e
 	_boss_slam_cd = float(boss_def.get("slam_every_s", 6.5))
 	org = bal.get("hazard", {})
+	_boss_fight = bal.get("boss_fight", {})
 	if not org.is_empty():
 		_hz_t = float(org.get("first_s", 15.0))
 		flow_angle = _org_rng.randf() * TAU
@@ -663,6 +666,10 @@ func step(dt: float, move: Vector2) -> void:
 	elif not frozen and not cheat_no_spawn:
 		var ts := Prof.t()
 		_update_lull()
+		if not _boss_fight.is_empty():  # campaign: the boss fight is the event (balance.boss_fight)
+			var fighting := boss_index >= 0
+			director.no_elites = fighting and not bool(_boss_fight.get("elites", true))
+			director.budget_mult = _base_budget_mult * (float(_boss_fight.get("budget_mult", 1.0)) if fighting else 1.0)
 		_spawn(dt)
 		Prof.add("sim.spawn", ts)
 	if sym_on and not frozen and tut == null:
@@ -3781,12 +3788,17 @@ func _update_organ(dt: float) -> void:
 		flow_angle = rotate_toward(flow_angle, _flow_to, dt * float(org.get("turn_rate", 0.6)))
 		var strength := float(org.get("flow", 40.0)) * minf(1.0, time / 6.0)
 		flow = Vector2.from_angle(flow_angle) * strength
-	elif kind != "" and time >= float(org.get("first_s", 15.0)) - 0.01 and tut == null:
+	elif kind != "" and time >= float(org.get("first_s", 15.0)) - 0.01 and tut == null and not (boss_index >= 0 and not bool(_boss_fight.get("hazards", true))):
 		_hz_t -= dt
 		if _hz_t <= 0.0:
 			_hz_t = float(org.get("every_s", 6.0)) * _org_rng.randf_range(0.8, 1.2)
 			_organ_spawn(kind)
 	_update_hazards(dt)
+
+
+## Where the Bloodstream current is turning to (the view's chevrons).
+func flow_target() -> float:
+	return _flow_to
 
 
 func _organ_spawn(kind: String) -> void:
@@ -3797,10 +3809,16 @@ func _organ_spawn(kind: String) -> void:
 		"mucus", "acid":
 			if _hz_count(HZ_SLOW if kind == "mucus" else HZ_ACID) >= int(org.get("max", 5)):
 				return
-			# Ahead of where you are going (or anywhere near you when still).
-			var a := aim.angle() + _org_rng.randf_range(-1.1, 1.1)
-			var at := p_pos + Vector2.from_angle(a) * _org_rng.randf_range(float(near[0]), float(near[1]))
+			# Off to the side of where you are going, never on the spot you will
+			# reach while it is announced (critic round 1: pools went live under you).
 			var r := _org_rng.randf_range(float(rr[0]), float(rr[1]))
+			var ahead := p_pos + p_vel * float(org.get("warm_s", 1.0))
+			var at := p_pos
+			for attempt in 8:
+				var a := aim.angle() + _org_rng.randf_range(0.5, 1.6) * (1.0 if _org_rng.randf() < 0.5 else -1.0)
+				at = p_pos + Vector2.from_angle(a) * _org_rng.randf_range(float(near[0]), float(near[1]))
+				if at.distance_to(ahead) > r + 40.0 + p_radius and at.distance_to(p_pos) > r + 40.0 + p_radius:
+					break
 			if kind == "mucus":
 				add_hazard(HZ_SLOW, at, at, r, float(org.get("warm_s", 1.0)), float(org.get("life_s", 14.0)), 0.0, float(org.get("slow", 0.5)))
 			else:
