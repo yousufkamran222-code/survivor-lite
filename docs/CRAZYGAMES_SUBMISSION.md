@@ -54,6 +54,12 @@ Action, Survival, Roguelite, Bullet hell, Upgrade, Arcade, Casual, Io (category 
 | Trailer 2:3 | `build/store_kit/trailer_portrait_1080x1620.mp4` | 1080x1620, 60 fps, silent, ~20 s, starts on the cover (spec `tools/footage/trailer_portrait.json`) |
 | Game build | `build/crazygames.zip` (`tools/crazygames_build.sh`) or the `crazygames.yml` artifact | |
 
+## Resubmitting from `experimental-overhaul` (2026-12-21)
+If Yousuf keeps the experimental overhaul (`docs/EXPERIMENTAL_OVERHAUL.md`):
+1. **Turn the cheat menu off** (`balance.crazygames.cheats` false), commit, then `tools/crazygames_build.sh`.
+2. New covers + landscape trailer with the new art are in `build/store_kit/` (rebuilt 2026-12-21: `showcase.gd --shot keyart` + `cover.py`; trailer from `trailer_landscape.json`). The portrait trailer was not re-rendered: rebuild it with `trailer_portrait.json` at 1080x1620 (about 1.5 h) or upload only the 16:9 one.
+3. Notes for QA, in short: a new art direction (characterful cartoon germs with eyes on a living agar dish, a hero with a face), readable combat (compact numbers, clearer late-game effects), a death moment, a busier and fairer default mode, and the earlier first-minute fixes (hot start, desktop layouts, keyboard menus).
+
 ## Resubmitting (Phase R overhaul, 2026-11-27)
 1. Download from the cloud session: `build/crazygames.zip` and `build/store_kit/` (covers + `trailer_landscape_1920x1080.mp4` (~20 s, 28 MB) + `trailer_portrait_1080x1620.mp4` (~20 s, 23 MB) + `clips/`).
 2. Test the zip locally (step 6 below): first launch = the hot start, then PLAY CLASSIC; menus in a wide window; press F9 on the menu for a benchmark line (send it to Claude).
