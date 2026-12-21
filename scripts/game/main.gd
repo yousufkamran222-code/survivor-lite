@@ -1652,7 +1652,7 @@ var _stage_shown := 0
 ## its boss, the weapon it unlocks), PLAY, and three buttons. Desktop: the
 ## list left, the map + card right. Phone: one column.
 func _build_campaign_menu(menu_col: VBoxContainer) -> void:
-	_menu_bg.show_hero = false
+	_menu_bg.show_hero = true
 	_stage_shown = _stage_idx()
 	var wide := landscape
 	var col := VBoxContainer.new()
@@ -1693,7 +1693,17 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	var tag := UiKit.label("Fight the infection organ by organ.", 24 if wide else 22, Color(pal.text, 0.7))
 	tag.horizontal_alignment = title.horizontal_alignment
 	left.add_child(tag)
-	# The map and the card.
+	# The hero (its weapons orbiting), then the map and the card.
+	var hero := Control.new()
+	hero.custom_minimum_size.y = 250 if wide else 150
+	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_hero = hero
+	_menu_bg.hero_scale = 1.45 if wide else 0.95
+	(right if wide else left).add_child(hero)
+	var cols := []
+	for wid in GameData.stage_weapons(data, _stages_cleared(), Save.profile.weapons.keys()).slice(0, 4):
+		cols.append(IconArt.color_for(Arsenal.def_of(data.upgrades, wid)))
+	_menu_bg.deck_colors = cols
 	right.add_child(_stage_map())
 	_stage_card = VBoxContainer.new()
 	right.add_child(_stage_card)
@@ -1717,7 +1727,7 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	var build := UiKit.label(_build_label(), 15, Color(pal.text, 0.3))
 	build.mouse_filter = Control.MOUSE_FILTER_STOP
 	build.gui_input.connect(_on_build_label_input)
-	left.add_child(build)
+	(left if wide else right).add_child(build)
 	_refresh_stage_card()
 
 
