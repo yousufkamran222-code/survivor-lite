@@ -1307,7 +1307,7 @@ func _rtext(txt: String, pos: Vector2, fs: int, outline: int, col: Color) -> voi
 
 ## Bigger as the streak grows (roughly logarithmic), capped.
 func _streak_font(n: int) -> float:
-	return clampf(40.0 + 16.0 * log(maxf(float(n), 1.0) / 10.0) / log(2.0), 40.0, 104.0)
+	return clampf(40.0 + 14.0 * log(maxf(float(n), 1.0) / 10.0) / log(2.0), 40.0, 88.0)  # (was up to 104: it out-shouted the fight)
 
 
 ## Font sizes text is actually rendered at. Every new size (and outline
