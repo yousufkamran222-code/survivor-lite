@@ -5,6 +5,7 @@
     "boss_kill_wins": true,
     "boss_kill_delay_s": 1.6,
     "run_length_s": 3600,
+    "economy": {"gold_per_kill": 0.07, "gold_boss_bonus": 150, "gold_victory_bonus": 150},
     "outbreak": {"auto": true},
     "side_effects": {"enabled": false},
     "rift": {"enabled": false}
@@ -25,17 +26,17 @@
      "boss": {"name": "MOTHER CELL", "color": "#ff2d55", "min_life_s": 16}, "unlock_weapon": "lash", "rule": "",
      "overrides": {"difficulty": {"damage_taken_mult": 0.85}}},
     {"id": "blood", "floor_tex": "blood", "name": "BLOODSTREAM", "organ": "Blood", "desc": "Fast germs ride the current. Some split when popped.",
-     "floor": "#ffc4c4", "accent": "#ff5a6e", "ramp": 1, "mods": {"enemy_speed_mult": 1.1}, "curveballs": ["fragments"], "boss_s": 250,
+     "floor": "#ffc4c4", "accent": "#ff5a6e", "ramp": 0.8, "mods": {"enemy_speed_mult": 1.05}, "curveballs": ["fragments"], "boss_s": 250,
      "spawn_weights": {"runner": 4.0},
      "boss": {"name": "CLOT QUEEN", "color": "#c81d4a"}, "unlock_weapon": "mines", "rule": "Fragments: small germs burst into tiny fast ones"},
     {"id": "lungs", "floor_tex": "lungs", "name": "THE LUNGS", "organ": "Lungs", "desc": "Spitters fill the air. Keep moving.",
-     "floor": "#e6dcff", "accent": "#b48cff", "ramp": 2, "mods": {"ranged_weight_mult": 2.0, "shot_speed_mult": 1.2}, "curveballs": ["shielded"], "boss_s": 260,
+     "floor": "#e6dcff", "accent": "#b48cff", "ramp": 1.6, "mods": {"ranged_weight_mult": 2.0, "shot_speed_mult": 1.2}, "curveballs": ["shielded"], "boss_s": 260,
      "boss": {"name": "SPORE MOTHER", "color": "#9a5cff"}, "unlock_weapon": "tcells", "rule": "Shielded: some germs block the first hit"},
     {"id": "gut", "floor_tex": "gut", "name": "THE GUT", "organ": "Gut", "desc": "A swarming, regrowing mess. Finish what you start.",
-     "floor": "#e8ffc9", "accent": "#a5e05a", "ramp": 3, "mods": {"budget_mult": 1.2}, "curveballs": ["regrowth", "twin"], "boss_s": 270,
+     "floor": "#e8ffc9", "accent": "#a5e05a", "ramp": 2.4, "mods": {"budget_mult": 1.2}, "curveballs": ["regrowth", "twin"], "boss_s": 270,
      "boss": {"name": "GUT LORD", "color": "#6fbf3a"}, "unlock_weapon": "ray", "rule": "Regrowth + twin-affix elites"},
     {"id": "brain", "floor_tex": "brain", "name": "THE BRAIN", "organ": "Brain", "desc": "The infection's last stand. Everything it has.",
-     "floor": "#ffe0f4", "accent": "#ff7ad9", "ramp": 4, "mods": {"boss_burst_mult": 1.5}, "curveballs": ["commander", "daughter"], "boss_s": 280,
+     "floor": "#ffe0f4", "accent": "#ff7ad9", "ramp": 3.2, "mods": {"boss_burst_mult": 1.5}, "curveballs": ["commander", "daughter"], "boss_s": 280,
      "boss": {"name": "THE OVERMIND", "color": "#ff3df0"}, "unlock_weapon": "", "rule": "Commander elites; the boss splits off a daughter"}
   ]
 }
