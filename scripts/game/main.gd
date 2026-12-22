@@ -23,7 +23,6 @@ var _hud_hand := false  # the mouse is on a HUD button (pointing-hand cursor)
 var landscape := false  # CrazyGames build in a wide window: landscape layout (_apply_orientation)
 var screen := "menu"  # menu | playing | levelup | chest | dead | results | paused
 var hitstop := 0.0
-var _lu_open_t := -1.0  # campaign: when the last level-up screen opened (stages.levelup_gap_s of play between them)
 var _claim_chain := 0  # crazygamesv2 V2: claims in quick succession (pitch ladder)
 var _claim_last_t := -99.0
 var _screen_since := 0  # ms when the current screen was set (_key_grace)
@@ -50,6 +49,7 @@ var bench_result := ""  # last benchmark line (also read by tools/sim/bench_rend
 var _picking := false  # a level-up pick is animating
 var _cards: Array[Button] = []  # the level-up cards on screen
 var _chest_cont: Button = null  # the chest's CONTINUE once it shows (Space/Enter/E press it)
+var _chest_show: ChestShow = null  # the opening animation (a tap or key skips ahead)
 var _pick_keys: Array[Button] = []  # level-up cards in key order (1-4 pick, any build)
 var _evo_by_passive := {}  # passive id -> evolution def
 var _evo_by_weapon := {}  # weapon id -> evolution def
@@ -226,6 +226,9 @@ func _ready() -> void:
 	_results = UiKit.overlay(ui_root)
 	_pause = UiKit.overlay(ui_root)
 	_chest = UiKit.overlay(ui_root, 0.8)
+	_chest[0].gui_input.connect(func(e: InputEvent) -> void:  # tap to skip the chest animation
+		if e is InputEventMouseButton and e.pressed and is_instance_valid(_chest_show):
+			_chest_show.skip())
 	_build = UiKit.overlay(ui_root, 0.82)
 	if Save.muted:
 		# The old SOUND button was a mute toggle; the Settings sliders replace
@@ -306,6 +309,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_instance_valid(_chest_cont) and _chest_cont.is_visible_in_tree() and not _chest_cont.disabled:
 			_chest_cont = null
 			_close_chest()  # keyboard players need no mouse for the chest (any build)
+		elif is_instance_valid(_chest_show):
+			_chest_show.skip()
 		return
 	if screen != "playing" or not _evo_seq.is_empty():
 		return
@@ -598,11 +603,6 @@ func _process(delta: float) -> void:
 		_tick_countdown()
 	_update_hints()
 	_boss_warning()
-	if campaign and world.state == "playing" and world.pending_levelups > 0 and (world.tut == null or not world.tut.paused()) and not _boss_intro() and not world.boss_killed \
-			and (_lu_open_t < 0.0 or world.time - _lu_open_t >= float(data.stages.get("levelup_gap_s", 0.0) if world.level <= 3 else data.stages.get("levelup_gap_late_s", data.stages.get("levelup_gap_s", 0.0))) or world.time < _lu_open_t):
-		_open_banked()
-		if world.state == "levelup":
-			_lu_open_t = world.time  # campaign: a level-up opens its cards at once (no banking)
 	match world.state:
 		"defense_won":
 			_show_defense_won()
@@ -1218,7 +1218,6 @@ func _select_stage(idx: int) -> void:
 
 
 func _start_run(prologue: bool = false) -> void:
-	_lu_open_t = -1.0
 	hud._toast_wait.clear()
 	if campaign:
 		prologue = false  # the campaign has no prologue
@@ -3441,10 +3440,9 @@ func _show_levelup() -> void:
 	reroll.visible = world.free_rerolls > 0 or (Ads.is_rewarded_available() and Onboarding.ads_allowed(data, Save.profile) and not _prologue)
 	row.add_child(reroll)
 	buttons.append(reroll)
-	if not campaign:  # the campaign opens every level-up at once: nothing to bank
-		var later := _text_button("Pick later (E)" if hud.show_keys else "Later (keep %d)" % world.pending_levelups, _later)
-		row.add_child(later)
-		buttons.append(later)
+	var later := _text_button("Pick later (E)" if hud.show_keys else "Later (keep %d)" % world.pending_levelups, _later)
+	row.add_child(later)
+	buttons.append(later)
 	col.add_child(row)
 	if not _levelup[0].visible:
 		var root: Control = _levelup[0]
@@ -3473,7 +3471,7 @@ func _levelup_key(code: int) -> void:
 		var b := _pick_keys[k]
 		if is_instance_valid(b) and b.visible and not b.disabled:
 			b.pressed.emit()
-	elif hud.show_keys and code in [KEY_E, KEY_TAB] and not _picking and not campaign:
+	elif hud.show_keys and code in [KEY_E, KEY_TAB] and not _picking:
 		_later()
 
 
@@ -3948,8 +3946,8 @@ func _evolution_hint(id: String, next_level: int) -> String:
 
 # ------------------------------------------------------------------ chest
 
-## Slot-machine style reveal: each reward card spins through icons and
-## names, then lands with a burst (evolutions get a gold banner).
+## The chest opening (ChestShow): it drops in, rattles, bursts, and throws
+## each reward out to its card. A tap or a key skips ahead.
 func _show_chest() -> void:
 	_set_screen("chest")
 	var rewards: Array = world.chest_rewards.duplicate()
@@ -3958,114 +3956,116 @@ func _show_chest() -> void:
 	Analytics.event("chest_open", {"items": rewards.size(), "t": int(world.time)})
 	var col: VBoxContainer = _chest[1]
 	UiKit.clear(col)
-	col.add_theme_constant_override("separation", 16)
-	var title := UiKit.label("CHEST!", 64, pal.gem_large)
+	col.add_theme_constant_override("separation", 14)
+	var rich := rewards.size() > 1
+	for r in rewards:
+		rich = rich or r.kind == "evolution"
+	var title := UiKit.label("JACKPOT!" if rewards.size() >= 3 else "TREASURE!", 72 if rewards.size() >= 3 else 64, pal.gem_large)
 	title.add_theme_constant_override("outline_size", 12)
 	title.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.02))
 	col.add_child(title)
+	var show := ChestShow.new()
+	show.color = pal.ui_accent
+	show.rich = rich
+	show.custom_minimum_size = Vector2(600, 270 if UiKit.wide else 340)
+	col.add_child(show)
+	_chest_show = show
 	var burst := MetaShop.Burst.new()
 	burst.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chest[0].add_child(burst)
+	var side := UiKit.wide  # PC: the cards sit side by side under the chest
+	var holder: BoxContainer = HBoxContainer.new() if side else VBoxContainer.new()
+	holder.alignment = BoxContainer.ALIGNMENT_CENTER
+	holder.add_theme_constant_override("separation", 16)
+	col.add_child(holder)
 	var cards: Array[PanelContainer] = []
-	var slots: Array[Label] = []
-	var subs: Array[Label] = []
 	var icons: Array = []
-	var keys := []
-	for u in data.upgrades:
-		keys.append(u.id)
+	var accents: Array = []
 	for r in rewards:
-		var card := UiKit.panel(Color("#2f2357"), Color(1, 1, 1, 0.15), 22, 16)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 18)
-		var ic := UiKit.glow_icon(keys[0], pal.ui_accent, 112)
-		row.add_child(ic)
-		icons.append(ic)
-		var v := VBoxContainer.new()
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		var l := UiKit.label("?", 32, pal.text)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		l.custom_minimum_size = Vector2(380, 0)
-		v.add_child(l)
-		var sd := UiKit.label("", 21, Color(pal.text, 0.75))
-		sd.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		v.add_child(sd)
-		row.add_child(v)
-		card.add_child(row)
-		col.add_child(card)
-		cards.append(card)
-		slots.append(l)
-		subs.append(sd)
-	UiKit.reveal(_chest)
-	var names := []
-	for u in data.upgrades:
-		names.append(u.name)
-	for ev in data.evolutions:
-		names.append(ev.name)
-	# Spin, slowing down, then land each card in turn.
-	var delay := 0.05
-	for step in 12:
-		for k in slots.size():
-			if is_instance_valid(slots[k]):
-				slots[k].text = names[randi() % names.size()]
-				icons[k].key = keys[randi() % keys.size()]
-				icons[k].color = IconArt.color_for(world.upgrade_defs[icons[k].key])
-				icons[k].queue_redraw()
-		Sfx.play("click", 0.3)
-		await get_tree().create_timer(delay).timeout
-		delay *= 1.13
-	for k in slots.size():
-		if not is_instance_valid(slots[k]) or not is_instance_valid(icons[k]) or not is_instance_valid(cards[k]) or not is_instance_valid(burst):
-			return  # the chest was closed while the reels were still spinning
-		var r: Dictionary = rewards[k]
 		var evo: bool = r.kind == "evolution"
-		var ic = icons[k]
-		ic.evolved = evo
-		var accent: Color = pal.ui_accent
+		var key := "regen"
+		var accent: Color = pal.gem_medium
 		if evo:
 			for ev in data.evolutions:
 				if ev.id == r.id:
-					ic.key = ev.weapon
+					key = ev.weapon
 					accent = GameData.color(ev.color)
 		elif r.kind == "upgrade":
-			ic.key = r.id
+			key = r.id
 			accent = IconArt.color_for(world.upgrade_defs[r.id])
-		else:
-			ic.key = "regen"
-			accent = pal.gem_medium
-		ic.color = accent
-		ic.queue_redraw()
-		slots[k].text = ("%s  Lv %d" % [r.name, r.level]) if r.kind == "upgrade" else str(r.name)
-		slots[k].add_theme_color_override("font_color", pal.ui_accent if evo else Color.WHITE)
-		subs[k].text = r.desc
+		var card := UiKit.panel(Color("#3a2a5e") if evo else Color("#2f2357"), Color.WHITE, 22, 16)
 		var sb := UiKit._box(Color("#3a2a5e") if evo else Color("#2f2357"), 22, 16)
-		sb.set_border_width_all(4 if evo else 3)
-		sb.border_color = pal.ui_accent if evo else Color(accent, 0.8)
-		cards[k].add_theme_stylebox_override("panel", sb)
+		sb.set_border_width_all(5 if evo else 3)
+		sb.border_color = pal.ui_accent if evo else Color(accent, 0.85)
+		card.add_theme_stylebox_override("panel", sb)
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var box: BoxContainer = VBoxContainer.new() if side else HBoxContainer.new()
+		box.add_theme_constant_override("separation", 10 if side else 18)
+		box.alignment = BoxContainer.ALIGNMENT_CENTER
+		var ic := UiKit.glow_icon(key, accent, 104)
+		ic.evolved = evo
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(ic)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		if evo:
-			var banner := UiKit.chip("EVOLUTION!", pal.ui_accent, Color(0.1, 0.06, 0.15), 22)
-			slots[k].get_parent().add_child(banner)
-			slots[k].get_parent().move_child(banner, 0)
-		cards[k].pivot_offset = cards[k].size / 2.0
-		cards[k].scale = Vector2(1.08, 1.08)
-		cards[k].create_tween().tween_property(cards[k], "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		var at: Vector2 = ic.global_position + ic.size / 2.0 - burst.global_position
-		burst.emit(at, pal.ui_accent if evo else accent, 40 if evo else 18, 1.4 if evo else 0.8)
+			v.add_child(UiKit.chip("EVOLUTION!", pal.ui_accent, Color(0.1, 0.06, 0.15), 22))
+		var l := UiKit.label(("%s  Lv %d" % [r.name, r.level]) if r.kind == "upgrade" else str(r.name), 28 if side else 32, pal.ui_accent if evo else Color.WHITE)
+		var sd := UiKit.label(str(r.desc), 20, Color(pal.text, 0.75))
+		for text: Label in [l, sd]:
+			text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if side else HORIZONTAL_ALIGNMENT_LEFT
+			text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			text.custom_minimum_size = Vector2(270 if side else 390, 0)
+			v.add_child(text)
+		box.add_child(v)
+		card.add_child(box)
+		card.modulate.a = 0.0  # out of the chest one by one
+		holder.add_child(card)
+		cards.append(card)
+		icons.append(ic)
+		accents.append(pal.ui_accent if evo else accent)
+	var cont := UiKit.button("CONTINUE  (SPACE)" if hud.show_keys else "CONTINUE", _close_chest, 110)
+	cont.modulate.a = 0.0  # holds its place so nothing jumps when it appears
+	cont.disabled = true
+	col.add_child(cont)
+	UiKit.fade_in(title)
+	if not _chest[0].visible:
+		_chest[0].visible = true
+		_chest[0].modulate.a = 0.0
+		_chest[0].create_tween().tween_property(_chest[0], "modulate:a", 1.0, 0.14)
+	await show.opened
+	await get_tree().create_timer(0.18).timeout
+	for k in rewards.size():
+		if not is_instance_valid(show) or not is_instance_valid(cards[k]) or not is_instance_valid(burst):
+			return  # closed while it was still opening
+		var card := cards[k]
+		var evo: bool = rewards[k].kind == "evolution"
+		show.launch(card.get_global_rect().get_center(), accents[k])
+		await get_tree().create_timer(ChestShow.ORB_S).timeout
+		if not is_instance_valid(card) or not is_instance_valid(burst):
+			return
+		card.pivot_offset = card.size / 2.0
+		card.scale = Vector2(0.4, 0.4)
+		card.modulate.a = 1.0
+		card.create_tween().tween_property(card, "scale", Vector2.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var ic: Control = icons[k]
+		burst.emit(card.get_global_rect().get_center() - burst.global_position, accents[k], 44 if evo else 20, 1.4 if evo else 0.9)
+		Sfx.play("chest_card", 0.0, 1.0 + 0.19 * k)
+		Sfx.vibrate(40)
+		ic.queue_redraw()
 		if evo:
 			Sfx.play("evolve", 0.0)
 			Sfx.vibrate(150)
 			view.add_shake(14.0)
-			Analytics.event("evolution", {"id": r.id, "t": int(world.time)})
-		else:
-			Sfx.play("level_up", 0.0)
-		await get_tree().create_timer(0.35).timeout
-	if is_instance_valid(col):
-		var cont := UiKit.button("CONTINUE  (SPACE)" if hud.show_keys else "CONTINUE", _close_chest, 110)
-		col.add_child(cont)
+			Analytics.event("evolution", {"id": rewards[k].id, "t": int(world.time)})
+		await get_tree().create_timer(0.55 if evo else 0.16).timeout
+	if is_instance_valid(cont):
+		cont.disabled = false
+		cont.create_tween().tween_property(cont, "modulate:a", 1.0, 0.15)
 		_chest_cont = cont
 		KeyNav.first(cont)  # Enter/Space continue at once
-		UiKit.fade_in(cont)
 
 
 func _close_chest() -> void:
@@ -5353,10 +5353,10 @@ func _on_build_label_input(e: InputEvent) -> void:
 
 ## Fixed, bot-driven, invincible Classic fight at a high-load moment, 45 s.
 ## Nothing is saved or reported as a run. See Benchmark and docs/POLISH_PLAN.md.
-func start_benchmark(late: String = "") -> void:
-	var d := GameData.apply_mode(data, Benchmark.MODE)
+func start_benchmark(late: String = "", stage: int = -1) -> void:
+	var d := GameData.apply_mode(data, Benchmark.MODE) if stage < 0 else GameData.apply_stage(data, stage)  # stage: tools/sim/bench_cost.gd --stage
 	d.balance.debug.invincible = true
-	world = World.new(d, Benchmark.SEED, {})
+	world = World.new(_landscape_run(d), Benchmark.SEED, {})
 	world.time = Benchmark.START_TIME
 	if late == "":
 		for id in Benchmark.LOADOUT:
@@ -5507,11 +5507,6 @@ func _hint_event(type: String) -> void:
 
 ## W7: "something big is coming" a few seconds before the Mother Cell
 ## (timed modes; Nucleus has its own MOTHER CELL INCOMING).
-## Campaign: her telegraph and the first seconds after she lands (critic round 4: level-up cards chained over her name card).
-func _boss_intro() -> bool:
-	return world != null and (world.boss_arrive_t > 0.0 or (world.boss_landed_t >= 0.0 and world.time - world.boss_landed_t < 3.0))
-
-
 func _boss_warning() -> void:
 	if _boss_warn_at < 0.0 or world.def_on or world.state != "playing" or world.time < _boss_warn_at:
 		return

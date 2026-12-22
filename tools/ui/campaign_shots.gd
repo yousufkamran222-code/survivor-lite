@@ -109,6 +109,8 @@ func _process(_delta: float) -> bool:
 	if w != null and main.autopilot.is_valid():
 		if w.state == "chest" or main.screen == "chest":
 			main._close_chest()
+		if auto_pick and w.state == "playing" and w.pending_levelups > 0:
+			w.open_banked()  # level-ups bank behind the UPGRADE button
 		if auto_pick and w.state == "levelup":
 			while w.state == "levelup":
 				w.choose_upgrade(bot.pick(w))

@@ -10,6 +10,10 @@ extends Node
 const SOUNDS := {
 	"shoot": preload("res://assets/processed/sfx/shoot.wav"),
 	"hit": preload("res://assets/processed/sfx/hit.wav"),
+	"chest_land": preload("res://assets/processed/sfx/chest_land.wav"),
+	"chest_rattle": preload("res://assets/processed/sfx/chest_rattle.wav"),
+	"chest_burst": preload("res://assets/processed/sfx/chest_burst.wav"),
+	"chest_card": preload("res://assets/processed/sfx/chest_card.wav"),
 	"kill1": preload("res://assets/processed/sfx/kill1.wav"),
 	"kill2": preload("res://assets/processed/sfx/kill2.wav"),
 	"kill3": preload("res://assets/processed/sfx/kill3.wav"),
@@ -215,7 +219,7 @@ func vibrate(ms: int) -> void:
 func play(name: String, pitch_jitter: float = 0.08, pitch: float = 1.0) -> void:
 	if not _sfx_on or not SOUNDS.has(name):
 		return
-	if name in ["boss", "bomb", "death", "evolve", "mega"]:
+	if name in ["boss", "bomb", "death", "evolve", "mega", "chest_burst"]:
 		duck()
 	var key: String = GROUP.get(name, name)
 	var now := Time.get_ticks_msec()

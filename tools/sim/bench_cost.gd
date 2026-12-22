@@ -11,6 +11,7 @@ extends SceneTree
 ##     --fixed-fps 60 -s res://tools/sim/bench_cost.gd -- --crazygames
 ## Options after --: --frames N (measured frames, default 1200);
 ## --late classic|new runs the late-game fight (maxed, evolved deck; W1);
+## --stage N plays campaign stage N (0-4) with its floor, germs and hazards;
 ## --quality N measures auto-quality tier N (balance.perf.auto_quality);
 ## --shots DIR saves a screenshot every 300 measured frames (identical fight,
 ## so before/after shots of a look-neutral change must match pixel for pixel);
@@ -34,6 +35,7 @@ var plays0 := 0
 var labels := {}
 var shots := ""
 var late := ""
+var stage := -1
 var qtier := 0
 var bullets := 0.0
 var fx_kinds := {}  # W8: effects alive per frame, by kind
@@ -50,6 +52,9 @@ func _initialize() -> void:
 	i = args.find("--late")
 	if i >= 0 and i + 1 < args.size():
 		late = args[i + 1]
+	i = args.find("--stage")
+	if i >= 0 and i + 1 < args.size():
+		stage = int(args[i + 1])
 	i = args.find("--quality")
 	if i >= 0 and i + 1 < args.size():
 		qtier = int(args[i + 1])
@@ -68,7 +73,7 @@ func _process(_d: float) -> bool:
 	f += 1
 	if f == 5:
 		seed(77)  # the view's own effects use the global RNG
-		main.start_benchmark(late)
+		main.start_benchmark(late, stage)
 		if qtier > 0:
 			var tiers: Array = main.bal.perf.auto_quality.tiers
 			var k: Dictionary = tiers[mini(qtier, tiers.size() - 1)]

@@ -26,6 +26,8 @@ var _darkfield := false  # overhaul art on (balance.overhaul.art "darkfield" wit
 var _bg_tex: Texture2D = BG_TILE
 var _bg_default: Texture2D = null  # the overhaul's own floor (stages swap theirs in)
 var _floor: Node2D  # draws the tiled floor (the only repeat-enabled node)
+var _flow: SpriteBatch  # the current's cells and streaks (node rotated to the flow)
+var _chest_tex: Texture2D  # the overhaul chest (ChestShow.ATLAS)
 var _bullet_scale := 1.0  # juice.bullet_scale: bolts drawn bigger than their hit radius
 var pal := {}
 var enemy_colors: Array = []
@@ -186,6 +188,14 @@ func setup(game_data: Dictionary) -> void:
 	add_child(_floor)
 	var perf: Dictionary = bal.perf
 	var disc := ShapeTextures.disc(64)  # big pops/halos stay round
+	# The Bloodstream current: one batch turned to the current's angle, behind
+	# this node's own drawing (drawing it shape by shape cost 70 draw calls,
+	# and his phone ran that stage at 30-40 fps).
+	_flow = SpriteBatch.new()
+	_flow.setup(disc, 520)
+	_flow.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
+	_flow.show_behind_parent = true
+	add_child(_flow)
 	_splats = _batch(ShapeTextures.splat(), int(juice.get("splat_max", 50)))
 	_plague = _batch(ShapeTextures.splat(), 200)
 	_gems = _batch(ShapeTextures.diamond(), int(bal.xp.max_gems))
@@ -220,6 +230,7 @@ func setup(game_data: Dictionary) -> void:
 	_bubbles = _batch(ShapeTextures.ring(), int(game_data.waves.max_alive) + 120)
 	_blob_scale = 2.0 / (DF_BODY if _darkfield else ShapeTextures.BLOB_BODY)  # body radius -> quad width
 	_cell_tex = load("res://assets/processed/overhaul/player_df.png") if _darkfield else ShapeTextures.player_cell()
+	_chest_tex = load(ChestShow.ATLAS) if _darkfield else null
 	if _darkfield:
 		# Light on a dark slide: shots, particles, rings and gems add up and glow.
 		var glow_mat := CanvasItemMaterial.new()
@@ -1243,6 +1254,7 @@ func _process_view(delta: float) -> void:
 	_fill_splats()
 	_fill_plague()
 	Prof.add("view.splats", tf)
+	_fill_flow()
 	queue_redraw()
 	_floor.queue_redraw()
 	_top.queue_redraw()
@@ -1288,7 +1300,7 @@ func _draw_world() -> void:
 		draw_arc(World.RIFT_CENTER, ar, 0, TAU, 128, Color(rc, 0.5 + 0.2 * sin(_view_t * 3.0)), 12.0)
 		draw_arc(World.RIFT_CENTER, ar - 18.0, 0, TAU, 128, Color(rc, 0.15), 22.0)
 	if world.flow != Vector2.ZERO:
-		_draw_flow()
+		_draw_flow_turn()
 	if not world.hz_kind.is_empty():
 		_draw_pools()
 	_draw_glows()
@@ -2384,7 +2396,10 @@ func _draw_mines(ci: CanvasItem, now: float) -> void:
 ## Chests (gold, bobbing, glowing) and rare pickups (simple icons).
 func _draw_loot(ci: CanvasItem, now: float) -> void:
 	var gold: Color = pal.gem_large
-	for k in world.c_pos.size():
+	if _chest_tex != null:
+		for k in world.c_pos.size():
+			_draw_chest(ci, world.c_pos[k], now + k * 1.7)
+	for k in world.c_pos.size() if _chest_tex == null else 0:
 		var p := world.c_pos[k] + Vector2(0, -6.0 * sin(now * 4.0 + k))
 		_dot(ci, p, 38.0 + 4.0 * sin(now * 6.0), Color(gold, 0.18))
 		ci.draw_rect(Rect2(p - Vector2(20, 14), Vector2(40, 28)), gold.darkened(0.25))
@@ -2409,6 +2424,29 @@ func _draw_loot(ci: CanvasItem, now: float) -> void:
 				_dot(ci, p, 22.0, Color(c, 0.2))
 				_dot(ci, p, 13.0, Color(0.15, 0.1, 0.12))
 				_dot(ci, p + Vector2(7, -11), 5.0 + 2.0 * sin(now * 20.0), c)
+
+
+## The overhaul's treasure chest on the floor: turning light rays, a glow, the
+## chest hopping now and then, and glints around it.
+func _draw_chest(ci: CanvasItem, at: Vector2, now: float) -> void:
+	var gold: Color = pal.ui_accent
+	var hop := maxf(0.0, sin(now * 3.2)) * pow(maxf(0.0, sin(now * 0.8)), 4.0)
+	_dot(ci, at + Vector2(0, -6), 62.0 + 5.0 * sin(now * 5.0), Color(gold, 0.13))
+	_dot(ci, at + Vector2(0, -6), 40.0, Color(gold, 0.16))
+	for k in 7:
+		var a := TAU * k / 7.0 + now * 0.7
+		ci.draw_polygon(PackedVector2Array([at + Vector2(0, -8), at + Vector2(0, -8) + Vector2.from_angle(a - 0.13) * 96.0, at + Vector2(0, -8) + Vector2.from_angle(a + 0.13) * 96.0]),
+			PackedColorArray([Color(1.0, 0.92, 0.6, 0.38), Color(1.0, 0.8, 0.3, 0.0), Color(1.0, 0.8, 0.3, 0.0)]))
+	_dot(ci, at + Vector2(0, 20), 24.0 - 6.0 * hop, Color(0, 0, 0, 0.3))
+	var w := 68.0 * (1.0 + 0.05 * sin(now * 6.4))
+	var p := at + Vector2(0, -16.0 * hop)
+	ci.draw_texture_rect_region(_chest_tex, Rect2(p.x - w / 2.0, p.y + 22.0 - w * 107.0 / 128.0, w, w), Rect2(256, 256, 128, 128))
+	for k in 3:  # glints
+		var ph := fmod(now * 0.9 + k * 0.37, 1.0)
+		var g := at + Vector2(cos(k * 2.4 + floorf(now * 0.9 + k * 0.37)) * 40.0, sin(k * 1.9 + floorf(now * 0.9 + k * 0.37) * 2.0) * 28.0 - 10.0)
+		var r := 8.0 * sin(PI * ph)
+		ci.draw_line(g - Vector2(r, 0), g + Vector2(r, 0), Color(1, 1, 0.9, 0.9), 2.0)
+		ci.draw_line(g - Vector2(0, r), g + Vector2(0, r), Color(1, 1, 0.9, 0.9), 2.0)
 
 
 ## The trail you're drawing outside your land; blinks when about to fade.
@@ -2481,12 +2519,14 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 ## white -> yellow -> orange -> hot pink; the killing blow is always hot.
 func _num_color(big: float, killed: bool) -> Color:
 	if killed:
+		if _darkfield:  # gold, not hot pink: that's the enemy shots' colour now
+			return Color("#ffd166").lerp(Color("#ff9a3d"), big)
 		return Color("#ff5a7a").lerp(Color("#ffd166"), 0.25 * (1.0 - big))
 	if big < 0.25:
 		return Color.WHITE.lerp(Color("#fff07a"), big / 0.25)
 	if big < 0.6:
 		return Color("#fff07a").lerp(Color("#ffab4d"), (big - 0.25) / 0.35)
-	return Color("#ffab4d").lerp(Color("#ff5a7a"), clampf((big - 0.6) / 0.4, 0.0, 1.0))
+	return Color("#ffab4d").lerp(Color("#ff8a3d" if _darkfield else "#ff5a7a"), clampf((big - 0.6) / 0.4, 0.0, 1.0))
 
 
 ## The number on a germ that just died becomes the killing blow: hot colour,
@@ -2614,13 +2654,21 @@ func hazard_color(kind: int) -> Color:
 	return GameData.color(HZ_COLORS.zap)
 
 
-## Bloodstream: faint streaks drifting with the current (anchored to the
-## dish, so they read as the fluid moving, not the camera).
-func _draw_flow() -> void:
+## Bloodstream: faint streaks and flat red cells drifting with the current
+## (anchored to the dish, so they read as the fluid moving, not the camera).
+## All one batch: the node is turned to the current, positions are un-turned.
+func _fill_flow() -> void:
+	_flow.begin()
+	if world.flow == Vector2.ZERO:
+		_flow.commit()
+		return
 	var d := world.flow.normalized()
 	var spd := world.flow.length()
+	var ang := d.angle()
+	_flow.rotation = ang
 	var vp := get_viewport_rect().size / cam_zoom
 	var tl := cam.position - vp / 2.0 - Vector2(80, 80)
+	var shown := Rect2(tl, vp + Vector2(160, 160))
 	const T := 640.0
 	var drift := d * fmod(_view_t * spd * 2.4, T)
 	var len := 26.0 + spd * 0.9
@@ -2628,8 +2676,8 @@ func _draw_flow() -> void:
 	var cell := Color(0.95, 0.28, 0.36, 0.22)
 	var x0 := floorf(tl.x / T)
 	var y0 := floorf(tl.y / T)
-	var nx := int(ceilf((vp.x + 160.0) / T)) + 1
-	var ny := int(ceilf((vp.y + 160.0) / T)) + 1
+	var nx := int(ceilf(shown.size.x / T)) + 1
+	var ny := int(ceilf(shown.size.y / T)) + 1
 	for ty in ny:
 		for tx in nx:
 			var base := Vector2(x0 + tx, y0 + ty) * T
@@ -2637,13 +2685,19 @@ func _draw_flow() -> void:
 			for k in 14:
 				var h := Vector2(fposmod(sin(k * 12.9898 + tk) * 43758.5453, 1.0), fposmod(sin(k * 78.233 + 1.7 + tk * 1.3) * 23421.631, 1.0))
 				var p := base + Vector2(fposmod(h.x * T + drift.x, T), fposmod(h.y * T + drift.y, T))
+				if not shown.has_point(p):
+					continue
+				var q := p.rotated(-ang)
 				if k < 5:  # red cells riding the current: flat, faint ellipses along it (critic round 7: discs with a pale centre looked like enemy shots)
 					var cr := 9.0 + 6.0 * h.y
-					draw_set_transform(p, d.angle(), Vector2(1.7, 0.75))
-					draw_circle(Vector2.ZERO, cr, cell)
-					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+					_flow.add(q, 2.0 * cr * 1.13, cell, 0.0, 1.5)
 				else:
-					draw_line(p, p + d * len * (0.6 + 0.8 * h.x), Color(col, col.a * (0.6 + 0.8 * h.y)), 3.0)
+					var l := len * (0.6 + 0.8 * h.x)
+					_flow.add(q + Vector2(l * 0.5, 0.0), sqrt(l * 4.0), Color(col, col.a * (0.6 + 0.8 * h.y)), 0.0, sqrt(l / 4.0))
+	_flow.commit()
+
+
+func _draw_flow_turn() -> void:
 	# The current is about to turn / turning: chevrons beside you show where to.
 	var to := world.flow_target()
 	if absf(angle_difference(world.flow_angle, to)) > 0.15:

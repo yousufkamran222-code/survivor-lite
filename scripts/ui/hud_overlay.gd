@@ -34,6 +34,8 @@ var elite_color := Color("#ffd166")
 var toasts: Array = []  # {text, color, t, life}
 var _notice_text := ""
 var _notice_t := 0.0
+var _up_pop := 0.0  # UPGRADE button: 1 when a level-up arrives, fading
+var _up_seen := 0
 var _xp_flash := 0.0
 var cpu_ms := 0.0  # CPU ms spent drawing the HUD since Main last read it
 var view_ms := 0.0  # set by Main (smoothed WorldView CPU ms)
@@ -165,16 +167,18 @@ const UPGRADE_R := 54.0
 
 
 func upgrade_center() -> Vector2:
+	if lean:  # no Surge button: UPGRADE sits right above DASH and its Surge ring
+		return dash_center() + Vector2(0, -(dash_radius + UPGRADE_R + 40.0))
 	return outbreak_center() + Vector2(0, -(OUTBREAK_R + UPGRADE_R + 26.0))
 
 
-## Experimental overhaul campaign: level-ups open by themselves and the
-## Surge fires itself, so the only button is DASH (the Surge meter rings it).
+## Experimental overhaul campaign: the Surge fires itself, so the buttons are
+## UPGRADE and DASH (the Surge meter rings DASH).
 var lean := false
 
 
 func in_upgrade_button(p: Vector2) -> bool:
-	return not lean and p.distance_to(upgrade_center()) <= UPGRADE_R * 1.2
+	return p.distance_to(upgrade_center()) <= UPGRADE_R * 1.2
 
 
 ## The Outbreak button sits above DASH (right thumb owns both).
@@ -323,6 +327,11 @@ func _layer(painter: Callable) -> Control:
 
 func _process(delta: float) -> void:
 	_notice_t = maxf(0.0, _notice_t - delta)
+	_up_pop = maxf(0.0, _up_pop - delta * 2.2)
+	if world != null:
+		if world.pending_levelups > _up_seen:
+			_up_pop = 1.0
+		_up_seen = world.pending_levelups
 	_xp_flash = maxf(0.0, _xp_flash - delta)
 	_update_streak(delta)
 	_beat = maxf(0.0, _beat - delta * 3.0)
@@ -882,7 +891,7 @@ func _gloss_disc(ci: CanvasItem, c: Vector2, r: float, face: Color) -> void:
 ## Desktop (show_keys): a small key chip under each button and a soft ring
 ## around the one under the mouse. Fixed font size, a handful of quads.
 func _draw_keys() -> void:
-	var btns := [[dash_center(), dash_radius, "SPACE"]] if lean else [[dash_center(), dash_radius, "SPACE"], [upgrade_center(), UPGRADE_R, "E"]]
+	var btns := [[dash_center(), dash_radius, "SPACE"], [upgrade_center(), UPGRADE_R, "E"]]
 	if outbreak_on():
 		btns.append([outbreak_center(), OUTBREAK_R, "Q"])
 	if world.ability != "":
@@ -908,7 +917,7 @@ func _draw_keys() -> void:
 func _draw_key_chips(ci: CanvasItem) -> void:
 	if not show_keys:
 		return
-	var btns := [[dash_center(), dash_radius, "SPACE"]] if lean else [[dash_center(), dash_radius, "SPACE"], [upgrade_center(), UPGRADE_R, "E"]]
+	var btns := [[dash_center(), dash_radius, "SPACE"], [upgrade_center(), UPGRADE_R, "E"]]
 	if outbreak_on():
 		btns.append([outbreak_center(), OUTBREAK_R, "Q"])
 	if world.ability != "":
@@ -943,8 +952,6 @@ func hovering_button() -> bool:
 func _draw_strip(ci: CanvasItem) -> void:
 	var dc := dash_center()
 	_text(ci, dc + Vector2(-dash_radius, 10), "DASH", dash_radius * 2.0, 28, Color(1, 1, 1, 1.0 if world.can_dash() else 0.45), 7 if world.can_dash() else 0, HORIZONTAL_ALIGNMENT_CENTER)
-	if lean:
-		return
 	var uc := upgrade_center()
 	var n := world.pending_levelups
 	var on := n > 0
@@ -1070,7 +1077,6 @@ func _draw_dash_button() -> void:
 func _draw_upgrade_button() -> void:
 	if lean:
 		_draw_surge_ring()
-		return
 	var c := upgrade_center()
 	var n := world.pending_levelups
 	var on := n > 0
@@ -1078,7 +1084,14 @@ func _draw_upgrade_button() -> void:
 	var accent: Color = pal.ui_accent
 	if on:
 		_dot(self, c, UPGRADE_R + 8.0 + 6.0 * pulse, Color(accent, 0.14 + 0.14 * pulse))
-	_gloss_disc(self, c, UPGRADE_R, Color(accent, 0.95) if on else Color(0.24, 0.2, 0.38, 0.5))
+		# A level just arrived: a ring bursts off the button (nothing covers the fight).
+		if _up_pop > 0.0:
+			var k := 1.0 - _up_pop
+			draw_arc(c, UPGRADE_R + 8.0 + 46.0 * k, 0.0, TAU, 40, Color(accent, _up_pop), 7.0 * _up_pop + 1.0)
+		for s in 4:  # sparks circling while it waits
+			var a := Time.get_ticks_msec() / 520.0 + s * TAU / 4.0
+			_dot(self, c + Vector2.from_angle(a) * (UPGRADE_R + 9.0), 4.0, Color(1.0, 0.97, 0.8, 0.55 + 0.45 * pulse))
+	_gloss_disc(self, c, UPGRADE_R * (1.0 + 0.22 * _up_pop * _up_pop), Color(accent, 0.95) if on else Color(0.24, 0.2, 0.38, 0.5))
 	if _notice_t > 0.0:
 		var a := clampf(_notice_t / 0.5, 0.0, 1.0)
 		draw_string(font, Vector2(c.x - UPGRADE_R - 372.0, c.y + 8.0), _notice_text, HORIZONTAL_ALIGNMENT_RIGHT, 360.0, 24, Color(accent, a))

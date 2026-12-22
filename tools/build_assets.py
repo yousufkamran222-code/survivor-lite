@@ -609,11 +609,156 @@ def build_overhaul_background(size: int = 512, base=(16, 34, 52), blot=(4, 8, 10
 
 
 def build_overhaul_art() -> None:
+    build_chest_art()
     build_overhaul_germs()
     build_overhaul_boss()
     build_stage_floors()
     build_overhaul_player()
     build_overhaul_background()
+
+
+# ------------------------------------------------------------------ chest
+
+CHEST_INK = (24, 10, 34, 255)
+CHEST_WOOD = (168, 62, 78)
+CHEST_WOOD_DARK = (112, 34, 62)
+CHEST_GOLD = (255, 198, 56)
+CHEST_GOLD_HI = (255, 238, 150)
+CHEST_GOLD_DARK = (196, 122, 30)
+
+
+def _chest_part(k: int, shape, top, bottom, box, gloss: float = 0.0) -> Image.Image:
+    """One chunky part: `shape(draw, fill, grow)` paints its silhouette; it gets
+    a vertical gradient from `top` to `bottom`, a dark ink outline and a gloss."""
+    size = 256 * k
+    ink = Image.new("L", (size, size), 0)
+    shape(ImageDraw.Draw(ink), 255, 6 * k)
+    face = Image.new("L", (size, size), 0)
+    shape(ImageDraw.Draw(face), 255, 0)
+    y0, y1 = box[0] * k, box[1] * k
+    ramp = np.clip((np.arange(size) - y0) / max(y1 - y0, 1), 0, 1)[:, None, None]
+    rgb = np.array(top)[None, None, :] * (1 - ramp) + np.array(bottom)[None, None, :] * ramp
+    rgb = np.repeat(rgb, size, axis=1)
+    grad = Image.fromarray(np.dstack([rgb, np.full((size, size), 255)]).astype(np.uint8), "RGBA")
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    out.paste(Image.new("RGBA", (size, size), CHEST_INK), (0, 0), ink)
+    out.paste(grad, (0, 0), face)
+    if gloss > 0:
+        g = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        ImageDraw.Draw(g).ellipse([52 * k, (box[0] + 4) * k, 204 * k, (box[0] + 30) * k], fill=(255, 255, 255, int(255 * gloss)))
+        out.alpha_composite(Image.composite(g, Image.new("RGBA", (size, size), (0, 0, 0, 0)), face))
+    return out
+
+
+def _rrect(x0, y0, x1, y1, r, k):
+    def paint(d, fill, grow):
+        d.rounded_rectangle([x0 * k - grow, y0 * k - grow, x1 * k + grow, y1 * k + grow], r * k + grow, fill=fill)
+    return paint
+
+
+def _dome(x0, y0, x1, y1, k):
+    """The lid: a rounded top, flat bottom."""
+    def paint(d, fill, grow):
+        r = 52 * k + grow
+        d.rounded_rectangle([x0 * k - grow, y0 * k - grow, x1 * k + grow, y1 * k + grow + r], r, fill=fill)
+        d.rectangle([0, y1 * k + grow, 256 * k, 256 * k], fill=0)
+    return paint
+
+
+def _chest_lid(k: int) -> Image.Image:
+    img = _chest_part(k, _dome(34, 52, 222, 126, k), CHEST_WOOD, CHEST_WOOD_DARK, (52, 126), 0.22)
+    d = ImageDraw.Draw(img)
+    for y in (78, 100):  # plank lines
+        d.line([38 * k, y * k, 218 * k, y * k], fill=(96, 26, 52, 255), width=3 * k)
+    for x in (58, 178):  # gold straps over the lid
+        img.alpha_composite(_chest_part(k, _rrect(x, 54, x + 20, 126, 5, k), CHEST_GOLD_HI, CHEST_GOLD_DARK, (54, 126)))
+    img.alpha_composite(_chest_part(k, _rrect(30, 114, 226, 134, 8, k), CHEST_GOLD_HI, CHEST_GOLD_DARK, (114, 134)))
+    return img
+
+
+def _chest_body(k: int, open_top: bool) -> Image.Image:
+    img = _chest_part(k, _rrect(38, 130, 218, 214, 16, k), CHEST_WOOD, CHEST_WOOD_DARK, (130, 214))
+    d = ImageDraw.Draw(img)
+    for y in (158, 186):
+        d.line([42 * k, y * k, 214 * k, y * k], fill=(96, 26, 52, 255), width=3 * k)
+    for x in (58, 178):
+        img.alpha_composite(_chest_part(k, _rrect(x, 132, x + 20, 214, 5, k), CHEST_GOLD_HI, CHEST_GOLD_DARK, (132, 214)))
+    img.alpha_composite(_chest_part(k, _rrect(36, 204, 220, 218, 7, k), CHEST_GOLD, CHEST_GOLD_DARK, (204, 218)))
+    if open_top:  # the mouth: dark inside, gold light and treasure heaped up
+        def mouth(dr, fill, grow):
+            dr.ellipse([40 * k - grow, 112 * k - grow, 216 * k + grow, 146 * k + grow], fill=fill)
+        img.alpha_composite(_chest_part(k, mouth, (60, 14, 40), (255, 190, 60), (112, 146)))
+        rng = np.random.default_rng(31)
+        for _ in range(26):
+            cx, cy = rng.uniform(62, 194), rng.uniform(128, 142)
+            r = rng.uniform(7, 12)
+            img.alpha_composite(_chest_part(k, lambda dr, fill, grow, cx=cx, cy=cy, r=r: dr.ellipse(
+                [(cx - r) * k - grow * 0.5, (cy - r * 0.6) * k - grow * 0.5, (cx + r) * k + grow * 0.5, (cy + r * 0.6) * k + grow * 0.5], fill=fill),
+                CHEST_GOLD_HI, CHEST_GOLD, (cy - r, cy + r)))
+    img.alpha_composite(_chest_part(k, _rrect(34, 128, 222, 140, 6, k), CHEST_GOLD_HI, CHEST_GOLD_DARK, (128, 140)) if not open_top else Image.new("RGBA", img.size, (0, 0, 0, 0)))
+    return img
+
+
+def _chest_lock(k: int) -> Image.Image:
+    img = _chest_part(k, _rrect(106, 116, 150, 162, 12, k), CHEST_GOLD_HI, CHEST_GOLD_DARK, (116, 162))
+
+    def gem(d, fill, grow):
+        d.ellipse([117 * k - grow * 0.6, 127 * k - grow * 0.6, 139 * k + grow * 0.6, 149 * k + grow * 0.6], fill=fill)
+    img.alpha_composite(_chest_part(k, gem, (130, 250, 255), (20, 130, 190), (127, 149)))
+    ImageDraw.Draw(img).ellipse([121 * k, 130 * k, 128 * k, 136 * k], fill=(255, 255, 255, 235))
+    return img
+
+
+def build_chest_art() -> None:
+    """The treasure chest (in the dish and on the opening screen): a 512x512
+    atlas of closed (0,0), open body (256,0), lid (0,256) and a 128 px closed
+    chest for the dish (256,256)."""
+    k = 4
+    closed = _chest_body(k, False)
+    closed.alpha_composite(_chest_lid(k))
+    closed.alpha_composite(_chest_lock(k))
+    base = _chest_body(k, True)
+    lid = _chest_lid(k)
+    small = lambda im, n: im.resize((n, n), Image.LANCZOS)
+    atlas = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    atlas.paste(small(closed, 256), (0, 0))
+    atlas.paste(small(base, 256), (256, 0))
+    atlas.paste(small(lid, 256), (0, 256))
+    atlas.paste(small(closed, 128), (256, 256))
+    out = ROOT / "assets" / "processed" / "overhaul" / "chest.png"
+    atlas.save(out, optimize=True)
+    print(f"wrote {out.relative_to(ROOT)}")
+
+
+def build_chest_sfx() -> None:
+    """The chest opening: a heavy landing, a rattle that winds up, the lid
+    blasting open, and one chime per reward. Own RNG (--chest)."""
+    rng = np.random.default_rng(2222)
+
+    def hiss(dur: float) -> np.ndarray:
+        return np.diff(rng.uniform(-1, 1, int(RATE * dur)), prepend=0.0)
+
+    write("chest_land", mix(body(150, 45, 0.3, 1.0), env(hiss(0.12), decay_pow=2.5) * 0.3,
+                            env(osc(500, 250, 0.08, "tri"), decay_pow=2.0) * 0.25), 0.85)
+    # Rattle: wooden knocks that speed up, under a rising tone.
+    dur = 0.95
+    rattle = np.zeros(int(RATE * dur))
+    t, gap = 0.0, 0.13
+    while t < dur - 0.03:
+        i = int(t * RATE)
+        knock = mix(env(osc(rng.uniform(260, 340), 150, 0.04, "tri"), attack=0.001, decay_pow=2.0), env(hiss(0.02), decay_pow=2.0) * 0.5)
+        rattle[i: i + knock.size] += knock[: rattle.size - i] * (0.4 + 0.6 * t / dur)
+        t += gap
+        gap = max(0.038, gap * 0.82)
+    rise = env(osc(180, 900, dur, "saw"), attack=0.5, decay_pow=0.25) * 0.16
+    write("chest_rattle", mix(rattle, rise), 0.7)
+    boom = sample("joth_chunky_explosion/chunky_explosion.wav", 0.4, pitch=1.2, fade=0.25) * 0.45
+    fanfare = mix(*[env(osc(f, f, 0.75, "tri"), attack=0.008, decay_pow=1.6) * 0.3 for f in (523, 659, 784, 1047)])
+    sparkle = seq(*[env(osc(f, f, 0.045, "sine"), decay_pow=1.0) for f in (1568, 2093, 2637, 3136, 2637, 3520)])
+    write("chest_burst", mix(boom, fanfare, np.concatenate([np.zeros(int(0.1 * RATE)), sparkle * 0.35]), body(120, 50, 0.3, 0.8)), 0.9)
+    ding = mix(env(osc(880, 880, 0.3, "sine"), attack=0.003, decay_pow=2.0), env(osc(1320, 1320, 0.3, "tri"), attack=0.003, decay_pow=2.4) * 0.5,
+               env(osc(2640, 2640, 0.12, "sine"), decay_pow=2.0) * 0.2)
+    write("chest_card", ding, 0.6)
 
 
 def build_evolution_sfx() -> None:
@@ -673,6 +818,10 @@ if __name__ == "__main__":
     if "--evo-sfx" in sys.argv:  # only the evolved-weapon sounds (fast)
         build_evolution_sfx()
         raise SystemExit(0)
+    if "--chest" in sys.argv:  # only the chest art and sounds (fast)
+        build_chest_art()
+        build_chest_sfx()
+        raise SystemExit(0)
     if "--overhaul" in sys.argv:  # only the overhaul art (fast)
         build_overhaul_art()
         raise SystemExit(0)
@@ -680,3 +829,4 @@ if __name__ == "__main__":
     build_background()
     build_overhaul_art()
     build_evolution_sfx()
+    build_chest_sfx()
