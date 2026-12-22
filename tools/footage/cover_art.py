@@ -82,7 +82,7 @@ def eyes(d, x, y, r, look, size=0.34, scared=True):
             d.line([(ex - side * er * 0.9, ey - er * 1.55), (ex + side * er * 0.8, ey - er * 1.15)], fill=INK, width=max(2, int(r * 0.09)))
 
 
-def germ(im, x, y, r, kind, colour, look, spin=0.0, alpha=255):
+def germ(im, x, y, r, kind, colour, look, spin=0.0, alpha=255, haze=0.0):
     pad = int(r * 2.0)
     layer = Image.new("RGBA", (pad * 2, pad * 2), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
@@ -96,9 +96,58 @@ def germ(im, x, y, r, kind, colour, look, spin=0.0, alpha=255):
     eyes(d, c, c, r, look)
     my = c + r * 0.42  # a small round "oh no" mouth
     d.ellipse([c - r * 0.14, my - r * 0.12, c + r * 0.14, my + r * 0.16], fill=INK)
+    if haze > 0.0:  # further away: tinted toward the water, still solid
+        water = Image.new("RGBA", layer.size, (22, 52, 86, 255))
+        water.putalpha(layer.getchannel("A"))
+        layer = Image.blend(layer, water, haze)
     if alpha < 255:
         layer.putalpha(layer.getchannel("A").point(lambda a: a * alpha // 255))
     im.alpha_composite(layer, (int(x) - pad, int(y) - pad))
+
+
+def bolt(im, x, y, ang, length, width, colour):
+    """One glowing shot with a tapering tail, head at (x, y) heading `ang`."""
+    pad = int(length + width * 6)
+    layer = Image.new("RGBA", (pad * 2, pad * 2), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    ux, uy = math.cos(ang), math.sin(ang)
+    for k in range(14):  # tail: fading, thinning dots
+        t = k / 14.0
+        s = width * (1.0 - 0.75 * t)
+        px, py = pad - ux * length * t, pad - uy * length * t
+        d.ellipse([px - s, py - s, px + s, py + s], fill=colour + (int(230 * (1.0 - t)),))
+    halo_layer = layer.filter(ImageFilter.GaussianBlur(width * 1.3))
+    halo_layer.alpha_composite(layer)
+    d = ImageDraw.Draw(halo_layer)
+    s = width * 0.62
+    d.ellipse([pad - s, pad - s, pad + s, pad + s], fill=(255, 255, 255, 255))
+    im.alpha_composite(halo_layer, (int(x) - pad, int(y) - pad))
+
+
+def pop(im, x, y, r, colour, rng):
+    """A germ bursting: a white flash, droplets of its colour."""
+    glow(im, x, y, r * 0.9, colour, 170)
+    d = ImageDraw.Draw(im)
+    for k in range(13):
+        a = math.tau * k / 13 + rng.uniform(-0.2, 0.2)
+        far, s = r * rng.uniform(0.75, 1.5), r * rng.uniform(0.1, 0.24)
+        px, py = x + math.cos(a) * far, y + math.sin(a) * far
+        d.ellipse([px - s - r * 0.04, py - s - r * 0.04, px + s + r * 0.04, py + s + r * 0.04], fill=INK)
+        d.ellipse([px - s, py - s, px + s, py + s], fill=colour)
+    d.polygon(spiky(x, y, r * 0.55, 8, rng.uniform(0, 1)), fill=(255, 246, 214))
+    d.ellipse([x - r * 0.3, y - r * 0.3, x + r * 0.3, y + r * 0.3], fill=(255, 255, 255))
+
+
+def antibody(im, x, y, r, ang):
+    """The game's orbiting Y."""
+    d = ImageDraw.Draw(im)
+    tips = [ang, ang + 2.45, ang - 2.45]
+    for width, colour in ((r * 0.5, INK), (r * 0.3, (190, 240, 255))):
+        for a in tips:
+            ex, ey = x + math.cos(a) * r, y + math.sin(a) * r
+            d.line([(x, y), (ex, ey)], fill=colour, width=int(width))
+            d.ellipse([ex - width / 2, ey - width / 2, ex + width / 2, ey + width / 2], fill=colour)
+        d.ellipse([x - width / 2, y - width / 2, x + width / 2, y + width / 2], fill=colour)
 
 
 def hero(im, x, y, r, face, gape=True, halo=True):
@@ -173,7 +222,17 @@ def art(out, w, h):
     def away(x, y):  # pupils look back at the hero
         return math.atan2(hy - y, hx - x)
 
-    # The far crowd first (smaller, dimmer), then the near ones.
+    # A horde pouring in from the far side: rows of small dim germs, deeper = dimmer.
+    cols = [(GREEN, "blob"), (VIOLET, "spiky"), (VIOLET, "spiky"), (GREEN, "blob"), (ORANGE, "blob"), (RED, "blob"), (PINK, "spiky")]
+    horde = []
+    top = H * (0.36 if wide else 0.34)
+    for i in range(70 if wide else 58):
+        fx = rng.uniform(0.66, 1.02) if wide else rng.uniform(0.62, 1.04)
+        y = rng.uniform(top, H * 0.99)
+        horde.append((y, W * fx, rng.choice(cols), rng.uniform(0.022, 0.036), int(95 + 115 * (fx - 0.62) / 0.4), i))
+    for y, x, (col, kind), s, a, i in sorted(horde, key=lambda g: g[0]):
+        germ(im, x, y, unit * s, kind, col, away(x, y), spin=i, haze=1.0 - max(80, min(a, 210)) / 255.0)
+    # The far crowd (smaller, dimmer), then the near ones.
     far = [(0.08, 0.44, VIOLET, "spiky"), (0.93, 0.34, GREEN, "blob"), (0.90, 0.90, ORANGE, "blob"), (0.12, 0.90, GREEN, "blob"),
            (0.66, 0.40, PINK, "spiky"), (0.30, 0.34, RED, "blob"), (0.97, 0.62, VIOLET, "spiky"), (0.04, 0.68, ORANGE, "spiky")]
     for i, (fx, fy, col, kind) in enumerate(far):
@@ -186,7 +245,17 @@ def art(out, w, h):
         y = hy + r * dy
         glow(im, x, y, r * s, col, 70)
         germ(im, x, y, r * s, kind, col, away(x, y), spin=i * 1.3)
+    # Under attack: volleys from the cell into the crowd, germs bursting.
+    for ang, dists in ((-0.62, (1.55, 2.2, 2.95)), (0.50, (1.6, 2.35, 3.1)), (-0.06, (2.55, 3.45))):
+        for dist in dists:
+            bx, by = hx + math.cos(ang) * r * dist, hy + math.sin(ang) * r * dist
+            bolt(im, bx, by, ang, r * 0.55, r * 0.085, (255, 92, 214))
+    for dx, dy, s, col in ((3.5, -0.95, 0.30, GREEN), (3.6, 1.0, 0.34, VIOLET), (2.9, -0.55, 0.2, ORANGE)):
+        x = hx + r * (dx if wide else dx * 0.72)
+        pop(im, x, hy + r * dy, r * s, col, rng)
     hero(im, hx, hy, r, face)
+    for ax, ay, ang in ((-0.55, -1.45, -1.9), (0.35, 1.45, 1.4), (-1.55, 0.35, 2.9)):
+        antibody(im, hx + r * ax, hy + r * ay, r * 0.2, ang)
     # The catch: one germ half way into the mouth, another tumbling after it.
     mx, my = hx + r * 0.98, hy + r * 0.14
     germ(im, mx, my, r * 0.27, "spiky", VIOLET, away(mx, my), spin=0.4)
