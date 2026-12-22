@@ -322,3 +322,29 @@ func test_landing_spawns_no_fragments_and_phases_shed_fodder() -> void:
 	w.e_hp[bi] = w.e_maxhp[bi] * 0.5
 	w.step(1.0 / 60.0, Vector2.ZERO)
 	check(w.hostile_count() >= 1 + int(ps.count) - 2, "a phase break sheds a ring of %d germs (%d alive)" % [int(ps.count), w.hostile_count()])
+
+
+func test_wound_has_its_own_opening_curve_and_a_landing_wave() -> void:
+	var sd := GameData.apply_stage(_ov(), 0)
+	check_near(float(sd.waves.budget_curve[0][1]), float(sd.stages.stages[0].budget_curve[0][1]), 0.001, "the Wound uses its own (gentler) opening budget")
+	var sd2 := GameData.apply_stage(_ov(), 1)
+	check(float(sd2.waves.budget_curve[0][1]) > float(sd.waves.budget_curve[0][1]), "other stages keep the shared curve")
+	var w := World.new(sd, 13)
+	w.bal.debug["invincible"] = true
+	var lw: Dictionary = w._boss_fight.landing_wave
+	w.time = w.boss_due_t() - 0.05
+	var landed := -1.0
+	var before := 0
+	for n in 60 * 8:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		if w.state == "levelup":
+			w.choose_upgrade(w.offers[0])
+		if landed < 0.0 and w.boss_landed_t >= 0.0:
+			landed = w.time
+		if landed >= 0.0 and w.time - landed < float(lw.delay_s) - 0.1:
+			before = w.hostile_count()
+		if landed >= 0.0 and w.time - landed > float(lw.delay_s) + 0.05:
+			break
+	check(landed >= 0.0, "she landed")
+	check(w._land_wave_done, "a fodder ring follows her landing")
+	check(w.hostile_count() >= before + int(lw.count) - 4, "the ring arrived (%d -> %d)" % [before, w.hostile_count()])

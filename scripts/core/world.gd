@@ -76,6 +76,7 @@ var boss_arrive_at := Vector2.ZERO
 var _entrance: Dictionary = {}  # bal.boss_entrance
 var _purge_r := -1.0  # campaign victory purge (balance.victory_purge): the death wave's radius, < 0 = none
 var _purge_at := Vector2.ZERO
+var _land_wave_done := false
 var _land_g0 := 0  # gems below this index predate her landing
 var _landing_clear := false  # this step's deaths are her landing's: no streak, chests or Surge fill (critic round 3)
 var boss_landed_t := -1.0  # when she landed (the auto-Surge and tips wait a beat after)
@@ -686,6 +687,13 @@ func step(dt: float, move: Vector2) -> void:
 			var fighting := boss_index >= 0
 			director.no_elites = fighting and not bool(_boss_fight.get("elites", true))
 			director.budget_mult = _base_budget_mult * (float(_boss_fight.get("budget_mult", 1.0)) if fighting else 1.0)
+			var lw: Dictionary = _boss_fight.get("landing_wave", {})
+			if fighting and not _land_wave_done and not lw.is_empty() and boss_landed_t >= 0.0 and time - boss_landed_t >= float(lw.get("delay_s", 4.0)):
+				_land_wave_done = true  # a ring of fodder after her landing cleared the dish (critic round 7: area weapons had nothing to hit)
+				var n := int(lw.count)
+				var a0 := rng.randf() * TAU
+				for k in n:
+					_add_enemy(str(lw.enemy), _valid_spawn(p_pos + Vector2.from_angle(a0 + TAU * k / n) * float(lw.get("radius", 420.0))))
 		_spawn(dt)
 		Prof.add("sim.spawn", ts)
 	if sym_on and not frozen and tut == null:

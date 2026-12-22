@@ -803,6 +803,7 @@ func _handle_events(events: Array) -> void:
 					view.add_shake(8.0)
 					Sfx.vibrate(120)
 					var bn := str(world.boss_def.get("name", "Mother Cell")).to_upper()
+					hud.toasts.clear()  # her card picks its own lane (critic round 7: it inherited the warning's)
 					hud.toast(bn if bn.begins_with("THE ") else "THE " + bn, GameData.color(str(world.boss_def.get("color", "#ff2d55"))).lightened(0.15), 2.6, 64.0)
 					hud.toast("Boss  ·  " + str(world.boss_def.get("intro", "hunts you, pulls you in, slams where you stand")), Color(pal.text, 0.85), 2.6, 24.0)
 			"boss_killed":
@@ -3644,6 +3645,23 @@ const STAT_NAMES := {"damage": "Damage", "cooldown": "Cooldown", "count": "Count
 	"xp_gain": "XP", "gold_gain": "Gold", "armor": "Resist", "dash_charges": "Dash charges", "dash_damage": "Dash damage",
 	"dash_cd": "Dash recharge", "dash_decoy": "Decoy burst", "convert": "Convert", "ally_power": "Ally power", "ally_cap": "Ally cap",
 	"hive": "Hive", "convert_heal": "Convert heal", "dash_reset": "Dash reset", "dash_volatile": "Volatile"}
+## New styles for the results chips, one per set: a per-weapon set's pieces
+## read "Candy (4 weapons)" instead of four "Candy" chips (critic round 7).
+func _style_chip_names() -> Array:
+	var order := []
+	var count := {}
+	for it in _new_cosmetics:
+		var key := str(it.get("set", it.get("id", it.name)))
+		if not count.has(key):
+			order.append([key, str(it.name)])
+			count[key] = 0
+		count[key] += 1
+	var out := []
+	for o in order:
+		out.append(o[1] + (" (%d weapons)" % count[o[0]] if count[o[0]] > 1 else ""))
+	return out
+
+
 const PCT_STATS := ["might", "haste", "move", "magnet", "xp_gain", "gold_gain", "armor", "dash_cd", "dash_decoy", "convert", "ally_power", "hive"]
 
 
@@ -4474,8 +4492,8 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		cflow.add_theme_constant_override("h_separation", 8)
 		cflow.add_theme_constant_override("v_separation", 8)
 		var ck := 0
-		for it in _new_cosmetics:
-			var chip := UiKit.chip("NEW STYLE: %s" % it.name, Color("#ff7ac8"), Color(0.1, 0.04, 0.1), 19)
+		for nm in _style_chip_names():
+			var chip := UiKit.chip("NEW STYLE: %s" % nm, Color("#ff7ac8"), Color(0.1, 0.04, 0.1), 19)
 			cflow.add_child(chip)
 			if animate:
 				UiKit.fade_in(chip, t + 1.5 + 0.2 * ck)
@@ -4584,6 +4602,9 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 
 
 ## A passive card's running total: "Total +24% » +36%" (one stat per level).
+const STAT_UNITS := {"regen": " HP/s", "max_hp": " max HP", "amount": " shot", "dash_charges": " charge", "ally_cap": " allies", "dash_damage": " damage"}
+
+
 func _passive_total(def: Dictionary, nl: int) -> String:
 	if str(def.get("type", "")) != "passive" or nl < 1:
 		return ""
@@ -4595,8 +4616,9 @@ func _passive_total(def: Dictionary, nl: int) -> String:
 	for k in nl - 1:
 		have += float(lv[k].get(key, 0.0))
 	var nxt := have + float(lv[nl - 1].get(key, 0.0))
-	var pct := absf(float(lv[0][key])) < 1.0
-	var f := func(x: float) -> String: return ("+%d%%" % roundi(x * 100.0)) if pct else ("+%s" % str(snappedf(x, 0.1)).trim_suffix(".0"))
+	var pct := key in PCT_STATS  # (critic round 7: a < 1.0 test made Repair's 0.4 HP/s read "+40%")
+	var unit := str(STAT_UNITS.get(key, ""))
+	var f := func(x: float) -> String: return ("+%d%%" % roundi(x * 100.0)) if pct else ("+%s%s" % [str(snappedf(x, 0.1)).trim_suffix(".0"), unit])
 	if nl == 1:  # a new passive: where it can go (critic round 6: one line in a tall card)
 		var top := 0.0
 		for row in lv:
@@ -4728,8 +4750,8 @@ func _show_prologue_results() -> void:
 		var nb := UiKit.chip("NEW BEST", pal.ui_accent, Color(0.1, 0.06, 0.15), 22)
 		chips.add_child(nb)
 		UiKit.fade_in(nb, 2.3)
-	for it in _new_cosmetics:
-		var cc := UiKit.chip("NEW STYLE: %s" % it.name, Color("#ff7ac8"), Color(0.1, 0.04, 0.1), 19)
+	for nm in _style_chip_names():
+		var cc := UiKit.chip("NEW STYLE: %s" % nm, Color("#ff7ac8"), Color(0.1, 0.04, 0.1), 19)
 		chips.add_child(cc)
 		UiKit.fade_in(cc, 2.4)
 	col.add_child(chips)

@@ -138,7 +138,7 @@ func _draw_pops() -> void:
 		var at := base + Vector2(0, y - 30.0 * f)
 		if lean:  # a dark plate: readable over a boss or a hazard (critic round 6: PERFECT! vanished on the Spore Mother)
 			var tw := _stext_w(t.text, 30.0) + 24.0
-			draw_rect(Rect2(at.x - tw / 2.0, at.y - 28.0, tw, 36.0), Color(0.02, 0.03, 0.08, 0.45 * a))
+			draw_rect(Rect2(at.x - tw / 2.0, at.y - 28.0, tw, 36.0), Color(0.02, 0.03, 0.08, 0.62 * a))
 		_stext(t.text, at, 1, 30.0 * pop_s, 7.0, Color(t.color, a), 0.6)
 		y -= 36.0
 

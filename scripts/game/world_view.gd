@@ -2619,7 +2619,7 @@ func _draw_flow() -> void:
 	var drift := d * fmod(_view_t * spd * 2.4, T)
 	var len := 26.0 + spd * 0.9
 	var col := Color(1.0, 0.78, 0.84, 0.2)
-	var cell := Color(0.95, 0.28, 0.36, 0.35)
+	var cell := Color(0.95, 0.28, 0.36, 0.22)
 	var x0 := floorf(tl.x / T)
 	var y0 := floorf(tl.y / T)
 	var nx := int(ceilf((vp.x + 160.0) / T)) + 1
@@ -2631,10 +2631,11 @@ func _draw_flow() -> void:
 			for k in 14:
 				var h := Vector2(fposmod(sin(k * 12.9898 + tk) * 43758.5453, 1.0), fposmod(sin(k * 78.233 + 1.7 + tk * 1.3) * 23421.631, 1.0))
 				var p := base + Vector2(fposmod(h.x * T + drift.x, T), fposmod(h.y * T + drift.y, T))
-				if k < 5:  # red cells riding the current (discs with a pale centre)
+				if k < 5:  # red cells riding the current: flat, faint ellipses along it (critic round 7: discs with a pale centre looked like enemy shots)
 					var cr := 9.0 + 6.0 * h.y
-					_dot(self, p, cr, cell)
-					_dot(self, p, cr * 0.45, Color(1.0, 0.6, 0.65, 0.35))
+					draw_set_transform(p, d.angle(), Vector2(1.7, 0.75))
+					draw_circle(Vector2.ZERO, cr, cell)
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 				else:
 					draw_line(p, p + d * len * (0.6 + 0.8 * h.x), Color(col, col.a * (0.6 + 0.8 * h.y)), 3.0)
 	# The current is about to turn / turning: chevrons beside you show where to.

@@ -109,6 +109,8 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 	_merge(out.balance, st.get("overrides", {}).duplicate(true))
 	if cmp.has("budget_curve"):
 		out.waves["budget_curve"] = cmp.budget_curve.duplicate(true)
+	if st.has("budget_curve"):  # a stage's own curve (critic round 7: the Wound's first 30 s outgrew a fresh kit)
+		out.waves["budget_curve"] = st.budget_curve.duplicate(true)
 	_merge(out.waves, cmp.get("waves_overrides", {}).duplicate(true))  # e.g. no final minute: a stage ends on its boss
 	for ev in cmp.get("opening", []):  # a ring right away, so the first kill comes in seconds
 		out.waves.events.append(ev.duplicate(true))
