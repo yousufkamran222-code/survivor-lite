@@ -2004,21 +2004,22 @@ func _draw_top_layer() -> void:
 		var ow := world.orbit_size * float(ofx.get("track_w", 1.2)) * (1.5 if orbit_evo else 1.0)
 		ci.draw_arc(world.p_pos, orad, 0, TAU, 48, Color(oc, float(ofx.get("track_alpha", 0.1)) * (1.6 if orbit_evo else 1.0)), ow)
 	var antibody := _darkfield and orb_tex == null and _ab_tex != null  # the default look: real Y antibodies
-	for p in world.orbit_points:
-		if antibody:
+	if antibody:  # all the glows and trails first, then every Y: two batches, not two per orb
+		for p in world.orbit_points:
 			var out: Vector2 = p - world.p_pos
-			var sz := world.orbit_size * (3.9 if orbit_evo else 3.4)
-			for k in [3, 2, 1, 0]:  # a short trail behind the way it flies
-				var q: Vector2 = world.p_pos + out.rotated(-0.17 * k)
-				if k > 0:
-					_dot(ci, q, world.orbit_size * (1.0 - 0.18 * k), Color(oc, 0.26 - 0.06 * k))
+			for k in [3, 2, 1]:  # a short trail behind the way it flies
+				_dot(ci, world.p_pos + out.rotated(-0.17 * k), world.orbit_size * (1.0 - 0.18 * k), Color(oc, 0.26 - 0.06 * k))
 			_dot(ci, p, world.orbit_size * 1.7, Color(oc, 0.24 if orbit_evo else 0.16))
+		var sz := world.orbit_size * (3.9 if orbit_evo else 3.4)
+		for p in world.orbit_points:
+			var out: Vector2 = p - world.p_pos
 			ci.draw_set_transform(p, out.angle() + PI / 2.0 + sin(_view_t * 9.0 + out.x) * 0.18, Vector2.ONE)
 			ci.draw_texture_rect(_ab_tex, Rect2(-sz / 2.0, -sz / 2.0, sz, sz), false, oc.lightened(0.15))
-			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			if orbit_evo:
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if orbit_evo:  # Immune Wall: white cores
+			for p in world.orbit_points:
 				_dot(ci, p, world.orbit_size * 0.4, Color(1, 1, 1, 0.9))
-			continue
+	for p in ([] if antibody else Array(world.orbit_points)):
 		if not ofx.is_empty() and not orbit_evo:
 			_dot(ci, p, world.orbit_size * float(ofx.get("halo", 1.9)), Color(oc, float(ofx.get("halo_alpha", 0.16))))
 		if orbit_evo:  # evolved: a wide soft halo and a white core
@@ -2733,7 +2734,7 @@ func _fill_plague() -> void:
 
 ## Organ scenery: floor key -> [props atlas cells (build_organ_props), tint].
 const PROPS := {"wound": [[0, 0, 0, 1], "#ff8a7a"], "blood": [[1], "#e0485e"], "lungs": [[2, 2, 7, 5], "#ffb3b0"],
-	"gut": [[3, 3, 5, 7], "#c9d46a"], "brain": [[4, 4, 4, 7], "#b9a2ff"], "": [[7, 5, 1], "#7fd8ff"]}
+	"gut": [[3, 3, 5, 7], "#c9d46a"], "brain": [[4, 4, 4, 7], "#b9a2ff"], "": [[], "#7fd8ff"]}
 const PROP_CELL := 420.0  # one piece of scenery per this square of the dish
 
 

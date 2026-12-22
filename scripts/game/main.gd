@@ -5481,7 +5481,7 @@ func _on_build_label_input(e: InputEvent) -> void:
 func start_benchmark(late: String = "", stage: int = -1) -> void:
 	var d := GameData.apply_mode(data, Benchmark.MODE) if stage < 0 else GameData.apply_stage(data, stage)  # stage: tools/sim/bench_cost.gd --stage
 	d.balance.debug.invincible = true
-	world = World.new(_landscape_run(d), Benchmark.SEED, {})
+	world = World.new(d if stage < 0 else _landscape_run(d), Benchmark.SEED, {})  # (the standard fight stays as it always was: perf_guard compares it)
 	world.time = Benchmark.START_TIME
 	if late == "":
 		for id in Benchmark.LOADOUT:
