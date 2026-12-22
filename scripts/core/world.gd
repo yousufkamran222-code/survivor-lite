@@ -3842,8 +3842,8 @@ func _boss_threat(i: int, d: Dictionary, pos: Vector2, dir: Vector2, dist: float
 			var n := int(ps.count)
 			for k in n:
 				_add_enemy(str(ps.enemy), _valid_spawn(pos + Vector2.from_angle(TAU * k / n) * (e_rad[i] + 40.0)))
-	if d.has("sig") and boss_sig == 3:  # staggered after her signature move: no pull, no shots, no moving
-		return _boss_signature(i, d.sig, ph, pos, dir, dist, vel, dt)
+	if boss_sig == 3:  # staggered after her signature move (or the Mother Cell's slam): no pull, no shots, no moving
+		return _boss_signature(i, d.get("sig", {}), ph, pos, dir, dist, vel, dt)
 	var pulls: Array = d.pull
 	if dist < float(d.pull_radius) and dist > 1.0:
 		p_pull += -dir * float(pulls[ph - 1])
@@ -3865,6 +3865,7 @@ func _boss_threat(i: int, d: Dictionary, pos: Vector2, dir: Vector2, dist: float
 					boss_slam = 1
 					boss_slam_t = float(d.slam_windup_s)
 					boss_slam_at = p_pos
+					_sig_hp0 = p_hp
 					_emit({"type": "boss_windup", "pos": boss_slam_at, "radius": float(d.slam_radius)})
 			1:
 				vel = Vector2.ZERO
@@ -3886,6 +3887,11 @@ func _boss_threat(i: int, d: Dictionary, pos: Vector2, dir: Vector2, dist: float
 					for k in int(d.slam_spawn_count):
 						_add_enemy(str(d.slam_spawn), boss_slam_at + Vector2.from_angle(TAU * k / maxf(float(d.slam_spawn_count), 1.0)) * (e_rad[i] + 30.0))
 					_emit({"type": "boss_slam", "pos": boss_slam_at, "radius": float(d.slam_radius)})
+					var stg := float(_boss_fight.get("stagger_s", 0.0))
+					if stg > 0.0 and p_hp >= _sig_hp0 - 0.01:  # round 9: the Mother Cell is open after a dodged slam too (stage 1 teaches it)
+						boss_sig = 3
+						boss_sig_t = stg
+						_emit({"type": "boss_opening", "pos": boss_slam_at, "s": stg})
 	# Spiral stream (phase 3).
 	if ph == 3:
 		_boss_spiral_t -= dt

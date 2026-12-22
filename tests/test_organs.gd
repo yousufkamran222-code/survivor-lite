@@ -427,3 +427,29 @@ func test_no_opening_if_her_move_hit_you_and_it_waits_for_the_spores() -> void:
 		if shrug or opened:
 			break
 	check(shrug and not opened, "a move that hit you leaves no opening")
+
+
+func test_mother_cell_is_open_after_a_dodged_slam() -> void:
+	var sd := GameData.apply_stage(_ov(), 0)
+	var w := World.new(sd, 16)
+	w.bal.debug["invincible"] = true
+	w.cheat_no_spawn = true
+	w.boss_arrive_at = w.p_pos + Vector2(340, 0)
+	w.boss_arrive_t = 0.001
+	w._update_boss_arrival(0.01)
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var bi := w.boss_index
+	w.e_hp[bi] = w.e_maxhp[bi] * 0.5  # phase 2: she slams
+	var opened := false
+	for n in 60 * 20:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		for ev in w.events:
+			if ev.type == "boss_opening":
+				opened = true
+		w.events.clear()
+		if w.state == "levelup":
+			w.choose_upgrade(w.offers[0])
+		if opened:
+			break
+	check(opened, "a dodged slam leaves her open")
+	check_eq(w.boss_sig, 3, "she is dazed")
