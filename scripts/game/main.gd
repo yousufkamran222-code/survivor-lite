@@ -1905,11 +1905,15 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		left.add_child(_shop_nudge(_hub_button("gold", pal.ui_accent, "UPGRADES", _show_shop), "shop"))
 		var pair := HBoxContainer.new()
 		pair.add_theme_constant_override("separation", 10)
-		for b in [_feature_button("lab", "lab", LabScreen.GENE, "LAB", _show_lab, true), _feature_button("dailies", "gold", Color("#ffd166"), "DAILY", _show_missions, true)]:
-			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			pair.add_child(b)
+		for f in [["lab", "lab", LabScreen.GENE, "LAB", _show_lab], ["dailies", "gold", Color("#ffd166"), "DAILY", _show_missions]]:
+			if _feature_open(f[0]):  # locked ones are a line under the buttons, not padlocked buttons
+				var b := _feature_button(f[0], f[1], f[2], f[3], f[4], true)
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				pair.add_child(b)
 		left.add_child(pair)
-		left.add_child(_feature_button("infection", "mode_swarm", Color("#7cff9b"), "SIDE MODES", _show_side_modes, true))
+		pair.visible = pair.get_child_count() > 0
+		if _feature_open("infection"):
+			left.add_child(_feature_button("infection", "mode_swarm", Color("#7cff9b"), "SIDE MODES", _show_side_modes, true))
 		left.add_child(_hub_button("style", Color("#ff7ac8"), "STYLE", _show_style))
 		left.add_child(_hub_button("settings", pal.player_nucleus, "SETTINGS", _show_settings))
 	else:
@@ -1917,16 +1921,37 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		row.add_child(_shop_nudge(_tile_button("gold", pal.ui_accent, "UPGRADES", _show_shop), "shop"))
-		row.add_child(_feature_button("lab", "lab", LabScreen.GENE, "LAB", _show_lab))
-		row.add_child(_feature_button("dailies", "gold", Color("#ffd166"), "DAILY", _show_missions))
-		row.add_child(_feature_button("infection", "mode_swarm", Color("#7cff9b"), "MODES", _show_side_modes))
+		for f in [["lab", "lab", LabScreen.GENE, "LAB", _show_lab], ["dailies", "gold", Color("#ffd166"), "DAILY", _show_missions], ["infection", "mode_swarm", Color("#7cff9b"), "MODES", _show_side_modes]]:
+			if _feature_open(f[0]):
+				row.add_child(_feature_button(f[0], f[1], f[2], f[3], f[4]))
 		row.add_child(_tile_button("style", Color("#ff7ac8"), "STYLE", _show_style))
 		right.add_child(row)
+	var next := _next_opening()
+	if next != "":
+		var nl := UiKit.label(next, 18, Color(pal.text, 0.6))
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		(left if wide else right).add_child(nl)
 	var build := UiKit.label(_build_label(), 15, Color(pal.text, 0.3))
 	build.mouse_filter = Control.MOUSE_FILTER_STOP
 	build.gui_input.connect(_on_build_label_input)
 	(left if wide else right).add_child(build)
 	_refresh_stage_card()
+
+
+## "Clear Stage 2: STASIS + SIDE MODES", the nearest things still locked.
+func _next_opening() -> String:
+	var at := 999
+	var names: Array = []
+	for f in data.get("stages", {}).get("features", []):
+		if _feature_open(str(f.id)):
+			continue
+		var st := int(f.get("stage", 1))
+		if st < at:
+			at = st
+			names = []
+		if st == at:
+			names.append("SIDE MODES" if str(f.id) == "infection" else str(f.get("name", f.id)))
+	return "" if names.is_empty() else "Clear Stage %d to open %s" % [at, " + ".join(names)]
 
 
 var _start_pop = null  # the starting-weapon picker (a UiKit.overlay), built on demand

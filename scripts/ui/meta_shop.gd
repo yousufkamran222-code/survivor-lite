@@ -137,7 +137,7 @@ func _tile(m: Dictionary) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 246 if UiKit.wide else 282)  # W3 desktop: 3 rows of 7 fit without scrolling
 	if sections:
-		b.custom_minimum_size.y = 284 if UiKit.wide else 316  # room for the total line: the price sat on the border (critic round 3)
+		b.custom_minimum_size.y = 322 if UiKit.wide else 336  # (the legibility floor: every line is at least 22) room for the total line: the price sat on the border (critic round 3)
 		if not can_buy and not maxed:
 			b.modulate = Color(1, 1, 1, 0.62)  # what you can't afford yet steps back
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
