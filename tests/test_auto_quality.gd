@@ -53,6 +53,27 @@ func test_headroom_steps_back_up() -> void:
 	check_eq(q.tier, low - 1, "one step up")
 
 
+func test_recovers_on_a_screen_synced_browser() -> void:
+	var q := AutoQuality.new(_cfg())
+	_run(q, 30.0, float(_cfg().down_s) * 1.5)
+	check_eq(q.tier, 1)
+	_run(q, 16.7, float(_cfg().up_s) * 1.5)  # never faster than the screen
+	check_eq(q.tier, 0, "a steady 60 is headroom enough")
+
+
+func test_a_step_up_that_does_not_hold_is_not_retried() -> void:
+	var q := AutoQuality.new(_cfg())
+	_run(q, 30.0, float(_cfg().down_s) * 1.5)
+	_run(q, 16.7, float(_cfg().up_s) * 1.2)
+	check_eq(q.tier, 0)
+	_run(q, 30.0, float(_cfg().down_s) * 1.5)
+	check_eq(q.tier, 1)
+	_run(q, 16.7, float(_cfg().up_s) * 3.0)
+	check_eq(q.tier, 1, "no ping-pong within a run")
+	q.reset()
+	check_eq(q.tier, 0, "a new run starts over")
+
+
 func test_hitches_and_background_tabs_are_ignored() -> void:
 	var q := AutoQuality.new(_cfg())
 	for i in 200:

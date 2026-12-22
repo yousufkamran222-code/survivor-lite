@@ -121,14 +121,14 @@ static func diamond(size: int = 32) -> ImageTexture:
 
 
 ## Thin ring (kill pops), batched like the discs.
-static func ring(size: int = 64) -> ImageTexture:
+static func ring(size: int = 64, inner: float = 0.78) -> ImageTexture:
 	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
 	var h := size / 2.0
 	var px := 1.0 / h
 	for y in size:
 		for x in size:
 			var d := Vector2((x + 0.5 - h) / h, (y + 0.5 - h) / h).length()
-			img.set_pixel(x, y, Color(1, 1, 1, _aa(1.0, d, px) * (1.0 - _aa(0.78, d, px))))
+			img.set_pixel(x, y, Color(1, 1, 1, _aa(1.0, d, px) * (1.0 - _aa(inner, d, px))))
 	return ImageTexture.create_from_image(img)
 
 

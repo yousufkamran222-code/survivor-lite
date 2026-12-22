@@ -59,6 +59,10 @@ var _sig_strip_drawn := PackedInt32Array()
 var _sig_bars := PackedInt32Array()
 var _sig_bars_drawn := PackedInt32Array()
 var _bars_wait := 0.0
+## A rebake re-renders the panel (a texture pass). In a phone's browser that is
+## dear enough to halve its rate: counters every 0.3 s, HP and the like 0.1 s.
+var _bake_gap := 0.1 if OS.has_feature("web") else 0.05
+var _bake_slow := 0.2 if OS.has_feature("web") else 0.1
 var _sig_world: World = null
 var icon_atlas: IconAtlas  # set by Main; baked icons for the strip
 var _hint_text := ""
@@ -320,7 +324,7 @@ func _ready() -> void:
 	_combo.bake()
 	_edge_tex = _make_edge_texs()
 	_blob_tex = _make_blob_tex()
-	_sig_strip.resize(5)
+	_sig_strip.resize(6)
 	_sig_bars.resize(17)
 
 
@@ -425,14 +429,16 @@ func _draw_hud() -> void:
 	_draw_arrows()
 	Prof.add("hud.arrows", tp)
 	tp = Prof.t()
-	_draw_dash_button()
-	_draw_upgrade_button()
-	_draw_outbreak_button()
-	_draw_rift_power_button()
-	_draw_ability_button()
+	var covered := quiet and evo_seq.is_empty()  # an overlay is open: its buttons would look tappable through it
+	if not covered:
+		_draw_dash_button()
+		_draw_upgrade_button()
+		_draw_outbreak_button()
+		_draw_rift_power_button()
+		_draw_ability_button()
 	_draw_rift_hud(w)
 	_draw_orders()
-	if show_keys:
+	if show_keys and not covered:
 		_draw_keys()
 	elif _sig_keys != "":
 		_sig_keys = ""
@@ -965,6 +971,8 @@ func hovering_button() -> bool:
 ## The DASH / UPGRADE labels (strip layer; the owned strip itself is baked
 ## with the top panel).
 func _draw_strip(ci: CanvasItem) -> void:
+	if quiet and evo_seq.is_empty():
+		return  # under an overlay (the buttons aren't drawn either)
 	var dc := dash_center()
 	_text(ci, dc + Vector2(-dash_radius, 10), "DASH", dash_radius * 2.0, 28, Color(1, 1, 1, 1.0 if world.can_dash() else 0.45), 7 if world.can_dash() else 0, HORIZONTAL_ALIGNMENT_CENTER)
 	var uc := upgrade_center()
@@ -990,6 +998,7 @@ func _update_layers(delta: float) -> void:
 	_sig_strip[2] = world.pending_levelups
 	_sig_strip[3] = 1 if world.can_dash() else 0
 	_sig_strip[4] = 1 if icon_atlas != null and icon_atlas.baked else 0
+	_sig_strip[5] = 1 if quiet and evo_seq.is_empty() else 0
 	if fresh or _sig_strip != _sig_strip_drawn:
 		_sig_strip_drawn = _sig_strip.duplicate()
 		_strip_layer.queue_redraw()
@@ -1015,9 +1024,9 @@ func _update_layers(delta: float) -> void:
 		_sig_bars[11] = int(world.core_hp / maxf(world.core_max, 1.0) * w)
 		_sig_bars[12] = int(fmod(Time.get_ticks_msec() / 1000.0, 0.5) < 0.25) if world.core_hp < world.core_max * 0.3 else 0
 	_bars_wait -= delta
-	if fresh or (_bars_wait <= -0.1 and _sig_bars != _sig_bars_drawn) or (_bars_wait <= 0.0 and _bars_urgent()):
+	if fresh or (_bars_wait <= -_bake_slow and _sig_bars != _sig_bars_drawn) or (_bars_wait <= 0.0 and _bars_urgent()):
 		_sig_bars_drawn = _sig_bars.duplicate()
-		_bars_wait = 0.05
+		_bars_wait = _bake_gap
 		_bars_layer.refresh()
 
 
@@ -1406,7 +1415,7 @@ func _draw_streak(w: float) -> void:
 	# The streak's power (balance.skill.streak_buffs) under the bar.
 	if world.streak_buff >= 0:
 		var bt := "+%d%% DMG  +%d%% SPD" % [roundi(world.skill_buff("damage") * 100.0), roundi(world.skill_buff("speed") * 100.0)]
-		_rtext(bt, pos + Vector2(0, 76.0 + 18.0 * _streak_burst), 18, 5, Color(col, 0.9))
+		_rtext(bt, pos + Vector2(0, 78.0 + 18.0 * _streak_burst), 22, 6, Color(col, 0.95))
 	# Time left before the streak breaks.
 	var left := clampf(1.0 - world.streak_t / float(world.bal.streak.window_s), 0.0, 1.0)
 	var bw := 150.0
@@ -1721,8 +1730,11 @@ func _draw_title(w: float) -> void:
 		return
 	var a := clampf(minf(title_t / 0.5, (TITLE_S - title_t) / 0.8), 0.0, 1.0)
 	var rise := 20.0 * (1.0 - clampf(title_t / 0.6, 0.0, 1.0))
-	draw_string_outline(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, 84, 16, Color(UiKit.OUTLINE, a))
-	draw_string(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, 84, Color(pal.ui_accent, a))
+	var ts := 84
+	while ts > 40 and font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > w - 36.0:
+		ts -= 4  # "RELAPSE: BLOODSTREAM" ran off a phone
+	draw_string_outline(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, ts, 16, Color(UiKit.OUTLINE, a))
+	draw_string(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, ts, Color(pal.ui_accent, a))
 	var fs := 30
 	while fs > 18 and font.get_string_size(title_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40.0:
 		fs -= 2  # a long stage line fits a phone (it ran off both sides)

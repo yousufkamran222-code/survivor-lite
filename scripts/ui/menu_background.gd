@@ -105,26 +105,28 @@ func _draw() -> void:
 	# look where they drift. One quad each.
 	for g in _germs:
 		var p := Vector2(g.p.x * s.x, g.p.y * s.y)
+		# Faint over the middle, where the menu is: they sat on the stage nodes and titles.
+		var edge := lerpf(0.28, 1.0, clampf(absf(g.p.x - 0.5) * 4.0 - 1.0, 0.0, 1.0))
 		var wob := 1.0 + 0.06 * sin(_t * 2.0 + g.phase)
 		var c: Color = g.c
 		var r: float = g.r * wob
 		if g.depth < 0.45:
 			var gr := r * 2.2
-			draw_texture_rect(_glow, Rect2(p - Vector2(gr, gr), Vector2(gr, gr) * 2.0), false, Color(c, 0.22))
+			draw_texture_rect(_glow, Rect2(p - Vector2(gr, gr), Vector2(gr, gr) * 2.0), false, Color(c, 0.22 * edge))
 		else:
 			var dir: Vector2 = g.v
 			if darkfield:  # rim-lit germ of its own type (16 facings, body = 0.6 of the frame)
 				var fw2 := float(_df_germs.get_width()) / 16.0
 				var f16 := posmod(roundi(dir.angle() / TAU * 16.0), 16)
 				var q := r / 0.6
-				var ga := lerpf(0.45, 0.85, g.depth)
+				var ga := lerpf(0.45, 0.85, g.depth) * edge
 				var rect := Rect2(p - Vector2(q, q), Vector2(q, q) * 2.0)
 				draw_texture_rect_region(_df_germs, rect, Rect2(f16 * fw2, int(g.row) * fw2, fw2, fw2), Color(c, ga))
 				draw_texture_rect_region(_df_germs, rect, Rect2(f16 * fw2, (int(g.row) + _germ_rows) * fw2, fw2, fw2), Color(1, 1, 1, ga))  # eyes + gloss
 				continue
 			var frame := posmod(roundi(dir.angle() / TAU * BLOB_DIRS), BLOB_DIRS)
 			var fw := float(_blob.get_height())
-			draw_texture_rect_region(_blob, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Rect2(frame * fw, 0, fw, fw), Color(c, lerpf(0.35, 0.6, g.depth)))
+			draw_texture_rect_region(_blob, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Rect2(frame * fw, 0, fw, fw), Color(c, lerpf(0.35, 0.6, g.depth) * edge))
 	if show_hero:
 		_draw_hero()
 	# Rim last: lines break the texture batch, so draw them once at the end.

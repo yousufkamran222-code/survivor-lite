@@ -52,7 +52,6 @@ var _picking := false  # a level-up pick is animating
 var _cards: Array[Button] = []  # the level-up cards on screen
 var _chest_cont: Button = null  # the chest's CONTINUE once it shows (Space/Enter/E press it)
 var _chest_show: ChestShow = null  # the opening animation (a tap or key skips ahead)
-var _res_scale := 1.0  # auto quality's render-resolution share (web phones)
 var _chest_fast := false  # a second tap: every reward at once
 var _pick_keys: Array[Button] = []  # level-up cards in key order (1-4 pick, any build)
 var _evo_by_passive := {}  # passive id -> evolution def
@@ -440,6 +439,8 @@ func _menu_back() -> void:
 		_quit_pop[0].visible = false
 	elif _mode_pick != null and is_instance_valid(_mode_pick[0]) and _mode_pick[0].visible:
 		_mode_pick[0].visible = false
+	elif _start_pop != null and is_instance_valid(_start_pop[0]) and _start_pop[0].visible:
+		_start_pop[0].visible = false
 	elif _menu_page == "abilities":
 		_show_lab()
 	elif _menu_page == "arsenal" and _arsenal_holding():
@@ -1243,6 +1244,11 @@ func _start_run(prologue: bool = false) -> void:
 	if campaign:
 		prologue = false  # the campaign has no prologue
 	_death_beat = -1.0
+	if _quality != null and _quality.tier != 0:  # each run starts at the full look
+		_quality.reset()
+		_apply_quality()
+	elif _quality != null:
+		_quality.reset()
 	_claim_chain = 0
 	_claim_last_t = -99.0
 	_stage_clear_t = -99.0
@@ -1477,10 +1483,6 @@ func _feed_quality(delta: float) -> void:
 func _apply_quality() -> void:
 	var k := _quality.knobs()
 	view.set_quality(k)
-	var res := float(k.get("res", 1.0))
-	if res != _res_scale:
-		_res_scale = res
-		_apply_graphics()
 	hud.quality_tier = _quality.tier
 	Sfx.budget_ms = int(k.get("sound_gap_ms", 0))
 
@@ -1509,8 +1511,7 @@ func _apply_graphics() -> void:
 ## stretching it onto a 2x canvas (a second full-screen pass every frame),
 ## make the canvas itself about 720 wide (the page's devicePixelRatio, see the
 ## export's head_include) and draw straight into it; the browser scales it up
-## for free. Auto quality's `res` knob lowers it further on a phone that can't
-## keep up. True = handled; false = not a phone browser (or Sharp).
+## for free. True = handled; false = not a phone browser (or Sharp).
 func _cap_web_resolution() -> bool:
 	if not OS.has_feature("web"):
 		return false
@@ -1520,7 +1521,7 @@ func _cap_web_resolution() -> bool:
 		var wh := str(css).split("x")
 		if wh.size() == 2 and int(wh[0]) > 0 and int(wh[1]) > 0:
 			var lg := _logical_size(Vector2i(int(wh[0]), int(wh[1])))
-			cap = clampf(lg.x / float(int(wh[0])), 1.0, 2.0) * _res_scale
+			cap = clampf(lg.x / float(int(wh[0])), 1.0, 2.0)
 	JavaScriptBridge.eval("window.ppDpr=%.5f" % cap, true)
 	if cap <= 0.0:
 		return false
@@ -1571,6 +1572,8 @@ func _fit_overlays() -> void:
 	var all := [_menu, _levelup, _dead, _results, _pause, _chest, _victory, _build]
 	if _mode_pick != null and is_instance_valid(_mode_pick[0]):
 		all.append(_mode_pick)
+	if _start_pop != null and is_instance_valid(_start_pop[0]):
+		all.append(_start_pop)
 	if _menu_hero != null and is_instance_valid(_menu_hero) and _menu_bg.size.x > 0.0:
 		var hc := _menu_hero.get_global_rect().get_center()  # the hero follows its slot (also in the two-column menu)
 		_menu_bg.hero_x = hc.x / _menu_bg.size.x
@@ -1684,6 +1687,8 @@ func _show_menu() -> void:
 	Sfx.play_music("menu")
 	if _mode_pick != null and is_instance_valid(_mode_pick[0]):
 		_mode_pick[0].visible = false
+	if _start_pop != null and is_instance_valid(_start_pop[0]):
+		_start_pop[0].visible = false
 	_hide_all()
 	_set_screen("menu")
 	_merge_cloud()  # a CrazyGames cloud save waiting to be merged (Portal)
@@ -1811,6 +1816,8 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	col.add_theme_constant_override("separation", 10)
 	if wide:
 		col.custom_minimum_size.x = minf(get_viewport().get_visible_rect().size.x - 120.0, 1480.0)
+	else:
+		col.custom_minimum_size.x = 670.0  # the stage card uses the phone's width (its title wrapped)
 	menu_col.add_child(col)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
@@ -1848,6 +1855,10 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	left.add_child(title)
 	var tight := not wide and _stages_cleared() >= _base_stage_count() and _stage_count() > _base_stage_count()  # the Relapse row needs the room
+	if tight:
+		col.add_theme_constant_override("separation", 4)
+		right.add_theme_constant_override("separation", 6)
+		left.add_theme_constant_override("separation", 4)
 	if not tight:
 		var tag := UiKit.label("Fight the infection organ by organ.", 24 if wide else 22, Color(pal.text, 0.7))
 		tag.horizontal_alignment = title.horizontal_alignment
@@ -1898,6 +1909,102 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	build.gui_input.connect(_on_build_label_input)
 	(left if wide else right).add_child(build)
 	_refresh_stage_card()
+
+
+var _start_pop = null  # the starting-weapon picker (a UiKit.overlay), built on demand
+
+
+## "START: Pulse Bolt  CHANGE": a full-width button (eight little icons were
+## thumbnail-sized on a phone).
+func _start_button(pool: Array) -> Button:
+	var wd := Arsenal.def_of(data.upgrades, str(pool[0]))
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 76)
+	UiKit.style_button(b, "secondary")
+	b.set_meta("nav_id", "start_pick")
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 18.0
+	h.offset_right = -18.0
+	h.offset_bottom = -6.0
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 14)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var ic := UpgradeIcon.make(str(pool[0]), IconArt.color_for(wd), 48)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(ic)
+	var name := UiKit.display(UiKit.label("START: %s" % str(wd.get("name", pool[0])), 28, Color.WHITE), 6)
+	name.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(name)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(gap)
+	var change := UiKit.display(UiKit.label("CHANGE", 22, pal.ui_accent), 5)
+	change.autowrap_mode = TextServer.AUTOWRAP_OFF
+	change.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(change)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click", 0.0)
+		_open_start_picker())
+	return b
+
+
+func _open_start_picker() -> void:
+	if _start_pop == null or not is_instance_valid(_start_pop[0]):
+		_start_pop = UiKit.overlay(ui_root, 0.88)
+	var col: VBoxContainer = _start_pop[1]
+	UiKit.clear(col)
+	col.add_theme_constant_override("separation", 18)
+	col.add_child(UiKit.display(UiKit.label("START WITH", 52, pal.ui_accent), 10))
+	var grid := GridContainer.new()
+	grid.columns = 4 if landscape else 3
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	col.add_child(grid)
+	var pool := _campaign_pool()
+	var ids := pool.duplicate()
+	ids.sort_custom(func(a: String, b: String) -> bool:  # the same places whatever is picked
+		return _weapon_order(a) < _weapon_order(b))
+	for wid in ids:
+		var wd := Arsenal.def_of(data.upgrades, str(wid))
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(196, 160)
+		UiKit.style_button(b, "primary" if wid == pool[0] else "secondary")
+		b.set_meta("nav_id", "start_%s" % str(wid))
+		var v := VBoxContainer.new()
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		v.offset_bottom = -6.0
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(v)
+		var ic := UpgradeIcon.make(str(wid), IconArt.color_for(wd), 76)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(ic)
+		var nm := UiKit.label(str(wd.get("name", wid)), 21, Color("#2a1a00") if wid == pool[0] else Color.WHITE)
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(nm)
+		b.pressed.connect(func() -> void:
+			Sfx.play("click", 0.0)
+			Save.profile.settings["start_weapon"] = str(wid)
+			Save.write()
+			_start_pop[0].visible = false
+			_refresh_stage_card())
+		grid.add_child(KeyNav.first(b) if wid == pool[0] else b)
+	col.add_child(_text_button("Close", func() -> void: _start_pop[0].visible = false))
+	UiKit.reveal(_start_pop)
+
+
+func _weapon_order(id: String) -> int:
+	for i in data.upgrades.size():
+		if str(data.upgrades[i].id) == id:
+			return i
+	return data.upgrades.size()
 
 
 ## One node per stage on a line: green = cleared, gold = selected, dim +
@@ -2089,8 +2196,12 @@ func _play_button() -> Button:
 	var pulse := b.create_tween().set_loops()
 	pulse.tween_property(b, "scale", Vector2(1.025, 1.025), 0.8).set_trans(Tween.TRANS_SINE)
 	pulse.tween_property(b, "scale", Vector2.ONE, 0.8).set_trans(Tween.TRANS_SINE)
-	b.set_meta("_hover_fb", true)
+	b.set_meta("_hover_fb", true)  # its own feedback: the grow would fight the breath
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.mouse_entered.connect(func() -> void:
+		Sfx.play("click", 0.0, 1.8)
+		b.self_modulate = Color(1.12, 1.12, 1.12))
+	b.mouse_exited.connect(func() -> void: b.self_modulate = Color.WHITE)
 	return b
 
 
@@ -2166,35 +2277,7 @@ func _refresh_stage_card() -> void:
 	v.add_child(chips)
 	var pool := _campaign_pool()
 	if pool.size() > 1 and _stages_cleared() > 0:  # round 3: pick what the run starts with (after a first clear)
-		var srow := HBoxContainer.new()
-		srow.alignment = BoxContainer.ALIGNMENT_CENTER
-		srow.add_theme_constant_override("separation", 8)
-		var sl := UiKit.label("START WITH", 16, Color(pal.text, 0.7))
-		sl.autowrap_mode = TextServer.AUTOWRAP_OFF
-		srow.add_child(sl)
-		for wid in pool:
-			var wd := Arsenal.def_of(data.upgrades, str(wid))
-			var wb := Button.new()
-			wb.custom_minimum_size = Vector2(54, 54)
-			UiKit.style_button(wb, "primary" if wid == pool[0] else "secondary")
-			wb.set_meta("nav_id", "start_%s" % str(wid))
-			var ic := UpgradeIcon.make(str(wid), IconArt.color_for(wd), 34)
-			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			ic.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-			ic.position -= Vector2(17, 19)
-			wb.add_child(ic)
-			UiKit.tip(wb, "Start with %s" % str(wd.get("name", wid)))
-			UiKit.press_feedback(wb)
-			wb.pressed.connect(func() -> void:
-				Sfx.play("click", 0.0)
-				Save.profile.settings["start_weapon"] = str(wid)
-				Save.write()
-				_refresh_stage_card())
-			srow.add_child(wb)
-		var sn := UiKit.label(str(Arsenal.def_of(data.upgrades, str(pool[0])).get("name", pool[0])), 16, pal.ui_accent)  # (critic round 4: the icons alone were unlabeled)
-		sn.autowrap_mode = TextServer.AUTOWRAP_OFF
-		srow.add_child(sn)
-		v.add_child(srow)
+		v.add_child(_start_button(pool))
 	if k < _stages_open():  # round 2: the three star goals and which you have
 		var have := Campaign.stars_of(Save.profile, str(st.id))
 		var goals := Campaign.goals(data)
@@ -2217,7 +2300,7 @@ func _refresh_stage_card() -> void:
 			var sr := StarRow.make([got], 34.0)
 			sr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			cv.add_child(sr)
-			var sl := UiKit.display(UiKit.label(str(goals[gi].get("short", goals[gi].text)), 18, Color("#ffd166") if got else Color.WHITE), 4)
+			var sl := UiKit.display(UiKit.label(str(goals[gi].get("short", goals[gi].text)), 20, Color("#ffd166") if got else Color.WHITE), 4)
 			sl.autowrap_mode = TextServer.AUTOWRAP_OFF
 			cv.add_child(sl)
 			cell.add_child(cv)
@@ -2225,7 +2308,7 @@ func _refresh_stage_card() -> void:
 			gl.add_child(cell)
 		v.add_child(gl)
 		if next_text != "":
-			v.add_child(UiKit.label("Next star: %s  (+%d gold)" % [next_text, Campaign.star_gold(data, k)], 17, Color(pal.text, 0.75)))
+			v.add_child(UiKit.label("Next star: %s  (+%d gold)" % [next_text, Campaign.star_gold(data, k)], 19, Color(pal.text, 0.75)))
 	if k < _stages_cleared():
 		var done := UiKit.label("CLEARED  ·  replay it for gold", 20, Color("#7cff9b"))
 		v.add_child(done)
@@ -5475,8 +5558,16 @@ func _pause_build_card() -> Control:
 	panel.add_child(box)
 	box.add_child(UiKit.label("YOUR BUILD", 22, pal.ui_accent))
 	box.add_child(UiKit.label("%s  ·  Level %d  ·  %d kills" % [UiKit.fmt_time(world.time), world.level, world.kills], 18, Color(pal.text, 0.8)))
+	if campaign and world.bal.has("stage"):
+		var sk := int(world.bal.stage)
+		var st := GameData.stage_def(data, sk)
+		var left := float(st.get("boss_s", 240.0)) - world.time
+		var boss_name := str(st.get("boss", {}).get("name", "Boss")).capitalize()
+		box.add_child(UiKit.label("Stage %d  ·  %s  ·  %s" % [sk + 1, str(st.get("name", "")).capitalize(),
+			("%s in %s" % [boss_name, UiKit.fmt_time(left)]) if left > 0.0 else "%s is here" % boss_name], 19, pal.ui_accent))
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 4
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 8)
 	var ids: Array = world.owned.keys()
@@ -5491,10 +5582,15 @@ func _pause_build_card() -> Control:
 		var cell := VBoxContainer.new()
 		cell.add_theme_constant_override("separation", 0)
 		var evolved := world.evolved.has(id)
-		var ic := UiKit.glow_icon(id, _card_kind(def)[1], 58, evolved)
+		var ic := UiKit.glow_icon(id, _card_kind(def)[1], 66, evolved)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cell.add_child(ic)
-		var lv := UiKit.label("EVOLVED" if evolved else "Lv %d" % int(world.owned[id]), 14, pal.ui_accent if evolved else Color(pal.text, 0.75))
+		var nm := UiKit.label(str(def.name), 15, Color.WHITE)
+		nm.custom_minimum_size.x = 128
+		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+		nm.clip_text = true
+		cell.add_child(nm)
+		var lv := UiKit.label("EVOLVED" if evolved else "Lv %d" % int(world.owned[id]), 15, pal.ui_accent if evolved else Color(pal.text, 0.75))
 		lv.autowrap_mode = TextServer.AUTOWRAP_OFF
 		cell.add_child(lv)
 		UiKit.tip(cell, str(def.name))

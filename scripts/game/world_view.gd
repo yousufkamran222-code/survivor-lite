@@ -143,6 +143,10 @@ var _pop := {}
 var _trail := {}  # dash trail look
 var _trails: SpriteBatch  # dash-trail particles (the trail's shape texture)
 var _pops: SpriteBatch  # pop-style particles (the style's shape texture)
+var _elite_rings: SpriteBatch  # one ring sprite per elite (a segmented arc was ~28 draw commands each)
+var _elites := PackedInt32Array()  # this frame's elite germs (collected by _fill_enemies)
+var _telegraphers := PackedInt32Array()  # ... and every germ with something to telegraph
+var _splat_frame := 0
 var _bolt_heads: SpriteBatch  # weapon-style bolt shapes (stars, hearts, ...)
 var _shaped := false  # the bolt's weapon style has its own head shape
 var _orb_shape := "disc"  # Antibodies' style shape (WD D3)
@@ -247,6 +251,7 @@ func setup(game_data: Dictionary) -> void:
 	_trails = _batch(disc, 120)
 	_rings = _batch(ShapeTextures.ring(), 48)
 	_bubbles = _batch(ShapeTextures.ring(), int(game_data.waves.max_alive) + 120)
+	_elite_rings = _batch(ShapeTextures.ring(128, 0.9), 64)
 	_blob_scale = 2.0 / (DF_BODY if _darkfield else ShapeTextures.BLOB_BODY)  # body radius -> quad width
 	_cell_tex = load("res://assets/processed/overhaul/player_df.png") if _darkfield else ShapeTextures.player_cell()
 	_chest_tex = load(CHEST_ATLAS) if _darkfield else null
@@ -334,6 +339,9 @@ func set_world(w: World) -> void:
 	_pd_clear()
 	shake = 0.0
 	_num_by_uid.clear()
+	_last_nums.clear()
+	_elites.clear()
+	_telegraphers.clear()
 	_damage_numbers = 0
 	_sp_pos.clear()
 	_sp_size.clear()
@@ -1314,7 +1322,9 @@ func _process_view(delta: float) -> void:
 	_fill_dots()
 	Prof.add("view.bullets_dots", tf)
 	tf = Prof.t()
-	_fill_splats()
+	_splat_frame += 1
+	if _splat_frame % 3 == 0:  # floor stains fade slowly: 20 times a second is plenty
+		_fill_splats()
 	_fill_plague()
 	Prof.add("view.splats", tf)
 	_fill_flow()
@@ -1376,8 +1386,8 @@ func _draw_glows() -> void:
 	if world.p_down <= 0.0:
 		var pr := world.p_radius * 3.2
 		draw_texture_rect(_glow_tex, Rect2(world.p_pos - Vector2(pr, pr), Vector2(pr, pr) * 2.0), false, Color(pal.player_nucleus, 0.22))
-	for i in world.e_pos.size():
-		if world.e_elite[i] == 1 and world.e_team[i] == 0:
+	for i in _elites:
+		if i < world.e_pos.size():
 			var r := world.e_rad[i] * 2.6
 			draw_texture_rect(_glow_tex, Rect2(world.e_pos[i] - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(elite_color, 0.3))
 	var bi := world.boss_index
@@ -1746,6 +1756,12 @@ func _fill_enemies(view: Rect2) -> void:
 	var vy1 := view.end.y
 	# W6 Virulence curveballs (empty dictionaries below V4: nothing extra per germ).
 	_bubbles.begin()
+	_elite_rings.begin()
+	_elites.clear()
+	_telegraphers.clear()
+	var e_elite := world.e_elite
+	var ring_wob := 4.0 * sin(Time.get_ticks_msec() / 125.0)
+	var ring_col := Color(elite_color, 0.9)
 	var cbs := world.cb
 	var cb_on := not cbs.is_empty()
 	var e_cb := world.e_cb
@@ -1757,8 +1773,16 @@ func _fill_enemies(view: Rect2) -> void:
 	for i in e_pos.size():
 		var p := e_pos[i]
 		var r := e_rad[i]
+		if e_team[i] == 0:  # (before the cull: a Lancer's lane reaches in from off screen)
+			if e_elite[i] == 1:
+				_elites.append(i)
+				_telegraphers.append(i)
+			elif tbeh[e_type[i]] != World.BEH_CHASE:
+				_telegraphers.append(i)
 		if p.x < vx0 - r or p.x > vx1 + r or p.y < vy0 - r or p.y > vy1 + r:
 			continue
+		if e_elite[i] == 1 and e_team[i] == 0:
+			_elite_rings.add(p, (r * 1.25 + ring_wob + 2.0) * 2.0, ring_col)
 		var t := e_type[i]
 		var c: Color = enemy_colors[t]
 		if cb_on and e_team[i] == 0:
@@ -1834,6 +1858,7 @@ func _fill_enemies(view: Rect2) -> void:
 		_boss_batch.commit()
 	_allies.commit()
 	_bubbles.commit()
+	_elite_rings.commit()
 
 
 func _fill_bullets() -> void:
@@ -1996,20 +2021,21 @@ func _fill_dots() -> void:
 
 # ------------------------------------------------- immediate top layer (few)
 
-## Lightning (chain arcs, storm bolts): the thin strokes of every arc are
-## gathered into one multiline per layer (body, core, flash) instead of a draw
-## call per stroke (one 10-jump arc was ~30 draw calls, each dear in a phone's
-## browser). The wide under-glow stays a joined polyline per arc.
-var _bolt_pts := [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
-var _bolt_cols := [PackedColorArray(), PackedColorArray(), PackedColorArray()]
-var _bolt_w := PackedFloat32Array([0.0, 0.0, 0.0])
+## Lightning: the thin strokes are gathered into one batch per kind (chain
+## body, chain core, storm core, storm twigs) instead of a draw call per stroke
+## (one 10-jump arc was ~30 draw calls, each dear in a phone's browser). Wide
+## strokes (glows, the storm's body) stay joined polylines: as separate quads
+## they showed as blocks.
+var _bolt_pts := [PackedVector2Array(), PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+var _bolt_cols := [PackedColorArray(), PackedColorArray(), PackedColorArray(), PackedColorArray()]
+var _bolt_w := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 
 
 func _bolt_seg(layer: int, a: Vector2, b: Vector2, w: float, c: Color) -> void:
 	_bolt_pts[layer].append(a)
 	_bolt_pts[layer].append(b)
 	_bolt_cols[layer].append(c)
-	_bolt_w[layer] = maxf(_bolt_w[layer], w)  # (one width per layer: arcs of one weapon share it)
+	_bolt_w[layer] = maxf(_bolt_w[layer], w)  # one width per kind
 
 
 func _bolt_path(layer: int, pts: PackedVector2Array, w: float, c: Color) -> void:
@@ -2018,7 +2044,7 @@ func _bolt_path(layer: int, pts: PackedVector2Array, w: float, c: Color) -> void
 
 
 func _flush_bolts(ci: CanvasItem) -> void:
-	for layer in 3:
+	for layer in 4:
 		if _bolt_pts[layer].is_empty():
 			continue
 		ci.draw_multiline_colors(_bolt_pts[layer], _bolt_cols[layer], _bolt_w[layer])
@@ -2056,34 +2082,19 @@ func _draw_top_layer() -> void:
 	# calls), skipping plain chasers (nothing to draw) and anything well off
 	# screen (a Lancer's lane can reach in from ~300 px outside).
 	var epos := world.e_pos
-	var team := world.e_team
 	var elite := world.e_elite
-	var etype := world.e_type
-	var tbeh := world._tbeh
 	var vr := _view_rect.grow(300.0)
 	var wob := 4.0 * sin(now * 8.0)
-	var rings := PackedVector2Array()  # every elite's ring goes out as one draw
-	for i in epos.size():
-		if team[i] != 0:
-			continue
-		var el := elite[i] == 1
-		if not el and tbeh[etype[i]] == World.BEH_CHASE:
+	var n_e := epos.size()
+	for i in _telegraphers:
+		if i >= n_e:
 			continue
 		var p := epos[i]
 		if not vr.has_point(p):
 			continue
-		if el:
-			var r := world.e_rad[i] * 1.25 + wob
-			_dot(ci, p, r + 10.0, Color(elite_color, 0.12))
-			var prev := p + Vector2(r, 0.0)
-			for q in 28:
-				var next := p + Vector2(cos(TAU * (q + 1) / 28.0), sin(TAU * (q + 1) / 28.0)) * r
-				rings.append(prev)
-				rings.append(next)
-				prev = next
+		if elite[i] == 1:
+			_dot(ci, p, world.e_rad[i] * 1.25 + wob + 10.0, Color(elite_color, 0.12))
 		_draw_telegraph(ci, i)
-	if not rings.is_empty():
-		ci.draw_multiline(rings, Color(elite_color, 0.9), 4.0)
 	for j in world.tower_orbs.size():
 		var tc := GameData.color(world.tower_defs[world.tower_orb_type[j]].get("color", "#ffffff"))
 		_dot(ci, world.tower_orbs[j], world.tower_orb_r[j] + 3.0, Color(tc, 0.35))
@@ -2106,7 +2117,7 @@ func _draw_top_layer() -> void:
 			var out: Vector2 = p - world.p_pos
 			for k in [3, 2, 1]:  # a short trail behind the way it flies
 				_dot(ci, world.p_pos + out.rotated(-0.17 * k), world.orbit_size * (1.0 - 0.18 * k), Color(oc, 0.26 - 0.06 * k))
-			_dot(ci, p, world.orbit_size * 1.7, Color(oc, 0.24 if orbit_evo else 0.16))
+			_dot(ci, p, world.orbit_size * 1.6, Color(oc, 0.16 if orbit_evo else 0.14))
 		var sz := world.orbit_size * (3.9 if orbit_evo else 3.4)
 		for k in world.orbit_points.size():
 			var p: Vector2 = world.orbit_points[k]
@@ -2176,15 +2187,15 @@ func _draw_top_layer() -> void:
 				var jagp: PackedVector2Array = f.jag
 				if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
 					Strokes.polyline(ci, jagp, Color(zc, float(nc.get("glow_a", 0.28)) * za), float(nc.get("glow_w", 18.0)))
-				_bolt_path(0, jagp, float(nc.get("body_w", 5.0)), Color(zc, za))
-				_bolt_path(1, jagp, float(nc.get("core_w", 2.2)), Color(zcore, za))
+				Strokes.polyline(ci, jagp, Color(zc, za), float(nc.get("body_w", 5.0)))  # wide: stays one joined line
 				var fs := float(nc.get("flash_s", 0.0))
 				if zt < fs:  # the first instant of the strike: a thick white-hot flash
-					_bolt_path(2, jagp, float(nc.get("body_w", 5.0)) * float(nc.get("flash_w", 1.6)), Color(1, 1, 1, 1.0 - zt / fs))
+					Strokes.polyline(ci, jagp, Color(1, 1, 1, 1.0 - zt / fs), float(nc.get("body_w", 5.0)) * float(nc.get("flash_w", 1.6)))
+				_bolt_path(2, jagp, float(nc.get("core_w", 2.2)), Color(zcore, za))
 				var tw: PackedVector2Array = f.twigs
 				var twc := Color(zc.lightened(0.3), 0.8 * za)
 				for j in range(0, tw.size() - 1, 2):
-					_bolt_seg(1, tw[j], tw[j + 1], 2.0, twc)
+					_bolt_seg(3, tw[j], tw[j + 1], 2.0, twc)
 			"heat":  # S3 Fever Spike front: haze band, hot front, white-hot edge, trailing echo
 				var hr: float = f.r * (0.25 + 0.75 * (1.0 - pow(1.0 - k, 3.0)))
 				var hw: float = f.w
@@ -2391,6 +2402,11 @@ func _draw_player(ci: CanvasItem) -> void:
 		CosmeticArt.draw_eyes(ci, _disc_tex, Vector2.ZERO, Vector2.from_angle(_face), look, r)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_weapon_auras_front(ci, p, r, nc, nr)
+	# Late in a run germs, orbs and rays bury the cell: a dark-and-white rim finds it.
+	var busy := maxf(clampf((world.enemy_count() - 30) / 60.0, 0.0, 1.0), 0.7 if not world.evolved.is_empty() else 0.0)
+	if busy > 0.0:
+		Strokes.arc(ci, p, r * 1.22, 0, TAU, 32, Color(0.02, 0.02, 0.08, 0.6 * busy), 8.0)
+		Strokes.arc(ci, p, r * 1.22, 0, TAU, 32, Color(1, 1, 1, 0.85 * busy), 3.0)
 	if world.p_hp < world.p_max_hp:
 		var w := 48.0
 		var pos := p + Vector2(-w / 2.0, r + 10.0)
@@ -2697,6 +2713,12 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 	if juice.damage_numbers and (not _num_big or ev.get("crit", false) or ev.get("big", false)):
 		var uid := int(ev.get("uid", -1))
 		var old: Variant = _num_by_uid.get(uid)
+		if old == null or old.t >= float(juice.get("num_merge_s", 0.0)) or old.killed:
+			old = _number_near(ev.pos)
+			if old != null:
+				if _num_by_uid.size() > 300:
+					_num_by_uid.clear()
+				_num_by_uid[uid] = old  # so this germ's killing blow still marks it
 		if old != null and old.t < float(juice.get("num_merge_s", 0.0)) and not old.killed:
 			old.value += roundi(ev.amount)
 			if ev.get("crit", false):
@@ -2715,6 +2737,9 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 				"crit": ev.get("crit", false)}
 			_add_fx(f, max_fx)
 			_num_by_uid[uid] = f
+			_last_nums.append(f)
+			if _last_nums.size() > 8:
+				_last_nums.pop_front()
 	if ev.get("crit", false):  # Lab: Toxic Burst big hit
 		for n in 3:
 			var a := randf() * TAU
@@ -2726,6 +2751,18 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 		for n in 2:
 			var a := dir.angle() + randf_range(-0.7, 0.7) if dir != Vector2.ZERO else randf() * TAU
 			_add_fx({"kind": "dot", "pos": ev.pos, "vel": Vector2(cos(a), sin(a)) * randf_range(180, 320), "color": Color(1, 0.95, 0.75), "r": 2.5, "life": 0.14}, max_fx + 20)
+
+
+## A number that only just appeared on this spot (a packed crowd used to print
+## "4848484848" on top of itself): the new hit adds to it instead.
+var _last_nums: Array = []
+
+
+func _number_near(at: Vector2) -> Variant:
+	for f in _last_nums:
+		if f.t < 0.12 and not f.killed and f.t < f.life and absf(f.pos.x - at.x) < 34.0 and absf(f.pos.y - at.y) < 26.0:
+			return f
+	return null
 
 
 ## Damage number colour by how big the hit was (share of the germ's max HP):
