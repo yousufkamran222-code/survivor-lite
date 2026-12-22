@@ -66,5 +66,38 @@
       {"id": "s_perfect_12", "group": "skill", "tier": 2, "text": "Land %d Perfect Dodges", "stat": "perfect_dodges", "agg": "sum", "n": 12, "reward": 90},
       {"id": "s_streak_600", "group": "skill", "tier": 3, "text": "Hit a x%d kill streak", "stat": "best_streak", "agg": "best", "n": 600, "reward": 120, "genes": 1}
     ]
+  },
+  "daily_campaign": {
+    "_doc": "The campaign's dailies (same rules as `daily`): goals a stage run can meet, plus side-mode goals once a side mode is open ('{mode}' only picks side modes).",
+    "cosmetic_per_day": 1,
+    "claim_by_hand": true,
+    "all_bonus": {"gold": 200, "genes": 2},
+    "groups": [
+      {"id": "general", "name": "GENERAL", "count": 2, "color": "#5ce1e6"},
+      {"id": "stages", "name": "STAGES", "count": 1, "color": "#ffd166"},
+      {"id": "weapons", "name": "WEAPONS", "count": 1, "color": "#ffb84d"},
+      {"id": "skill", "name": "SKILL", "count": 1, "color": "#ff6b8b"},
+      {"id": "side", "name": "SIDE MODES", "count": 1, "color": "#7cff9b"}
+    ],
+    "pool": [
+      {"id": "g_kill_3000", "group": "general", "tier": 1, "text": "Kill %d germs", "stat": "kills", "agg": "sum", "n": 3000, "reward": 60},
+      {"id": "g_runs_4", "group": "general", "tier": 1, "text": "Play %d runs", "stat": "runs", "agg": "sum", "n": 4, "reward": 60},
+      {"id": "g_chest_8", "group": "general", "tier": 1, "text": "Open %d chests", "stat": "chests", "agg": "sum", "n": 8, "reward": 60},
+      {"id": "g_elite_12", "group": "general", "tier": 2, "text": "Kill %d elites", "stat": "elites", "agg": "sum", "n": 12, "reward": 90},
+      {"id": "g_level_28", "group": "general", "tier": 2, "text": "Reach level %d in one run", "stat": "level", "agg": "best", "n": 28, "reward": 90},
+      {"id": "g_kill_6000", "group": "general", "tier": 2, "text": "Kill %d germs", "stat": "kills", "agg": "sum", "n": 6000, "reward": 100},
+      {"id": "w_kills_1200", "group": "weapons", "tier": 1, "text": "Kill %d germs with {weapon}", "stat": "weapon_kills", "agg": "sum", "n": 1200, "reward": 60, "weapon": "*"},
+      {"id": "w_kills_3000", "group": "weapons", "tier": 2, "text": "Kill %d germs with {weapon}", "stat": "weapon_kills", "agg": "sum", "n": 3000, "reward": 100, "weapon": "*"},
+      {"id": "w_evolve", "group": "weapons", "tier": 2, "text": "Evolve {weapon} in %d runs", "stat": "weapon_evolved", "agg": "sum", "n": 2, "reward": 100, "weapon": "*"},
+      {"id": "s_dash_150", "group": "skill", "tier": 1, "text": "Dash %d times", "stat": "dashes", "agg": "sum", "n": 150, "reward": 60},
+      {"id": "s_streak_300", "group": "skill", "tier": 2, "text": "Hit a x%d kill streak", "stat": "best_streak", "agg": "best", "n": 300, "reward": 90},
+      {"id": "s_perfect_12", "group": "skill", "tier": 2, "text": "Land %d Perfect Dodges", "stat": "perfect_dodges", "agg": "sum", "n": 12, "reward": 90},
+      {"id": "c_boss", "group": "stages", "tier": 2, "text": "Defeat %d bosses", "stat": "boss_killed", "agg": "sum", "n": 2, "reward": 110},
+      {"id": "c_clear", "group": "stages", "tier": 3, "text": "Clear %d stages", "stat": "won", "agg": "sum", "n": 2, "reward": 140, "genes": 2, "in_mode": "classic"},
+      {"id": "c_clear_1", "group": "stages", "tier": 2, "text": "Clear a stage", "stat": "won", "agg": "sum", "n": 1, "reward": 100, "genes": 1, "in_mode": "classic"},
+      {"id": "m_kills", "group": "side", "tier": 1, "text": "Kill %d germs in {mode}", "stat": "kills", "agg": "sum", "n": 2500, "reward": 70, "mode": "*"},
+      {"id": "m_survive", "group": "side", "tier": 2, "text": "Survive 4:30 in {mode}", "stat": "time", "agg": "best", "n": 270, "reward": 100, "mode": "*", "not_modes": ["nucleus"]},
+      {"id": "m_win", "group": "side", "tier": 3, "text": "Win a run in {mode}", "stat": "won", "agg": "sum", "n": 1, "reward": 150, "mode": "*", "genes": 1}
+    ]
   }
 }

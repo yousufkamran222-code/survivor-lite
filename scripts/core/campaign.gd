@@ -30,6 +30,36 @@ static func met(d: Dictionary, run: Dictionary) -> Array:
 	return out
 
 
+## Content that opens with stage clears (data/stages.json `features`).
+static func features(d: Dictionary) -> Array:
+	return d.get("stages", {}).get("features", [])
+
+
+static func feature(d: Dictionary, id: String) -> Dictionary:
+	for f in features(d):
+		if str(f.id) == id:
+			return f
+	return {}
+
+
+## Open once `cleared` stages reach its `stage`, after `or_runs` runs, or if
+## this save already played that mode (never take back what a player had).
+static func feature_open(d: Dictionary, p: Profile, id: String, cleared: int) -> bool:
+	var f := feature(d, id)
+	if f.is_empty():
+		return false
+	if cleared >= int(f.get("stage", 0)):
+		return true
+	if f.has("or_runs") and int(p.stats.runs) >= int(f.or_runs):
+		return true
+	return str(f.kind) == "mode" and int(p.record(id).get("runs", 0)) > 0
+
+
+## The features a first clear of stage number `cleared` (1-based) opens.
+static func features_at(d: Dictionary, cleared: int) -> Array:
+	return features(d).filter(func(f: Dictionary) -> bool: return int(f.get("stage", 0)) == cleared)
+
+
 static func stars_of(p: Profile, stage_id: String) -> Array:
 	var all: Dictionary = p.settings.get("stage_stars", {})
 	var got: Array = all.get(stage_id, [])

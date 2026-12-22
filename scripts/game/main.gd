@@ -17,6 +17,8 @@ var crazygames := GameData.is_crazygames()  # the CrazyGames web build (docs/CRA
 var _cloud_wait: Profile = null  # a CrazyGames cloud save that arrived mid-run (merged at the next menu)
 var _hot_start := false  # this run is the overhaul's hot start (balance.overhaul.hot_start), not Patient Zero
 var campaign := false  # experimental overhaul: stages (data/stages.json) instead of modes + Virulence
+var stages_build := false  # the campaign build (never toggled; `campaign` is off during a side mode run)
+var _side := ""  # the side mode being played from the campaign menu ("" = none)
 var overhaul := false  # the CrazyGames overhaul (balance.overhaul): CrazyGames build, or every build with all_builds
 var autopilot := Callable()  # tools/footage/showcase.gd steers the cell (unset in the game)
 var _hud_hand := false  # the mouse is on a HUD button (pointing-hand cursor)
@@ -120,6 +122,7 @@ func _ready() -> void:
 	UiKit.motion = overhaul  # W7 polish: screen slides, hover ticks, display-font item names
 	GameData.apply_overhaul(data, overhaul)
 	campaign = GameData.campaign_on(data)
+	stages_build = campaign
 	GameData.apply_web_build(data, OS.has_feature("web"))
 	Sfx.configure(data.balance.get("sfx", {}))  # W8: the web starts fewer frequent sounds (balance.web.sfx)
 	# The Lab was reshaped (2026-11-05): refund Genes for removed/repriced nodes.
@@ -1242,7 +1245,8 @@ func _start_run(prologue: bool = false) -> void:
 		var sk := _stage_idx()
 		var sd := GameData.apply_stage(data, sk)
 		GameData.apply_deck(sd, _campaign_pool())
-		world = World.new(_landscape_run(sd), randi(), Progression.meta_bonus(data.meta, Save.meta_levels))  # the shop only (the Lab is cut)
+		world = World.new(_landscape_run(sd), randi(), Progression.run_bonus(data, Save.meta_levels, Save.profile.lab))  # shop + Lab
+		_equip_campaign_ability()
 		if int(Save.profile.stats.runs) == 0 and not data.stages.get("coach", []).is_empty():
 			world.start_tutorial(data.stages.coach)  # a few coach lines on the very first run
 		var fresh_c := str(Save.profile.settings.get("fresh_weapon", ""))
@@ -1253,7 +1257,10 @@ func _start_run(prologue: bool = false) -> void:
 	else:
 		var meta := Progression.run_bonus(data, Save.meta_levels, Save.profile.lab)
 		var rd := GameData.apply_virulence(GameData.apply_mode(data, mode_id), Save.profile.virulence_selected(mode_id))
-		if overhaul:  # crazygamesv2 V3: the weapon deck (ARSENAL)
+		if _side != "":  # a side mode: your campaign weapons, the Surge fires itself
+			GameData.apply_deck(rd, _campaign_pool())
+			rd.balance.outbreak["auto"] = true
+		elif overhaul:  # crazygamesv2 V3: the weapon deck (ARSENAL)
 			var dk := Arsenal.deck(data.upgrades, Save.profile, str(bal.start_weapon), int(bal.upgrades.max_weapons))
 			GameData.apply_deck(rd, dk)
 			Arsenal.add_bonus(meta, bal, dk.size())  # a smaller deck pays more (balance.deck_bonus)
@@ -1261,8 +1268,11 @@ func _start_run(prologue: bool = false) -> void:
 		if overhaul and se_from > 0 and not bool(Save.profile.onboarding.get("all", false)) and int(Save.profile.stats.runs) < se_from:
 			rd.balance.side_effects["enabled"] = false  # WF: no trade-off cards in a new player's first runs
 		world = World.new(_landscape_run(rd), randi(), meta)
-		var ab_id := Save.profile.equipped_ability(data.lab)
-		world.equip_ability(ab_id, Lab.ability_level(data.lab, Save.profile.lab, ab_id))
+		if _side != "":
+			_equip_campaign_ability()
+		else:
+			var ab_id := Save.profile.equipped_ability(data.lab)
+			world.equip_ability(ab_id, Lab.ability_level(data.lab, Save.profile.lab, ab_id))
 		Onboarding.mark_opened(Save.profile, mode_id)
 		if Onboarding.coach_due(data, Save.profile, mode_id):
 			world.start_tutorial(data.onboarding.coaches[mode_id])
@@ -1285,7 +1295,7 @@ func _start_run(prologue: bool = false) -> void:
 	view.set_look(Cosmetics.look(data.cosmetics, Save.profile))
 	_pop_sound = Cosmetics.look(data.cosmetics, Save.profile).get("pop", {})
 	hud.world = world
-	hud.lean = campaign
+	hud.lean = campaign or _side != ""
 	hitstop = 0.0
 	_slowmo = 0.0
 	_mega_kills.clear()
@@ -1618,6 +1628,10 @@ func _hide_all() -> void:
 # ------------------------------------------------------------------- menu
 
 func _show_menu() -> void:
+	if _side != "":  # back from a side mode: the campaign again
+		_side = ""
+		campaign = true
+		Save.mode = "classic"
 	Sfx.play_music("menu")
 	if _mode_pick != null and is_instance_valid(_mode_pick[0]):
 		_mode_pick[0].visible = false
@@ -1755,6 +1769,11 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		top.add_child(_icon_button("settings", pal.player_nucleus, _show_settings))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if _feature_open("handbook"):
+		var hb := _icon_button("handbook", HANDBOOK_COL, _show_handbook)
+		hb.set_meta("nav_id", "handbook")
+		_handbook_badge(hb)
+		top.add_child(hb)
 	top.add_child(gap)
 	top.add_child(_gold_pill())
 	col.add_child(top)
@@ -1804,13 +1823,23 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		left.add_child(pad)
 		left.add_child(KeyNav.first(_stage_play))
 		left.add_child(_shop_nudge(_hub_button("gold", pal.ui_accent, "UPGRADES", _show_shop), "shop"))
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 10)
+		for b in [_feature_button("lab", "lab", LabScreen.GENE, "LAB", _show_lab, true), _feature_button("dailies", "gold", Color("#ffd166"), "DAILY", _show_missions, true)]:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pair.add_child(b)
+		left.add_child(pair)
+		left.add_child(_feature_button("infection", "mode_swarm", Color("#7cff9b"), "SIDE MODES", _show_side_modes, true))
 		left.add_child(_hub_button("style", Color("#ff7ac8"), "STYLE", _show_style))
 		left.add_child(_hub_button("settings", pal.player_nucleus, "SETTINGS", _show_settings))
 	else:
 		right.add_child(KeyNav.first(_stage_play))
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
+		row.add_theme_constant_override("separation", 10)
 		row.add_child(_shop_nudge(_tile_button("gold", pal.ui_accent, "UPGRADES", _show_shop), "shop"))
+		row.add_child(_feature_button("lab", "lab", LabScreen.GENE, "LAB", _show_lab))
+		row.add_child(_feature_button("dailies", "gold", Color("#ffd166"), "DAILY", _show_missions))
+		row.add_child(_feature_button("infection", "mode_swarm", Color("#7cff9b"), "MODES", _show_side_modes))
 		row.add_child(_tile_button("style", Color("#ff7ac8"), "STYLE", _show_style))
 		right.add_child(row)
 	var build := UiKit.label(_build_label(), 15, Color(pal.text, 0.3))
@@ -1843,6 +1872,26 @@ func _stage_map() -> Control:
 ## The Brain, and the last Relapse.
 func _is_final_stage(k: int) -> bool:
 	return k == _base_stage_count() - 1 or k == _stage_count() - 1
+
+
+## Cut content coming back as the campaign goes on (data/stages.json features).
+func _feature_open(id: String) -> bool:
+	return Campaign.feature_open(data, Save.profile, id, maxi(_stages_cleared(), _stages_open() - 1))
+
+
+## The Lab ability you equipped, or the free Stasis once stage 2 is cleared.
+func _equip_campaign_ability() -> void:
+	var id := Save.profile.equipped_ability(data.lab)
+	var lv := Lab.ability_level(data.lab, Save.profile.lab, id)
+	if lv <= 0 and _feature_open("stasis"):
+		id = "stasis"
+		lv = maxi(1, Lab.ability_level(data.lab, Save.profile.lab, id))
+	world.equip_ability(id, lv)
+
+
+## The side modes this save has opened.
+func _side_modes_open() -> Array:
+	return Campaign.features(data).filter(func(f: Dictionary) -> bool: return str(f.kind) == "mode" and _feature_open(str(f.id))).map(func(f: Dictionary) -> String: return str(f.id))
 
 
 ## Stages in the data before the Relapses.
@@ -2314,6 +2363,8 @@ func _shop_nudge(b: Button, id: String) -> Button:
 ## Daily missions show on the menu (after the prologue; overhaul: after
 ## the `dailies` unlock, WF).
 func _dailies_open() -> bool:
+	if stages_build:
+		return _feature_open("dailies")
 	return Onboarding.prologue_done(Save.profile) and Onboarding.unlocked(data, Save.profile, "dailies")
 
 
@@ -2864,7 +2915,7 @@ func _gold_pill(shown: int = -1) -> Control:
 func _next_goals(won: bool) -> Array:
 	var out := []
 	# 0. Overhaul: the next weapon to buy in ARSENAL (the first toy comes after 2 runs).
-	if overhaul and Onboarding.unlocked(data, Save.profile, "arsenal"):
+	if overhaul and not stages_build and Onboarding.unlocked(data, Save.profile, "arsenal"):
 		var toy := Arsenal.next_toy(data.upgrades, Save.profile)
 		if toy != "":
 			var tname := str(Arsenal.def_of(data.upgrades, toy).name)
@@ -2940,12 +2991,19 @@ func _open_modes() -> Array:
 
 
 func _missions_today() -> Dictionary:
-	return Missions.today(Save.profile, _missions_cfg(), _today(), _open_modes(), _missions_ctx())
+	return Missions.today(Save.profile, _missions_cfg(), _today(), _mission_modes(), _missions_ctx())
 
 
 ## WD D2: overhaul builds use the grouped dailies (missions.daily).
 func _missions_cfg() -> Dictionary:
+	if stages_build and data.missions.has("daily_campaign"):
+		return data.missions.daily_campaign
 	return data.missions.daily if overhaul and data.missions.has("daily") else data.missions
+
+
+## Modes a daily may ask for (the campaign: only the side modes you've opened).
+func _mission_modes() -> Array:
+	return _side_modes_open() if stages_build else _open_modes()
 
 
 ## What the grouped dailies roll from: owned weapons, names, the highest
@@ -2955,7 +3013,7 @@ func _missions_ctx() -> Dictionary:
 	var wnames := {}
 	for u in Arsenal.weapons(data.upgrades):
 		wnames[str(u.id)] = GameData.text(bal, str(u.name))
-		if Arsenal.owns(data.upgrades, Save.profile, str(u.id)):
+		if Arsenal.owns(data.upgrades, Save.profile, str(u.id)) or (stages_build and _campaign_pool().has(str(u.id))):
 			weapons.append(str(u.id))
 	var mnames := {}
 	var vir := 1
@@ -3342,9 +3400,24 @@ func _show_handbook() -> void:
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
 	var scr := HandbookScreen.new()
-	scr.setup(data, pal, _show_menu, overhaul)
+	scr.setup(_guide_data(), pal, _show_menu, overhaul)
 	col.add_child(scr)
 	UiKit.screen_in(scr, "handbook")
+
+
+## The Handbook's data: the campaign has no Arsenal or Mode Select to explain.
+func _guide_data() -> Dictionary:
+	if not stages_build:
+		return data
+	var d := data.duplicate()
+	var g: Dictionary = data.guide.duplicate(true)
+	g["categories"] = g.categories.filter(func(c: Dictionary) -> bool: return str(c.get("id", "")) != "arsenal")
+	for c in g.categories:
+		for e in c.get("entries", []):
+			if e.has("body"):
+				e["body"] = str(e.body).replace(", and in the Arsenal on new weapons", "").replace("from Mode Select", "on its card in Side Modes")
+	d["guide"] = g
+	return d
 
 
 ## NEW before the first open, then the number of new entries.
@@ -3352,7 +3425,7 @@ func _handbook_badge(b: Control) -> void:
 	if not Handbook.opened(Save.profile):
 		_badge(b, "NEW")
 		return
-	var n := Handbook.new_count(Save.profile, Handbook.categories(data, Save.profile, overhaul))
+	var n := Handbook.new_count(Save.profile, Handbook.categories(_guide_data(), Save.profile, overhaul))
 	if n > 0:
 		_badge(b, str(n))
 
@@ -4274,7 +4347,7 @@ func _show_results(won: bool) -> void:
 	_new_achievements = Save.profile.record_run(_summary, data.online.achievements, Save.now(), data.lab.genes)
 	_new_cosmetics = Cosmetics.newly_earned(data.cosmetics, had_cosmetics, Cosmetics.earned_ids(data.cosmetics, Save.profile))
 	# Daily missions: progress from this run; finished ones pay their gold now.
-	_missions_done = [] if campaign else Missions.record_run(Save.profile, _missions_cfg(), _summary, _today(), _open_modes(), Save.now(), _missions_ctx())  # Dailies are cut from the campaign
+	_missions_done = [] if stages_build and not _feature_open("dailies") else Missions.record_run(Save.profile, _missions_cfg(), _summary, _today(), _mission_modes(), Save.now(), _missions_ctx())
 	for md in _missions_done:
 		Analytics.event("mission_done", {"id": str(md.id).get_slice(":", 0), "reward": int(md.reward)})
 	if _missions_done.any(func(md: Dictionary) -> bool: return str(md.get("cosmetic", "")) != "" and bool(md.get("paid", true))):  # a daily's style shows as NEW STYLE too
@@ -4469,7 +4542,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	var extra := HBoxContainer.new()
 	extra.alignment = BoxContainer.ALIGNMENT_CENTER
 	extra.add_theme_constant_override("separation", 10)
-	if Save.profile.last_genes > 0 and not campaign:  # Genes feed the Lab (cut from the campaign)
+	if Save.profile.last_genes > 0 and (not campaign or _feature_open("lab")):  # Genes feed the Lab
 		extra.add_child(UiKit.chip("+%d GENES" % Save.profile.last_genes, LabScreen.GENE, Color(0.04, 0.12, 0.08), 22))
 	if campaign and _virulence_cleared > 0:  # a first clear: the next organ opens, and maybe a weapon
 		var cst := GameData.stage_def(data, _virulence_cleared - 1)
@@ -4496,6 +4569,8 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			wdl.custom_minimum_size.x = 320
 			wv.add_child(wdl)
 			rv.add_child(wcard)
+		for f in Campaign.features_at(data, _virulence_cleared):  # content this clear brings back
+			rv.add_child(_feature_card(f))
 		if _virulence_cleared < _stage_count():
 			extra.add_child(UiKit.chip("%s OPEN" % str(GameData.stage_def(data, _virulence_cleared).get("name", "")), Color("#ff5a7a"), Color(0.1, 0.04, 0.08), 22))
 	elif _virulence_cleared > 0 and not campaign:
@@ -5589,3 +5664,140 @@ func _use_ability() -> void:
 func _trigger_outbreak() -> void:
 	if not world.trigger_outbreak():
 		Sfx.play("deny", 0.0)
+
+
+# ------------------------------------- content brought back into the campaign
+
+## A menu button for a feature: locked ones are dim and say which stage opens
+## them; a newly opened one wears NEW until it is pressed (settings.seen_features).
+func _feature_button(id: String, icon_key: String, accent: Color, text: String, on_press: Callable, wide_btn: bool = false) -> Button:
+	var open := _feature_open(id)
+	var seen: Array = Save.profile.settings.get("seen_features", [])
+	var act := func() -> void:
+		if not open:
+			Sfx.play("deny", 0.0)
+			_menu_toast("Clear stage %d to open %s" % [int(Campaign.feature(data, id).get("stage", 1)), "the side modes" if id == "infection" else str(Campaign.feature(data, id).get("name", text))], 1.8, pal.ui_accent)
+			return
+		if not seen.has(id):
+			var s: Array = Save.profile.settings.get("seen_features", []).duplicate()
+			s.append(id)
+			Save.profile.settings["seen_features"] = s
+			Save.write()
+		on_press.call()
+	var label := text
+	if not open and wide_btn:  # the half-width pair has no room for both
+		label = ("%s  (STAGE %d)" if id == "infection" else "%.0sSTAGE %d") % [text, int(Campaign.feature(data, id).get("stage", 1))]
+	var b: Button = _hub_button(icon_key if open else "lock", accent if open else Color(0.6, 0.55, 0.75), label, act) if wide_btn \
+		else _tile_button(icon_key if open else "lock", accent if open else Color(0.6, 0.55, 0.75), text if open else "STAGE %d" % int(Campaign.feature(data, id).get("stage", 1)), act)
+	b.set_meta("nav_id", "feature_%s" % id)
+	if not open:
+		b.modulate = Color(1, 1, 1, 0.55)
+	elif id == "dailies":
+		var waiting := Missions.unclaimed(_missions_today()).size()
+		if waiting > 0:
+			_badge(b, str(waiting))
+	elif not seen.has(id):
+		_badge(b, "NEW")
+	return b
+
+
+## Results: the card for a feature this clear opened.
+func _feature_card(f: Dictionary) -> Control:
+	var card := UiKit.panel(Color("#2a1f52"), pal.ui_accent, 18, 12)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	card.add_child(v)
+	var head := UiKit.label("UNLOCKED", 16, pal.ui_accent)
+	v.add_child(head)
+	v.add_child(UiKit.item_name(UiKit.label(str(f.name), 30, Color.WHITE)))
+	var d := UiKit.label(str(f.desc), 17, Color(pal.text, 0.85))
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size.x = 320
+	v.add_child(d)
+	return card
+
+
+## The side modes: each with its own difficulty levels (the Virulence ladder
+## these modes always had), or locked until its stage is cleared.
+func _show_side_modes() -> void:
+	_menu_page = "side"
+	_menu_bg.show_hero = false
+	var col: VBoxContainer = _menu[1]
+	UiKit.clear(col)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 14)
+	page.add_child(UiKit.display(UiKit.label("SIDE MODES", 56, pal.ui_accent)))
+	page.add_child(UiKit.label("Different rules, same cell. They pay gold and Genes.", 22, Color(pal.text, 0.75)))
+	var holder: BoxContainer = HBoxContainer.new() if landscape else VBoxContainer.new()
+	holder.alignment = BoxContainer.ALIGNMENT_CENTER
+	holder.add_theme_constant_override("separation", 14)
+	page.add_child(holder)
+	var first: Button = null
+	for f in Campaign.features(data):
+		if str(f.kind) != "mode":
+			continue
+		var id := str(f.id)
+		var md: Dictionary = {}
+		for x in data.modes:
+			if str(x.id) == id:
+				md = x
+		var open := _feature_open(id)
+		var accent := GameData.color(str(md.get("color", "#5ce1e6")))
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiKit.card(Color("#221a40"), Color(accent, 0.85 if open else 0.3), 24, 16))
+		card.custom_minimum_size.x = 400 if landscape else 620
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 8)
+		card.add_child(v)
+		v.add_child(UiKit.display(UiKit.label(str(f.name), 36, accent if open else Color(accent, 0.5)), 6))
+		var d := UiKit.label(str(f.desc), 19, Color(pal.text, 0.85 if open else 0.5))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size = Vector2(340, 56)
+		v.add_child(d)
+		if not open:
+			v.add_child(UiKit.chip("CLEAR STAGE %d TO OPEN" % int(f.stage), Color("#3a2f66"), Color.WHITE, 20))
+		else:
+			var lv := Save.profile.virulence_selected(id)
+			var top := Save.profile.virulence_unlocked(id)
+			var step := HBoxContainer.new()
+			step.alignment = BoxContainer.ALIGNMENT_CENTER
+			step.add_theme_constant_override("separation", 12)
+			for dir in [-1, 1]:
+				var b := Button.new()
+				b.custom_minimum_size = Vector2(72, 60)
+				b.text = "<" if dir < 0 else ">"
+				UiKit.style_button(b, "secondary")
+				UiKit.press_feedback(b)
+				b.disabled = lv + dir < 1 or lv + dir > top
+				b.set_meta("nav_id", "side_%s_%d" % [id, dir])
+				b.pressed.connect(func() -> void:
+					Sfx.play("click", 0.0)
+					Save.profile.set_virulence(id, lv + dir)
+					Save.write()
+					_show_side_modes())
+				step.add_child(b)
+				if dir < 0:
+					var ll := UiKit.display(UiKit.label("LEVEL %d" % lv, 30, Color.WHITE), 4)
+					ll.custom_minimum_size.x = 180
+					ll.autowrap_mode = TextServer.AUTOWRAP_OFF
+					step.add_child(ll)
+			v.add_child(step)
+			var play := UiKit.button("PLAY", _start_side.bind(id), 88, "primary")
+			play.set_meta("nav_id", "side_play_%s" % id)
+			v.add_child(play)
+			if first == null:
+				first = play
+		holder.add_child(card)
+	var back := UiKit.button("BACK", _show_menu, 92)
+	page.add_child(back)
+	col.add_child(page)
+	if first != null:
+		KeyNav.first(first)
+	UiKit.screen_in(page, "side")
+
+
+func _start_side(id: String) -> void:
+	_side = id
+	campaign = false
+	Save.mode = id
+	_start_run()

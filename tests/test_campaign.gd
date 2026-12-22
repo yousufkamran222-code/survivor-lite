@@ -72,3 +72,36 @@ func test_surge_fires_itself() -> void:
 	w.outbreak = 1.0
 	w.step(1.0 / 60.0, Vector2.ZERO)
 	check(w.outbreak_t > 0.0, "a full meter starts the Surge with no tap")
+
+
+func test_features_open_with_stage_clears() -> void:
+	var d := GameData.load_all()
+	var p := Profile.new()
+	check(not Campaign.feature_open(d, p, "lab", 0), "the Lab waits for stage 3")
+	check(Campaign.feature_open(d, p, "lab", 3), "open after three clears")
+	check(not Campaign.feature_open(d, p, "dailies", 0), "dailies not on the first launch")
+	p.stats.runs = 3
+	check(Campaign.feature_open(d, p, "dailies", 0), "a player stuck on stage 1 still gets dailies")
+	check(not Campaign.feature_open(d, p, "swarm", 4), "Swarm after the Brain")
+	p.records["swarm"] = {"runs": 2}
+	check(Campaign.feature_open(d, p, "swarm", 0), "a mode already played is never taken back")
+	var opened := []
+	for k in [1, 2, 3, 4, 5]:
+		for f in Campaign.features_at(d, k):
+			opened.append(f.id)
+	check_eq(opened.size(), Campaign.features(d).size(), "every feature opens at one of the five stages")
+
+
+func test_campaign_dailies_only_ask_for_reachable_things() -> void:
+	var d := GameData.load_all()
+	var cfg: Dictionary = d.missions.daily_campaign
+	var p := Profile.new()
+	var ctx := {"weapons": ["bolt", "orbit"], "weapon_names": {}, "mode_names": {}, "virulence": 1, "cosmetics": d.cosmetics}
+	for day in ["2026-12-01", "2026-12-02", "2026-12-03"]:
+		for id in Missions.roll(p, cfg, day, [], ctx).ids:
+			check(not str(id).begins_with("m_"), "no side-mode goal before a side mode opens: %s" % id)
+	var side := Missions.roll(p, cfg, "2026-12-01", ["infection"], ctx)
+	check(side.ids.any(func(i: Variant) -> bool: return str(i).ends_with(":infection")), "a side-mode goal once one is open")
+	var clear := Missions.find(cfg, "c_clear_1")
+	check_eq(Missions.mission_value({"won": true, "mode": "classic"}, clear), 1, "a stage win counts")
+	check_eq(Missions.mission_value({"won": true, "mode": "swarm"}, clear), 0, "a side-mode win is not a stage clear")

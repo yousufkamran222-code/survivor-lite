@@ -240,6 +240,8 @@ static func run_counts(s: Dictionary, m: Dictionary) -> bool:
 		return false
 	if m.has("requires") and str(s.get("mode", "")) != str(m.requires):
 		return false
+	if m.has("in_mode") and str(s.get("mode", "")) != str(m.in_mode):  # the campaign's stage goals (runs record "classic")
+		return false
 	if int(s.get("virulence", 1)) < int(m.get("virulence_min", 0)):
 		return false
 	return true

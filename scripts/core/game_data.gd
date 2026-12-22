@@ -997,6 +997,7 @@ static func _validate_missions(d: Dictionary, errors: Array) -> void:
 		if m.has("requires") and not mode_ids.has(str(m.requires)):
 			errors.append("%s: requires unknown mode '%s'" % [where, m.requires])
 	_validate_daily(cfg.get("daily", {}), mode_ids, errors)
+	_validate_daily(cfg.get("daily_campaign", {}), mode_ids, errors)
 
 
 ## WD D2: the grouped dailies (missions.daily): known groups with a count,

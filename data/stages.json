@@ -36,6 +36,16 @@
   "relapse": {"enabled": true, "prefix": "RELAPSE", "ramp_base": 4.0, "ramp_step": 0.5, "gold_mult": 2.0, "desc": "The infection is back, and stronger. Symptoms flare up."},
   "_boss_radius": "Every stage boss's radius (the Mother Cell's own is 70: elites at 1.7x grow to ~55).",
   "boss_radius": 84,
+  "_features": "Content brought back into the campaign (his playtest 2026-12-22: the campaign cut too much). Each opens once `stage` stages are cleared (or after `or_runs` runs, or if the save already has runs in that mode). kind: menu = a menu button, ability = a free starting ability in campaign runs, mode = a side mode (its own screen, its own difficulty levels). Announced on the win screen.",
+  "features": [
+    {"id": "dailies", "kind": "menu", "stage": 1, "or_runs": 3, "name": "DAILY MISSIONS", "desc": "New goals every day. Gold, Genes and styles."},
+    {"id": "handbook", "kind": "menu", "stage": 1, "or_runs": 3, "name": "HANDBOOK", "desc": "Germs, weapons and tips."},
+    {"id": "stasis", "kind": "ability", "stage": 2, "name": "STASIS", "desc": "A new button: freeze every germ for a moment. Charges as you kill."},
+    {"id": "lab", "kind": "menu", "stage": 3, "name": "THE LAB", "desc": "Spend Genes on new tricks and three more abilities."},
+    {"id": "infection", "kind": "mode", "stage": 4, "name": "DISINFECTION", "desc": "Draw loops to disinfect the dish. Clean enough of it to call the boss."},
+    {"id": "swarm", "kind": "mode", "stage": 5, "name": "SWARM", "desc": "Turn germs to your side and command them."},
+    {"id": "nucleus", "kind": "mode", "stage": 5, "name": "NUCLEUS", "desc": "Tower defence: build pads, hold the nucleus for 12 waves."}
+  ],
   "base_weapons": ["bolt", "orbit", "nova", "chain"],
   "_coach": "Coach lines on a player's very first run (World.start_tutorial beats; Main swaps touch wording for keys on desktop).",
   "coach": [
