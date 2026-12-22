@@ -253,6 +253,48 @@ static func gloss(face: Color, pressed: bool = false) -> StyleBoxTexture:
 	return sb
 
 
+## A round glossy "cell" face (the stage map's nodes): outline, lighter top,
+## a soft highlight, a darker lower rim and an optional bright ring. Drawn once
+## per colour, scaled to the button.
+static var _orbs := {}
+
+
+static func orb(face: Color, ring: Color = Color(0, 0, 0, 0)) -> StyleBoxTexture:
+	var key := "%s|%s" % [face.to_html(), ring.to_html()]
+	if _orbs.has(key):
+		return _orbs[key]
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n, n) / 2.0
+	var r := n / 2.0 - 1.0
+	var inner := r - (10.0 if ring.a > 0.0 else 0.0)
+	for y in n:
+		for x in n:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var d := p.distance_to(c)
+			if d > r + 0.5:
+				continue
+			var col: Color
+			if ring.a > 0.0 and d > inner + 3.0:
+				col = ring
+			elif d > inner - 4.0:
+				col = OUTLINE
+			else:
+				var t := clampf((p.y - (c.y - inner)) / (inner * 2.0), 0.0, 1.0)
+				col = face.lightened(0.28).lerp(face, clampf(t * 1.6, 0.0, 1.0))
+				if p.distance_to(c - Vector2(0, inner * 0.12)) > inner * 0.86:  # the lower rim
+					col = col.lerp(face.darkened(0.45), clampf((t - 0.45) * 2.2, 0.0, 1.0))
+				var g := (p - (c - Vector2(inner * 0.22, inner * 0.48))) * Vector2(1.0, 2.1)
+				if g.length() < inner * 0.5:  # the highlight
+					col = col.lerp(Color.WHITE, 0.5 * clampf((inner * 0.5 - g.length()) / 6.0, 0.0, 1.0))
+			img.set_pixel(x, y, Color(col, col.a * clampf(r + 0.5 - d, 0.0, 1.0)))
+	var tex := ImageTexture.create_from_image(img)
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	_orbs[key] = sb
+	return sb
+
+
 ## Signed distance to a rounded rectangle at the origin of size `size`.
 static func _rr_dist(p: Vector2, size: Vector2, r: float) -> float:
 	var c := size / 2.0

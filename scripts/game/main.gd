@@ -1847,15 +1847,17 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	left.add_child(title)
-	var tag := UiKit.label("Fight the infection organ by organ.", 24 if wide else 22, Color(pal.text, 0.7))
-	tag.horizontal_alignment = title.horizontal_alignment
-	left.add_child(tag)
+	var tight := not wide and _stages_cleared() >= _base_stage_count() and _stage_count() > _base_stage_count()  # the Relapse row needs the room
+	if not tight:
+		var tag := UiKit.label("Fight the infection organ by organ.", 24 if wide else 22, Color(pal.text, 0.7))
+		tag.horizontal_alignment = title.horizontal_alignment
+		left.add_child(tag)
 	# The hero (its weapons orbiting), then the map and the card.
 	var hero := Control.new()
-	hero.custom_minimum_size.y = 250 if wide else 150
+	hero.custom_minimum_size.y = 250 if wide else (28 if tight else 150)
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu_hero = hero
-	_menu_bg.hero_scale = 1.45 if wide else 0.95
+	_menu_bg.hero_scale = 1.45 if wide else (0.0 if tight else 0.95)
 	(right if wide else left).add_child(hero)
 	var cols := []
 	for wid in GameData.stage_weapons(data, _stages_cleared(), Save.profile.weapons.keys()).slice(0, 4):
@@ -1865,7 +1867,7 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	_stage_card = VBoxContainer.new()
 	right.add_child(_stage_card)
 	# PLAY + the rest.
-	_stage_play = _hub_button("mode_classic", Color("#3a2a00"), "PLAY", func() -> void: _start_run(), "primary", "")
+	_stage_play = _play_button()
 	if wide:
 		var pad := Control.new()
 		pad.custom_minimum_size.y = 14
@@ -1970,6 +1972,7 @@ func _stage_row(from: int, to: int, px: int) -> Control:
 		b.custom_minimum_size = Vector2(px, px)
 		b.text = str(k + 1) if open else ""  # Relapses are 6-10, like the card's STAGE n
 		UiKit.style_button(b, "positive" if k < cleared else "secondary")
+		_style_node(b, "done" if k < cleared else ("open" if open else "locked"), false)
 		b.add_theme_font_override("font", UiKit.display_font())
 		b.add_theme_font_size_override("font_size", 46 if px >= 90 else 36)
 		UiKit.press_feedback(b)
@@ -1990,7 +1993,6 @@ func _stage_row(from: int, to: int, px: int) -> Control:
 			var bsz := px * 0.95  # (her sprite fills about half its atlas cell)
 			var bp := _boss_portrait(st, open, bsz)
 			bp.position = Vector2(px * 0.98, px * 0.06) - Vector2(bsz, bsz) / 2.0  # on the tile's top-right corner, off the number (critic round 6)
-			bp.z_index = 1
 			b.add_child(bp)
 		v.add_child(b)
 		if px >= 90 or open:
@@ -2004,16 +2006,92 @@ func _stage_row(from: int, to: int, px: int) -> Control:
 		_stage_nodes.append(b)
 		box.add_child(v)
 		if k < to - 1:
-			var line := ColorRect.new()
-			line.custom_minimum_size = Vector2(34 if landscape else 22, 6)
+			var line := Panel.new()  # the vein between two organs
+			line.custom_minimum_size = Vector2(34 if landscape else 22, 12)
 			line.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-			line.position.y = 44
-			line.color = Color("#7cff9b", 0.8) if k < cleared else Color(1, 1, 1, 0.15)
+			var vein := StyleBoxFlat.new()
+			vein.bg_color = Color("#7cff9b") if k < cleared else Color(0.45, 0.4, 0.66, 0.55)
+			vein.set_corner_radius_all(6)
+			vein.set_border_width_all(3)
+			vein.border_color = UiKit.OUTLINE
+			vein.expand_margin_left = 6.0  # tucked under both cells
+			vein.expand_margin_right = 6.0
+			line.add_theme_stylebox_override("panel", vein)
+			line.show_behind_parent = true
 			var holder := MarginContainer.new()
-			holder.add_theme_constant_override("margin_top", px / 2 - 3)
+			holder.add_theme_constant_override("margin_top", px / 2 - 6)
 			holder.add_child(line)
 			box.add_child(holder)
 	return box
+
+
+## The stage map's round cell for one node: green = cleared, gold ring =
+## selected (it breathes), purple = open, dim = not reached.
+func _style_node(b: Button, state: String, selected: bool) -> void:
+	var face := Color("#3cc96b") if state == "done" else (Color("#7a5be0") if state == "open" else Color("#3b3358"))
+	if selected:
+		face = Color("#ffb02e")
+	var ring := Color("#fff3c4") if selected else Color(0, 0, 0, 0)
+	for st in ["normal", "hover", "focus", "pressed", "hover_pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, UiKit.orb(face, ring))
+	if b.has_meta("pulse"):
+		(b.get_meta("pulse") as Tween).kill()
+		b.remove_meta("pulse")
+		b.scale = Vector2.ONE
+	if selected and b.is_inside_tree():
+		b.pivot_offset = b.custom_minimum_size / 2.0
+		var tw := b.create_tween().set_loops()
+		tw.tween_property(b, "scale", Vector2(1.08, 1.08), 0.6).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(b, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
+		b.set_meta("pulse", tw)
+
+
+## The campaign's PLAY: full width, centred, a play triangle, the stage under
+## it, and a slow breath so it's the first thing the eye finds.
+func _play_button() -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 132)
+	UiKit.style_button(b, "primary")
+	b.set_meta("nav_id", "hub_play")
+	b.set_meta("nav_no_bump", true)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click", 0.0)
+		_start_run())
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_bottom = -8.0
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 22)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var tri := Control.new()
+	tri.custom_minimum_size = Vector2(54, 62)
+	tri.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tri.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tri.draw.connect(func() -> void:
+		var pts := PackedVector2Array([Vector2(6, 4), Vector2(52, 31), Vector2(6, 58)])
+		tri.draw_colored_polygon(pts, Color("#3a2200"))
+		tri.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color("#3a2200"), 6.0, true))
+	h.add_child(tri)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", -6)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	for spec in [["PLAY", 64, Color("#2a1a00")], [" ", 20, Color(0.16, 0.1, 0.0, 0.8)]]:
+		var l := UiKit.label(str(spec[0]), int(spec[1]), spec[2])
+		if str(spec[0]) == "PLAY":
+			l = UiKit.display(l, 0)
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	b.resized.connect(func() -> void: b.pivot_offset = b.size / 2.0)
+	var pulse := b.create_tween().set_loops()
+	pulse.tween_property(b, "scale", Vector2(1.025, 1.025), 0.8).set_trans(Tween.TRANS_SINE)
+	pulse.tween_property(b, "scale", Vector2.ONE, 0.8).set_trans(Tween.TRANS_SINE)
+	b.set_meta("_hover_fb", true)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	return b
 
 
 ## A stage boss's face for the map: her campaign sprite (the dark-field boss
@@ -2053,7 +2131,7 @@ func _refresh_stage_card() -> void:
 	for i in _stage_nodes.size():
 		var nb: Button = _stage_nodes[i]
 		if is_instance_valid(nb) and not nb.disabled:
-			UiKit.style_button(nb, "primary" if i == k else ("positive" if i < _stages_cleared() else "secondary"))
+			_style_node(nb, "done" if i < _stages_cleared() else "open", i == k)
 	UiKit.clear(_stage_card)
 	var panel := PanelContainer.new()
 	var accent := GameData.color(str(st.get("accent", "#5ce1e6")))
@@ -2120,19 +2198,34 @@ func _refresh_stage_card() -> void:
 	if k < _stages_open():  # round 2: the three star goals and which you have
 		var have := Campaign.stars_of(Save.profile, str(st.id))
 		var goals := Campaign.goals(data)
-		var gl := VBoxContainer.new()
-		gl.add_theme_constant_override("separation", 2)
+		var gl := HBoxContainer.new()
+		gl.add_theme_constant_override("separation", 8)
+		var next_text := ""
 		for gi in goals.size():
-			var row := HBoxContainer.new()
-			row.alignment = BoxContainer.ALIGNMENT_CENTER
-			row.add_theme_constant_override("separation", 8)
-			row.add_child(StarRow.make([gi < have.size() and have[gi]], 18.0))
 			var got: bool = gi < have.size() and have[gi]
-			var gt := UiKit.label(str(goals[gi].text) + ("" if got else "  (+%d gold)" % Campaign.star_gold(data, k)), 18, Color(pal.text, 0.55 if got else 0.9))
-			gt.autowrap_mode = TextServer.AUTOWRAP_OFF
-			row.add_child(gt)
-			gl.add_child(row)
+			if not got and next_text == "":
+				next_text = str(goals[gi].text)
+			var cell := PanelContainer.new()
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var cb := StyleBoxFlat.new()
+			cb.bg_color = Color(1, 0.82, 0.4, 0.16) if got else Color(0, 0, 0, 0.25)
+			cb.set_corner_radius_all(14)
+			cb.set_content_margin_all(8)
+			cell.add_theme_stylebox_override("panel", cb)
+			var cv := VBoxContainer.new()
+			cv.add_theme_constant_override("separation", 2)
+			var sr := StarRow.make([got], 34.0)
+			sr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			cv.add_child(sr)
+			var sl := UiKit.display(UiKit.label(str(goals[gi].get("short", goals[gi].text)), 18, Color("#ffd166") if got else Color.WHITE), 4)
+			sl.autowrap_mode = TextServer.AUTOWRAP_OFF
+			cv.add_child(sl)
+			cell.add_child(cv)
+			UiKit.tip(cell, str(goals[gi].text))
+			gl.add_child(cell)
 		v.add_child(gl)
+		if next_text != "":
+			v.add_child(UiKit.label("Next star: %s  (+%d gold)" % [next_text, Campaign.star_gold(data, k)], 17, Color(pal.text, 0.75)))
 	if k < _stages_cleared():
 		var done := UiKit.label("CLEARED  ·  replay it for gold", 20, Color("#7cff9b"))
 		v.add_child(done)
@@ -5339,6 +5432,8 @@ func _build_pause() -> void:
 	else:
 		col.add_child(info)
 		col.add_child(btns)
+		if overhaul and world != null and not _prologue and not world.owned.is_empty():
+			info.add_child(_pause_build_card())  # the phone's pause shows your build too
 	if world != null and not world.cb.is_empty():  # crazygamesv3 W6: this run's Virulence curveballs
 		var panel := PanelContainer.new()
 		panel.add_theme_stylebox_override("panel", UiKit.card(Color("#1f1738", 0.95), Color("#ff5a7a", 0.5), 18, 14))
