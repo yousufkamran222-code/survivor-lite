@@ -1,6 +1,28 @@
 # Experimental overhaul (branch `experimental-overhaul`, from 2026-12-20)
 
-> **Resume here (2026-12-22): read "Part 4" (his playtest and the four rounds after it), then "Part 3" and "Part 2".** Branch `experimental-overhaul`, made from `ccr-07a4afab-eu5y9r` (the newest line: `crazygamesv3` + WF + the V1 safety net) at `eac9268`. Yousuf's brief (2026-12-20, before going to sleep): "full freedom to do whatever you want with the game ... make it a lot better in all aspects (performance, gameplay, balancing, combat, visuals) ... the primary goal is getting the game on CrazyGames; Google Play later ... I can revert to the previous branch if I think the game is ruined." Work and push only on `experimental-overhaul`. Every change stays behind the existing overhaul toggle (`Main.overhaul` / `balance.overhaul`), so the old look and rules are one flag away, and his previous branches are untouched.
+> **Resume here (2026-12-22): read "Part 5" (performance + GUI), "Part 4" (his playtest and the four rounds after it), then "Part 3" and "Part 2".** Branch `experimental-overhaul`, made from `ccr-07a4afab-eu5y9r` (the newest line: `crazygamesv3` + WF + the V1 safety net) at `eac9268`. Yousuf's brief (2026-12-20, before going to sleep): "full freedom to do whatever you want with the game ... make it a lot better in all aspects (performance, gameplay, balancing, combat, visuals) ... the primary goal is getting the game on CrazyGames; Google Play later ... I can revert to the previous branch if I think the game is ruined." Work and push only on `experimental-overhaul`. Every change stays behind the existing overhaul toggle (`Main.overhaul` / `balance.overhaul`), so the old look and rules are one flag away, and his previous branches are untouched.
+
+## Part 5 (2026-12-22): performance and GUI, three critic rounds
+His brief: "It's much better now but it could be even better. Especially in terms of performance but some of the other visuals too especially gui ... focus on improving the performance as much as physically possible", with a critic after each round, at most 3.
+
+**Measuring.** Chromium at 4x CPU throttle with a software GPU is noisy (same build ±20%). What works: `"--fixed-fps","60","--bench=late"` in `index.html` args and a CDP CPU profile over the same frames (wasm / js / gl split). Phone fps is still unmeasured: ask for it.
+
+**Web engine** (`tools/web_engine/patches/web_perf.patch`, applied by `build.sh`; the zip is rebuilt and committed):
+- No explicit swap control. Every frame was drawn offscreen and copied, reading GL state back (`getParameter`, ~10% of the frame).
+- Web audio: no position worklet (a main-thread message every ~3 ms per playing sound), one gain node per sound instead of 8, the decoded buffer shared instead of copied twice per play.
+- `optimize=speed` gave nothing over `size` (+1.8 MB). The GDScript interpreter is now the largest cost; only running less script helps.
+
+**Web game.**
+- Music streams from `<audio>` elements (`Sfx.WEB_MUSIC_JS`, `tools/web_music.sh`, MP3s in `web/music/`). Godot decoded a whole song on the main thread at its first play (a freeze at run start and at the boss) and kept ~100 MB. **A web export without `web_music.sh` has no music.** Package 7.8 → 3.4 MB, wasm heap 166 → 115 MB.
+- Phone browsers (Graphics: Fast): the canvas itself is 720 wide (`window.ppDpr` from `Main._cap_web_resolution`), no render-to-texture + stretch.
+- HUD panel re-renders half as often.
+
+**All builds.** `Strokes` (thin arcs and lines as batched quads: `draw_arc`/`draw_polyline` make a GPU buffer each per frame); chain lightning batched; elite rings are sprites; one germ pass instead of three; floor stains at 20 Hz; streak digits from a baked atlas; damage numbers on one spot merge. Auto quality can now step back up (it needed frames faster than vsync), holds if that fails, resets per run. Late fight vs the old perf baseline: draw calls −23%, our ms −4% on desktop (the big gains are web only). `canvas_items` doubled because each stroke segment counts; baseline re-accepted.
+
+**GUI.** Round organ cells joined by veins, three star columns, a big PLAY, START WITH as one button + picker, build card on the phone's pause (names, stage, boss countdown), a rim that keeps your cell findable late game, no HUD buttons through overlays, fainter menu germs, wrapped stage subtitle, tip card clear of the ability button, "STAGE n" on locked desktop buttons.
+
+**Checks.** 534 tests; `web_check.js` 5/5; monkey desktop + phone 700 steps ok; key walk 0 failures (now opens the picker). iOS Safari untested (no WebKit here).
+**Playtest upload is `tools/cg_push.sh`** (the "Web" preset has no overhaul while `overhaul.all_builds` is false).
 
 ## Part 4 (2026-12-22): his playtest, then four more rounds
 His notes: not sold on the overhaul yet; the new look is probably better; the campaign "cuts out overall content significantly"; wants hit numbers back; 30-40 fps on stage 2 on his phone; chest basic; level-ups popping up is annoying. Asked for up to 10 rounds with a critic each; **four were done, then usage limits** (round 4's critic was a short code review).
