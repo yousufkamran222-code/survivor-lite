@@ -153,6 +153,7 @@ func _ready() -> void:
 	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# CrazyGames checks text in an 800x450 frame: 11 px minimum (their rule).
 	UiKit.min_fs = int(bal.get("crazygames", {}).get("min_font", 0)) if crazygames else 0
+	WorldView.min_fs = UiKit.min_fs
 	ui_root.theme = UiKit.make_theme(pal)
 	hud_layer.add_child(ui_root)
 

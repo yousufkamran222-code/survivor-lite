@@ -27,6 +27,15 @@ var _bg_tex: Texture2D = BG_TILE
 var _bg_default: Texture2D = null  # the overhaul's own floor (stages swap theirs in)
 var _floor: Node2D  # draws the tiled floor (the only repeat-enabled node)
 var _cut: Texture2D  # stage 1's gash (null elsewhere)
+## The text legibility floor (Main sets it with UiKit.min_fs). Kept here: the
+## view must not reference UiKit, which needs the Sfx autoload that tool
+## scripts (the benchmarks) compile without.
+static var min_fs := 0
+
+
+static func _fs(size: int) -> int:
+	return maxi(size, min_fs)
+
 var _flow: SpriteBatch  # the current's cells and streaks (node rotated to the flow)
 var _props: Node2D  # drifting organ scenery behind everything
 var _prop_kinds: Array = []  # [atlas cell, ...] for this floor
@@ -1578,7 +1587,7 @@ func _draw_defense() -> void:
 		if w.pad_tower[k] < 0:
 			_dot(self, pos, ps, Color(pal.pad, 0.10 if afford else 0.05))
 			Strokes.arc(self, pos, ps, 0, TAU, 32, Color(pal.pad, 0.75 if afford else 0.3), 4.0)
-			draw_string(font, pos + Vector2(-40, 9), str(cost), HORIZONTAL_ALIGNMENT_CENTER, 80, UiKit.fs(26), Color(1, 1, 1, 0.9 if afford else 0.45))
+			draw_string(font, pos + Vector2(-40, 9), str(cost), HORIZONTAL_ALIGNMENT_CENTER, 80, _fs(26), Color(1, 1, 1, 0.9 if afford else 0.45))
 		else:
 			var t: Dictionary = w.tower_defs[w.pad_tower[k]]
 			var tc := GameData.color(t.get("color", "#ffffff"))
@@ -1591,7 +1600,7 @@ func _draw_defense() -> void:
 				_dot(self, pos + Vector2((j - (lv - 1) / 2.0) * 13.0, ps * 0.66 + 12.0), 4.5, pal.ui_accent if maxed else tc)
 			if k == on or w.p_pos.distance_squared_to(pos) < 160.0 * 160.0:
 				var label := "MAX" if maxed else "UP %d" % cost
-				draw_string(font, pos + Vector2(-60, -ps - 10), label, HORIZONTAL_ALIGNMENT_CENTER, 120, UiKit.fs(22), Color(pal.pad if afford else Color(1, 1, 1, 0.5)) if not maxed else pal.ui_accent)
+				draw_string(font, pos + Vector2(-60, -ps - 10), label, HORIZONTAL_ALIGNMENT_CENTER, 120, _fs(22), Color(pal.pad if afford else Color(1, 1, 1, 0.5)) if not maxed else pal.ui_accent)
 		if w.pad_progress[k] > 0.0:
 			Strokes.arc(self, pos, ps + 8.0, -PI / 2.0, -PI / 2.0 + TAU * minf(w.pad_progress[k], 1.0), 32, pal.pad, 7.0)
 	# The nucleus: soft glow, membrane, nucleus; flashes when hit.
@@ -2341,12 +2350,12 @@ func _draw_top_layer() -> void:
 				var tp2: Vector2 = f.pos + Vector2(0, -50.0 * k)
 				var a := 1.0 - maxf(0.0, (k - 0.6) / 0.4)
 				var sz := int(f.size)
-				ci.draw_string_outline(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, UiKit.fs(sz), 8, Color(0, 0, 0, 0.7 * a))
-				ci.draw_string(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, UiKit.fs(sz), Color(f.color.lightened(0.4), a))
+				ci.draw_string_outline(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, _fs(sz), 8, Color(0, 0, 0, 0.7 * a))
+				ci.draw_string(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, _fs(sz), Color(f.color.lightened(0.4), a))
 			"num":
 				if digits == null or not digits.baked:
 					var pos: Vector2 = f.pos + Vector2(0, -40.0 * k)
-					ci.draw_string(font, pos + Vector2(-20, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 40, UiKit.fs(22), Color(1, 1, 1, 1.0 - k * k))
+					ci.draw_string(font, pos + Vector2(-20, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 40, _fs(22), Color(1, 1, 1, 1.0 - k * k))
 	_flush_bolts(ci)
 	# Damage numbers last, from the baked digit texture: one batch, no text
 	# layout per frame (same look: rise 40 px and fade).
@@ -2596,8 +2605,8 @@ func _draw_threats(ci: CanvasItem) -> void:
 			ci.draw_circle(p, cmd_r, Color(cmd_col, 0.07))  # a soft zone, not a stray arc (critic round 4)
 			Strokes.arc(ci, p, cmd_r, 0, TAU, 48, Color(cmd_col, 0.14 + 0.06 * sin(t * 3.0)), 2.0)
 		if cmd_r > 0.0:  # what that crown is (critic round 4: unexplained circles)
-			ci.draw_string_outline(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, UiKit.fs(22), 7, Color(0, 0, 0, 0.75))
-			ci.draw_string(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, UiKit.fs(22), cmd_col)
+			ci.draw_string_outline(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, _fs(22), 7, Color(0, 0, 0, 0.75))
+			ci.draw_string(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, _fs(22), cmd_col)
 		if world.affix2_id(i) == "magnet" and pd < float(aff.magnet.radius):  # W6 Twin affixes: a passive second affix
 			Strokes.arc(ci, p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
 		if world.e_affix[i] == World.AFFIX_NONE:
