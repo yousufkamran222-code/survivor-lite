@@ -1,23 +1,23 @@
 {
- "sha": "f67a581",
+ "sha": "666b623",
  "accepted": "2026-12-22",
  "fight": "bench_cost --crazygames --late classic, 1280x720, fixed 60 fps, 600 frames",
  "count": {
   "bullets": 65.197,
-  "canvas_items": 2291.762,
-  "draw_calls": 95.572,
+  "canvas_items": 2252.218,
+  "draw_calls": 94.323,
   "enemies": 61.402,
-  "fill": 2.178,
-  "fx": 125.54,
-  "primitives": 3756.687,
-  "sounds_per_s": 57.2,
-  "sprites": 554.869
+  "fill": 2.666,
+  "fx": 125.405,
+  "primitives": 3687.11,
+  "sounds_per_s": 65.5,
+  "sprites": 517.525
  },
  "ms_here": {
-  "sim": 0.968,
-  "view": 1.29,
-  "hud": 0.424,
-  "total": 2.682
+  "sim": 1.453,
+  "view": 1.894,
+  "hud": 0.664,
+  "total": 4.034
  },
  "note": "ms_here is this machine's; the guard compares ms only against the base commit run on the same machine."
 }
