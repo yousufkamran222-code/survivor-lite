@@ -1522,7 +1522,7 @@ func _cap_web_resolution() -> bool:
 		if wh.size() == 2 and int(wh[0]) > 0 and int(wh[1]) > 0:
 			var lg := _logical_size(Vector2i(int(wh[0]), int(wh[1])))
 			cap = clampf(lg.x / float(int(wh[0])), 1.0, 2.0)
-	JavaScriptBridge.eval("window.ppDpr=%.5f" % cap, true)
+	JavaScriptBridge.eval("window.ppDpr=%.8f" % cap, true)
 	if cap <= 0.0:
 		return false
 	if get_tree().root.content_scale_mode != Window.CONTENT_SCALE_MODE_CANVAS_ITEMS:

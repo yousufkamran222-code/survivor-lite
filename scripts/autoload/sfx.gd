@@ -199,8 +199,8 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(WEB_MUSIC_JS, true)
 		_web = JavaScriptBridge.get_interface("ppMusic")
-		for id in ["title_screen", "level_1"]:
-			_web.load(id)  # both fetch in the background; neither blocks
+		for id in MUSIC.values():
+			_web.load(id)  # all of them now (they fetch in the background), so the first tap unlocks every one: iOS does it per element
 	apply_settings()
 
 
