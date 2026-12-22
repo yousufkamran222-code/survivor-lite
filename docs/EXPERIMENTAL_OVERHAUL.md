@@ -2,6 +2,18 @@
 
 > **Resume here (2026-12-22): read "Part 5" (performance + GUI), "Part 4" (his playtest and the four rounds after it), then "Part 3" and "Part 2".** Branch `experimental-overhaul`, made from `ccr-07a4afab-eu5y9r` (the newest line: `crazygamesv3` + WF + the V1 safety net) at `eac9268`. Yousuf's brief (2026-12-20, before going to sleep): "full freedom to do whatever you want with the game ... make it a lot better in all aspects (performance, gameplay, balancing, combat, visuals) ... the primary goal is getting the game on CrazyGames; Google Play later ... I can revert to the previous branch if I think the game is ruined." Work and push only on `experimental-overhaul`. Every change stays behind the existing overhaul toggle (`Main.overhaul` / `balance.overhaul`), so the old look and rules are one flag away, and his previous branches are untouched.
 
+## Part 6 (2026-12-22): Immune Frenzy, the list from the launch-readiness review
+
+A review of the whole game (with fresh eyes) said CrazyGames would not take it; this pass works through every point.
+
+- **Blockers:** cheat menu off (`CHEATS=1 tools/cg_push.sh` for a playtest build), no build ID in the upload; every text at least 11 px in an 800x450 frame (`crazygames.min_font`, checked by the layout checker at 800x450 and 907x510); renamed **Immune Frenzy** ("Petri Panic" is taken; the project name is unchanged so saves stay); two console errors fixed; covers, trailer and listing redone for this game.
+- **Signature move:** a dash **swallows** small germs (`balance.devour`, overhaul only): it heals a little, brings the next dash sooner, the cell swells, gulp sound, "GULP xN".
+- **A first stage casual players can win:** the casual bot won Stage 1 2% of the time, now about 9 in 10; passive players dead inside a minute 79% -> about 6%. Stages 2-5 about 35-60% with the upgrades a player has by then. First-pass stages are softened (`stages[].first_overrides`); Relapse keeps its old strength. The casual bot now flees from germ edges, dodges close shots and half the boss slams (`--player casual|wander|bot`).
+- **First screen:** closer desktop camera (`landscape_view_height` 620), bigger germs and cell, brighter floors, violet spores, a crowd from second 0.
+- **Clutter and pacing:** numbers only for crits/elites/bosses, no skill tips for two runs, about a third fewer level-ups (every third is a MUTATION: 2 levels), one-line death tip.
+- **Menu:** locked buttons replaced by one "Clear Stage N to open ..." line.
+- **Not done:** the shop's per-tier values (changing them would undo the balance above; a first visit already buys ~20 tiers), and nothing about sound or real-device frame rate, which this sandbox can't judge.
+
 ## Part 5 (2026-12-22): performance and GUI, three critic rounds
 His brief: "It's much better now but it could be even better. Especially in terms of performance but some of the other visuals too especially gui ... focus on improving the performance as much as physically possible", with a critic after each round, at most 3.
 
@@ -164,7 +176,7 @@ ms total 3.26 → 3.18, draw calls 126.6 → 123.8, sprites +5%, **fill +14%** (
 
 ## Not changed on purpose
 - `overhaul.all_builds` stays false (his rule: other builds get the overhaul only after CrazyGames approves; a test enforces it). Flipping it is the one switch that gives the APK all of this.
-- The cheat menu (`balance.crazygames.cheats`) is still on for his playtests: **turn it off before uploading to CrazyGames** (its button no longer shows over gameplay).
+- The cheat menu (`balance.crazygames.cheats`) is **off** since Part 6; `CHEATS=1 tools/cg_push.sh` turns it on for one playtest build.
 - Things he rejected before (germ wobble, spawn pop-ins, per-type deaths): the kill pop is one generic swell, not per type.
 
 ## Still to check (his playtest)

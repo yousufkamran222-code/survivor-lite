@@ -1,46 +1,45 @@
-# CrazyGames submission kit (draft 2026-11-17)
+# CrazyGames submission kit (Immune Frenzy, 2026-12-22)
 
-Everything the developer-portal form asks for, ready to paste. Files are made by `tools/footage/` (see the end).
+Everything the developer-portal form asks for, ready to paste. Files are made by `tools/footage/` (see the end). The game is the `experimental-overhaul` campaign.
 
 ## Title
-Petri Panic
+Immune Frenzy
+
+(Renamed from Petri Panic on 2026-12-22: another white-blood-cell survivor called "Petri Panic: Germ Survivor" and a Steam "Petri Panic" puzzle game already exist. The save folder and package ID keep the old name, so no one's progress moves. To undo: `balance.title`, the loading screen in `export_presets.cfg` and `tools/footage/cover.py`'s output.)
 
 ## Short description (one line)
-Grow from one white cell into an unstoppable infection: dodge, dash and evolve your way through a dish full of germs.
+You are a white blood cell: dash into germs to swallow them, evolve your weapons and clear the infection organ by organ.
 
 ## Description
-You are a single white cell dropped into a petri dish that is swarming with germs. Your weapons fire on their own, so all you do is move, dash and choose how to grow.
+Germs are pouring in through a fresh cut, and you are the only white blood cell on duty.
 
-Every germ you pop drops XP. Level up to pick 1 of 3 upgrades, max a weapon and its partner to EVOLVE it into something ridiculous, and keep a kill streak going to power up even more. When the dish gets crowded, unleash an OUTBREAK and turn the crowd into gold. Survive five minutes and the Mother Cell herself, then spend your gold on permanent upgrades and come back stronger.
+Your weapons fire on their own. You move, and you DASH: straight through the small germs, swallowing them whole. Level up, pick 1 of 3 upgrades, and max a weapon so a chest can evolve it into something far nastier. Every organ ends with a boss that fights in its own way.
 
-- 4 modes: Classic survival, Infection (loop out and claim the dish), Swarm (turn germs into an army) and Nucleus (defend the core with towers)
-- 4 weapons, each with its own evolution
-- Skill moves: Perfect Dodge, Overdrive, Clutch Claims and MEGA KILLS
-- Virulence 1-10 difficulty ladder, a skill tree (The Lab), abilities and daily missions
-- 96 cosmetics: cell skins, styles for each of the 8 weapons (incl. a Mastery style per weapon), kill effects and dash trails
+- A 5-organ campaign: Wound, Bloodstream, Lungs, Gut and Brain, each with its own germs, arena hazard and boss
+- Relapse: every organ again, harder, for double gold
+- 8 weapons, each with an evolution (win stages to unlock more)
+- Permanent upgrades bought with the gold you earn, even from a loss
+- Unlockable extras: side modes, a skill tree, abilities, daily missions and cell skins
 
 ## Controls
 Desktop:
 - WASD or arrow keys: move
-- Space: dash
-- E: open your banked upgrades
-- Q: Outbreak
-- R: ability
+- Space: dash (swallows small germs)
+- R: ability (once unlocked)
 - B: see your build
-- 1-3: Swarm orders / 1-4: build towers (Nucleus)
 - P: pause
 - Mouse: click buttons; you can also drag to move
 
-Mobile (portrait): drag anywhere to move, tap DASH and the other buttons.
+Mobile (portrait): drag anywhere to move, tap DASH.
 
 ## Tags / category
-Action, Survival, Roguelite, Bullet hell, Upgrade, Arcade, Casual, Io (category suggestion: Action)
+Action, Survival, Roguelite, Upgrade, Arcade, Casual (category: Action)
 
 ## Technical answers
 - Orientation on mobile: **portrait**. Desktop plays in landscape.
 - Engine: Godot 4.7 (web export, no threads, no special server headers).
-- Initial download: ~15 MB.
-- Progress save: local for now (Data Module integration comes with Full Launch).
+- Initial download: ~19 MB (the zip; check the size the portal reports, since the mobile homepage needs under 20 MB).
+- Progress save: local, plus the CrazyGames Data module (`Portal`).
 - Ads: none (Basic Launch). In-game purchases: none.
 - Multiplayer: no.
 
@@ -50,24 +49,18 @@ Action, Survival, Roguelite, Bullet hell, Upgrade, Arcade, Casual, Io (category 
 | Cover 16:9 | `build/store_kit/cover_landscape_1920x1080.png` | 1920x1080, title only |
 | Cover 2:3 | `build/store_kit/cover_portrait_800x1200.png` | 800x1200, title only |
 | Cover 1:1 | `build/store_kit/cover_square_800x800.png` | 800x800, title only |
-| Trailer 16:9 | `build/store_kit/trailer_landscape_1920x1080.mp4` | 1080p, 60 fps, silent, ~20 s, starts on the cover (spec `tools/footage/trailer_landscape.json`) |
-| Trailer 2:3 | `build/store_kit/trailer_portrait_1080x1620.mp4` | 1080x1620, 60 fps, silent, ~20 s, starts on the cover (spec `tools/footage/trailer_portrait.json`) |
-| Game build | `build/crazygames.zip` (`tools/crazygames_build.sh`) or the `crazygames.yml` artifact | |
+| Trailer 16:9 | `build/store_kit/trailer_landscape_1920x1080.mp4` | 1080p, 60 fps, silent, ~19 s, starts on the cover (spec `tools/footage/trailer_landscape.json`) |
+| Trailer 2:3 | `build/store_kit/trailer_portrait_1080x1620.mp4` | 1080x1620, 60 fps, silent, starts on the cover (spec `tools/footage/trailer_portrait.json`) |
+| Game build | `build/crazygames.zip` (`tools/crazygames_build.sh`) | the cheat menu is off (`balance.crazygames.cheats` false) |
 
-## Resubmitting from `experimental-overhaul` (2026-12-21)
-If Yousuf keeps the experimental overhaul (`docs/EXPERIMENTAL_OVERHAUL.md`):
-1. **Turn the cheat menu off** (`balance.crazygames.cheats` false), commit, then `tools/crazygames_build.sh`.
-2. New covers + landscape trailer with the new art are in `build/store_kit/` (rebuilt 2026-12-21: `showcase.gd --shot keyart` + `cover.py`; trailer from `trailer_landscape.json`). Both trailers were re-rendered (16:9 and 2:3, ~20 s each; the 2:3 clips use `--crazygames` at 1080x1620 so they show the overhaul in the phone layout).
-3. Notes for QA, in short: a new art direction (characterful cartoon germs with eyes on a living agar dish, a hero with a face), readable combat (compact numbers, clearer late-game effects), a death moment, a busier and fairer default mode, and the earlier first-minute fixes (hot start, desktop layouts, keyboard menus).
-
-## Resubmitting (Phase R overhaul, 2026-11-27)
-1. Download from the cloud session: `build/crazygames.zip` and `build/store_kit/` (covers + `trailer_landscape_1920x1080.mp4` (~20 s, 28 MB) + `trailer_portrait_1080x1620.mp4` (~20 s, 23 MB) + `clips/`).
-2. Test the zip locally (step 6 below): first launch = the hot start, then PLAY CLASSIC; menus in a wide window; press F9 on the menu for a benchmark line (send it to Claude).
-3. In the portal, upload it as **a new version of the same game** (if CrazyGames' reply allows), replace the 3 covers and both trailers, and say in the notes what changed: new art direction, a 60-90 s action opening instead of the long tutorial, desktop layouts, more visual feedback.
+## Resubmitting
+1. `tools/crazygames_build.sh` (check `balance.crazygames.cheats` is false), then test the zip (step 6 below).
+2. In the portal upload it as **a new version of the same game** if their reply allows, change the title to Immune Frenzy, replace the 3 covers and both trailers, and say in the notes what changed: new name, a stage campaign, dash-to-swallow, a gentler first stage, new art and desktop layout, readable at small sizes.
 
 ## How the footage is made (to redo it after changes)
-- `tools/footage/showcase.gd`: plays a scripted shot of the real game (bot or scripted path, invincible) at a fixed 60 fps and saves PNG frames. Shots: horde, outbreak, evolution, dash, swarm, infection, boss, nucleus, cover. Landscape = `--crazygames` at 1920x1080; portrait = 1080x1620.
+- `tools/footage/showcase.gd`: plays a scripted shot of the real game (bot or scripted path, invincible) at a fixed 60 fps and saves PNG frames. Campaign shots (need `--crazygames`): c_devour, c_blood, c_gut, c_evolution, c_boss1, c_boss3. Landscape = `--crazygames` at 1920x1080; portrait = 1080x1620.
 - `tools/footage/edit.py`: `encode` turns frames into a clip; `trailer SPEC.json` cuts clips into a trailer that opens on the cover, with short crossfades.
+- `tools/footage/cover_art.py`: paints the cover art (the cell swallowing germs); `python3 tools/footage/cover_art.py art.png W H`.
 - `tools/footage/cover.py`: puts the title (Lilita One, gold with a dark outline) on a rendered frame.
 - Everything is deterministic: the same shot and seed give the same footage.
 
