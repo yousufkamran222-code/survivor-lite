@@ -228,7 +228,7 @@ func _ready() -> void:
 	_levelup[0].set_meta("nav_pass", [KEY_TAB])  # Tab = later there (Main._levelup_key)
 	_dead = UiKit.overlay(ui_root)
 	_results = UiKit.overlay(ui_root)
-	_pause = UiKit.overlay(ui_root)
+	_pause = UiKit.overlay(ui_root, 0.9)  # "PAUSED" printed over the HUD's clock
 	_chest = UiKit.overlay(ui_root, 0.8)
 	_chest[0].set_meta("nav_pass", [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E])  # Main handles these: skip, then continue
 	_chest[0].gui_input.connect(func(e: InputEvent) -> void:  # tap to skip the chest animation
@@ -1955,13 +1955,13 @@ func _start_button(pool: Array) -> Button:
 
 func _open_start_picker() -> void:
 	if _start_pop == null or not is_instance_valid(_start_pop[0]):
-		_start_pop = UiKit.overlay(ui_root, 0.88)
+		_start_pop = UiKit.overlay(ui_root, 0.96)
 	var col: VBoxContainer = _start_pop[1]
 	UiKit.clear(col)
 	col.add_theme_constant_override("separation", 18)
 	col.add_child(UiKit.display(UiKit.label("START WITH", 52, pal.ui_accent), 10))
 	var grid := GridContainer.new()
-	grid.columns = 4 if landscape else 3
+	grid.columns = 4
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
@@ -1973,7 +1973,7 @@ func _open_start_picker() -> void:
 	for wid in ids:
 		var wd := Arsenal.def_of(data.upgrades, str(wid))
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(196, 160)
+		b.custom_minimum_size = Vector2(164, 160)
 		UiKit.style_button(b, "primary" if wid == pool[0] else "secondary")
 		b.set_meta("nav_id", "start_%s" % str(wid))
 		var v := VBoxContainer.new()
@@ -1986,7 +1986,8 @@ func _open_start_picker() -> void:
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(ic)
-		var nm := UiKit.label(str(wd.get("name", wid)), 21, Color("#2a1a00") if wid == pool[0] else Color.WHITE)
+		var nm := UiKit.label(str(wd.get("name", wid)), 19, Color("#2a1a00") if wid == pool[0] else Color.WHITE)
+		nm.custom_minimum_size.x = 156
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(nm)
 		b.pressed.connect(func() -> void:
@@ -1996,7 +1997,10 @@ func _open_start_picker() -> void:
 			_start_pop[0].visible = false
 			_refresh_stage_card())
 		grid.add_child(KeyNav.first(b) if wid == pool[0] else b)
-	col.add_child(_text_button("Close", func() -> void: _start_pop[0].visible = false))
+	var close := UiKit.button("CLOSE", func() -> void: _start_pop[0].visible = false, 80)
+	close.custom_minimum_size.x = 320
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(close)
 	UiKit.reveal(_start_pop)
 
 
@@ -5565,8 +5569,9 @@ func _pause_build_card() -> Control:
 		var boss_name := str(st.get("boss", {}).get("name", "Boss")).capitalize()
 		box.add_child(UiKit.label("Stage %d  ·  %s  ·  %s" % [sk + 1, str(st.get("name", "")).capitalize(),
 			("%s in %s" % [boss_name, UiKit.fmt_time(left)]) if left > 0.0 else "%s is here" % boss_name], 19, pal.ui_accent))
+	var many := world.owned.size() > 12  # a late build: icons and levels only, or it won't fit a phone
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 6 if many else 4
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 8)
@@ -5585,11 +5590,12 @@ func _pause_build_card() -> Control:
 		var ic := UiKit.glow_icon(id, _card_kind(def)[1], 66, evolved)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cell.add_child(ic)
-		var nm := UiKit.label(str(def.name), 15, Color.WHITE)
-		nm.custom_minimum_size.x = 128
-		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
-		nm.clip_text = true
-		cell.add_child(nm)
+		if not many:
+			var nm := UiKit.label(str(def.name), 15, Color.WHITE)
+			nm.custom_minimum_size.x = 128
+			nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+			nm.clip_text = true
+			cell.add_child(nm)
 		var lv := UiKit.label("EVOLVED" if evolved else "Lv %d" % int(world.owned[id]), 15, pal.ui_accent if evolved else Color(pal.text, 0.75))
 		lv.autowrap_mode = TextServer.AUTOWRAP_OFF
 		cell.add_child(lv)
@@ -5952,7 +5958,8 @@ func _feature_button(id: String, icon_key: String, accent: Color, text: String, 
 		on_press.call()
 	var label := text
 	if not open and wide_btn:  # the half-width pair has no room for both
-		label = ("%s  (STAGE %d)" if id == "infection" else "%.0sSTAGE %d") % [text, int(Campaign.feature(data, id).get("stage", 1))]
+		var at_stage := int(Campaign.feature(data, id).get("stage", 1))
+		label = ("%s  (STAGE %d)" % [text, at_stage]) if id == "infection" else ("STAGE %d" % at_stage)
 	var b: Button = _hub_button(icon_key if open else "lock", accent if open else Color(0.6, 0.55, 0.75), label, act) if wide_btn \
 		else _tile_button(icon_key if open else "lock", accent if open else Color(0.6, 0.55, 0.75), text, act)
 	b.set_meta("nav_id", "feature_%s" % id)

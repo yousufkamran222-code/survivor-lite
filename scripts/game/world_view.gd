@@ -2524,8 +2524,8 @@ func _draw_threats(ci: CanvasItem) -> void:
 			ci.draw_circle(p, cmd_r, Color(cmd_col, 0.07))  # a soft zone, not a stray arc (critic round 4)
 			Strokes.arc(ci, p, cmd_r, 0, TAU, 48, Color(cmd_col, 0.14 + 0.06 * sin(t * 3.0)), 2.0)
 		if cmd_r > 0.0:  # what that crown is (critic round 4: unexplained circles)
-			ci.draw_string_outline(font, at + Vector2(bw / 2.0 - 80.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 160, 16, 6, Color(0, 0, 0, 0.7))
-			ci.draw_string(font, at + Vector2(bw / 2.0 - 80.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 160, 16, cmd_col)
+			ci.draw_string_outline(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, 22, 7, Color(0, 0, 0, 0.75))
+			ci.draw_string(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, 22, cmd_col)
 		if world.affix2_id(i) == "magnet" and pd < float(aff.magnet.radius):  # W6 Twin affixes: a passive second affix
 			Strokes.arc(ci, p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
 		if world.e_affix[i] == World.AFFIX_NONE:

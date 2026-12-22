@@ -1032,9 +1032,10 @@ func _update_layers(delta: float) -> void:
 
 ## W8: a rebake re-renders the whole panel (a texture pass), and late in a run
 ## kills, gold and XP change every frame. Those counters refresh at most every
-## 0.15 s; HP, level, the boss bar, Outbreak and the nucleus within 0.05 s.
+## 0.15 s (web 0.3 s); the clock, HP, level, the boss bar, Outbreak and the
+## nucleus within 0.05 s (web 0.1 s).
 func _bars_urgent() -> bool:
-	for k in [2, 7, 11, 12, 14, 15, 16]:
+	for k in [2, 3, 7, 11, 12, 14, 15, 16]:  # (3: the run clock ticks evenly)
 		if _sig_bars[k] != _sig_bars_drawn[k]:
 			return true
 	return false
@@ -1570,6 +1571,8 @@ func _draw_hint(w: float) -> void:
 		return
 	var a := clampf(minf(_hint_t / 0.25, (HINT_S - _hint_t) / 0.4), 0.0, 1.0)
 	var width := minf(w - 220.0, 540.0)  # the right column holds the buttons
+	if lean and size.y > size.x and world != null and world.ability != "":
+		width = minf(width, ability_center().x - POWER_R - 16.0 - 24.0)  # beside the ability button, not under it
 	var fs := 26
 	var sz := font.get_multiline_string_size(_hint_text, HORIZONTAL_ALIGNMENT_CENTER, width - 40.0, fs)
 	# Above the DASH/UPGRADE buttons; higher when the Nucleus tower bar is up.
@@ -1735,8 +1738,8 @@ func _draw_title(w: float) -> void:
 		ts -= 4  # "RELAPSE: BLOODSTREAM" ran off a phone
 	draw_string_outline(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, ts, 16, Color(UiKit.OUTLINE, a))
 	draw_string(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, ts, Color(pal.ui_accent, a))
-	var fs := 30
-	while fs > 18 and font.get_string_size(title_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > w - 40.0:
-		fs -= 2  # a long stage line fits a phone (it ran off both sides)
-	draw_string_outline(font, Vector2(0, 300 + rise), title_sub, HORIZONTAL_ALIGNMENT_CENTER, w, fs, 8, Color(UiKit.OUTLINE, a))
-	draw_string(font, Vector2(0, 300 + rise), title_sub, HORIZONTAL_ALIGNMENT_CENTER, w, fs, Color(1, 1, 1, a))
+	var fs := 28  # a long stage line wraps (shrunk to one line it was unreadable on a phone)
+	var sw := minf(w - 40.0, 900.0)
+	var at := Vector2((w - sw) / 2.0, 300 + rise)
+	draw_multiline_string_outline(font, at, title_sub, HORIZONTAL_ALIGNMENT_CENTER, sw, fs, 3, 8, Color(UiKit.OUTLINE, a))
+	draw_multiline_string(font, at, title_sub, HORIZONTAL_ALIGNMENT_CENTER, sw, fs, 3, Color(1, 1, 1, a))

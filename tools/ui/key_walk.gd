@@ -36,6 +36,9 @@ func _initialize() -> void:
 		["mode_select", func() -> void:  # W2: the desktop Mode Select
 			main._mode_pick[0].visible = false
 			main._show_mode_select(), true],
+		["start_picker", func() -> void:  # the campaign's starting-weapon picker
+			main._show_menu()
+			main._open_start_picker(), true],
 		["shop", func() -> void: main._show_shop(), true],
 		["shop_popup", func() -> void: _open_first_shop_item(), true],
 		["lab", func() -> void:
