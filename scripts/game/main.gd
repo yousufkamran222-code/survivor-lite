@@ -4142,7 +4142,11 @@ func _upgrade_card(id: String) -> Button:
 	var name := UiKit.display(UiKit.label(def.name, 30, Color.WHITE))
 	name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(name)
+	if tall:  # a tall card is narrow: the name takes its own line (it pushed "NEW DASH" off the card)
+		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(name)
+	else:
+		top.add_child(name)
 	var boosts := false  # a permanent upgrade already gives this card's effect
 	for key in def.levels[0]:
 		boosts = boosts or float(world.meta_bonus.get(key, 0.0)) > 0.0
@@ -4157,7 +4161,10 @@ func _upgrade_card(id: String) -> Button:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sp.visible = not tall
 	top.add_child(sp)
+	if tall:
+		top.alignment = BoxContainer.ALIGNMENT_CENTER
 	var tag := UiKit.label(kind[0], 14, Color(accent, 0.85))
 	tag.add_theme_font_override("font", UiKit.display_font())
 	tag.autowrap_mode = TextServer.AUTOWRAP_OFF

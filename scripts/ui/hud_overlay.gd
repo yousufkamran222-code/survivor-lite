@@ -76,7 +76,11 @@ var _coach_old := ""
 var _coach_old_t := 0.0  # fade-out time left for _coach_old
 const COACH_FADE_S := 0.3
 var title_t := -1.0  # first-launch title over the dish (>= 0 while showing)
-var quiet := false  # an overlay is open (level-up, chest, pause): no banners, titles or toasts under it
+var quiet := false:  # an overlay is open (level-up, chest, pause): no banners, titles or toasts under it
+	set(v):
+		quiet = v
+		if _keys_layer != null:
+			_keys_layer.visible = not v  # (the HUD doesn't repaint while paused: stray "E" / "SPACE" chips stayed over the cards)
 var _hint_t := 0.0  # time the current hint has been up
 const HINT_S := 4.5
 var streak_show := 10
