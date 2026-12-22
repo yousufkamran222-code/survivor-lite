@@ -368,7 +368,8 @@ func consume(events: Array) -> void:
 				_mark_killing_blow(int(ev.get("uid", -1)))
 				_add_fx({"kind": "pop", "pos": ev.pos, "color": c, "r": ev.radius, "life": 0.18}, max_fx)
 				_add_fx({"kind": "kring", "pos": ev.pos, "color": c, "r": ev.radius, "life": 0.22}, max_fx + 10)
-				_add_splat(ev.pos, ev.radius * (3.4 if ev.elite else 2.6), c)
+				if not ev.get("quiet", false):  # (her landing / death wave: no carpet of stains, critic round 5)
+					_add_splat(ev.pos, ev.radius * (3.4 if ev.elite else 2.6), c)
 				if ev.get("gilded", false):
 					# Gold coin sparkle: the germ paid out.
 					for n in 6:
@@ -904,7 +905,7 @@ func _styled_pop(ev: Dictionary, c: Color, max_fx: int) -> void:
 		k += 1
 	_mark_killing_blow(int(ev.get("uid", -1)))
 	var sc: Variant = CosmeticArt.splat_color(_pop, c)
-	if sc != null:
+	if sc != null and not ev.get("quiet", false):
 		_add_splat(ev.pos, ev.radius * (3.4 if ev.elite else 2.6) * float(_pop.get("splat_scale", 1.0)), sc)
 	if ev.get("gilded", false):
 		for n in 6:

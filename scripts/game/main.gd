@@ -964,6 +964,9 @@ func _handle_events(events: Array) -> void:
 				var bn := str(world.boss_def.get("name", "Mother Cell")).to_upper()
 				bn = bn if bn.begins_with("THE ") else "THE " + bn  # campaign: each stage's boss by name
 				hud.toast(bn + (" ENRAGES!" if int(ev.phase) == 3 else " STIRS!"), pal.player_hurt, 2.0)
+				if campaign:  # a phase break: a beat of hit-stop and a shove of the camera (she sheds fodder + a chest)
+					hitstop = maxf(hitstop, 0.12)
+					view.add_shake(10.0)
 			"boss_sig_windup":
 				Sfx.play("boss", 0.0, 1.45)
 				Sfx.vibrate(30)
@@ -1805,6 +1808,10 @@ func _stage_map() -> Control:
 	if _stages_cleared() >= nb and _stage_count() > nb:  # round 2: the Relapse row opens after the Brain
 		var rl := UiKit.display(UiKit.label("RELAPSE", 20, Color("#ff5a7a")), 4)
 		rows.add_child(rl)
+		if overhaul:  # room for the boss faces above the row (critic round 5: they hid this label)
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(0, 22)
+			rows.add_child(gap)
 		rows.add_child(_stage_row(nb, _stage_count(), 70))
 	return rows
 
@@ -1852,7 +1859,7 @@ func _stage_row(from: int, to: int, px: int) -> Control:
 		if overhaul:  # round 5: the stage's boss peeks over its node (a dark silhouette until you reach it)
 			var bsz := px * 1.25  # (her sprite fills about half its atlas cell)
 			var bp := _boss_portrait(st, open, bsz)
-			bp.position = Vector2(px * 0.86, px * 0.02) - Vector2(bsz, bsz) / 2.0
+			bp.position = Vector2(px * 0.86, px * 0.14) - Vector2(bsz, bsz) / 2.0
 			bp.z_index = 1
 			b.add_child(bp)
 		v.add_child(b)
@@ -1902,7 +1909,7 @@ func _boss_portrait(st: Dictionary, open: bool, sz: float) -> Control:
 		tr.size = Vector2(sz, sz)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var bc := GameData.color(str(boss.get("color", "#ff2d55")))
-		tr.modulate = (bc if open else Color(0.3, 0.24, 0.42, 0.9)) if row == 0 else Color.WHITE
+		tr.modulate = (bc if open else Color(0.46, 0.4, 0.62, 0.95)) if row == 0 else Color.WHITE
 		root.add_child(tr)
 	return root
 
@@ -2712,7 +2719,7 @@ func _badge(t: Control, text: String) -> void:
 	badge.position = Vector2(-8, -10)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.add_child(badge)
-	badge.resized.connect(func() -> void: badge.position = Vector2(t.size.x - badge.size.x + 6, -10))
+	badge.resized.connect(func() -> void: badge.position = Vector2(t.size.x - badge.size.x - 6, -10))  # inside the corner (critic round 5: it ran off a phone's edge)
 	var tw := badge.create_tween().set_loops()
 	tw.tween_property(badge, "modulate:a", 0.55, 0.5)
 	tw.tween_property(badge, "modulate:a", 1.0, 0.5)
@@ -4289,6 +4296,10 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			item.add_child(gl)
 			grow.add_child(item)
 		col.add_child(grow)
+		if won and world.boss_kill_t >= 0.0 and world.boss_spawn_t >= 0.0:  # (critic round 5: the win said less than a loss)
+			var bdn := str(GameData.stage_def(data, stage_k).get("boss", {}).get("name", "The boss")).capitalize()
+			var bk := UiKit.display(UiKit.label("%s down in %s" % [bdn, UiKit.fmt_time(world.boss_kill_t - world.boss_spawn_t)], 22, Color("#7cff9b")), 4)
+			col.add_child(bk)
 	if animate and not _pbs.is_empty():  # W7: personal-best fanfare
 		col.add_child(_pb_ribbon(t + 0.5))
 	# Stat tiles: big numbers that count up.
@@ -5442,7 +5453,8 @@ func _update_hints() -> void:
 			_queue_hint(hint)
 	if _hint_queue.is_empty() or hud.hint_showing():
 		return
-	if campaign and (not world.coach().is_empty() or (world.tut != null and world.time < 24.0) or world.boss_index >= 0 or world.boss_arrive_t > 0.0 or world.time < 6.0):
+	if campaign and (not world.coach().is_empty() or (world.tut != null and world.time < 24.0) or world.boss_index >= 0 or world.boss_arrive_t > 0.0 or world.time < 6.0 \
+			or (world.boss_due_t() > 0.0 and world.boss_due_t() - world.time < 8.0)):
 		return  # a first run's coach lines go first; tips wait their turn (round 3: 3 texts in the first 12 s)
 	var next: Dictionary = _hint_queue.pop_front()
 	hud.show_hint(_desk(str(next.text)))

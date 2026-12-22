@@ -1445,9 +1445,14 @@ func _toast_lane(w: float, tsc: float) -> float:
 	for t in toasts:
 		hgt += float(t.get("px", 40.0)) * (tsc if float(t.get("px", 40.0)) > 30.0 else 1.0) * 1.45
 	var first := float(toasts[0].get("px", 40.0)) * (tsc if float(toasts[0].get("px", 40.0)) > 30.0 else 1.0)
-	var py: float = ((world.p_pos - cam_pos) * cam_zoom + size / 2.0).y if world != null else size.y / 2.0
+	var focus := world.p_pos if world != null else cam_pos
+	if world != null and world.boss_index >= 0 and world.boss_index < world.e_pos.size():
+		focus = world.e_pos[world.boss_index]  # keep clear of her (critic round 5: the camera centres you, so the card always went top, over her)
+	elif world != null and world.boss_arrive_t > 0.0:
+		focus = world.boss_arrive_at
+	var py: float = ((focus - cam_pos) * cam_zoom + size / 2.0).y
 	var top := (128.0 if w > size.y else 290.0) + first * 0.9
-	if py < size.y * 0.5 and py < top + hgt + 60.0:
+	if py < size.y * 0.5:
 		return size.y - (150.0 if w > size.y else 330.0) - hgt + first
 	return top
 

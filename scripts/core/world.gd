@@ -76,6 +76,7 @@ var boss_arrive_at := Vector2.ZERO
 var _entrance: Dictionary = {}  # bal.boss_entrance
 var _purge_r := -1.0  # campaign victory purge (balance.victory_purge): the death wave's radius, < 0 = none
 var _purge_at := Vector2.ZERO
+var _land_g0 := 0  # gems below this index predate her landing
 var _landing_clear := false  # this step's deaths are her landing's: no streak, chests or Surge fill (critic round 3)
 var boss_landed_t := -1.0  # when she landed (the auto-Surge and tips wait a beat after)
 var boss_kill_t := -1.0  # and when she died
@@ -729,11 +730,9 @@ func step(dt: float, move: Vector2) -> void:
 	Prof.add("sim.shots", tb)
 	tb = Prof.t()
 	_process_dead()
-	if _landing_clear:  # one magnet pulse after her shockwave's drops: the gems around you fly in (no vacuum chore)
-		var lr := float(_entrance.get("clear_radius", 700.0))
-		for g in g_pull.size():
-			if g_pos[g].distance_squared_to(p_pos) < lr * lr:
-				g_pull[g] = 1
+	if _landing_clear:  # one magnet pulse on her shockwave's own drops (critic round 5: pulling every old gem too stacked 3-6 level-ups)
+		for g in range(mini(_land_g0, g_pull.size()), g_pull.size()):
+			g_pull[g] = 1
 	_landing_clear = false
 	if _purge_r >= 0.0:
 		_update_purge(dt)
@@ -1319,6 +1318,11 @@ func _update_boss_arrival(dt: float) -> void:
 	var r := float(_entrance.get("clear_radius", 700.0))
 	boss_landed_t = time
 	_landing_clear = true
+	_land_g0 = g_pos.size()
+	var br := float(enemy_defs[enemy_idx[id]].get("radius", 60.0)) * 1.4 + p_radius + 30.0
+	if p_pos.distance_to(boss_arrive_at) < br:  # never land on top of you (critic round 5)
+		var away := (p_pos - boss_arrive_at).normalized() if p_pos != boss_arrive_at else Vector2.DOWN
+		p_pos = boss_arrive_at + away * br
 	var prev := _src
 	_src = "other"
 	for i in e_pos.size():
@@ -2320,7 +2324,7 @@ func _process_dead() -> void:
 				_roll_pickup(pos)
 			if _try_convert(i, d):
 				continue
-		var frag: bool = not _cb_frag.is_empty() and not elite and d.behavior != "boss" and e_cb[i] & CB_FRAG == 0 and not d.has("split_into") and e_rad[i] <= float(_cb_frag.max_radius)
+		var frag: bool = not _cb_frag.is_empty() and not _landing_clear and not elite and d.behavior != "boss" and e_cb[i] & CB_FRAG == 0 and not d.has("split_into") and e_rad[i] <= float(_cb_frag.max_radius)
 		_remove_enemy(i)
 		if d.has("split_into"):
 			for k in int(d.split_count):
@@ -3796,6 +3800,11 @@ func _boss_threat(i: int, d: Dictionary, pos: Vector2, dir: Vector2, dist: float
 		_emit({"type": "boss_phase", "phase": ph, "pos": pos})
 		if int(_boss_fight.get("phase_chest_items", 0)) > 0:  # campaign: no elites in her fight, so she drops the chests
 			_drop_chest(pos + (p_pos - pos).normalized() * (e_rad[i] + 50.0), int(_boss_fight.phase_chest_items))
+		var ps: Dictionary = _boss_fight.get("phase_spawn", {})
+		if not ps.is_empty() and enemy_idx.has(str(ps.enemy)):  # a phase break: she sheds a ring of fodder that pops into gems (round 5 critic: the fight paid nothing)
+			var n := int(ps.count)
+			for k in n:
+				_add_enemy(str(ps.enemy), _valid_spawn(pos + Vector2.from_angle(TAU * k / n) * (e_rad[i] + 40.0)))
 	var pulls: Array = d.pull
 	if dist < float(d.pull_radius) and dist > 1.0:
 		p_pull += -dir * float(pulls[ph - 1])

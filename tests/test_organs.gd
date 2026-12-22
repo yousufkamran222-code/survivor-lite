@@ -226,10 +226,11 @@ func test_boss_lands_near_you_and_clears_the_crowd() -> void:
 			near += 1
 	check_eq(near, 0, "her landing pops the germs around you")
 	var loose := 0
-	for g in w.g_pos.size():
-		if w.g_pull[g] == 0 and w.g_pos[g].distance_to(w.p_pos) < 900.0:
+	for g in range(w._land_g0, w.g_pos.size()):
+		if w.g_pull[g] == 0:
 			loose += 1
 	check_eq(loose, 0, "the gems her shockwave dropped fly to you (critic round 4: the pulse ran before the drops)")
+	check(w.e_pos[w.boss_index].distance_to(w.p_pos) > w.e_rad[w.boss_index] + w.p_radius, "she never lands on top of you")
 
 
 func test_landing_kills_give_part_xp_and_elites_are_capped() -> void:
@@ -298,3 +299,26 @@ func test_boss_death_purges_the_dish() -> void:
 	check(w.boss_killed, "she died")
 	check_eq(hostiles, 0, "her death wave popped every germ")
 	check(w.kills <= kills0 + 1 + 2, "the purge doesn't pad the kill count")
+
+
+func test_landing_spawns_no_fragments_and_phases_shed_fodder() -> void:
+	var sd := GameData.apply_stage(_ov(), 1)  # Bloodstream: the Fragments rule
+	var w := World.new(sd, 12)
+	w.bal.debug["invincible"] = true
+	w.cheat_no_spawn = true
+	w._cb_frag["chance"] = 1.0  # every small kill would burst
+	for k in 20:
+		w._add_enemy("swarm", w.p_pos + Vector2.from_angle(k) * 300.0)
+	w.boss_arrive_at = w.p_pos + Vector2(340, 0)
+	w.boss_arrive_t = 0.001
+	w._update_boss_arrival(0.01)  # (cheat_no_spawn skips the spawn block that calls it)
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check_eq(w.hostile_count(), 1, "her landing leaves only her (no fragments)")
+	var bi := w.boss_index
+	check(bi >= 0, "she landed")
+	var ps: Dictionary = w._boss_fight.get("phase_spawn", {})
+	check(not ps.is_empty(), "campaign phases shed fodder")
+	w.e_hp[bi] = w.e_maxhp[bi] * 0.5
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.hostile_count() >= 1 + int(ps.count) - 2, "a phase break sheds a ring of %d germs (%d alive)" % [int(ps.count), w.hostile_count()])
