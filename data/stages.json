@@ -19,7 +19,7 @@
   },
   "_waves_overrides": "Merged into every stage's waves: no final minute (a stage ends on its boss, not at 5:00).",
   "_opening": "Extra wave events in every stage: rings of small swarm germs at 0.3, 11 and 22 s (critic round 4: one ring, then a flat 0:10-0:30) (grunts made Bloodstream a wall: bot 17% -> 0%) (the dish was empty for the first seconds).",
-  "opening": [{"t": 0.3, "enemy": "swarm", "count": 12, "pattern": "ring", "radius": 300}, {"t": 11, "enemy": "swarm", "count": 14, "pattern": "ring", "radius": 300}, {"t": 22, "enemy": "swarm", "count": 16, "pattern": "ring", "radius": 300}],
+  "opening": [{"t": 0.05, "enemy": "swarm", "count": 24, "pattern": "ring", "radius": 240}, {"t": 0.05, "enemy": "grunt", "count": 12, "pattern": "ring", "radius": 420}, {"t": 11, "enemy": "swarm", "count": 14, "pattern": "ring", "radius": 300}, {"t": 22, "enemy": "swarm", "count": 16, "pattern": "ring", "radius": 300}],
   "waves_overrides": {"final_minute_s": 99999, "elites": {"final_from_s": 99999}},
   "_hazard": "A stage's `hazard` (merged as balance.hazard, World \"Organs\"): its arena hazard. flow = a current that carries you (flow px/s; germs/gems drift germ_share/gem_share) and turns every shift_every_s; mucus = slow patches ahead of you (slow = speed mult); acid = pools that hurt you (dmg per tick_s) and germs (germ_frac of max HP per tick); zap = telegraphed synapse lines (dmg, germ_frac). A boss `sig` is its signature move (replaces the slam): rush (telegraphed charge leaving slowing clots), spores (telegraphed bursts around you + a ring of shots), acid (acid pools lobbed toward you), blink (lands near you in a ring of shots, then synapse lines fan out). every_s / count per HP phase.",
   "_budget_curve": "Replaces waves.budget_curve in every stage: more germs in the first two minutes than the old Classic (an empty opening read as a slow game); from 3:00 the same as before.",
@@ -47,7 +47,7 @@
     {"id": "nucleus", "kind": "mode", "stage": 4, "floor": "brain", "name": "NUCLEUS", "desc": "Tower defence: build pads, hold the nucleus for 12 waves."}
   ],
   "_handbook": "The campaign's Handbook text where the general entry describes something the campaign changed or cut (\"\" hides the entry).",
-  "handbook": {
+  "handbook": {"dash": "{dash} to dash: a quick burst the way you're moving, and for a moment nothing can hurt you. Dash THROUGH small germs to swallow them: each one heals you a little and brings the next dash sooner. Elites, bosses and big germs are too large to swallow.", 
     "win": "A stage is won by killing its boss. She arrives a few minutes in (the timer shows BOSS IN m:ss); clear the dish around you before then and she is easier to reach.",
     "outbreak": "Kills fill the ring around DASH. When it's full the Immune Surge fires by itself: 5 s of faster, harder weapons, half damage taken and more XP.",
     "side_effects": "",
@@ -64,7 +64,7 @@
     {"id": "move", "text": "Drag anywhere to move. Your cell fires by itself", "target": "move", "max_s": 6, "start": {"ambient": 1.0, "offers": [["nova", "chain", "orbit"]]}, "until": {"moved": 200}},
     {"id": "gems", "text": "Grab the gems to level up", "show_s": 4, "max_s": 12, "start": {"ambient": 1.0}, "until": {"banked": 1}},
     {"id": "upgrade", "text": "LEVEL UP! Tap UPGRADE", "target": "upgrade", "only_when_ready": true, "max_s": 25, "start": {"ambient": 1.0}, "until": {"picks": 1}},
-    {"id": "dash", "text": "Tap DASH to burst through a crowd", "target": "dash", "max_s": 20, "start": {"ambient": 1.0}, "until": {"dashes": 1}},
+    {"id": "dash", "text": "Tap DASH through small germs to swallow them", "target": "dash", "max_s": 20, "start": {"ambient": 1.0}, "until": {"dashes": 1}},
     {"id": "goal", "text": "Survive until the boss comes. Kill it to clear the stage", "show_s": 5, "max_s": 6, "start": {"ambient": 1.0}, "until": {"time": 6}}
   ],
   "stages": [

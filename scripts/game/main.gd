@@ -1671,6 +1671,12 @@ func _desk(txt: String) -> String:
 func _landscape_run(d: Dictionary) -> Dictionary:
 	if landscape:
 		GameData._merge(d.balance, bal.get("crazygames", {}).get("landscape", {}))
+		# The spawn box must sit just outside what this window shows: an
+		# ultrawide one is wider than the data's 16:9 box.
+		var half := _logical_size(DisplayServer.window_get_size()) / maxf(view.base_zoom, 0.01) / 2.0
+		var perf: Dictionary = d.balance.perf
+		perf.spawn_box_x = maxf(float(perf.get("spawn_box_x", 0.0)), half.x + 60.0)
+		perf.spawn_box_y = maxf(float(perf.get("spawn_box_y", 0.0)), half.y + 60.0)
 	return d
 
 

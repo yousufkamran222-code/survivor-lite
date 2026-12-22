@@ -306,6 +306,8 @@ func set_world(w: World) -> void:
 			var path := "res://assets/processed/overhaul/bg_%s.png" % ft
 			if ft != "" and ResourceLoader.exists(path):
 				_bg_tex = load(path)
+		var fg := float(w.bal.get("overhaul", {}).get("floor_gain", 1.0))  # the dark-field floors lifted out of the murk
+		_floor.self_modulate = Color(fg, fg, fg)
 		_floor.queue_redraw()
 		var key := str(w.bal.get("floor_tex", ""))
 		if w.bal.has("stage") and w.data.has("stages"):
