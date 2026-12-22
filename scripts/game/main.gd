@@ -599,7 +599,7 @@ func _process(delta: float) -> void:
 	_update_hints()
 	_boss_warning()
 	if campaign and world.state == "playing" and world.pending_levelups > 0 and (world.tut == null or not world.tut.paused()) and not _boss_intro() and not world.boss_killed \
-			and (_lu_open_t < 0.0 or world.time - _lu_open_t >= float(data.stages.get("levelup_gap_s", 0.0)) or world.time < _lu_open_t):
+			and (_lu_open_t < 0.0 or world.time - _lu_open_t >= float(data.stages.get("levelup_gap_s", 0.0) if world.level <= 3 else data.stages.get("levelup_gap_late_s", data.stages.get("levelup_gap_s", 0.0))) or world.time < _lu_open_t):
 		_open_banked()
 		if world.state == "levelup":
 			_lu_open_t = world.time  # campaign: a level-up opens its cards at once (no banking)
@@ -814,6 +814,7 @@ func _handle_events(events: Array) -> void:
 				if campaign and bool(world.bal.get("boss_kill_wins", false)):  # the stage is won: say so in the dish
 					hud.toast("STAGE CLEARED!", pal.ui_accent, 2.0, 84.0)
 					view.mega_kill(ev.pos)
+					view.boss_burst(ev.pos)
 					Sfx.play("mega", 0.0)
 					Sfx.vibrate(120)
 			"death":
@@ -988,7 +989,8 @@ func _handle_events(events: Array) -> void:
 			"flow_shift":
 				hud.toast("THE CURRENT TURNS", Color("#ffb3c1"), 1.6)
 			"lull":
-				hud.toast("The dish goes quiet...", Color(pal.text, 0.8), 2.5)
+				if not (campaign and world.boss_due_t() > 0.0 and world.boss_due_t() - world.time < 12.0):  # (her own warning follows: one line, critic round 6)
+					hud.toast("The dish goes quiet...", Color(pal.text, 0.8), 2.5)
 			"surge":
 				Sfx.play("elite", 0.0, 0.8)
 				Sfx.vibrate(80)
@@ -1863,9 +1865,9 @@ func _stage_row(from: int, to: int, px: int) -> Control:
 			_stage_shown = k
 			_refresh_stage_card())
 		if overhaul:  # round 5: the stage's boss peeks over its node (a dark silhouette until you reach it)
-			var bsz := px * 1.25  # (her sprite fills about half its atlas cell)
+			var bsz := px * 0.95  # (her sprite fills about half its atlas cell)
 			var bp := _boss_portrait(st, open, bsz)
-			bp.position = Vector2(px * 0.86, px * 0.14) - Vector2(bsz, bsz) / 2.0
+			bp.position = Vector2(px * 0.98, px * 0.06) - Vector2(bsz, bsz) / 2.0  # on the tile's top-right corner, off the number (critic round 6)
 			bp.z_index = 1
 			b.add_child(bp)
 		v.add_child(b)
@@ -2722,10 +2724,12 @@ func _merge_cloud() -> void:
 func _badge(t: Control, text: String) -> void:
 	var badge := UiKit.chip(text, Color("#ff5a7a"), Color.WHITE, 15)
 	badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	badge.position = Vector2(-8, -10)
+	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN  # grows leftward from the button's corner (critic rounds 5-6: it ran off a phone's edge)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.add_child(badge)
-	badge.resized.connect(func() -> void: badge.position = Vector2(t.size.x - badge.size.x - 6, -10))  # inside the corner (critic round 5: it ran off a phone's edge)
+	badge.offset_right = -6.0
+	badge.offset_left = -6.0
+	badge.offset_top = -10.0
 	var tw := badge.create_tween().set_loops()
 	tw.tween_property(badge, "modulate:a", 0.55, 0.5)
 	tw.tween_property(badge, "modulate:a", 1.0, 0.5)
@@ -4283,6 +4287,28 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	bv.add_child(sub)
 	banner.add_child(bv)
 	col.add_child(banner)
+	if campaign and stage_k >= 0 and won and overhaul:  # critic round 6: the boss you beat, stamped CURED
+		var holder := Control.new()
+		holder.custom_minimum_size = Vector2(0, 150)
+		var face := _boss_portrait(GameData.stage_def(data, stage_k), true, 290.0)
+		holder.add_child(face)
+		holder.resized.connect(func() -> void: face.position = Vector2(holder.size.x / 2.0 - 145.0, -70.0))
+		var stamp := UiKit.display(UiKit.label("CURED", 44, Color("#7cff9b")), 6)
+		stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
+		holder.add_child(stamp)
+		stamp.rotation = -0.22
+		holder.resized.connect(func() -> void: stamp.position = Vector2(holder.size.x / 2.0 - 10.0, 70.0))
+		if animate:
+			stamp.modulate.a = 0.0
+			var stw := stamp.create_tween()
+			stw.tween_interval(t + 0.35)
+			stw.tween_callback(func() -> void:
+				stamp.modulate.a = 1.0
+				stamp.scale = Vector2(1.9, 1.9)
+				Sfx.play("crunch", 0.0)
+				Sfx.vibrate(40))
+			stw.tween_property(stamp, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		col.add_child(holder)
 	if campaign and stage_k >= 0 and won:  # round 2: the stage's stars, new ones popping in
 		var stars := StarRow.make(Campaign.stars_of(Save.profile, str(GameData.stage_def(data, stage_k).id)), 46.0, _stars_new if animate else [], t + 0.5)
 		stars.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

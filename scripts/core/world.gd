@@ -1295,6 +1295,13 @@ func _update_purge(dt: float) -> void:
 		_purge_r = -9.0
 
 
+func _boss_land_r() -> float:
+	for e in enemy_defs:
+		if e.behavior == "boss":
+			return float(e.get("radius", 60.0)) * 1.4 + p_radius + 30.0
+	return 150.0
+
+
 func _elites_alive() -> int:
 	var n := 0
 	for i in e_elite.size():
@@ -1305,6 +1312,10 @@ func _elites_alive() -> int:
 
 func _update_boss_arrival(dt: float) -> void:
 	boss_arrive_t -= dt
+	var keep := _boss_land_r() + 120.0
+	if p_pos.distance_to(boss_arrive_at) < keep:  # her marker slides away from you (critic round 6: snapping you aside was a hidden teleport)
+		var away := (boss_arrive_at - p_pos).normalized() if boss_arrive_at != p_pos else Vector2.UP
+		boss_arrive_at = boss_arrive_at.lerp(p_pos + away * keep, minf(1.0, dt * 10.0))
 	if boss_arrive_t > 0.0:
 		return
 	boss_arrive_t = -9.0  # landed (never again this run)
@@ -1319,7 +1330,7 @@ func _update_boss_arrival(dt: float) -> void:
 	boss_landed_t = time
 	_landing_clear = true
 	_land_g0 = g_pos.size()
-	var br := float(enemy_defs[enemy_idx[id]].get("radius", 60.0)) * 1.4 + p_radius + 30.0
+	var br := _boss_land_r()
 	if p_pos.distance_to(boss_arrive_at) < br:  # never land on top of you (critic round 5)
 		var away := (p_pos - boss_arrive_at).normalized() if p_pos != boss_arrive_at else Vector2.DOWN
 		p_pos = boss_arrive_at + away * br
@@ -3799,7 +3810,7 @@ func _boss_threat(i: int, d: Dictionary, pos: Vector2, dir: Vector2, dist: float
 		boss_phase = ph
 		_emit({"type": "boss_phase", "phase": ph, "pos": pos})
 		if int(_boss_fight.get("phase_chest_items", 0)) > 0:  # campaign: no elites in her fight, so she drops the chests
-			_drop_chest(pos + (p_pos - pos).normalized() * (e_rad[i] + 50.0), int(_boss_fight.phase_chest_items))
+			_drop_chest(pos - (p_pos - pos).normalized().orthogonal() * (e_rad[i] + 150.0), int(_boss_fight.phase_chest_items))  # beside her, off her path to you (critic round 6: she walked over it)
 		var ps: Dictionary = _boss_fight.get("phase_spawn", {})
 		if not ps.is_empty() and enemy_idx.has(str(ps.enemy)):  # a phase break: she sheds a ring of fodder that pops into gems (round 5 critic: the fight paid nothing)
 			var n := int(ps.count)

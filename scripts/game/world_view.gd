@@ -189,7 +189,7 @@ func setup(game_data: Dictionary) -> void:
 	_splats = _batch(ShapeTextures.splat(), int(juice.get("splat_max", 50)))
 	_plague = _batch(ShapeTextures.splat(), 200)
 	_gems = _batch(ShapeTextures.diamond(), int(bal.xp.max_gems))
-	_shots = _batch(disc, int(perf.max_enemy_shots) * 2)
+	_shots = _batch(disc, int(perf.max_enemy_shots) * 3)
 	_darkfield = bool(bal.get("overhaul_on", false)) and str(bal.get("overhaul", {}).get("art", "")) == "darkfield"
 	if _darkfield:  # R1: one atlas row per germ type, so each type has its own shape
 		_bg_tex = load("res://assets/processed/overhaul/bg_df.png")
@@ -838,6 +838,17 @@ func _draw_claim_wave(ci: CanvasItem) -> void:
 
 ## MEGA KILL (Main decides when): a white flash where the crowd died and a
 ## shockwave racing out across the screen (outline rings only: no big fills).
+## Round 6 critic: the stage boss bursts into a fountain of gem and gold
+## sparks (presentation only; the gold is already counted).
+func boss_burst(at: Vector2) -> void:
+	var max_fx := _fx_cap() + 60
+	var gold := Color("#ffd166")
+	for n in 48:
+		var a := randf() * TAU
+		var c: Color = gold if n % 3 == 0 else (pal.gem_large if n % 3 == 1 else pal.gem_small)
+		_add_fx({"kind": "dot", "pos": at, "vel": Vector2(cos(a), sin(a)) * randf_range(220, 620), "drag": 2.2, "color": c, "r": randf_range(5.0, 9.0), "life": randf_range(0.7, 1.2)}, max_fx)
+
+
 func mega_kill(at: Vector2) -> void:
 	var max_fx := _fx_cap() + 10
 	add_shake(float(juice.get("mega_shake", 12.0)))
@@ -1483,6 +1494,14 @@ func _fill_shots() -> void:
 	_shots.begin()
 	var c: Color = pal.enemy_shot
 	var dark := c.darkened(0.3)
+	if _darkfield:  # overhaul: a hot halo with a white core, so a shot never reads as a coin or gem (critic round 6)
+		var halo := Color(c, 0.5)
+		for i in world.s_pos.size():
+			_shots.add(world.s_pos[i], 20.0, halo)
+			_shots.add(world.s_pos[i], 12.0, c)
+			_shots.add(world.s_pos[i], 6.0, Color.WHITE)
+		_shots.commit()
+		return
 	for i in world.s_pos.size():
 		_shots.add(world.s_pos[i], 16.0, dark)
 		_shots.add(world.s_pos[i], 10.0, c)

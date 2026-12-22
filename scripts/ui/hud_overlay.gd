@@ -102,6 +102,8 @@ func toast(text: String, color: Color, life: float = 2.0, px: float = 40.0) -> v
 		if t.text == text:
 			t.t = 0.0
 			return
+	if toasts.is_empty():
+		_lane_low = -1  # a new card picks its lane afresh
 	toasts.append({"text": text, "color": color, "t": 0.0, "life": life, "px": px})
 	while toasts.size() > (2 if lean else 3):  # campaign: one lane, a title + its line at most (critic round 2)
 		toasts.pop_front()
@@ -408,7 +410,7 @@ func _draw_hud() -> void:
 		return
 	# Toasts (below the first-launch title while it shows, so STAGE 1 never sits on the name).
 	var ty := 290.0 if title_t < 0.0 or title_text == "" else 370.0
-	var tsc := 0.72 if lean and w > size.y else 1.0  # campaign desktop: a smaller card in a lane clear of the fight (critic round 4)
+	var tsc := (0.72 if w > size.y else 0.82) if lean else 1.0  # (phone: a little smaller over the fight, critic round 6)  # campaign desktop: a smaller card in a lane clear of the fight (critic round 4)
 	if lean and not toasts.is_empty():
 		ty = _toast_lane(w, tsc)
 	for t in toasts:
@@ -1452,9 +1454,14 @@ func _toast_lane(w: float, tsc: float) -> float:
 		focus = world.boss_arrive_at
 	var py: float = ((focus - cam_pos) * cam_zoom + size / 2.0).y
 	var top := (128.0 if w > size.y else 290.0) + first * 0.9
-	if py < size.y * 0.5:
+	if _lane_low < 0:  # chosen once per card, so it never jumps lanes mid-card (critic round 6)
+		_lane_low = 1 if py < size.y * 0.5 else 0
+	if _lane_low == 1:
 		return size.y - (150.0 if w > size.y else 330.0) - hgt + first
 	return top
+
+
+var _lane_low := -1  # campaign toast lane for the current card: 1 low, 0 high, -1 not chosen
 
 
 func _big_toast() -> bool:

@@ -561,7 +561,7 @@ def build_overhaul_player(n: int = 128) -> None:
 STAGE_FLOORS = [
     ("blood", (44, 10, 18), (12, 3, 5), (16, 4, 8), [(150, 30, 50), (120, 20, 60), (170, 60, 60)], 21),
     ("lungs", (64, 40, 40), (14, 8, 8), (20, 12, 12), [(160, 112, 105), (142, 94, 90), (172, 131, 120)], 22),  # salmon tissue, 25% darker (critic round 5: pale floors hid small germs) (violet / mauve read like the Brain, slate like the Wound)
-    ("gut", (32, 26, 14), (8, 6, 3), (10, 8, 4), [(79, 66, 38), (69, 58, 33), (88, 74, 42)], 23),  # ochre, 25% darker (green hid the green germs), soft swirls
+    ("gut", (36, 29, 15), (8, 7, 3), (11, 8, 4), [(89, 75, 42), (78, 66, 37), (100, 83, 48)], 23),  # ochre, 15% darker (25% read near-black, critic round 6) (green hid the green germs), soft swirls
     ("brain", (44, 14, 42), (11, 4, 11), (16, 6, 16), [(170, 60, 150), (120, 50, 160), (190, 90, 170)], 24),
 ]
 
