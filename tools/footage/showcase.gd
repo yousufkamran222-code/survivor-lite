@@ -64,7 +64,7 @@ func _process(_delta: float) -> bool:
 		var k := int(round((t - rec_from) * FPS))
 		if k % every == 0:
 			var img := root.get_texture().get_image()
-			img.save_png("%s/%05d.png" % [out, saved])
+			img.save_jpg("%s/%05d.jpg" % [out, saved], 0.95)  # PNG took seconds a frame at 1080p
 			saved += 1
 	if t >= float(cfg.warm) + float(cfg.dur):
 		print("SHOT %s frames %d" % [shot, saved])
@@ -173,7 +173,7 @@ func _prepare_profile() -> void:
 	if cfg.has("stage"):
 		sv.profile.settings["dev_all_virulence"] = false
 		if not sv.profile.records.has("classic"):
-			sv.profile.records["classic"] = {}
+			sv.profile._record("classic")
 		sv.profile.records.classic["virulence"] = int(cfg.stage)
 		sv.mode = "classic"
 	else:

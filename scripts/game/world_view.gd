@@ -1296,7 +1296,7 @@ func _process_view(delta: float) -> void:
 	var lead := world.p_vel * float(juice.get("cam_lead_s", 0.0))
 	var bi := world.boss_index
 	if bi >= 0 and bi < world.e_pos.size() and world.bal.has("stage"):  # campaign: lean toward her so she stays in view (critic round 3)
-		lead += (0.35 * (world.e_pos[bi] - world.p_pos)).limit_length(200.0)
+		lead += (0.45 * (world.e_pos[bi] - world.p_pos)).limit_length(240.0)
 	_look = _look.lerp(lead, 1.0 - exp(-float(juice.get("cam_lead_rate", 4.0)) * delta))
 	var crowd_k := clampf((float(world.hostile_count()) - float(juice.get("cam_crowd_from", 60))) / maxf(float(juice.get("cam_crowd_span", 100)), 1.0), 0.0, 1.0)
 	_zoom_crowd = lerpf(_zoom_crowd, 1.0 - float(juice.get("cam_crowd_zoom", 0.0)) * crowd_k, 1.0 - exp(-0.8 * delta))
@@ -1700,12 +1700,15 @@ func _add_ghost(pos: Vector2, t: int, r: float) -> void:
 const SWALLOW_S := 0.22
 const SWELL_MAX := 0.45
 var _swell := 0.0
+const CHOMP_S := 0.32
+var _chomp := 0.0
 var _sw_from := PackedVector2Array()
 var _sw_type := PackedInt32Array()
 var _sw_t0 := PackedFloat32Array()
 
 
 func _swallow(ev: Dictionary) -> void:
+	_chomp = CHOMP_S
 	_swell = minf(SWELL_MAX, _swell + 0.07)
 	_squash = maxf(_squash, 0.16)
 	if _detail_row0 <= 0 or int(ev.etype) >= enemy_colors.size():
@@ -2391,6 +2394,7 @@ func _update_cell_pose(delta: float) -> void:
 	_squash = lerpf(_squash, stretch, 1.0 - exp(-14.0 * delta))
 	_hurt_squish = maxf(0.0, _hurt_squish - delta * 5.0)
 	_swell = maxf(0.0, _swell - delta * 0.22)  # digesting
+	_chomp = maxf(0.0, _chomp - delta)
 
 
 func _draw_player(ci: CanvasItem) -> void:
@@ -2434,7 +2438,9 @@ func _draw_player(ci: CanvasItem) -> void:
 	ci.draw_set_transform(p, 0.0, Vector2(sx * 0.5 + 0.5, sy * 0.5 + 0.5))
 	# Nucleus leads the turn, with a small highlight.
 	var nc := Vector2.from_angle(_face) * r * (-0.22 if _player_eyes else 0.28) + CosmeticArt.nucleus_jitter(_skin, _cell_t, r)
-	var nr := r * (0.36 if _player_eyes else 0.44)
+	if _player_eyes:  # tucked low and behind, clear of the face
+		nc = Vector2(-r * 0.5 - cos(_face) * r * 0.06, r * 0.26) + CosmeticArt.nucleus_jitter(_skin, _cell_t, r)
+	var nr := r * (0.26 if _player_eyes else 0.44)
 	ci.draw_texture_rect(_disc_tex, Rect2(nc - Vector2(nr, nr), Vector2(nr, nr) * 2.0), false, CosmeticArt.nucleus_color(_skin, pal.player_nucleus))
 	var hl := nc + Vector2(-0.35, -0.35) * nr
 	ci.draw_texture_rect(_disc_tex, Rect2(hl - Vector2(nr, nr) * 0.3, Vector2(nr, nr) * 0.6), false, Color(1, 1, 1, 0.55))
@@ -2442,7 +2448,7 @@ func _draw_player(ci: CanvasItem) -> void:
 		var look := Vector2.from_angle(_face)
 		if world.p_vel.length_squared() > 1.0:
 			look = world.p_vel.normalized()
-		CosmeticArt.draw_eyes(ci, _disc_tex, Vector2.ZERO, Vector2.from_angle(_face), look, r)
+		CosmeticArt.draw_face(ci, _disc_tex, Vector2.ZERO, Vector2.from_angle(_face), look, r, _chomp / CHOMP_S)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_weapon_auras_front(ci, p, r, nc, nr)
 	# Late in a run germs, orbs and rays bury the cell: a dark-and-white rim finds it.

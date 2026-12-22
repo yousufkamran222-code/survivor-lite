@@ -2,7 +2,7 @@
 """Footage editing with ffmpeg: frames -> clips, clips -> a trailer.
 
   python3 tools/footage/edit.py encode FRAMES_DIR OUT.mp4
-      PNG frames (00000.png ...) at 60 fps -> a high-quality H.264 clip.
+      JPG or PNG frames (00000.jpg ...) at 60 fps -> a high-quality H.264 clip.
 
   python3 tools/footage/edit.py trailer SPEC.json OUT.mp4
       SPEC: {"size": [1920, 1080], "cover": "cover.png", "cover_s": 1.0,
@@ -12,6 +12,7 @@
       faststart. Prints the length and size.
 """
 import json
+import os
 import subprocess
 import sys
 
@@ -24,7 +25,8 @@ def run(cmd):
 
 
 def encode(frames, out):
-    run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", f"{frames}/%05d.png",
+    ext = "jpg" if os.path.exists(f"{frames}/00000.jpg") else "png"
+    run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", f"{frames}/%05d.{ext}",
          "-c:v", "libx264", "-preset", "slow", "-crf", "12", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out])
 
 
@@ -69,7 +71,6 @@ def trailer(spec_path, out):
     run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-filter_complex", ";".join(filters), "-map", f"[{cur}]",
          "-t", f"{total:.3f}", "-an", "-c:v", "libx264", "-preset", "slow", "-crf", str(spec.get("crf", 17)), "-pix_fmt", "yuv420p",
          "-r", str(FPS), "-movflags", "+faststart", out])
-    import os
     print(f"{out}: {probe_len(out):.2f} s, {os.path.getsize(out) / 1e6:.1f} MB")
 
 

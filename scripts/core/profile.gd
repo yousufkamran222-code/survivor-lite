@@ -209,11 +209,11 @@ func refund_meta(defs: Array, now: int) -> int:
 ## covers it. Returns the gold spent (0 = nothing bought).
 func buy_meta(def: Dictionary, now: int) -> int:
 	var lv := meta_level(def.id)
-	if lv >= def.costs.size() or gold < int(def.costs[lv]):
+	var cost := Progression.meta_next_cost(def, lv)
+	if cost < 0 or gold < cost:
 		return 0
-	var cost := int(def.costs[lv])
 	gold -= cost
-	meta_levels[def.id] = lv + 1
+	meta_levels[def.id] = mini(lv + Progression.meta_step(def), def.costs.size())
 	updated_at = now
 	return cost
 

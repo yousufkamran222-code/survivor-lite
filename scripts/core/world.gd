@@ -2627,7 +2627,19 @@ func _levelup_wave() -> void:
 func _roll() -> Array:
 	var u: Dictionary = bal.upgrades
 	var n := int(u.offers_per_level) + int(stats.get("extra_offers", 0.0))  # Lab: Lucky Strain
-	return Upgrades.roll_offers(_offerable(), owned, rng, n, int(u.max_weapons), float(u.owned_weight_mult), offer_bias())
+	var out := Upgrades.roll_offers(_offerable(), owned, rng, n, int(u.max_weapons), float(u.owned_weight_mult), offer_bias())
+	# Campaign: every early pick has a weapon on it (a first level-up of only
+	# passives and dash cards read as "nothing happened").
+	if level <= int(u.get("weapon_offer_until", 0)) and not out.is_empty() and not out.any(func(id: String) -> bool: return upgrade_defs[id].type == "weapon"):
+		var held := 0
+		for id in owned:
+			if upgrade_defs.has(id) and upgrade_defs[id].type == "weapon":
+				held += 1
+		var weapons: Array = _offerable().filter(func(d: Dictionary) -> bool:
+			return d.type == "weapon" and int(owned.get(d.id, 0)) < Upgrades.max_level(d) and (owned.has(d.id) or held < int(u.max_weapons)))
+		if not weapons.is_empty():
+			out[rng.randi() % out.size()] = str(weapons[rng.randi() % weapons.size()].id)
+	return out
 
 
 ## Shop evolution upgrades (evo_<weapon>) raise the odds of that weapon being

@@ -63,7 +63,9 @@ static func meta_effect_text(meta_def: Dictionary, level: int) -> String:
 		for k in mini(level, meta_def.tier_text.size()):
 			lines.append(str(meta_def.tier_text[k]))
 		return "\n".join(lines)
-	return "%s %s" % [meta_total_text(meta_def, level), meta_def.get("label", "")]
+	var one := is_equal_approx(float(meta_def.get("per_level", 0.0)) * level, 1.0)
+	var label: String = meta_def.get("label_one", meta_def.get("label", "")) if one else meta_def.get("label", "")
+	return "%s %s" % [meta_total_text(meta_def, level), label]
 
 
 ## What one tier adds (tiered upgrades), else the usual effect text.
@@ -132,4 +134,13 @@ static func metric_value(s: Dictionary, metric: String) -> int:
 static func meta_next_cost(meta_def: Dictionary, level: int) -> int:
 	if level >= meta_def.costs.size():
 		return -1
-	return int(meta_def.costs[level])
+	var sum := 0
+	for k in range(level, mini(level + meta_step(meta_def), meta_def.costs.size())):
+		sum += int(meta_def.costs[k])
+	return sum
+
+
+## Tiers one purchase buys (the campaign shop sells each item in about five
+## steps you can feel; `bundle` is set in GameData.apply_overhaul).
+static func meta_step(meta_def: Dictionary) -> int:
+	return maxi(int(meta_def.get("bundle", 1)), 1)

@@ -439,7 +439,7 @@ func _draw_hud() -> void:
 		_draw_ability_button()
 	_draw_rift_hud(w)
 	_draw_orders()
-	if show_keys and not covered:
+	if show_keys and not covered and not quiet:  # no stray key chips over the level-up or pause
 		_draw_keys()
 	elif _sig_keys != "":
 		_sig_keys = ""
@@ -462,7 +462,7 @@ func _draw_hud() -> void:
 		for t in toasts:
 			hgt += float(t.get("px", 40.0)) * tsc * 1.45
 		if bs.y + brs > ty - 70.0 and bs.y - brs < ty + hgt:
-			under = 0.35  # she walked under the card: let her show through (critic round 8)
+			under = 0.82  # she walked under the card: it thins a little (0.35 made her name unreadable)
 	for t in toasts:
 		var k: float = t.t / t.life
 		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - t.t * 6.0)
@@ -470,7 +470,7 @@ func _draw_hud() -> void:
 		var px: float = t.get("px", 40.0) * (tsc if t.get("px", 40.0) > 30.0 else 1.0)
 		if lean:  # a dark plate under each line: readable over any floor or hazard
 			var tw := _stext_w(t.text, px) + 36.0
-			draw_rect(Rect2(w / 2.0 - tw / 2.0, ty - px * 0.92, tw, px * 1.22), Color(0.02, 0.03, 0.08, 0.5 * a))
+			draw_rect(Rect2(w / 2.0 - tw / 2.0, ty - px * 0.92, tw, px * 1.22), Color(0.02, 0.03, 0.08, 0.72 * a))
 		_stext(t.text, Vector2(w / 2.0, ty), 1, px * pop, 8.0 * px / 40.0, Color(t.color, a), 0.6)
 		ty += px * 1.45  # room for the pop-in (x1.25) without touching the next line
 	_draw_pops()

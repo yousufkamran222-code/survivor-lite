@@ -309,6 +309,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if screen == "menu" and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F9:
 		start_benchmark("classic" if event.shift_pressed else "")  # Shift+F9: the late-game fight (W1)
 		return
+	if crazygames and screen == "paused" and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_P:
+		_resume()  # P pauses and unpauses
+		get_viewport().set_input_as_handled()
+		return
 	if screen == "levelup" and event is InputEventKey and event.pressed and not event.echo:
 		_levelup_key(event.physical_keycode)
 		return
@@ -820,7 +824,7 @@ func _handle_events(events: Array) -> void:
 					Sfx.vibrate(120)
 					var bn := str(world.boss_def.get("name", "Mother Cell")).to_upper()
 					hud.toasts.clear()  # her card picks its own lane (critic round 7: it inherited the warning's)
-					hud.toast(bn if bn.begins_with("THE ") else "THE " + bn, GameData.color(str(world.boss_def.get("color", "#ff2d55"))).lightened(0.15), 2.6, 64.0)
+					hud.toast(bn if bn.begins_with("THE ") else "THE " + bn, pal.ui_accent, 2.6, 64.0)  # gold on a solid plate: her own colour vanished over her
 					hud.toast("Boss  ·  " + str(world.boss_def.get("intro", "hunts you, pulls you in, slams where you stand")), Color(pal.text, 0.85), 2.6, 24.0)
 			"boss_killed":
 				_moments.append([world.time, "boss_down"])
@@ -2397,9 +2401,8 @@ func _cheapest_upgrade() -> int:
 	var best := 1 << 30
 	for m in data.meta:
 		var lv := int(Save.meta_levels.get(m.id, 0))
-		var costs: Array = m.get("costs", [])
-		if lv < costs.size():
-			best = mini(best, int(costs[lv]))
+		if m.has("costs") and lv < m.costs.size():
+			best = mini(best, Progression.meta_next_cost(m, lv))
 	return best
 
 
@@ -5017,7 +5020,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 
 
 ## A passive card's running total: "Total +24% » +36%" (one stat per level).
-const STAT_UNITS := {"regen": " HP/s", "max_hp": " max HP", "amount": " shot", "dash_charges": " charge", "ally_cap": " allies", "dash_damage": " damage"}
+const STAT_UNITS := {"regen": " HP/s", "max_hp": " max HP", "amount": " shots", "dash_charges": " charges", "ally_cap": " allies", "dash_damage": " damage"}
 
 
 func _passive_total(def: Dictionary, nl: int) -> String:
@@ -5033,7 +5036,7 @@ func _passive_total(def: Dictionary, nl: int) -> String:
 	var nxt := have + float(lv[nl - 1].get(key, 0.0))
 	var pct := key in PCT_STATS  # (critic round 7: a < 1.0 test made Repair's 0.4 HP/s read "+40%")
 	var unit := str(STAT_UNITS.get(key, ""))
-	var f := func(x: float) -> String: return ("+%d%%" % roundi(x * 100.0)) if pct else ("+%s%s" % [str(snappedf(x, 0.1)).trim_suffix(".0"), unit])
+	var f := func(x: float) -> String: return ("+%d%%" % roundi(x * 100.0)) if pct else ("+%s%s" % [str(snappedf(x, 0.1)).trim_suffix(".0"), unit.trim_suffix("s") if is_equal_approx(x, 1.0) else unit])
 	if nl == 1:  # a new passive: where it can go (critic round 6: one line in a tall card)
 		var top := 0.0
 		for row in lv:
@@ -5255,7 +5258,7 @@ func _stat_tile(caption: String, value: float, kind: String, delay: float) -> Co
 func _collect(again: bool) -> void:
 	if _collecting:
 		return
-	if _results_gold > 0 and is_instance_valid(_results_wallet) and is_instance_valid(_results_gold_icon):
+	if not again and _results_gold > 0 and is_instance_valid(_results_wallet) and is_instance_valid(_results_gold_icon):  # retry is instant
 		_collecting = true
 		await _gold_fly_in(_results_gold)
 		_collecting = false

@@ -176,7 +176,7 @@ func _tile(m: Dictionary) -> Button:
 	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	v.add_child(name)
 	# What one level gives, so tiles read without opening the popup.
-	var what := _fixed_label(str(m.get("tile", Progression.meta_effect_text(m, 1))), 18, Color(col, 0.95))
+	var what := _fixed_label(str(m.get("tile", Progression.meta_effect_text(m, Progression.meta_step(m)))), 18, Color(col, 0.95))
 	what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	what.clip_text = true
@@ -192,8 +192,8 @@ func _tile(m: Dictionary) -> Button:
 		now.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(now)
 	var bar := TierBar.new()
-	bar.have = lv
-	bar.total = total
+	bar.have = ceili(lv / float(Progression.meta_step(m)))  # one segment per purchase
+	bar.total = ceili(total / float(Progression.meta_step(m)))
 	bar.color = pal.ui_accent if maxed else col
 	bar.custom_minimum_size = Vector2(0, 14)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -311,17 +311,18 @@ func _fill_popup(flash: int) -> void:
 	halo.add_child(ic)
 	body.add_child(halo)
 	body.add_child(UiKit.label(m.name, 42, Color.WHITE))
-	body.add_child(UiKit.label(m.desc, 23, Color(pal.text, 0.7)))
+	var step := Progression.meta_step(m)
+	body.add_child(UiKit.label(m.desc if step == 1 else "%s each level" % Progression.meta_effect_text(m, step), 23, Color(pal.text, 0.7)))
 	# Tier bar + level in words.
 	var bar := TierBar.new()
 	bar.name = "Bar"
-	bar.have = lv
-	bar.total = total
+	bar.have = ceili(lv / float(step))
+	bar.total = ceili(total / float(step))
 	bar.color = pal.ui_accent if maxed else col
-	bar.flash_index = flash
+	bar.flash_index = -1 if flash < 0 else ceili((flash + 1) / float(step)) - 1
 	bar.custom_minimum_size = Vector2(0, 24)
 	body.add_child(bar)
-	body.add_child(UiKit.label("Fully upgraded!" if maxed else "Level %d of %d" % [lv, total], 21, pal.ui_accent if maxed else Color(pal.text, 0.6)))
+	body.add_child(UiKit.label("Fully upgraded!" if maxed else "Level %d of %d" % [bar.have, bar.total], 21, pal.ui_accent if maxed else Color(pal.text, 0.6)))
 	# Now -> next, in words.
 	var fx := HBoxContainer.new()
 	fx.name = "Effect"
@@ -334,7 +335,7 @@ func _fill_popup(flash: int) -> void:
 		arrow.color = GREEN
 		arrow.custom_minimum_size = Vector2(28, 0)
 		fx.add_child(arrow)
-		fx.add_child(_effect_box("NEXT", Progression.meta_tier_text(m, lv + 1) if m.has("tier_text") else Progression.meta_effect_text(m, lv + 1), GREEN, true))
+		fx.add_child(_effect_box("NEXT", Progression.meta_tier_text(m, lv + 1) if m.has("tier_text") else Progression.meta_effect_text(m, mini(lv + step, total)), GREEN, true))
 	body.add_child(fx)
 	# The big button.
 	if maxed:

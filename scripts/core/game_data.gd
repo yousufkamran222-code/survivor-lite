@@ -261,6 +261,11 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 	if ov.has("default_mode"):
 		d.balance["default_mode"] = str(ov.default_mode)
 	_overhaul_evolutions(d, ov.get("evolution", {}))
+	var steps := int(d.get("stages", {}).get("shop_steps", 0))
+	if steps > 0 and bool(d.get("stages", {}).get("enabled", false)):
+		for m in d.get("meta", []):
+			if not m.has("tier_text") and m.costs.size() > steps:
+				m["bundle"] = ceili(m.costs.size() / float(steps))
 	_overhaul_lab(d, ov.get("lab", {}))
 	# Balance pass B3: weapon numbers ({upgrade id: patch}, {evolution id: patch};
 	# deep-merged, so a "levels" / "desc" list replaces the whole list).

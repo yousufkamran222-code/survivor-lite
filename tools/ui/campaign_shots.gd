@@ -127,7 +127,7 @@ func _profile(cleared: int) -> void:
 	sv.profile.stats["runs"] = maxi(int(sv.profile.stats.get("runs", 0)), 3)
 	sv.profile.settings["dev_all_virulence"] = false
 	if not sv.profile.records.has("classic"):
-		sv.profile.records["classic"] = {}
+		sv.profile._record("classic")
 	sv.profile.records.classic["virulence"] = cleared
 	var meta := {}
 	for m in main.data.meta:
