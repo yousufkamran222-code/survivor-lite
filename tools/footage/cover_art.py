@@ -101,9 +101,10 @@ def germ(im, x, y, r, kind, colour, look, spin=0.0, alpha=255):
     im.alpha_composite(layer, (int(x) - pad, int(y) - pad))
 
 
-def hero(im, x, y, r, face):
-    """The white cell, lunging toward `face` with its mouth open."""
-    glow(im, x, y, r * 1.35, CYAN, 120)
+def hero(im, x, y, r, face, gape=True, halo=True):
+    """The white cell, lunging toward `face`, mouth open (`gape`) or set."""
+    if halo:
+        glow(im, x, y, r * 1.35, CYAN, 120)
     d = ImageDraw.Draw(im)
     for k in range(30):  # cilia
         a = math.tau * k / 30
@@ -117,9 +118,13 @@ def hero(im, x, y, r, face):
     # Mouth: a wide gape on the side it is lunging to.
     mx, my = x + math.cos(face) * r * 0.42, y + math.sin(face) * r * 0.42 + r * 0.16
     mr = r * 0.52
-    d.ellipse([mx - mr * 1.12, my - mr * 1.02, mx + mr * 1.12, my + mr * 1.02], fill=INK)
-    d.ellipse([mx - mr, my - mr * 0.9, mx + mr, my + mr * 0.9], fill=(92, 22, 66))
-    d.ellipse([mx - mr * 0.6, my + mr * 0.08, mx + mr * 0.62, my + mr * 0.84], fill=(255, 112, 150))
+    if gape:
+        d.ellipse([mx - mr * 1.12, my - mr * 1.02, mx + mr * 1.12, my + mr * 1.02], fill=INK)
+        d.ellipse([mx - mr, my - mr * 0.9, mx + mr, my + mr * 0.9], fill=(92, 22, 66))
+        d.ellipse([mx - mr * 0.6, my + mr * 0.08, mx + mr * 0.62, my + mr * 0.84], fill=(255, 112, 150))
+    else:  # a confident grin
+        box = [mx - mr * 0.85, my - mr * 0.95, mx + mr * 0.85, my + mr * 0.45]
+        d.chord(box, 12, 168, fill=(92, 22, 66), outline=INK, width=int(r * 0.075))
     # Nucleus and eyes (big, fierce).
     nx, ny = x - math.cos(face) * r * 0.55, y - math.sin(face) * r * 0.2 + r * 0.3
     d.ellipse([nx - r * 0.24, ny - r * 0.24, nx + r * 0.24, ny + r * 0.24], fill=CYAN)
@@ -134,6 +139,16 @@ def hero(im, x, y, r, face):
         d.ellipse([px - pr, py - pr, px + pr, py + pr], fill=INK)
         d.ellipse([px - pr * 0.6, py - pr * 0.65, px - pr * 0.05, py - pr * 0.1], fill=(255, 255, 255))
         d.line([(ex + side * er * 1.15, ey - er * 1.7), (ex - side * er * 1.0, ey - er * 0.98)], fill=INK, width=int(r * 0.09))  # lowered toward the middle: hungry
+
+
+def mascot(out, size, gape):
+    """The cover's hero as a game sprite (facing right, transparent): body
+    radius = 0.38 of the texture, so cilia and outline fit."""
+    big = size * SS * 2
+    im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    hero(im, big / 2, big / 2, big * 0.38, -0.12, gape=gape, halo=False)
+    im.resize((size, size), Image.LANCZOS).save(out)
+    print(out, size)
 
 
 def art(out, w, h):
@@ -181,4 +196,8 @@ def art(out, w, h):
 
 
 if __name__ == "__main__":
+    if "--mascot" in sys.argv:  # the in-game / menu hero sprites
+        mascot("assets/processed/overhaul/mascot.png", 256, False)
+        mascot("assets/processed/overhaul/mascot_gape.png", 256, True)
+        raise SystemExit(0)
     art(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))

@@ -163,6 +163,18 @@ static func draw_eyes(ci: CanvasItem, disc: Texture2D, c: Vector2, face: Vector2
 		_disc(ci, disc, pc + Vector2(-0.35, -0.4) * pr, pr * 0.36, Color.WHITE)
 
 
+## The cover's mascot (tools/footage/cover_art.py --mascot) stands in for the
+## default skin, in the run and on the menu. The body's radius is MASCOT_BODY
+## of the texture's width.
+const MASCOT := "res://assets/processed/overhaul/mascot.png"
+const MASCOT_GAPE := "res://assets/processed/overhaul/mascot_gape.png"
+const MASCOT_BODY := 0.38
+
+
+static func is_mascot(skin: Dictionary) -> bool:
+	return str(skin.get("id", "white")) == "white"
+
+
 ## The hero's face, the one on the cover: an upright pair of eyes toward where
 ## it heads, lowered "hungry" brows, and a mouth that opens wide when it
 ## swallows (`chomp` 0..1).

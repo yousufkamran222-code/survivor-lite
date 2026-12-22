@@ -73,7 +73,8 @@
   ],
   "stages": [
     {"id": "wound", "name": "THE WOUND", "organ": "Wound", "desc": "Germs pour in through a fresh cut. Hold the line.",
-     "floor": "#d9f2ff", "accent": "#5ce1e6", "ramp": 0, "mods": {}, "curveballs": [], "spawn_weights": {"grunt": 7, "swarm": 10, "spitter": 1.0, "brute": 0.8}, "budget_curve": [[0, 4.0], [45, 5.0], [90, 7.0], [150, 9.5], [180, 13.5], [210, 16.9], [240, 24.0], [300, 30.0]], "boss_s": 180,
+     "floor": "#ffd9d0",
+      "floor_tex": "wound", "accent": "#5ce1e6", "ramp": 0, "mods": {}, "curveballs": [], "spawn_weights": {"grunt": 7, "swarm": 10, "spitter": 1.0, "brute": 0.8}, "budget_curve": [[0, 4.0], [45, 5.0], [90, 7.0], [150, 9.5], [180, 13.5], [210, 16.9], [240, 24.0], [300, 30.0]], "boss_s": 180,
      "boss": {"name": "MOTHER CELL", "intro": "hunts you, pulls you in, slams where you stand", "color": "#ff2d55", "min_life_s": 18}, "unlock_weapon": "lash", "rule": "",
      "overrides": {"difficulty": {"damage_taken_mult": 0.7}}, "first_overrides": {"difficulty": {"damage_taken_mult": 0.5}, "player": {"regen": 0.6}, "safety_net": {"guard_above": 0.3, "low_hp_frac": 0.35, "low_hp_mult": 0.6}}},
     {"id": "blood", "first_overrides": {"difficulty": {"damage_taken_mult": 0.45}, "player": {"regen": 0.6}, "safety_net": {"max_virulence": 5, "guard_above": 0.3, "low_hp_frac": 0.35, "low_hp_mult": 0.6}}, "floor_tex": "blood", "name": "BLOODSTREAM", "organ": "Blood", "desc": "Fast germs ride the current. Some split when popped.",

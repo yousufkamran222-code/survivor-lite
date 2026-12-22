@@ -69,7 +69,7 @@
   },
   "daily_campaign": {
     "_doc": "The campaign's dailies (same rules as `daily`): goals a stage run can meet, plus side-mode goals once a side mode is open ('{mode}' only picks side modes).",
-    "cosmetic_per_day": 1,
+    "cosmetic_per_day": 1, "first_day_groups": ["general"], "first_day_max_tier": 0,
     "claim_by_hand": true,
     "all_bonus": {"gold": 200, "genes": 2},
     "groups": [
@@ -79,7 +79,10 @@
       {"id": "skill", "name": "SKILL", "count": 1, "color": "#ff6b8b"},
       {"id": "side", "name": "SIDE MODES", "count": 1, "color": "#7cff9b"}
     ],
-    "pool": [
+    "pool": [{"id": "f_run_1", "group": "general", "tier": 0, "first_day_only": true, "text": "Play %d run", "stat": "runs", "agg": "sum", "n": 1, "reward": 60},
+    {"id": "f_kill_200", "group": "general", "tier": 0, "first_day_only": true, "text": "Kill %d germs", "stat": "kills", "agg": "sum", "n": 200, "reward": 60},
+    {"id": "f_level_8", "group": "general", "tier": 0, "first_day_only": true, "text": "Reach level %d in one run", "stat": "level", "agg": "best", "n": 8, "reward": 60},
+    
       {"id": "g_kill_3000", "group": "general", "tier": 1, "text": "Kill %d germs", "stat": "kills", "agg": "sum", "n": 3000, "reward": 60},
       {"id": "g_runs_4", "group": "general", "tier": 1, "text": "Play %d runs", "stat": "runs", "agg": "sum", "n": 4, "reward": 60},
       {"id": "g_chest_8", "group": "general", "tier": 1, "text": "Open %d chests", "stat": "chests", "agg": "sum", "n": 8, "reward": 60},

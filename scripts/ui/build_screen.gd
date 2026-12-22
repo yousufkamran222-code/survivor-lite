@@ -41,7 +41,7 @@ func setup(palette: Dictionary, w: World, evo_by_weapon: Dictionary, evo_by_pass
 		list.add_child(_weapon_row(u, evo_by_weapon))
 	list.add_child(_section("UPGRADES  %d" % passives.size()))
 	if passives.is_empty():
-		list.add_child(_note("None yet. Level up and tap UPGRADE to pick some."))
+		list.add_child(_note("None yet. Level up and %s to pick some." % ("press E" if UiKit.wide and UiKit.hover else "tap UPGRADE")))
 	for u in passives:
 		list.add_child(_passive_row(u, evo_by_passive))
 	# Side Effects taken this run: the power and the drawback, in red/green.

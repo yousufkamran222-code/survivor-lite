@@ -15,7 +15,7 @@ import wave
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 SFX_DIR = ROOT / "assets" / "processed" / "sfx"
@@ -512,7 +512,7 @@ def build_overhaul_germs() -> None:
     _save_rgba(atlas, ROOT / "assets" / "processed" / "overhaul" / "germs_df.png")
 
 
-def build_overhaul_boss(n: int = 128) -> None:
+def build_overhaul_boss(n: int = 192) -> None:
     """boss_df.png: the Mother Cell at twice the germ frame size (she is drawn
     ~260 px wide): row 0 body (tinted), row 1 detail (eyes + gloss), DF_DIRS facings.
     boss_df_<sprite>.png: the campaign stage bosses (stages.json boss.sprite)."""
@@ -559,6 +559,7 @@ def build_overhaul_player(n: int = 128) -> None:
 # Campaign floors (experimental overhaul): one per organ stage, data/stages.json
 # "floor_tex". (name, base RGB, blotch RGB, network RGB, bokeh colours, seed)
 STAGE_FLOORS = [
+    ("wound", (58, 31, 31), (16, 7, 7), (24, 11, 10), [(184, 100, 88), (170, 78, 92), (150, 90, 66)], 25),  # warm flesh
     ("blood", (44, 10, 18), (12, 3, 5), (16, 4, 8), [(150, 30, 50), (120, 20, 60), (170, 60, 60)], 21),
     ("lungs", (64, 40, 40), (14, 8, 8), (20, 12, 12), [(160, 112, 105), (142, 94, 90), (172, 131, 120)], 22),  # salmon tissue, 25% darker (critic round 5: pale floors hid small germs) (violet / mauve read like the Brain, slate like the Wound)
     ("gut", (36, 29, 15), (8, 7, 3), (11, 8, 4), [(89, 75, 42), (78, 66, 37), (100, 83, 48)], 23),  # ochre, 15% darker (25% read near-black, critic round 6) (green hid the green germs), soft swirls
@@ -570,6 +571,38 @@ def build_stage_floors() -> None:
     for (name, base, blot, net, cols, seed) in STAGE_FLOORS:
         build_overhaul_background(512, base=base, blot=blot, net=net, cols=cols, seed=seed,
                                   out=f"bg_{name}.png")
+
+
+def build_wound_cut() -> None:
+    """cut.png: the gash the Wound's germs pour out of (drawn once, under the
+    start): a jagged dark slit with swollen pink lips and a few clots."""
+    w, h, k = 512, 192, 3
+    rng = np.random.default_rng(31)
+
+    def slit(half: float) -> list:
+        xs = np.linspace(26, w - 26, 26)
+        mid = h / 2 + np.sin(xs / 90.0) * 12 + rng.normal(0, 3.5, xs.size)
+        t = np.clip(np.sin(np.pi * (xs - 26) / (w - 52)), 0, 1) ** 0.7
+        top = [(x * k, (y - half * tt - rng.uniform(0, 4)) * k) for x, y, tt in zip(xs, mid, t)]
+        bot = [(x * k, (y + half * tt + rng.uniform(0, 4)) * k) for x, y, tt in zip(xs, mid, t)]
+        return top + bot[::-1]
+
+    img = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
+    for half, col, blur in ((52, (214, 96, 96, 120), 9), (34, (196, 62, 70, 235), 2),
+                            (24, (92, 8, 22, 255), 1), (11, (34, 0, 8, 255), 1)):
+        rng = np.random.default_rng(31)  # the same ragged edge at every depth
+        layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        ImageDraw.Draw(layer).polygon(slit(half), fill=col)
+        img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(blur * k)))
+    d = ImageDraw.Draw(img)
+    rng = np.random.default_rng(33)
+    for _ in range(34):  # clots and droplets around the lips
+        x = rng.uniform(40, w - 40)
+        y = h / 2 + rng.choice([-1, 1]) * rng.uniform(30, 68) + np.sin(x / 90.0) * 12
+        r = rng.uniform(1.5, 6.0)
+        d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=(128, 16, 34, int(rng.uniform(150, 235))))
+    img.resize((w, h), Image.LANCZOS).save(ROOT / "assets" / "processed" / "overhaul" / "cut.png", optimize=True)
+    print("wrote assets/processed/overhaul/cut.png")
 
 
 def build_overhaul_background(size: int = 512, base=(16, 34, 52), blot=(4, 8, 10), net=(3, 8, 9),
@@ -616,6 +649,7 @@ def build_overhaul_art() -> None:
     build_overhaul_germs()
     build_overhaul_boss()
     build_stage_floors()
+    build_wound_cut()
     build_overhaul_player()
     build_overhaul_background()
 

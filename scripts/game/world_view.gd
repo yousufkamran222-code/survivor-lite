@@ -26,6 +26,7 @@ var _darkfield := false  # overhaul art on (balance.overhaul.art "darkfield" wit
 var _bg_tex: Texture2D = BG_TILE
 var _bg_default: Texture2D = null  # the overhaul's own floor (stages swap theirs in)
 var _floor: Node2D  # draws the tiled floor (the only repeat-enabled node)
+var _cut: Texture2D  # stage 1's gash (null elsewhere)
 var _flow: SpriteBatch  # the current's cells and streaks (node rotated to the flow)
 var _props: Node2D  # drifting organ scenery behind everything
 var _prop_kinds: Array = []  # [atlas cell, ...] for this floor
@@ -226,7 +227,7 @@ func setup(game_data: Dictionary) -> void:
 		# Two sprites per germ (tinted body, then untinted eyes + gloss from the detail rows below).
 		_enemies = _batch(atlas, (int(game_data.waves.max_alive) + 120) * 2, ENEMY_DIRS, game_data.enemies.size() * 2)
 		_detail_row0 = game_data.enemies.size()
-		# The Mother Cell: her own 128 px atlas (row 0 body, row 1 detail) in a batch right after the germs.
+		# The Mother Cell: her own 192 px atlas (row 0 body, row 1 detail) in a batch right after the germs.
 		for k in game_data.enemies.size():
 			if str(game_data.enemies[k].get("behavior", "")) == "boss":
 				_boss_type = k
@@ -306,6 +307,7 @@ func set_world(w: World) -> void:
 			var path := "res://assets/processed/overhaul/bg_%s.png" % ft
 			if ft != "" and ResourceLoader.exists(path):
 				_bg_tex = load(path)
+		_cut = load("res://assets/processed/overhaul/cut.png") if ft == "wound" else null
 		var fg := float(w.bal.get("overhaul", {}).get("floor_gain", 1.0))  # the dark-field floors lifted out of the murk
 		_floor.self_modulate = Color(fg, fg, fg)
 		_floor.queue_redraw()
@@ -1361,6 +1363,10 @@ func _draw_floor() -> void:
 	var origin := Vector2(floorf(tl.x / tile), floorf(tl.y / tile)) * tile
 	var size := Vector2(ceilf((vp.x + 128.0) / tile) + 1.0, ceilf((vp.y + 128.0) / tile) + 1.0) * tile
 	_floor.draw_texture_rect(_bg_tex, Rect2(origin, size), true)
+	if _cut != null:  # the Wound: the gash you start on
+		_floor.draw_set_transform(Vector2(0, 30), -0.12, Vector2.ONE)
+		_floor.draw_texture_rect(_cut, Rect2(-460, -172, 920, 345), false)
+		_floor.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_world() -> void:
@@ -1700,6 +1706,9 @@ func _add_ghost(pos: Vector2, t: int, r: float) -> void:
 const SWALLOW_S := 0.22
 const SWELL_MAX := 0.45
 var _swell := 0.0
+var _mascot: Texture2D = preload(CosmeticArt.MASCOT)
+var _mascot_gape: Texture2D = preload(CosmeticArt.MASCOT_GAPE)
+var _mirror := false
 const CHOMP_S := 0.32
 var _chomp := 0.0
 var _sw_from := PackedVector2Array()
@@ -2417,7 +2426,8 @@ func _draw_player(ci: CanvasItem) -> void:
 	_draw_weapon_auras_back(ci, p, r)
 	CosmeticArt.draw_glitch(ci, _cell_tex, p, r / ShapeTextures.CELL_BODY, _skin, _cell_t)
 	ci.draw_set_transform(p, _move_ang, Vector2(sx, sy))
-	CosmeticArt.draw_cilia(ci, r, _skin, body, _cell_t, speed_k, int(juice.get("cilia", 12)))
+	if not (_player_eyes and CosmeticArt.is_mascot(_skin)):  # (the mascot sprite has its own)
+		CosmeticArt.draw_cilia(ci, r, _skin, body, _cell_t, speed_k, int(juice.get("cilia", 12)))
 	if world.perfect_t > 0.0:  # Perfect Dodge buff: a gold halo while it lasts
 		var pr := r * (1.7 + 0.12 * sin(_cell_t * 12.0))
 		ci.draw_texture_rect(_disc_tex, Rect2(-pr, -pr, pr * 2.0, pr * 2.0), false, Color(pal.ui_accent, 0.22 + 0.1 * minf(world.perfect_t, 1.0)))
@@ -2429,8 +2439,20 @@ func _draw_player(ci: CanvasItem) -> void:
 		var gr := r * (1.9 + 0.15 * sin(_cell_t * 14.0))
 		ci.draw_texture_rect(_disc_tex, Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(pal.outbreak, 0.35))
 	var q := r / ShapeTextures.CELL_BODY
-	ci.draw_texture_rect(_cell_tex, Rect2(-q, -q, q * 2.0, q * 2.0), false, body)
-	CosmeticArt.draw_pattern(ci, _disc_tex, r, _skin, _cell_t)
+	var mascot := _player_eyes and CosmeticArt.is_mascot(_skin)
+	if mascot:  # the cover's hero: always upright, mirrored when heading left
+		if cos(_face) < -0.25:
+			_mirror = true
+		elif cos(_face) > 0.25:
+			_mirror = false
+		ci.draw_set_transform(p, 0.0, Vector2(-sx if _mirror else sx, sy))
+		var mq := r / CosmeticArt.MASCOT_BODY / 2.0
+		var tint: Color = pal.player_hurt if body == pal.player_hurt else Color(1, 1, 1, body.a)
+		ci.draw_texture_rect(_mascot_gape if _chomp > 0.0 else _mascot, Rect2(-mq, -mq, mq * 2.0, mq * 2.0), false, tint)
+		ci.draw_set_transform(p, 0.0, Vector2(sx, sy))
+	else:
+		ci.draw_texture_rect(_cell_tex, Rect2(-q, -q, q * 2.0, q * 2.0), false, body)
+		CosmeticArt.draw_pattern(ci, _disc_tex, r, _skin, _cell_t)
 	if float(world.stats.get("shield", 0.0)) > 0.0 and world.shield_cd <= 0.0:
 		Strokes.arc(ci, Vector2.ZERO, r * 1.45, 0, TAU, 28, Color("#7cc6ff", 0.55 + 0.2 * sin(_cell_t * 3.0)), 3.0)  # Lab: Biofilm is up
 	if world.slip_t > 0.0:
@@ -2441,10 +2463,11 @@ func _draw_player(ci: CanvasItem) -> void:
 	if _player_eyes:  # tucked low and behind, clear of the face
 		nc = Vector2(-r * 0.5 - cos(_face) * r * 0.06, r * 0.26) + CosmeticArt.nucleus_jitter(_skin, _cell_t, r)
 	var nr := r * (0.26 if _player_eyes else 0.44)
-	ci.draw_texture_rect(_disc_tex, Rect2(nc - Vector2(nr, nr), Vector2(nr, nr) * 2.0), false, CosmeticArt.nucleus_color(_skin, pal.player_nucleus))
-	var hl := nc + Vector2(-0.35, -0.35) * nr
-	ci.draw_texture_rect(_disc_tex, Rect2(hl - Vector2(nr, nr) * 0.3, Vector2(nr, nr) * 0.6), false, Color(1, 1, 1, 0.55))
-	if _player_eyes:  # overhaul: the hero gets the same googly eyes as the germs, looking where it heads
+	if not mascot:
+		ci.draw_texture_rect(_disc_tex, Rect2(nc - Vector2(nr, nr), Vector2(nr, nr) * 2.0), false, CosmeticArt.nucleus_color(_skin, pal.player_nucleus))
+		var hl := nc + Vector2(-0.35, -0.35) * nr
+		ci.draw_texture_rect(_disc_tex, Rect2(hl - Vector2(nr, nr) * 0.3, Vector2(nr, nr) * 0.6), false, Color(1, 1, 1, 0.55))
+	if _player_eyes and not mascot:  # overhaul: the hero gets the same googly eyes as the germs, looking where it heads
 		var look := Vector2.from_angle(_face)
 		if world.p_vel.length_squared() > 1.0:
 			look = world.p_vel.normalized()

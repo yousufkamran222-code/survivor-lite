@@ -112,6 +112,8 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 		for m in cfg.pool:
 			if not only.is_empty() and int(m.get("tier", 1)) > int(cfg.get("first_day_max_tier", 9)):
 				continue  # WF: a first day of easy ones
+			if only.is_empty() and bool(m.get("first_day_only", false)):
+				continue
 			if str(m.get("group", "")) == str(g.id) and _possible(m, open_modes, modes, weapons, int(ctx.get("virulence", 1))):
 				cands.append(m)
 		_shuffle(cands, rng)

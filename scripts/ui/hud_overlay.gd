@@ -1519,21 +1519,30 @@ func _toast_lane(w: float, tsc: float) -> float:
 	for t in toasts:
 		hgt += float(t.get("px", 40.0)) * (tsc if float(t.get("px", 40.0)) > 30.0 else 1.0) * 1.45
 	var first := float(toasts[0].get("px", 40.0)) * (tsc if float(toasts[0].get("px", 40.0)) > 30.0 else 1.0)
-	var focus := world.p_pos if world != null else cam_pos
-	if world != null and world.boss_index >= 0 and world.boss_index < world.e_pos.size():
-		focus = world.e_pos[world.boss_index]  # keep clear of her (critic round 5: the camera centres you, so the card always went top, over her)
-	elif world != null and world.boss_arrive_t > 0.0:
-		focus = world.boss_arrive_at
-	var py: float = ((focus - cam_pos) * cam_zoom + size / 2.0).y
 	var top := (128.0 if w > size.y else 290.0) + first * 0.9
+	var low := size.y - (150.0 if w > size.y else 330.0) - hgt + first
 	if _lane_low < 0:  # chosen once per card, so it never jumps lanes mid-card (critic round 6)
-		var rel := py < size.y * 0.5
-		if world != null and focus != world.p_pos:
-			rel = focus.y < world.p_pos.y  # by where she is from you: the camera leans toward her, so screen halves were a coin flip (critic round 9)
-		_lane_low = 1 if rel else 0
-	if _lane_low == 1:
-		return size.y - (150.0 if w > size.y else 330.0) - hgt + first
-	return top
+		# The farther lane from you and from her. Where you both will be on
+		# screen: the camera settles leaning toward her (WorldView).
+		var me := size.y * 0.5
+		var her := me
+		if world != null:
+			var at := Vector2.INF
+			if world.boss_index >= 0 and world.boss_index < world.e_pos.size():
+				at = world.e_pos[world.boss_index]
+			elif world.boss_arrive_t > 0.0:
+				at = world.boss_arrive_at
+			if at == Vector2.INF:
+				me = ((world.p_pos - cam_pos) * cam_zoom + size / 2.0).y
+				her = me
+			else:
+				var lean := (0.45 * (at - world.p_pos)).limit_length(240.0)
+				me = size.y * 0.5 - lean.y * cam_zoom
+				her = me + (at.y - world.p_pos.y) * cam_zoom
+		var clear := func(c: float) -> float: return minf(absf(c - me), absf(c - her))
+		var half := hgt * 0.5 - first * 0.5
+		_lane_low = 1 if float(clear.call(low + half)) > float(clear.call(top + half)) else 0
+	return low if _lane_low == 1 else top
 
 
 var _lane_low := -1  # campaign toast lane for the current card: 1 low, 0 high, -1 not chosen

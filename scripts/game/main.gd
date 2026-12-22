@@ -309,6 +309,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if screen == "menu" and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F9:
 		start_benchmark("classic" if event.shift_pressed else "")  # Shift+F9: the late-game fight (W1)
 		return
+	if screen == "build" and event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_B or (crazygames and event.physical_keycode == KEY_P)):
+		_close_build()
+		get_viewport().set_input_as_handled()
+		return
 	if crazygames and screen == "paused" and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_P:
 		_resume()  # P pauses and unpauses
 		get_viewport().set_input_as_handled()
@@ -339,6 +343,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_show_build()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_E, KEY_TAB]:
+		_knows_upgrade()
 		_open_banked()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F:
@@ -381,6 +386,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		# Dash: tap the DASH button, or tap with a second finger while steering.
 		if event.pressed and hud.in_upgrade_button(event.position):
+			_knows_upgrade()
 			_open_banked()
 			return
 		if event.pressed and hud.in_outbreak_button(event.position):
@@ -600,6 +606,7 @@ func _process(delta: float) -> void:
 	Prof.add("ev.consume", tc)
 	world.events.clear()
 	Sfx.set_boss(world.boss_index >= 0)
+	_auto_upgrade(delta)
 	Prof.add("main.events", te)
 	Prof.add_ms("view.batches", SpriteBatch.draw_ms)
 	view.cpu_ms += SpriteBatch.draw_ms  # batched sprite layers count as view too
@@ -3306,7 +3313,7 @@ func _missions_ctx() -> Dictionary:
 		mnames[str(md.id)] = GameData.text(bal, str(md.name))
 		vir = maxi(vir, Save.profile.virulence_cleared(str(md.id)) + 1)
 	return {"weapons": weapons, "weapon_names": wnames, "mode_names": mnames, "virulence": mini(vir, Profile.MAX_VIRULENCE), "cosmetics": data.cosmetics,
-		"new_player": Onboarding.first_session(data, Save.profile, 1)}  # WF: a short first day of dailies
+		"new_player": Onboarding.first_session(data, Save.profile, 1) or (stages_build and int(Save.profile.stats.runs) < 6)}  # WF: a short first day of dailies
 
 
 ## Menu top bar: "DAILY 1/3" (glows green when all are done).
@@ -4367,6 +4374,7 @@ func _show_chest() -> void:
 	burst.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chest[0].add_child(burst)
+	_chest[0].move_child(burst, 0)  # behind the cards: sparks never cover their text
 	var side := UiKit.wide  # PC: the cards sit side by side under the chest
 	var holder: BoxContainer = HBoxContainer.new() if side else VBoxContainer.new()
 	holder.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -4549,6 +4557,37 @@ func _tick_evolution(delta: float) -> void:
 		view.evolution_seq(-1.0, {})
 
 
+## Level-ups wait behind the UPGRADE button (his call: popups annoy). A new
+## player who never presses it levels and dies with one weapon, so until they
+## have pressed it once, a waiting level-up opens by itself: the first few at
+## once, after that (or after "Pick later") only when it has waited a while.
+const AUTO_UPGRADE_S := 1.5  # the first one
+const AUTO_UPGRADE_GAP_S := 5.0  # the next quick ones: time to play in between
+const AUTO_UPGRADE_PATIENT_S := 15.0
+const AUTO_UPGRADE_QUICK := 4
+var _bank_wait := 0.0
+
+
+func _knows_upgrade() -> void:
+	if not bool(Save.profile.settings.get("used_upgrade", false)):
+		Save.profile.settings["used_upgrade"] = true
+		Save.write()
+
+
+func _auto_upgrade(delta: float) -> void:
+	if not campaign or screen != "playing" or world.pending_levelups <= 0 or not _evo_seq.is_empty() \
+			or bool(Save.profile.settings.get("used_upgrade", false)):
+		_bank_wait = 0.0
+		return
+	_bank_wait += delta
+	var opened := int(Save.profile.settings.get("auto_upgrades", 0))
+	var wait := AUTO_UPGRADE_S if opened == 0 else AUTO_UPGRADE_GAP_S
+	if _bank_wait >= (wait if opened < AUTO_UPGRADE_QUICK else AUTO_UPGRADE_PATIENT_S):
+		_bank_wait = 0.0
+		Save.profile.settings["auto_upgrades"] = opened + 1
+		_open_banked()
+
+
 ## Opens the picker for a banked level-up (UPGRADE button, E or Tab).
 func _open_banked() -> void:
 	if screen == "playing" and world.open_banked():
@@ -4559,6 +4598,8 @@ func _open_banked() -> void:
 func _later() -> void:
 	if _picking:
 		return  # a card is already on its way (Back/Esc during the pick animation applied it to a closed level-up; QA Q4)
+	if not bool(Save.profile.settings.get("used_upgrade", false)):  # they asked for room: be patient from now
+		Save.profile.settings["auto_upgrades"] = maxi(int(Save.profile.settings.get("auto_upgrades", 0)), AUTO_UPGRADE_QUICK)
 	world.close_levelup()
 	_levelup[0].visible = false
 	_set_screen("playing")
@@ -5013,7 +5054,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		var glow := again.create_tween().set_loops()
 		glow.tween_property(again, "modulate", Color(1.18, 1.18, 1.18), 0.55).set_trans(Tween.TRANS_SINE).set_delay(1.2)
 		glow.tween_property(again, "modulate", Color.WHITE, 0.55).set_trans(Tween.TRANS_SINE)
-	if campaign and not won and Save.gold >= _cheapest_upgrade():  # a loss: spend the gold first
+	if campaign and Save.gold >= _cheapest_upgrade():  # spend the gold first (also after a win: the next stage is a wall without it)
 		var ub := UiKit.button("UPGRADES", func() -> void:
 			await _collect(false)
 			_show_shop(), 84, "secondary")
