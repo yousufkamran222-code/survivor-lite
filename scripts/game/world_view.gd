@@ -728,7 +728,7 @@ func _draw_weapon_auras_back(ci: CanvasItem, p: Vector2, r: float) -> void:
 			if _inhale > 0.0:
 				var ik := 1.0 - _inhale / maxf(float(fc.get("inhale_s", 0.3)), 0.01)  # 0 -> 1
 				var ir := lerpf(_inhale_r * 0.6, r * 1.2, ik * ik)
-				ci.draw_arc(p, ir, 0, TAU, 48, Color(GameData.color(str(fc.get("front2", "#ffe27a"))), 0.25 + 0.6 * ik), 3.0 + 7.0 * ik)
+				Strokes.arc(ci, p, ir, 0, TAU, 48, Color(GameData.color(str(fc.get("front2", "#ffe27a"))), 0.25 + 0.6 * ik), 3.0 + 7.0 * ik)
 				var g := r * (1.4 + 0.8 * ik)
 				ci.draw_texture_rect(_disc_tex, Rect2(p - Vector2(g, g), Vector2(g, g) * 2.0), false, Color(GameData.color(str(fc.get("core2", "#ffffff"))), 0.3 * ik))
 	if world.wstats.has("orbit"):
@@ -738,7 +738,7 @@ func _draw_weapon_auras_back(ci: CanvasItem, p: Vector2, r: float) -> void:
 		var w := 3.0 if _evo("orbit") else 2.0
 		for k in 3:
 			var s := a0 + TAU * k / 3.0
-			ci.draw_arc(p, rr, s, s + 0.9, 8, Color(c, 0.45), w)
+			Strokes.arc(ci, p, rr, s, s + 0.9, 8, Color(c, 0.45), w)
 
 
 func _draw_weapon_auras_front(ci: CanvasItem, p: Vector2, r: float, nc: Vector2, nr: float) -> void:
@@ -761,7 +761,7 @@ func _draw_weapon_auras_front(ci: CanvasItem, p: Vector2, r: float, nc: Vector2,
 				var d := Vector2.from_angle(ang)
 				var o := d.orthogonal()
 				var b0 := p + d * r * 1.15
-				ci.draw_polyline(PackedVector2Array([b0, b0 + d * 7.0 + o * randf_range(-6, 6), b0 + d * 13.0 + o * randf_range(-6, 6), b0 + d * (18.0 + 8.0 * ak)]),
+				Strokes.polyline(ci, PackedVector2Array([b0, b0 + d * 7.0 + o * randf_range(-6, 6), b0 + d * 13.0 + o * randf_range(-6, 6), b0 + d * (18.0 + 8.0 * ak)]),
 					Color(sc, 0.5 + 0.45 * ak), 2.0)
 	if world.wstats.has("chain") and (_chain_flash > 0.0 or fmod(_cell_t, 0.22 if _evo("chain") else 0.4) < 0.07):
 		var c := _wcolor("chain", pal.chain)
@@ -770,7 +770,7 @@ func _draw_weapon_auras_front(ci: CanvasItem, p: Vector2, r: float, nc: Vector2,
 		var o := d.orthogonal()
 		var b := p + d * r * 1.05
 		var pts := PackedVector2Array([b, b + d * 6.0 + o * 5.0, b + d * 11.0 - o * 4.0, b + d * 17.0 + o * 2.0])
-		ci.draw_polyline(pts, Color(c.lightened(0.3), 0.9), 2.5 if _evo("chain") else 2.0)
+		Strokes.polyline(ci, pts, Color(c.lightened(0.3), 0.9), 2.5 if _evo("chain") else 2.0)
 
 
 ## Evolution sequence driven by Main every frame (t < 0 ends it): the camera
@@ -845,9 +845,9 @@ func _draw_rift(ci: CanvasItem, now: float) -> void:
 		ci.draw_texture_rect(_disc_tex, Rect2(p - Vector2(90, 90), Vector2(180, 180)), false, Color(rc, 0.18 + 0.08 * sin(now * 4.0)))
 		for k in 3:
 			var s := now * (2.0 + k) + TAU * k / 3.0
-			ci.draw_arc(p, 34.0 + 14.0 * k, s, s + 2.2, 16, Color(rc.lightened(0.2 * k), 0.85), 5.0 - k)
+			Strokes.arc(ci, p, 34.0 + 14.0 * k, s, s + 2.2, 16, Color(rc.lightened(0.2 * k), 0.85), 5.0 - k)
 		_dot(ci, p, 16.0 + 3.0 * sin(now * 8.0), Color(1, 1, 1, 0.9))
-		ci.draw_arc(p, 82.0, -PI / 2.0, -PI / 2.0 + TAU * left, 48, Color(1, 1, 1, 0.6), 4.0)
+		Strokes.arc(ci, p, 82.0, -PI / 2.0, -PI / 2.0 + TAU * left, 48, Color(1, 1, 1, 0.6), 4.0)
 	if world.rift_state == World.RIFT_ACTIVE and world.m_state > 0:
 		var mc: Dictionary = world.bal.rift.boss.missile
 		var m := world.m_pos
@@ -1360,9 +1360,9 @@ func _draw_world() -> void:
 		# The arena: dark outside, a glowing pink membrane.
 		var ar := float(world.bal.rift.arena_radius)
 		var rc := GameData.color(world.bal.rift.boss.color)
-		draw_arc(World.RIFT_CENTER, ar + 700.0, 0, TAU, 96, Color(0.04, 0.02, 0.08, 0.92), 1400.0)
-		draw_arc(World.RIFT_CENTER, ar, 0, TAU, 128, Color(rc, 0.5 + 0.2 * sin(_view_t * 3.0)), 12.0)
-		draw_arc(World.RIFT_CENTER, ar - 18.0, 0, TAU, 128, Color(rc, 0.15), 22.0)
+		Strokes.arc(self, World.RIFT_CENTER, ar + 700.0, 0, TAU, 96, Color(0.04, 0.02, 0.08, 0.92), 1400.0)
+		Strokes.arc(self, World.RIFT_CENTER, ar, 0, TAU, 128, Color(rc, 0.5 + 0.2 * sin(_view_t * 3.0)), 12.0)
+		Strokes.arc(self, World.RIFT_CENTER, ar - 18.0, 0, TAU, 128, Color(rc, 0.15), 22.0)
 	if world.flow != Vector2.ZERO:
 		_draw_flow_turn()
 	if not world.hz_kind.is_empty():
@@ -1387,8 +1387,8 @@ func _draw_glows() -> void:
 		draw_texture_rect(_glow_tex, Rect2(world.e_pos[bi] - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(bc, 0.35))
 		# A pulsing ground ring in her colour (critic round 1: bosses blended into the crowd).
 		var pr := world.e_rad[bi] * (1.35 + 0.08 * sin(_view_t * 4.0))
-		draw_arc(world.e_pos[bi], pr, 0, TAU, 48, Color(bc, 0.55), 5.0)
-		draw_arc(world.e_pos[bi], pr + 14.0 + 10.0 * fmod(_view_t, 1.0), 0, TAU, 48, Color(bc, 0.35 * (1.0 - fmod(_view_t, 1.0))), 3.0)
+		Strokes.arc(self, world.e_pos[bi], pr, 0, TAU, 48, Color(bc, 0.55), 5.0)
+		Strokes.arc(self, world.e_pos[bi], pr + 14.0 + 10.0 * fmod(_view_t, 1.0), 0, TAU, 48, Color(bc, 0.35 * (1.0 - fmod(_view_t, 1.0))), 3.0)
 	if not world.trait_cfg.is_empty():
 		_draw_trait_marks()
 
@@ -1413,7 +1413,7 @@ func _draw_trait_marks() -> void:
 		if fl & World.CB_PUFF:
 			var k := 0.5 + 0.5 * sin(_view_t * 5.0 + float(i))
 			_dot(self, p, r * (1.8 + 0.35 * k), Color(1.0, 0.6, 0.75, 0.3))
-			draw_arc(p, r * (1.8 + 0.35 * k), 0, TAU, 20, Color(1.0, 0.75, 0.85, 0.85), 3.0)
+			Strokes.arc(self, p, r * (1.8 + 0.35 * k), 0, TAU, 20, Color(1.0, 0.75, 0.85, 0.85), 3.0)
 		if fl & World.CB_WORM:
 			var lead: int = world._uid_at.get(world.e_lead.get(world.e_uid[i], -1), -1)
 			if lead >= 0 and lead < world.e_pos.size() and world.e_uid[lead] == world.e_lead.get(world.e_uid[i], -1) and world.e_pos[lead].distance_squared_to(p) < 6400.0:
@@ -1439,8 +1439,8 @@ func _draw_wires(ci: CanvasItem) -> void:
 		for k in range(1, 6):
 			pts.append(from.lerp(to, k / 6.0) + side * sin(_view_t * 23.0 + k * 2.7 + uid) * 9.0)
 		pts.append(to)
-		ci.draw_polyline(pts, Color(0.35, 0.95, 1.0, 0.4), 12.0)
-		ci.draw_polyline(pts, Color(0.95, 1.0, 1.0, 0.95), 3.0)
+		Strokes.polyline(ci, pts, Color(0.35, 0.95, 1.0, 0.4), 12.0)
+		Strokes.polyline(ci, pts, Color(0.95, 1.0, 1.0, 0.95), 3.0)
 
 
 func _draw_territory() -> void:
@@ -1534,8 +1534,8 @@ func _rebuild_edge(t: Territory) -> void:
 
 ## Darken everything outside the dish and draw the glass rim.
 func _draw_rim(radius: float) -> void:
-	draw_arc(Vector2.ZERO, radius + 700.0, 0, TAU, 96, Color(0.04, 0.02, 0.08, 0.9), 1400.0)
-	draw_arc(Vector2.ZERO, radius, 0, TAU, 128, Color(0.75, 0.85, 1.0, 0.35), 10.0)
+	Strokes.arc(self, Vector2.ZERO, radius + 700.0, 0, TAU, 96, Color(0.04, 0.02, 0.08, 0.9), 1400.0)
+	Strokes.arc(self, Vector2.ZERO, radius, 0, TAU, 128, Color(0.75, 0.85, 1.0, 0.35), 10.0)
 
 
 ## Nucleus mode: vents, build pads and towers, and the nucleus itself. Drawn
@@ -1547,7 +1547,7 @@ func _draw_defense() -> void:
 	for v in w.vents_active:
 		var vp := w.vent_pos[v]
 		_dot(self, vp, 70.0 + 12.0 * pulse, Color(pal.vent, 0.10 + 0.12 * pulse))
-		draw_arc(vp, 52.0, 0, TAU, 32, Color(pal.vent, 0.5 + 0.4 * pulse), 5.0)
+		Strokes.arc(self, vp, 52.0, 0, TAU, 32, Color(pal.vent, 0.5 + 0.4 * pulse), 5.0)
 	var on := w.pad_under_player()
 	var ps := float(w.dcfg.pad_size)
 	for k in w.pad_pos.size():
@@ -1557,7 +1557,7 @@ func _draw_defense() -> void:
 		var lv := w.pad_level[k]
 		if w.pad_tower[k] < 0:
 			_dot(self, pos, ps, Color(pal.pad, 0.10 if afford else 0.05))
-			draw_arc(pos, ps, 0, TAU, 32, Color(pal.pad, 0.75 if afford else 0.3), 4.0)
+			Strokes.arc(self, pos, ps, 0, TAU, 32, Color(pal.pad, 0.75 if afford else 0.3), 4.0)
 			draw_string(font, pos + Vector2(-40, 9), str(cost), HORIZONTAL_ALIGNMENT_CENTER, 80, 26, Color(1, 1, 1, 0.9 if afford else 0.45))
 		else:
 			var t: Dictionary = w.tower_defs[w.pad_tower[k]]
@@ -1565,7 +1565,7 @@ func _draw_defense() -> void:
 			var maxed := cost < 0
 			_dot(self, pos, ps * 0.78, Color(0, 0, 0, 0.35))
 			_dot(self, pos, ps * 0.66, Color("#3d2d6b"))
-			draw_arc(pos, ps * 0.66, 0, TAU, 28, pal.ui_accent if maxed else tc, 4.0)
+			Strokes.arc(self, pos, ps * 0.66, 0, TAU, 28, pal.ui_accent if maxed else tc, 4.0)
 			IconArt.draw(self, t.weapon, pos, ps * (0.85 + 0.1 * lv), tc)
 			for j in lv:
 				_dot(self, pos + Vector2((j - (lv - 1) / 2.0) * 13.0, ps * 0.66 + 12.0), 4.5, pal.ui_accent if maxed else tc)
@@ -1573,7 +1573,7 @@ func _draw_defense() -> void:
 				var label := "MAX" if maxed else "UP %d" % cost
 				draw_string(font, pos + Vector2(-60, -ps - 10), label, HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(pal.pad if afford else Color(1, 1, 1, 0.5)) if not maxed else pal.ui_accent)
 		if w.pad_progress[k] > 0.0:
-			draw_arc(pos, ps + 8.0, -PI / 2.0, -PI / 2.0 + TAU * minf(w.pad_progress[k], 1.0), 32, pal.pad, 7.0)
+			Strokes.arc(self, pos, ps + 8.0, -PI / 2.0, -PI / 2.0 + TAU * minf(w.pad_progress[k], 1.0), 32, pal.pad, 7.0)
 	# The nucleus: soft glow, membrane, nucleus; flashes when hit.
 	var c := w.core_pos
 	var r := w.core_r * (1.0 + 0.025 * sin(now * 2.0))
@@ -2041,8 +2041,8 @@ func _draw_top_layer() -> void:
 	var tp := Prof.t()
 	if world._purge_r > 0.0 and _darkfield:  # the cure: the ring is where germs are popping right now
 		var fade := clampf(1.0 - world._purge_r / 2200.0, 0.0, 1.0)
-		ci.draw_arc(world._purge_at, world._purge_r, 0, TAU, 72, Color(0.55, 1.0, 0.75, 0.75 * fade), 46.0)
-		ci.draw_arc(world._purge_at, world._purge_r + 26.0, 0, TAU, 72, Color(1, 1, 1, 0.9 * fade), 8.0)
+		Strokes.arc(ci, world._purge_at, world._purge_r, 0, TAU, 72, Color(0.55, 1.0, 0.75, 0.75 * fade), 46.0)
+		Strokes.arc(ci, world._purge_at, world._purge_r + 26.0, 0, TAU, 72, Color(1, 1, 1, 0.9 * fade), 8.0)
 	_draw_trail(ci, now)
 	if not world.e_link.is_empty():
 		_draw_wires(ci)
@@ -2062,6 +2062,7 @@ func _draw_top_layer() -> void:
 	var tbeh := world._tbeh
 	var vr := _view_rect.grow(300.0)
 	var wob := 4.0 * sin(now * 8.0)
+	var rings := PackedVector2Array()  # every elite's ring goes out as one draw
 	for i in epos.size():
 		if team[i] != 0:
 			continue
@@ -2073,9 +2074,16 @@ func _draw_top_layer() -> void:
 			continue
 		if el:
 			var r := world.e_rad[i] * 1.25 + wob
-			ci.draw_arc(p, r, 0, TAU, 32, Color(elite_color, 0.9), 4.0)
 			_dot(ci, p, r + 10.0, Color(elite_color, 0.12))
+			var prev := p + Vector2(r, 0.0)
+			for q in 28:
+				var next := p + Vector2(cos(TAU * (q + 1) / 28.0), sin(TAU * (q + 1) / 28.0)) * r
+				rings.append(prev)
+				rings.append(next)
+				prev = next
 		_draw_telegraph(ci, i)
+	if not rings.is_empty():
+		ci.draw_multiline(rings, Color(elite_color, 0.9), 4.0)
 	for j in world.tower_orbs.size():
 		var tc := GameData.color(world.tower_defs[world.tower_orb_type[j]].get("color", "#ffffff"))
 		_dot(ci, world.tower_orbs[j], world.tower_orb_r[j] + 3.0, Color(tc, 0.35))
@@ -2091,7 +2099,7 @@ func _draw_top_layer() -> void:
 	if not ofx.is_empty() and world.orbit_points.size() > 0:  # R5: a faint glowing track the orbs ride
 		var orad := world.orbit_points[0].distance_to(world.p_pos)
 		var ow := world.orbit_size * float(ofx.get("track_w", 1.2)) * (1.5 if orbit_evo else 1.0)
-		ci.draw_arc(world.p_pos, orad, 0, TAU, 48, Color(oc, float(ofx.get("track_alpha", 0.1)) * (1.6 if orbit_evo else 1.0)), ow)
+		Strokes.arc(ci, world.p_pos, orad, 0, TAU, 48, Color(oc, float(ofx.get("track_alpha", 0.1)) * (1.6 if orbit_evo else 1.0)), ow)
 	var antibody := _darkfield and orb_tex == null and _ab_tex != null  # the default look: real Y antibodies
 	if antibody:  # all the glows and trails first, then every Y: two batches, not two per orb
 		for p in world.orbit_points:
@@ -2148,7 +2156,7 @@ func _draw_top_layer() -> void:
 				# of fill rate, which showed up as frame-time spikes.
 				if f.r < 160.0:
 					_dot(ci, f.pos, f.r * (0.4 + 0.6 * k), Color(c, 0.18 * (1.0 - k)))
-				ci.draw_arc(f.pos, f.r * (0.4 + 0.6 * k), 0, TAU, 40, Color(c, 0.9 * (1.0 - k)), float(f.get("w", 5.0)))
+				Strokes.arc(ci, f.pos, f.r * (0.4 + 0.6 * k), 0, TAU, 40, Color(c, 0.9 * (1.0 - k)), float(f.get("w", 5.0)))
 			"zap":  # S4 Neural Storm: a lingering, crackling, jagged bolt
 				var zt: float = f.t - float(f.delay)
 				if zt < 0.0:
@@ -2167,7 +2175,7 @@ func _draw_top_layer() -> void:
 				var zcore := GameData.color(str(nc.get("core", "#ffffff")))
 				var jagp: PackedVector2Array = f.jag
 				if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
-					ci.draw_polyline(jagp, Color(zc, float(nc.get("glow_a", 0.28)) * za), float(nc.get("glow_w", 18.0)))
+					Strokes.polyline(ci, jagp, Color(zc, float(nc.get("glow_a", 0.28)) * za), float(nc.get("glow_w", 18.0)))
 				_bolt_path(0, jagp, float(nc.get("body_w", 5.0)), Color(zc, za))
 				_bolt_path(1, jagp, float(nc.get("core_w", 2.2)), Color(zcore, za))
 				var fs := float(nc.get("flash_s", 0.0))
@@ -2183,10 +2191,10 @@ func _draw_top_layer() -> void:
 				var hc: Color = f.color
 				var fade := 1.0 - k
 				if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
-					ci.draw_arc(f.pos, hr - hw * 0.7, 0, TAU, 64, Color(hc, 0.08 * fade), hw * 2.4)
-				ci.draw_arc(f.pos, hr * 0.8, 0, TAU, 56, Color(hc, 0.3 * fade), hw * 0.45)
-				ci.draw_arc(f.pos, hr, 0, TAU, 64, Color(hc, 0.9 * (1.0 - k * k)), hw)
-				ci.draw_arc(f.pos, hr + hw * 0.3, 0, TAU, 64, Color(f.core, fade), maxf(2.0, hw * 0.3))
+					Strokes.arc(ci, f.pos, hr - hw * 0.7, 0, TAU, 64, Color(hc, 0.08 * fade), hw * 2.4)
+				Strokes.arc(ci, f.pos, hr * 0.8, 0, TAU, 56, Color(hc, 0.3 * fade), hw * 0.45)
+				Strokes.arc(ci, f.pos, hr, 0, TAU, 64, Color(hc, 0.9 * (1.0 - k * k)), hw)
+				Strokes.arc(ci, f.pos, hr + hw * 0.3, 0, TAU, 64, Color(f.core, fade), maxf(2.0, hw * 0.3))
 			"chain":
 				var pts: PackedVector2Array = f.points
 				var c: Color = f.get("color", pal.chain)
@@ -2223,14 +2231,14 @@ func _draw_top_layer() -> void:
 						_bolt_seg(1, a, mid, core_w, wc)
 						_bolt_seg(1, mid, b, core_w, wc)
 				if glow_w > 0.0 and path.size() > 1:  # the wide glow stays one joined line (separate segments showed as blocks)
-					ci.draw_polyline(path, Color(c, glow_a * fade), glow_w)
+					Strokes.polyline(ci, path, Color(c, glow_a * fade), glow_w)
 			"lance":
 				var lp: PackedVector2Array = f.points
 				var lc: Color = f.color
 				if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
-					ci.draw_polyline(lp, Color(lc, 0.3 * (1.0 - k)), float(f.width) * 2.2)
-				ci.draw_polyline(lp, Color(lc, 1.0 - k), float(f.width) * 0.6)
-				ci.draw_polyline(lp, Color(1, 1, 1, 1.0 - k), 4.0)
+					Strokes.polyline(ci, lp, Color(lc, 0.3 * (1.0 - k)), float(f.width) * 2.2)
+				Strokes.polyline(ci, lp, Color(lc, 1.0 - k), float(f.width) * 0.6)
+				Strokes.polyline(ci, lp, Color(1, 1, 1, 1.0 - k), 4.0)
 			"beamfx":
 				var bw: float = f.width * (1.0 - 0.7 * k)
 				var a2 := 1.0 - k
@@ -2263,7 +2271,7 @@ func _draw_top_layer() -> void:
 				poly.append_array(inner)
 				if span > 0.05:
 					ci.draw_colored_polygon(poly, Color(f.color.lightened(0.3), (0.6 if f.evo else 0.75) * fade))
-					ci.draw_polyline(outer, Color(1, 1, 1, 0.9 * fade), 3.0)
+					Strokes.polyline(ci, outer, Color(1, 1, 1, 0.9 * fade), 3.0)
 			"tag":  # crazygamesv2 V2: claim +N% (fixed font size; rises and fades)
 				var tp2: Vector2 = f.pos + Vector2(0, -50.0 * k)
 				var a := 1.0 - maxf(0.0, (k - 0.6) / 0.4)
@@ -2366,9 +2374,9 @@ func _draw_player(ci: CanvasItem) -> void:
 	ci.draw_texture_rect(_cell_tex, Rect2(-q, -q, q * 2.0, q * 2.0), false, body)
 	CosmeticArt.draw_pattern(ci, _disc_tex, r, _skin, _cell_t)
 	if float(world.stats.get("shield", 0.0)) > 0.0 and world.shield_cd <= 0.0:
-		ci.draw_arc(Vector2.ZERO, r * 1.45, 0, TAU, 28, Color("#7cc6ff", 0.55 + 0.2 * sin(_cell_t * 3.0)), 3.0)  # Lab: Biofilm is up
+		Strokes.arc(ci, Vector2.ZERO, r * 1.45, 0, TAU, 28, Color("#7cc6ff", 0.55 + 0.2 * sin(_cell_t * 3.0)), 3.0)  # Lab: Biofilm is up
 	if world.slip_t > 0.0:
-		ci.draw_arc(Vector2.ZERO, r * 1.3, 0, TAU, 24, Color(IconArt.COLORS.dash, 0.6), 2.0)  # Lab: Slipstream
+		Strokes.arc(ci, Vector2.ZERO, r * 1.3, 0, TAU, 24, Color(IconArt.COLORS.dash, 0.6), 2.0)  # Lab: Slipstream
 	ci.draw_set_transform(p, 0.0, Vector2(sx * 0.5 + 0.5, sy * 0.5 + 0.5))
 	# Nucleus leads the turn, with a small highlight.
 	var nc := Vector2.from_angle(_face) * r * (-0.22 if _player_eyes else 0.28) + CosmeticArt.nucleus_jitter(_skin, _cell_t, r)
@@ -2428,11 +2436,11 @@ func _draw_beam(ci: CanvasItem, now: float) -> void:
 			for e in world.bal.symptoms.events:
 				if str(e.id) == "burst":
 					dist = float(e.get("dist", 420.0))
-			ci.draw_arc(p0, dist, 0, TAU, 64, Color("#ff5a7a", 0.35 + 0.3 * sin(now * 12.0)), 6.0)
+			Strokes.arc(ci, p0, dist, 0, TAU, 64, Color("#ff5a7a", 0.35 + 0.3 * sin(now * 12.0)), 6.0)
 			return
 		"bloom":
 			var k := fmod(now * 0.8, 1.0)
-			ci.draw_arc(p0, 80.0 + 360.0 * k, 0, TAU, 64, Color("#7cff9b", 0.6 * (1.0 - k)), 5.0)
+			Strokes.arc(ci, p0, 80.0 + 360.0 * k, 0, TAU, 64, Color("#7cff9b", 0.6 * (1.0 - k)), 5.0)
 			return
 	if world.sym_id != "antibiotics":
 		return
@@ -2468,8 +2476,8 @@ func _draw_decoy(ci: CanvasItem) -> void:
 		CosmeticArt.draw_eyes(ci, _disc_tex, Vector2.ZERO, Vector2.UP, Vector2.UP, r)
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var br := float(bal.player.decoy_blast_radius)
-	ci.draw_arc(p, br, 0, TAU, 48, Color(body, 0.18), 2.0)  # where the burst will reach
-	ci.draw_arc(p, lerpf(br, r * 1.2, k), 0, TAU, 40, Color(pal.ui_accent, 0.35 + 0.45 * k), 3.0 + 2.0 * k)  # the fuse
+	Strokes.arc(ci, p, br, 0, TAU, 48, Color(body, 0.18), 2.0)  # where the burst will reach
+	Strokes.arc(ci, p, lerpf(br, r * 1.2, k), 0, TAU, 40, Color(pal.ui_accent, 0.35 + 0.45 * k), 3.0 + 2.0 * k)  # the fuse
 
 
 ## Elite and boss telegraphs (state read from World each frame): a Rammer's
@@ -2498,12 +2506,12 @@ func _draw_threats(ci: CanvasItem) -> void:
 		var pd := p.distance_to(world.p_pos)  # critic round 1: big aura rings only when they concern you
 		if cmd_r > 0.0 and pd < cmd_r:  # W6 Commander: the aura it rallies germs in
 			ci.draw_circle(p, cmd_r, Color(cmd_col, 0.07))  # a soft zone, not a stray arc (critic round 4)
-			ci.draw_arc(p, cmd_r, 0, TAU, 48, Color(cmd_col, 0.14 + 0.06 * sin(t * 3.0)), 2.0)
+			Strokes.arc(ci, p, cmd_r, 0, TAU, 48, Color(cmd_col, 0.14 + 0.06 * sin(t * 3.0)), 2.0)
 		if cmd_r > 0.0:  # what that crown is (critic round 4: unexplained circles)
 			ci.draw_string_outline(font, at + Vector2(bw / 2.0 - 80.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 160, 16, 6, Color(0, 0, 0, 0.7))
 			ci.draw_string(font, at + Vector2(bw / 2.0 - 80.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 160, 16, cmd_col)
 		if world.affix2_id(i) == "magnet" and pd < float(aff.magnet.radius):  # W6 Twin affixes: a passive second affix
-			ci.draw_arc(p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
+			Strokes.arc(ci, p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
 		if world.e_affix[i] == World.AFFIX_NONE:
 			continue
 		match world.affix_id(i):
@@ -2518,19 +2526,19 @@ func _draw_threats(ci: CanvasItem) -> void:
 			"volley":
 				if world.e_aphase[i] == 1:
 					var k := 1.0 - world.e_atimer[i] / maxf(float(aff.volley.windup_s), 0.01)
-					ci.draw_arc(p, r * (2.2 - 0.9 * k), 0, TAU, 28, Color(1.0, 0.85, 0.3, 0.4 + 0.5 * k), 4.0)
+					Strokes.arc(ci, p, r * (2.2 - 0.9 * k), 0, TAU, 28, Color(1.0, 0.85, 0.3, 0.4 + 0.5 * k), 4.0)
 			"magnet":
 				if pd < float(aff.magnet.radius):  # only while it pulls you (critic round 3)
-					ci.draw_arc(p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
+					Strokes.arc(ci, p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
 	if world.boss_slam == 1:
 		var d := world.boss_def
 		var k := 1.0 - world.boss_slam_t / maxf(float(d.slam_windup_s), 0.01)
 		var sr := float(d.slam_radius)
 		_dot(ci, world.boss_slam_at, sr * k, Color(red, 0.22))
-		ci.draw_arc(world.boss_slam_at, sr, 0, TAU, 40, Color(red, 0.5 + 0.4 * sin(t * 18.0)), 4.0)
+		Strokes.arc(ci, world.boss_slam_at, sr, 0, TAU, 40, Color(red, 0.5 + 0.4 * sin(t * 18.0)), 4.0)
 	var bi := world.boss_index
 	if bi >= 0 and bi < world.e_pos.size() and world.boss_def.has("pull_radius") and world.bal.get("stage", -1) == -1:  # (the campaign skips it: too many big rings)
-		ci.draw_arc(world.e_pos[bi], float(world.boss_def.pull_radius), 0, TAU, 64, Color(red, 0.05 + 0.03 * sin(t * 3.0)), 2.0)
+		Strokes.arc(ci, world.e_pos[bi], float(world.boss_def.pull_radius), 0, TAU, 64, Color(red, 0.05 + 0.03 * sin(t * 3.0)), 2.0)
 
 
 ## Mitosis clone (Lab ability): a paler copy of the cell beside you.
@@ -2593,7 +2601,7 @@ func _draw_mines(ci: CanvasItem, now: float) -> void:
 		var armed := t >= arm
 		var blink := 0.5 + 0.5 * sin(now * (14.0 if t > life - 1.5 else 6.0) + k)
 		_dot(ci, p, 20.0 if evo else 16.0, Color(col, 0.16 + 0.1 * blink if armed else 0.08))
-		ci.draw_arc(p, 13.0 if evo else 11.0, 0, TAU, 14, Color(col, 0.9 if armed else 0.35), 3.0)
+		Strokes.arc(ci, p, 13.0 if evo else 11.0, 0, TAU, 14, Color(col, 0.9 if armed else 0.35), 3.0)
 		_shape_dot(ci, "mines", p, 5.0, Color(1, 1, 1, 0.55 + 0.45 * blink) if armed else Color(col, 0.5))
 
 
@@ -2616,7 +2624,7 @@ func _draw_loot(ci: CanvasItem, now: float) -> void:
 			"vacuum":
 				var c: Color = pal.gem_small
 				_dot(ci, p, 22.0, Color(c, 0.2))
-				ci.draw_arc(p, 14.0, 0, TAU, 24, c, 4.0)
+				Strokes.arc(ci, p, 14.0, 0, TAU, 24, c, 4.0)
 				_dot(ci, p, 5.0, c)
 			"heal":
 				var c: Color = pal.gem_medium
@@ -2666,7 +2674,7 @@ func _draw_trail(ci: CanvasItem, now: float) -> void:
 	if _land.is_empty():
 		if left < 2.5 and fmod(now, 0.25) < 0.12:
 			c = pal.player_hurt
-		ci.draw_polyline(pts, Color(c, 0.85), 7.0)
+		Strokes.polyline(ci, pts, Color(c, 0.85), 7.0)
 		return
 	# crazygamesv2 V2: a thick glowing trail; in its last seconds it flashes
 	# red, faster and faster (the risk of the loop you're drawing).
@@ -2675,9 +2683,9 @@ func _draw_trail(ci: CanvasItem, now: float) -> void:
 		var hz := lerpf(3.0, 10.0, 1.0 - left / warn)
 		if fmod(now * hz, 1.0) < 0.5:
 			c = pal.player_hurt
-	ci.draw_polyline(pts, Color(c, 0.22), float(_land.get("trail_glow_w", 26.0)))
-	ci.draw_polyline(pts, Color(c, 0.9), float(_land.get("trail_w", 10.0)))
-	ci.draw_polyline(pts, Color(1, 1, 1, 0.75), 3.0)
+	Strokes.polyline(ci, pts, Color(c, 0.22), float(_land.get("trail_glow_w", 26.0)))
+	Strokes.polyline(ci, pts, Color(c, 0.9), float(_land.get("trail_w", 10.0)))
+	Strokes.polyline(ci, pts, Color(1, 1, 1, 0.75), 3.0)
 
 
 ## Damage numbers merge per enemy while hits keep landing (one growing total
@@ -2822,13 +2830,13 @@ func _draw_telegraph(ci: CanvasItem, i: int) -> void:
 			var c: Color = pal.enemy_shot
 			_dot(ci, mouth, 4.0 + 8.0 * k, Color(c, 0.3 + 0.4 * k))
 			_dot(ci, mouth, 2.5 + 4.0 * k, Color(1, 1, 0.85, 0.35 + 0.6 * k))
-			ci.draw_arc(p, r + 4.0 + 10.0 * (1.0 - k), 0, TAU, 24, Color(c, 0.6 * k), 2.5)
+			Strokes.arc(ci, p, r + 4.0 + 10.0 * (1.0 - k), 0, TAU, 24, Color(c, 0.6 * k), 2.5)
 		World.BEH_BOSS:
 			var tele := float(juice.get("boss_telegraph_s", 0.7))
 			if world.e_timer[i] > tele:
 				return
 			var k := clampf(1.0 - world.e_timer[i] / tele, 0.0, 1.0)
-			ci.draw_arc(p, r * (2.6 - 1.4 * k), 0, TAU, 48, Color(pal.enemy_shot, 0.25 + 0.6 * k), 3.0 + 4.0 * k)
+			Strokes.arc(ci, p, r * (2.6 - 1.4 * k), 0, TAU, 48, Color(pal.enemy_shot, 0.25 + 0.6 * k), 3.0 + 4.0 * k)
 
 
 ## The Plague Trail: soft green blobs that fade as they age (one batch).
@@ -2942,7 +2950,7 @@ func _draw_flow_turn() -> void:
 		for n in 3:
 			var c := world.p_pos + td * (70.0 + 26.0 * n + 10.0 * sin(_view_t * 8.0))
 			var side := td.orthogonal() * 14.0
-			draw_polyline(PackedVector2Array([c - td * 12.0 + side, c, c - td * 12.0 - side]), Color(1.0, 0.75, 0.82, 0.75 - 0.2 * n), 5.0)
+			Strokes.polyline(self, PackedVector2Array([c - td * 12.0 + side, c, c - td * 12.0 - side]), Color(1.0, 0.75, 0.82, 0.75 - 0.2 * n), 5.0)
 
 
 ## Pools on the floor (under the germs): mucus / clots and acid. A ring grows
@@ -2960,7 +2968,7 @@ func _draw_pools() -> void:
 			_dot(self, a, r * g, Color(c, 0.14))
 			for n in 12:  # dashed while announced (solid once live)
 				var a0 := TAU * n / 12.0 + _view_t * 0.8
-				draw_arc(a, r, a0, a0 + TAU / 24.0, 6, Color(c, 0.55 + 0.3 * sin(_view_t * 16.0)), 4.0)
+				Strokes.arc(self, a, r, a0, a0 + TAU / 24.0, 6, Color(c, 0.55 + 0.3 * sin(_view_t * 16.0)), 4.0)
 			continue
 		var fade := clampf(minf(world.hz_life[k] / 0.8, (world.hz_life0[k] - world.hz_life[k]) / 0.25), 0.0, 1.0)
 		if kind == World.HZ_SLOW and str(world.org.get("kind", "")) != "mucus":  # a clot: a lumpy red gel, not a UI circle
@@ -2970,17 +2978,17 @@ func _draw_pools() -> void:
 				var lump := a + Vector2.from_angle(ang) * r * (0.62 + 0.06 * sin(_view_t * 3.0 + n * 2.0 + k))
 				_dot(self, lump, r * 0.42, Color(0.72, 0.06, 0.17, 0.55 * fade))
 			_dot(self, a, r * 0.66, Color(0.86, 0.12, 0.24, 0.5 * fade))
-			draw_arc(a, r, 0, TAU, 40, Color(1.0, 0.55, 0.62, 0.6 * fade), 3.0)
+			Strokes.arc(self, a, r, 0, TAU, 40, Color(1.0, 0.55, 0.62, 0.6 * fade), 3.0)
 			_dot(self, a + Vector2(-0.3, -0.34) * r, r * 0.16, Color(1.0, 0.8, 0.84, 0.55 * fade))
 			continue
 		_dot(self, a, r * 1.08, Color(c.darkened(0.4), 0.22 * fade))
 		_dot(self, a, r * 0.92, Color(c, 0.26 * fade))
-		draw_arc(a, r, 0, TAU, 40, Color(c, 0.55 * fade), 3.0)
+		Strokes.arc(self, a, r, 0, TAU, 40, Color(c, 0.55 * fade), 3.0)
 		if kind == World.HZ_ACID:
 			for b in 3:
 				var ph := fmod(_view_t * 0.9 + b * 0.37 + k * 0.21, 1.0)
 				var bp := a + Vector2.from_angle(b * 2.1 + k) * r * 0.55 * (0.3 + 0.7 * fposmod(sin(b * 3.3 + k) * 91.7, 1.0))
-				draw_arc(bp, 4.0 + 8.0 * ph, 0, TAU, 12, Color(c.lightened(0.4), 0.7 * (1.0 - ph) * fade), 2.0)
+				Strokes.arc(self, bp, 4.0 + 8.0 * ph, 0, TAU, 12, Color(c.lightened(0.4), 0.7 * (1.0 - ph) * fade), 2.0)
 
 
 ## Telegraphs over the germs: spore bursts (a circle filling up), synapse
@@ -2995,7 +3003,7 @@ func _draw_hazard_tells(ci: CanvasItem, now: float) -> void:
 		var g := 1.0 - world.hz_warm[k] / world.hz_warm0[k]
 		if kind == World.HZ_BURST:
 			_dot(ci, world.hz_a[k], world.hz_r[k] * g, Color(c, 0.25))
-			ci.draw_arc(world.hz_a[k], world.hz_r[k], 0, TAU, 40, Color(c, 0.55 + 0.35 * sin(now * 18.0)), 4.0)
+			Strokes.arc(ci, world.hz_a[k], world.hz_r[k], 0, TAU, 40, Color(c, 0.55 + 0.35 * sin(now * 18.0)), 4.0)
 		else:
 			# A crackling line of lightning that thickens as it charges (critic
 			# round 2: the flat band read as debug drawing).
@@ -3010,21 +3018,21 @@ func _draw_hazard_tells(ci: CanvasItem, now: float) -> void:
 				var jit := 0.0 if j == 0 or j == n else (fposmod(sin((j + seed_f) * 12.9898) * 43758.5453, 1.0) - 0.5) * world.hz_r[k] * 1.6
 				pts.append(za + seg * (j / float(n)) + nrm * jit)
 			ci.draw_line(za, zb, Color(c, 0.06 + 0.1 * g), world.hz_r[k] * 2.0)
-			ci.draw_polyline(pts, Color(c, 0.35 + 0.45 * g), 2.0 + 5.0 * g)
-			ci.draw_polyline(pts, Color(1, 1, 1, 0.3 + 0.6 * g * (0.5 + 0.5 * sin(now * 30.0))), 1.0 + 2.0 * g)
+			Strokes.polyline(ci, pts, Color(c, 0.35 + 0.45 * g), 2.0 + 5.0 * g)
+			Strokes.polyline(ci, pts, Color(1, 1, 1, 0.3 + 0.6 * g * (0.5 + 0.5 * sin(now * 30.0))), 1.0 + 2.0 * g)
 	if world.boss_arrive_t > 0.0:  # campaign: where the boss will land
 		var bc0 := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
 		var wn := float(world._entrance.get("warn_s", 1.2))
 		var g0 := 1.0 - world.boss_arrive_t / maxf(wn, 0.01)
 		var br := float(world.boss_def.get("radius", 84.0)) * 1.3
 		_dot(ci, world.boss_arrive_at, br * g0, Color(bc0, 0.3))
-		ci.draw_arc(world.boss_arrive_at, br, 0, TAU, 48, Color(bc0, 0.6 + 0.35 * sin(now * 20.0)), 6.0)
-		ci.draw_arc(world.boss_arrive_at, br * (2.2 - 1.2 * g0), 0, TAU, 48, Color(bc0, 0.5 * g0), 4.0)
+		Strokes.arc(ci, world.boss_arrive_at, br, 0, TAU, 48, Color(bc0, 0.6 + 0.35 * sin(now * 20.0)), 6.0)
+		Strokes.arc(ci, world.boss_arrive_at, br * (2.2 - 1.2 * g0), 0, TAU, 48, Color(bc0, 0.5 * g0), 4.0)
 	if world.boss_sig == 3 and world.boss_index >= 0 and world.boss_index < world.e_pos.size():  # round 8: dazed and open (stars over her, a gold ring)
 		var bp := world.e_pos[world.boss_index]
 		var brr := world.e_rad[world.boss_index]
 		var gold := Color("#ffd166")
-		ci.draw_arc(bp, brr + 14.0, 0, TAU, 48, Color(gold, 0.55 + 0.3 * sin(now * 14.0)), 5.0)
+		Strokes.arc(ci, bp, brr + 14.0, 0, TAU, 48, Color(gold, 0.55 + 0.3 * sin(now * 14.0)), 5.0)
 		for n in 4:
 			var a := now * 5.0 + TAU * n / 4.0
 			var sp := bp + Vector2(cos(a) * brr * 0.8, -brr - 18.0 + sin(a) * 10.0)
@@ -3047,10 +3055,10 @@ func _draw_hazard_tells(ci: CanvasItem, now: float) -> void:
 				for n in 6:  # chevrons racing down the lane
 					var f := fmod(n / 6.0 + now * 1.6, 1.0)
 					var c := p + dd * len * f
-					ci.draw_polyline(PackedVector2Array([c - dd * 24.0 + sd, c, c - dd * 24.0 - sd]), Color(bc, 0.75 * (1.0 - f * 0.5)), 6.0)
+					Strokes.polyline(ci, PackedVector2Array([c - dd * 24.0 + sd, c, c - dd * 24.0 - sd]), Color(bc, 0.75 * (1.0 - f * 0.5)), 6.0)
 				ci.draw_line(p + sd * 1.43, p + sd * 1.43 + dd * len, Color(red, 0.5), 3.0)
 				ci.draw_line(p - sd * 1.43, p - sd * 1.43 + dd * len, Color(red, 0.5), 3.0)
 			"blink":
 				var r := 90.0
 				_dot(ci, world.boss_sig_at, r * g, Color(bc, 0.25))
-				ci.draw_arc(world.boss_sig_at, r, 0, TAU, 40, Color(bc, 0.6 + 0.3 * sin(now * 18.0)), 5.0)
+				Strokes.arc(ci, world.boss_sig_at, r, 0, TAU, 40, Color(bc, 0.6 + 0.3 * sin(now * 18.0)), 5.0)

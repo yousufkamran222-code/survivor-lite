@@ -268,10 +268,10 @@ func _draw_orders() -> void:
 		draw_string(font, Vector2(0, ty), "SWARM ORDERS", HORIZONTAL_ALIGNMENT_CENTER, size.x, 34, Color.WHITE)
 		draw_string(font, Vector2(0, ty + 34), "Paused. Tap an order, or anywhere to resume.", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color(1, 1, 1, 0.75))
 	_dot(self, c, ORDER_R, Color(col, 0.22 if orders_open else 0.12))
-	draw_arc(c, ORDER_R, 0, TAU, 40, Color(col, 0.85), 3.0)
+	Strokes.arc(self, c, ORDER_R, 0, TAU, 40, Color(col, 0.85), 3.0)
 	if world.order_cd > 0.0:
 		var f := 1.0 - world.order_cd / maxf(float(world.bal.conversion.get("order_switch_s", 1.0)), 0.01)
-		draw_arc(c, ORDER_R - 5.0, -PI / 2.0, -PI / 2.0 + TAU * f, 40, Color(1, 1, 1, 0.6), 4.0)
+		Strokes.arc(self, c, ORDER_R - 5.0, -PI / 2.0, -PI / 2.0 + TAU * f, 40, Color(1, 1, 1, 0.6), 4.0)
 	_draw_order_icon("order_" + World.ORDER_IDS[cur], c, ORDER_R * 1.25, col)
 	if not orders_open:
 		return
@@ -282,7 +282,7 @@ func _draw_orders() -> void:
 		var on := k == cur
 		_dot(self, p, ORDER_OPT_R + 4.0, Color(0, 0, 0, 0.45))
 		_dot(self, p, ORDER_OPT_R, Color(oc, 0.35 if on else 0.16))
-		draw_arc(p, ORDER_OPT_R, 0, TAU, 36, Color.WHITE if on else Color(oc, 0.9), 4.0 if on else 3.0)
+		Strokes.arc(self, p, ORDER_OPT_R, 0, TAU, 36, Color.WHITE if on else Color(oc, 0.9), 4.0 if on else 3.0)
 		_draw_order_icon("order_" + World.ORDER_IDS[k], p, ORDER_OPT_R * 1.2, oc)
 		var name := str(world.bal.conversion.orders[World.ORDER_IDS[k]].name).to_upper()
 		var lp := p + Vector2(-60, ORDER_OPT_R + 22.0)
@@ -490,7 +490,7 @@ func _draw_hud() -> void:
 	# Floating joystick.
 	if stick_active:
 		_dot(self, stick_origin, stick_radius, Color(1, 1, 1, 0.08))
-		draw_arc(stick_origin, stick_radius, 0, TAU, 48, Color(1, 1, 1, 0.25), 3.0)
+		Strokes.arc(self, stick_origin, stick_radius, 0, TAU, 48, Color(1, 1, 1, 0.25), 3.0)
 		var off := (stick_pos - stick_origin).limit_length(stick_radius)
 		var knob := stick_origin + off
 		_dot(self, knob, 34, Color(1, 1, 1, 0.35))
@@ -499,7 +499,7 @@ func _draw_hud() -> void:
 			var d := off.normalized()
 			var tip := stick_origin + d * (stick_radius + 14.0)
 			var side := d.orthogonal() * 9.0
-			draw_colored_polygon(PackedVector2Array([tip, tip - d * 14.0 + side, tip - d * 14.0 - side]), Color(1, 1, 1, 0.5))
+			draw_primitive(PackedVector2Array([tip, tip - d * 14.0 + side, tip - d * 14.0 - side]), PackedColorArray([Color(1, 1, 1, 0.5)]), PackedVector2Array())
 
 
 ## Evolution sequence overlay: the field dims while the cell charges
@@ -577,7 +577,7 @@ func _draw_ability_button() -> void:
 		var left := clampf(world.ab_t / float(world.ab.duration_s), 0.0, 1.0)
 		_dot(self, c, POWER_R + 7.0, Color(col, 0.3))
 		_gloss_disc(self, c, POWER_R, col)
-		draw_arc(c, POWER_R - 5.0, -PI / 2.0, -PI / 2.0 + TAU * left, 40, Color.WHITE, 6.0)
+		Strokes.arc(self, c, POWER_R - 5.0, -PI / 2.0, -PI / 2.0 + TAU * left, 40, Color.WHITE, 6.0)
 	elif world.ability_ready():
 		var pulse := 0.5 + 0.5 * sin(t * 7.0)
 		_dot(self, c, POWER_R + 8.0 + 6.0 * pulse, Color(col, 0.16 + 0.14 * pulse))
@@ -585,7 +585,7 @@ func _draw_ability_button() -> void:
 	else:
 		var f := clampf(world.ab_kills / world.ability_cost(), 0.0, 1.0)
 		_gloss_disc(self, c, POWER_R, Color(0.24, 0.2, 0.38, 0.6))
-		draw_arc(c, POWER_R - 5.0, -PI / 2.0, -PI / 2.0 + TAU * f, 40, Color(col, 0.95), 6.0)
+		Strokes.arc(self, c, POWER_R - 5.0, -PI / 2.0, -PI / 2.0 + TAU * f, 40, Color(col, 0.95), 6.0)
 	IconArt.draw(self, world.ability, c, POWER_R * 1.1, Color.WHITE if world.ab_t > 0.0 or world.ability_ready() else col)
 	for k in world.ability_lv:
 		_dot(self, c + Vector2((k - (world.ability_lv - 1) / 2.0) * 13.0, POWER_R - 2.0), 4.5, col)
@@ -607,11 +607,11 @@ func _draw_rift_power_button() -> void:
 		var pulse := 0.5 + 0.5 * sin(t * 7.0)
 		_dot(self, c, POWER_R + 8.0 + 6.0 * pulse, Color(col, 0.16 + 0.14 * pulse))
 		_dot(self, c, POWER_R, Color(col, 0.5 + 0.2 * pulse))
-		draw_arc(c, POWER_R, 0, TAU, 40, Color.WHITE, 3.0)
+		Strokes.arc(self, c, POWER_R, 0, TAU, 40, Color.WHITE, 3.0)
 	else:
 		_dot(self, c, POWER_R, Color(1, 1, 1, 0.06))
-		draw_arc(c, POWER_R, 0, TAU, 40, Color(1, 1, 1, 0.14), 3.0)
-		draw_arc(c, POWER_R - 4.0, -PI / 2.0, -PI / 2.0 + TAU * f, 40, Color(col, 0.85), 6.0)
+		Strokes.arc(self, c, POWER_R, 0, TAU, 40, Color(1, 1, 1, 0.14), 3.0)
+		Strokes.arc(self, c, POWER_R - 4.0, -PI / 2.0, -PI / 2.0 + TAU * f, 40, Color(col, 0.85), 6.0)
 	var key: String = POWER_ICON.get(world.rift_power, "outbreak")
 	if icon_atlas != null and icon_atlas.has_icon(key, false):
 		icon_atlas.draw_icon(self, key, c, POWER_R * 1.1)
@@ -915,7 +915,7 @@ func _draw_keys() -> void:
 		var c: Vector2 = b[0]
 		var r: float = b[1]
 		if hover_pos.distance_to(c) <= r * 1.15:
-			draw_arc(c, r + 9.0, 0.0, TAU, 48, Color(1, 1, 1, 0.55), 4.0)
+			Strokes.arc(self, c, r + 9.0, 0.0, TAU, 48, Color(1, 1, 1, 0.55), 4.0)
 	var br := build_rect()
 	if br.grow(6).has_point(hover_pos):
 		draw_rect(br.grow(4), Color(1, 1, 1, 0.5), false, 3.0)
@@ -1066,8 +1066,8 @@ func _draw_arrows() -> void:
 		var tip := edge + dir * 18.0 * sc
 		var side := dir.orthogonal() * 13.0 * sc
 		if sc > 1.0:
-			draw_colored_polygon(PackedVector2Array([tip + dir * 4.0, edge - dir * 12.0 + side * 1.25, edge - dir * 12.0 - side * 1.25]), Color(0, 0, 0, 0.6 * pulse))
-		draw_colored_polygon(PackedVector2Array([tip, edge - dir * 8.0 * sc + side, edge - dir * 8.0 * sc - side]), Color(c, pulse))
+			draw_primitive(PackedVector2Array([tip + dir * 4.0, edge - dir * 12.0 + side * 1.25, edge - dir * 12.0 - side * 1.25]), PackedColorArray([Color(0, 0, 0, 0.6 * pulse)]), PackedVector2Array())
+		draw_primitive(PackedVector2Array([tip, edge - dir * 8.0 * sc + side, edge - dir * 8.0 * sc - side]), PackedColorArray([Color(c, pulse)]), PackedVector2Array())
 		if tg[2]:
 			draw_rect(Rect2(edge - dir * 28.0 - Vector2(9, 7), Vector2(18, 14)), Color(c, pulse))
 
@@ -1079,7 +1079,7 @@ func _draw_dash_button() -> void:
 	_gloss_disc(self, c, dash_radius, Color(IconArt.COLORS.dash, 0.82) if ready else Color(0.24, 0.2, 0.38, 0.6))
 	if world.p_dash_charges < max_c:
 		var f := 1.0 - world.p_dash_cd / world.dash_cooldown()
-		draw_arc(c, dash_radius - 6.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(f, 0.0, 1.0), 48, Color(pal.xp_bar, 0.8), 6.0)
+		Strokes.arc(self, c, dash_radius - 6.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(f, 0.0, 1.0), 48, Color(pal.xp_bar, 0.8), 6.0)
 	# Charge pips under the label when you have more than one.
 	if max_c > 1:
 		for k in max_c:
@@ -1105,7 +1105,7 @@ func _draw_upgrade_button() -> void:
 		# A level just arrived: a ring bursts off the button (nothing covers the fight).
 		if _up_pop > 0.0:
 			var k := 1.0 - _up_pop
-			draw_arc(c, UPGRADE_R + 8.0 + 46.0 * k, 0.0, TAU, 40, Color(accent, _up_pop), 7.0 * _up_pop + 1.0)
+			Strokes.arc(self, c, UPGRADE_R + 8.0 + 46.0 * k, 0.0, TAU, 40, Color(accent, _up_pop), 7.0 * _up_pop + 1.0)
 		for s in 4:  # sparks circling while it waits
 			var a := Time.get_ticks_msec() / 520.0 + s * TAU / 4.0
 			_dot(self, c + Vector2.from_angle(a) * (UPGRADE_R + 9.0), 4.0, Color(1.0, 0.97, 0.8, 0.55 + 0.45 * pulse))
@@ -1120,12 +1120,12 @@ func _draw_surge_ring() -> void:
 	var c := dash_center()
 	var r := dash_radius + 12.0
 	var col: Color = pal.get("outbreak", Color("#ff5dd6"))
-	draw_arc(c, r, 0.0, TAU, 48, Color(0, 0, 0, 0.35), 7.0)
+	Strokes.arc(self, c, r, 0.0, TAU, 48, Color(0, 0, 0, 0.35), 7.0)
 	if world.outbreak_t > 0.0:
 		var left := world.outbreak_t / float(world.bal.outbreak.duration_s)
-		draw_arc(c, r, -PI / 2.0, -PI / 2.0 + TAU * left, 48, Color.WHITE, 7.0)
+		Strokes.arc(self, c, r, -PI / 2.0, -PI / 2.0 + TAU * left, 48, Color.WHITE, 7.0)
 	elif world.outbreak > 0.0:
-		draw_arc(c, r, -PI / 2.0, -PI / 2.0 + TAU * world.outbreak, 48, Color(col, 0.95), 7.0)
+		Strokes.arc(self, c, r, -PI / 2.0, -PI / 2.0 + TAU * world.outbreak, 48, Color(col, 0.95), 7.0)
 
 
 ## Outbreak: the rim fills with kills, the button glows when ready, and
@@ -1141,7 +1141,7 @@ func _draw_outbreak_button() -> void:
 		var left := world.outbreak_t / float(world.bal.outbreak.duration_s)
 		_dot(self, c, r + 8.0 + 4.0 * sin(t * 12.0), Color(col, 0.3))
 		_gloss_disc(self, c, r, col)
-		draw_arc(c, r - 5.0, -PI / 2.0, -PI / 2.0 + TAU * left, 40, Color.WHITE, 6.0)
+		Strokes.arc(self, c, r - 5.0, -PI / 2.0, -PI / 2.0 + TAU * left, 40, Color.WHITE, 6.0)
 	elif world.outbreak_ready():
 		var pulse := 0.5 + 0.5 * sin(t * 7.0)
 		_dot(self, c, r + 8.0 + 6.0 * pulse, Color(col, 0.18 + 0.15 * pulse))
@@ -1149,7 +1149,7 @@ func _draw_outbreak_button() -> void:
 	else:
 		_gloss_disc(self, c, r, Color(0.24, 0.2, 0.38, 0.6))
 		if world.outbreak > 0.0:
-			draw_arc(c, r - 5.0, -PI / 2.0, -PI / 2.0 + TAU * world.outbreak, 40, Color(col, 0.95), 6.0)
+			Strokes.arc(self, c, r - 5.0, -PI / 2.0, -PI / 2.0 + TAU * world.outbreak, 40, Color(col, 0.95), 6.0)
 	var ready := world.outbreak_ready() or world.outbreak_t > 0.0
 	if icon_atlas != null and icon_atlas.has_icon("outbreak", false):
 		icon_atlas.draw_icon(self, "outbreak", c, r * 1.1)
@@ -1190,7 +1190,7 @@ func _draw_owned(ci: CanvasItem) -> void:
 	if passives > 0:
 		var c := Vector2(x, cy)
 		_dot(ci, c, px / 2.0, Color(0.18, 0.12, 0.3, 0.95))
-		ci.draw_arc(c, px / 2.0 - 1.0, 0, TAU, 24, Color(pal.ui_accent, 0.8), 2.0)
+		Strokes.arc(ci, c, px / 2.0 - 1.0, 0, TAU, 24, Color(pal.ui_accent, 0.8), 2.0)
 		_text(ci, c + Vector2(-px / 2.0, 7.0), "+%d" % passives, px, 18, Color.WHITE, 4, HORIZONTAL_ALIGNMENT_CENTER)
 
 
@@ -1396,7 +1396,7 @@ func _draw_streak(w: float) -> void:
 		var tw := _stext_w("x%d" % n, fs)
 		var c := pos + Vector2(-tw / 2.0, -fs * 0.35)
 		var rk := 1.0 - _streak_burst
-		draw_arc(c, tw * 0.6 + 120.0 * rk, 0, TAU, 40, Color(col, 0.9 * _streak_burst), 6.0 * _streak_burst + 1.0)
+		Strokes.arc(self, c, tw * 0.6 + 120.0 * rk, 0, TAU, 40, Color(col, 0.9 * _streak_burst), 6.0 * _streak_burst + 1.0)
 		_dot(self, c, tw * 0.5 + 30.0 * rk, Color(col, 0.18 * _streak_burst))
 	_streak_number(n, pos, fs, col)
 	var name: String = st[1]
@@ -1626,14 +1626,14 @@ func _draw_coach(w: float) -> void:
 			# Ghost finger dragging left and right, low on the screen.
 			var base := Vector2(w * 0.5, size.y * 0.72)
 			var off := Vector2(sin(k * 2.6) * 120.0, 0.0)
-			draw_arc(base, 90.0, 0, TAU, 40, Color(1, 1, 1, 0.18), 3.0)
+			Strokes.arc(self, base, 90.0, 0, TAU, 40, Color(1, 1, 1, 0.18), 3.0)
 			_dot(self, base + off, 34.0, Color(1, 1, 1, 0.35))
 			_dot(self, base + off, 22.0, Color(1, 1, 1, 0.6))
 		"loop":
 			# A dot circling out of the cell and back: draw a loop.
 			var c := size / 2.0
 			var r := 150.0
-			draw_arc(c, r, 0, TAU, 48, Color(col, 0.3), 4.0)
+			Strokes.arc(self, c, r, 0, TAU, 48, Color(col, 0.3), 4.0)
 			var a2 := fmod(k * 1.8, TAU)
 			_dot(self, c + Vector2.from_angle(a2) * r, 16.0, Color(col, 0.9))
 		"elite":
@@ -1702,8 +1702,8 @@ func _point_world(at: Vector2, r: float, col: Color) -> void:
 func _point_at(c: Vector2, r: float, col: Color) -> void:
 	var k := _coach_t
 	var pulse := 0.5 + 0.5 * sin(k * 7.0)
-	draw_arc(c, r + 10.0 + 8.0 * pulse, 0, TAU, 40, Color(col, 0.9), 6.0)
-	draw_arc(c, r + 26.0 + 14.0 * fmod(k * 1.4, 1.0), 0, TAU, 40, Color(col, 0.5 * (1.0 - fmod(k * 1.4, 1.0))), 3.0)
+	Strokes.arc(self, c, r + 10.0 + 8.0 * pulse, 0, TAU, 40, Color(col, 0.9), 6.0)
+	Strokes.arc(self, c, r + 26.0 + 14.0 * fmod(k * 1.4, 1.0), 0, TAU, 40, Color(col, 0.5 * (1.0 - fmod(k * 1.4, 1.0))), 3.0)
 	var tip := c + Vector2(0, -(r + 30.0 + 12.0 * absf(sin(k * 5.0))))
 	_arrow(tip, Vector2.DOWN, col)
 
@@ -1711,7 +1711,7 @@ func _point_at(c: Vector2, r: float, col: Color) -> void:
 func _arrow(tip: Vector2, dir: Vector2, col: Color) -> void:
 	var side := dir.orthogonal() * 20.0
 	var back := tip - dir * 34.0
-	draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), col)
+	draw_primitive(PackedVector2Array([tip, back + side, back - side]), PackedColorArray([col]), PackedVector2Array())
 	draw_line(back, back - dir * 26.0, col, 10.0)
 
 
