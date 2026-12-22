@@ -60,7 +60,7 @@ Action, Survival, Roguelite, Upgrade, Arcade, Casual (category: Action)
 ## How the footage is made (to redo it after changes)
 - `tools/footage/showcase.gd`: plays a scripted shot of the real game (bot or scripted path, invincible) at a fixed 60 fps and saves PNG frames. Campaign shots (need `--crazygames`): c_devour, c_blood, c_gut, c_evolution, c_boss1, c_boss3. Landscape = `--crazygames` at 1920x1080; portrait = 1080x1620.
 - `tools/footage/edit.py`: `encode` turns frames into a clip; `trailer SPEC.json` cuts clips into a trailer that opens on the cover, with short crossfades.
-- `tools/footage/cover_art.py`: paints the cover art (the cell swallowing germs); `python3 tools/footage/cover_art.py art.png W H`.
+- `tools/footage/cover_art.py`: paints the cover art (the cell chomping into a horde under fire); `python3 tools/footage/cover_art.py art.png W H`, and `--mascot` paints the in-game hero sprites.
 - `tools/footage/cover.py`: puts the title (Lilita One, gold with a dark outline) on a rendered frame.
 - Everything is deterministic: the same shot and seed give the same footage.
 

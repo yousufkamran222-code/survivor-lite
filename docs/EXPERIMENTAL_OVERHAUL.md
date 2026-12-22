@@ -14,6 +14,13 @@ A review of the whole game (with fresh eyes) said CrazyGames would not take it; 
 - **Menu:** locked buttons replaced by one "Clear Stage N to open ..." line.
 - **Not done:** the shop's per-tier values (changing them would undo the balance above; a first visit already buys ~20 tiers), and nothing about sound or real-device frame rate, which this sandbox can't judge.
 
+**Two skeptical critic rounds followed** (fresh agents, game and web build only):
+- Round 1: P resumes pause, no orphan key badges, instant retry, shop tiers sold in bundles of 5 steps, a face on the cell, early weapon offers, boss card, wording.
+- Round 2: the cover's white cell is the default hero in the run and menu (`mascot*.png`, painted by `cover_art.py --mascot`); Stage 1 has a flesh floor and a gash (`bg_wound.png`, `cut.png`); **a player who has never pressed UPGRADE gets waiting level-ups opened** (first four after 1.5 / 5 s, later ones after 15 s); UPGRADES on the win screen; B/P close the Build screen; a first day of three easy dailies; boss art at 192 px; boss card takes the clearer lane; chest sparks behind the cards; min font 23; a third germ colour at 0:14; brighter Fever Pulse; covers with a horde under fire.
+- Fixed on the way: `world_view.gd` had come to reference `UiKit`, so the benchmarks and perf guard measured nothing (and printed "PERF ok"). Perf baseline re-accepted: CPU time -4%, screen fill 2.2 -> 2.7 at 1280x720 (bigger germs and death splats; unchanged at the phone size).
+
+**Stage win rates** (casual bot, 32 runs; shop progress 0 / 15% for stage 2 and then 15 / 25 / 45 / 55%): S1 91%, S2 34% / 78%, S3 44%, S4 47%, S5 44%. Passive player on S1: 13% dead inside a minute. These are bot models, not people.
+
 ## Part 5 (2026-12-22): performance and GUI, three critic rounds
 His brief: "It's much better now but it could be even better. Especially in terms of performance but some of the other visuals too especially gui ... focus on improving the performance as much as physically possible", with a critic after each round, at most 3.
 
