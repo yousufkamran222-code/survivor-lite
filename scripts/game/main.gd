@@ -23,6 +23,7 @@ var _hud_hand := false  # the mouse is on a HUD button (pointing-hand cursor)
 var landscape := false  # CrazyGames build in a wide window: landscape layout (_apply_orientation)
 var screen := "menu"  # menu | playing | levelup | chest | dead | results | paused
 var hitstop := 0.0
+var _lu_open_t := -1.0  # campaign: when the last level-up screen opened (stages.levelup_gap_s of play between them)
 var _claim_chain := 0  # crazygamesv2 V2: claims in quick succession (pitch ladder)
 var _claim_last_t := -99.0
 var _screen_since := 0  # ms when the current screen was set (_key_grace)
@@ -597,8 +598,11 @@ func _process(delta: float) -> void:
 		_tick_countdown()
 	_update_hints()
 	_boss_warning()
-	if campaign and world.state == "playing" and world.pending_levelups > 0 and (world.tut == null or not world.tut.paused()) and not _boss_intro() and not world.boss_killed:
-		_open_banked()  # campaign: a level-up opens its cards at once (no banking)
+	if campaign and world.state == "playing" and world.pending_levelups > 0 and (world.tut == null or not world.tut.paused()) and not _boss_intro() and not world.boss_killed \
+			and (_lu_open_t < 0.0 or world.time - _lu_open_t >= float(data.stages.get("levelup_gap_s", 0.0)) or world.time < _lu_open_t):
+		_open_banked()
+		if world.state == "levelup":
+			_lu_open_t = world.time  # campaign: a level-up opens its cards at once (no banking)
 	match world.state:
 		"defense_won":
 			_show_defense_won()
@@ -1002,7 +1006,8 @@ func _handle_events(events: Array) -> void:
 					hud.pop("EVOLUTION READY", pal.ui_accent, 1.6)
 				else:
 					hud.toast("EVOLUTION READY", pal.ui_accent, 2.4)
-					if world.c_pos.is_empty():  # (a chest already on the floor holds it)
+					var boss_near := campaign and (world.boss_arrive_t > 0.0 or (world.boss_due_t() > 0.0 and world.boss_due_t() - world.time < 10.0))
+					if world.c_pos.is_empty() and not boss_near:  # (a chest on the floor holds it; her phases drop them, critic round 5)
 						hud.toast("Kill an elite for a chest", Color(pal.text, 0.9), 2.4)
 			"outbreak_ready":
 				Sfx.play("chest", 0.0, 1.2)
@@ -1197,6 +1202,7 @@ func _select_stage(idx: int) -> void:
 
 
 func _start_run(prologue: bool = false) -> void:
+	_lu_open_t = -1.0
 	if campaign:
 		prologue = false  # the campaign has no prologue
 	_death_beat = -1.0
@@ -4534,6 +4540,10 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	var again := KeyNav.first(UiKit.button(again_text, again_fn, 120, "primary"))
 	again.add_theme_font_size_override("font_size", 44)
 	col.add_child(again)
+	if campaign and won:  # round 6: the way on glows (brightness, so it never fights the press squash)
+		var glow := again.create_tween().set_loops()
+		glow.tween_property(again, "modulate", Color(1.18, 1.18, 1.18), 0.55).set_trans(Tween.TRANS_SINE).set_delay(1.2)
+		glow.tween_property(again, "modulate", Color.WHITE, 0.55).set_trans(Tween.TRANS_SINE)
 	if campaign and not won and Save.gold >= _cheapest_upgrade():  # a loss: spend the gold first
 		var ub := UiKit.button("UPGRADES", func() -> void:
 			await _collect(false)

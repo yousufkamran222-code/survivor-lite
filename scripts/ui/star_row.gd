@@ -24,8 +24,14 @@ static func make(earned: Array, px: float = 16.0, new_ones: Array = [], delay: f
 
 func _process(delta: float) -> void:
 	if _pop_t.any(func(v: float) -> bool: return v >= 0.0 and _t < v + 0.4):
+		var t0 := _t
 		_t += delta
 		queue_redraw()
+		for k in _pop_t.size():  # round 6: each new star lands with a rising chime
+			if _pop_t[k] >= 0.0 and t0 < _pop_t[k] and _t >= _pop_t[k]:
+				var sfx := get_node_or_null("/root/Sfx")  # (no autoload names: tool scripts compile this class)
+				if sfx != null:
+					sfx.play("upgrade", 0.0, 1.0 + 0.18 * k)
 
 
 func _draw() -> void:
