@@ -1430,6 +1430,10 @@ func _add_enemy(id: String, pos: Vector2, elite: bool = false) -> void:
 
 func _remove_enemy(i: int) -> void:
 	var last := e_pos.size() - 1
+	if i == boss_index:  # the HUD and camera read it between steps: never leave it on the germ swapped in
+		boss_index = -1
+	elif last == boss_index:
+		boss_index = i
 	if i != last:
 		e_type[i] = e_type[last]
 		e_uid[i] = e_uid[last]

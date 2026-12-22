@@ -481,3 +481,19 @@ func test_stage_win_beat_is_not_hijacked() -> void:
 	w2.time = w2.boss_due_t() - 5.0
 	w2._update_lull()
 	check_eq(w2.lull, 0, "no lull or horde just before she's due")
+
+
+func test_boss_index_never_points_at_the_germ_swapped_into_her_slot() -> void:
+	var w := _stage_world(1, 21)
+	w.cheat_no_spawn = true
+	var boss_id := ""
+	for e in w.enemy_defs:
+		if e.behavior == "boss":
+			boss_id = str(e.id)
+	w._add_enemy(boss_id, w.p_pos + Vector2(300, 0))
+	w._add_enemy("grunt", w.p_pos + Vector2(-300, 0))
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check_eq(w.boss_index, 0, "she is in slot 0")
+	w._damage(0, 1.0e8, Vector2.ZERO, false)
+	w._process_dead()
+	check_eq(w.boss_index, -1, "no boss index once she's gone, even before the next step")

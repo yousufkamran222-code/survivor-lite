@@ -27,6 +27,13 @@ var _bg_tex: Texture2D = BG_TILE
 var _bg_default: Texture2D = null  # the overhaul's own floor (stages swap theirs in)
 var _floor: Node2D  # draws the tiled floor (the only repeat-enabled node)
 var _flow: SpriteBatch  # the current's cells and streaks (node rotated to the flow)
+var _props: Node2D  # drifting organ scenery behind everything
+var _prop_kinds: Array = []  # [atlas cell, ...] for this floor
+var _prop_tint := Color.WHITE
+var _props_tex: Texture2D
+var _ab_tex: Texture2D  # the antibody (overhaul orbit orbs)
+var _type_scale := PackedFloat32Array()  # per germ type draw size (balance.overhaul.germ_type_scale)
+var _deaths: Array = []  # [time left, pos] queued bursts of a dying boss
 var _chest_tex: Texture2D  # the overhaul chest (CHEST_ATLAS)
 var _rays_tex: Texture2D
 const CHEST_ATLAS := "res://assets/processed/overhaul/chest.png"
@@ -193,6 +200,11 @@ func setup(game_data: Dictionary) -> void:
 	# The Bloodstream current: one batch turned to the current's angle, behind
 	# this node's own drawing (drawing it shape by shape cost 70 draw calls,
 	# and his phone ran that stage at 30-40 fps).
+	_props = Node2D.new()
+	_props.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
+	_props.show_behind_parent = true
+	_props.draw.connect(_draw_props)
+	add_child(_props)
 	_flow = SpriteBatch.new()
 	_flow.setup(disc, 520)
 	_flow.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED
@@ -200,7 +212,8 @@ func setup(game_data: Dictionary) -> void:
 	add_child(_flow)
 	_splats = _batch(ShapeTextures.splat(), int(juice.get("splat_max", 50)))
 	_plague = _batch(ShapeTextures.splat(), 200)
-	_gems = _batch(ShapeTextures.diamond(), int(bal.xp.max_gems))
+	var faceted := str(bal.get("overhaul", {}).get("art", "")) == "darkfield" and bool(bal.get("overhaul_on", false))
+	_gems = _batch(load("res://assets/processed/overhaul/gem.png") if faceted else ShapeTextures.diamond(), int(bal.xp.max_gems) * 3)
 	_shots = _batch(disc, int(perf.max_enemy_shots) * 3)
 	_darkfield = bool(bal.get("overhaul_on", false)) and str(bal.get("overhaul", {}).get("art", "")) == "darkfield"
 	if _darkfield:  # R1: one atlas row per germ type, so each type has its own shape
@@ -216,6 +229,10 @@ func setup(game_data: Dictionary) -> void:
 		if _boss_type >= 0 and ResourceLoader.exists("res://assets/processed/overhaul/boss_df.png"):
 			_boss_batch = _batch(load("res://assets/processed/overhaul/boss_df.png"), 16, ENEMY_DIRS, 2)
 		_germ_scale = float(bal.get("overhaul", {}).get("germ_draw_scale", 1.0))
+		var ts: Dictionary = bal.get("overhaul", {}).get("germ_type_scale", {})
+		_type_scale.clear()
+		for e in game_data.enemies:
+			_type_scale.append(float(ts.get(str(e.id), 1.0)))
 		_player_scale = float(bal.get("overhaul", {}).get("player_draw_scale", 1.0))
 		_player_eyes = bool(bal.get("overhaul", {}).get("player_eyes", false))
 	else:
@@ -233,6 +250,8 @@ func setup(game_data: Dictionary) -> void:
 	_blob_scale = 2.0 / (DF_BODY if _darkfield else ShapeTextures.BLOB_BODY)  # body radius -> quad width
 	_cell_tex = load("res://assets/processed/overhaul/player_df.png") if _darkfield else ShapeTextures.player_cell()
 	_chest_tex = load(CHEST_ATLAS) if _darkfield else null
+	_props_tex = load("res://assets/processed/overhaul/props.png") if _darkfield else null
+	_ab_tex = load("res://assets/processed/overhaul/antibody.png") if _darkfield else null
 	_rays_tex = load("res://assets/processed/overhaul/chest_rays.png") if _darkfield else null
 	if _darkfield:
 		# Light on a dark slide: shots, particles, rings and gems add up and glow.
@@ -283,6 +302,17 @@ func set_world(w: World) -> void:
 			if ft != "" and ResourceLoader.exists(path):
 				_bg_tex = load(path)
 		_floor.queue_redraw()
+		var key := str(w.bal.get("floor_tex", ""))
+		if w.bal.has("stage") and w.data.has("stages"):
+			key = str(GameData.stage_def(w.data, int(w.bal.stage)).get("floor_tex", ""))
+			if key == "":
+				key = "wound"
+		var look: Array = PROPS.get(key, PROPS[""])
+		_prop_kinds = look[0]
+		_prop_tint = GameData.color(look[1])
+	else:
+		_prop_kinds = []
+	_deaths.clear()
 	_seq_zoom = 0.0
 	_seq_glow = 0.0
 	_claim_pending.clear()
@@ -861,12 +891,40 @@ func float_text(at: Vector2, text: String, c: Color, size: int = 40) -> void:
 
 
 func boss_burst(at: Vector2) -> void:
+	_deaths = [[0.14, at], [0.28, at], [0.43, at], [0.6, at], [0.8, at]]  # she breaks apart, then the cure sweeps out
+	add_shake(22.0)
 	var max_fx := _fx_cap() + 60
 	var gold := Color("#ffd166")
 	for n in 48:
 		var a := randf() * TAU
 		var c: Color = gold if n % 3 == 0 else (pal.gem_large if n % 3 == 1 else pal.gem_small)
 		_add_fx({"kind": "dot", "pos": at, "vel": Vector2(cos(a), sin(a)) * randf_range(220, 620), "drag": 2.2, "color": c, "r": randf_range(5.0, 9.0), "life": randf_range(0.7, 1.2)}, max_fx)
+
+
+func _update_deaths(delta: float) -> void:
+	var k := 0
+	while k < _deaths.size():
+		_deaths[k][0] -= delta
+		if _deaths[k][0] > 0.0:
+			k += 1
+			continue
+		var at: Vector2 = _deaths[k][1]
+		_deaths.remove_at(k)
+		var max_fx := _fx_cap() + 90
+		if _deaths.is_empty():  # the cure: a wide wave across the dish
+			add_shake(14.0)
+			_add_fx({"kind": "pop", "pos": at, "color": Color("#eafff4"), "r": 150.0, "life": 0.45}, max_fx)
+			_add_fx({"kind": "ring", "pos": at, "r": 1500.0, "life": 0.9, "color": Color("#8cffc0"), "w": 42.0}, max_fx)
+			_add_fx({"kind": "ring", "pos": at, "r": 1100.0, "life": 0.8, "color": Color.WHITE, "w": 12.0}, max_fx)
+			continue
+		var p := at + Vector2(randf_range(-90, 90), randf_range(-90, 90))
+		add_shake(8.0)
+		_add_fx({"kind": "pop", "pos": p, "color": Color.WHITE, "r": 46.0, "life": 0.22}, max_fx)
+		_add_fx({"kind": "ring", "pos": p, "r": 120.0, "life": 0.3, "color": pal.ui_accent, "w": 8.0}, max_fx)
+		for n in 12:
+			var a := randf() * TAU
+			_add_fx({"kind": "dot", "pos": p, "vel": Vector2(cos(a), sin(a)) * randf_range(160, 420), "grav": 420.0,
+				"color": pal.gem_large if n % 2 == 0 else pal.gem_medium, "r": randf_range(4.0, 8.0), "life": 0.7}, max_fx)
 
 
 func mega_kill(at: Vector2) -> void:
@@ -1175,6 +1233,8 @@ func _process_view(delta: float) -> void:
 			f.pos += f.vel * delta
 		i += 1
 	_update_dots(delta)
+	if not _deaths.is_empty():
+		_update_deaths(delta)
 	Prof.add("view.fx_update", tf)
 	tf = Prof.t()
 	_hurt_t = maxf(0.0, _hurt_t - delta)
@@ -1262,6 +1322,7 @@ func _process_view(delta: float) -> void:
 	_fill_flow()
 	queue_redraw()
 	_floor.queue_redraw()
+	_props.queue_redraw()
 	_top.queue_redraw()
 
 
@@ -1502,12 +1563,22 @@ func _fill_gems(view: Rect2) -> void:
 			p.y -= sin(k * PI) * hop_h
 			sz = 0.4 + 0.8 * k if k < 0.5 else 1.0 + 0.25 * sin((k - 0.5) * 2.0 * PI)
 		sz *= gem_k * (1.0 + 0.08 * sin(_view_t * 6.0 + float(i)))  # overhaul: bigger gems that twinkle
+		var base := 10.0
+		var col: Color = pal.gem_small
 		if v >= 10.0:
-			_gems.add(p, 18.0 * sz, pal.gem_large)
+			base = 18.0
+			col = pal.gem_large
 		elif v >= 3.0:
-			_gems.add(p, 14.0 * sz, pal.gem_medium)
-		else:
-			_gems.add(p, 10.0 * sz, pal.gem_small)
+			base = 14.0
+			col = pal.gem_medium
+		if _darkfield:  # a faceted crystal in a halo, bobbing; a streak while it flies to you
+			p.y += sin(_view_t * 3.5 + float(i) * 0.7) * 2.5
+			base *= 1.7  # (the texture's halo)
+			if i < world.g_pull.size() and world.g_pull[i] != 0:
+				var back := (p - world.p_pos).normalized()
+				_gems.add(p + back * 22.0, base * sz * 0.55, Color(col, 0.35))
+				_gems.add(p + back * 11.0, base * sz * 0.75, Color(col, 0.6))
+		_gems.add(p, base * sz, col)
 	_gems.commit()
 
 
@@ -1696,7 +1767,7 @@ func _fill_enemies(view: Rect2) -> void:
 			var kl := absf(kn.x) + absf(kn.y)
 			asp = 1.0 - m * (absf(kn.x) - absf(kn.y)) / kl  # pushed sideways = narrower and taller
 		var face := (pp - p).angle()
-		var sz := r * _blob_scale * pulse * _germ_scale
+		var sz := r * _blob_scale * pulse * _germ_scale * (_type_scale[t] if t < _type_scale.size() else 1.0)
 		if t == _boss_type and _boss_batch != null:
 			_boss_batch.add(p, sz, c, face, asp, 0)
 			_boss_batch.add(p, sz, Color(1, 1, 1, c.a), face, asp, 1)
@@ -1932,7 +2003,22 @@ func _draw_top_layer() -> void:
 		var orad := world.orbit_points[0].distance_to(world.p_pos)
 		var ow := world.orbit_size * float(ofx.get("track_w", 1.2)) * (1.5 if orbit_evo else 1.0)
 		ci.draw_arc(world.p_pos, orad, 0, TAU, 48, Color(oc, float(ofx.get("track_alpha", 0.1)) * (1.6 if orbit_evo else 1.0)), ow)
+	var antibody := _darkfield and orb_tex == null and _ab_tex != null  # the default look: real Y antibodies
 	for p in world.orbit_points:
+		if antibody:
+			var out: Vector2 = p - world.p_pos
+			var sz := world.orbit_size * (3.9 if orbit_evo else 3.4)
+			for k in [3, 2, 1, 0]:  # a short trail behind the way it flies
+				var q: Vector2 = world.p_pos + out.rotated(-0.17 * k)
+				if k > 0:
+					_dot(ci, q, world.orbit_size * (1.0 - 0.18 * k), Color(oc, 0.26 - 0.06 * k))
+			_dot(ci, p, world.orbit_size * 1.7, Color(oc, 0.24 if orbit_evo else 0.16))
+			ci.draw_set_transform(p, out.angle() + PI / 2.0 + sin(_view_t * 9.0 + out.x) * 0.18, Vector2.ONE)
+			ci.draw_texture_rect(_ab_tex, Rect2(-sz / 2.0, -sz / 2.0, sz, sz), false, oc.lightened(0.15))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			if orbit_evo:
+				_dot(ci, p, world.orbit_size * 0.4, Color(1, 1, 1, 0.9))
+			continue
 		if not ofx.is_empty() and not orbit_evo:
 			_dot(ci, p, world.orbit_size * float(ofx.get("halo", 1.9)), Color(oc, float(ofx.get("halo_alpha", 0.16))))
 		if orbit_evo:  # evolved: a wide soft halo and a white core
@@ -2438,11 +2524,14 @@ func _draw_chest(ci: CanvasItem, at: Vector2, now: float) -> void:
 	var hop := maxf(0.0, sin(now * 3.2)) * pow(maxf(0.0, sin(now * 0.8)), 4.0)
 	_dot(ci, at + Vector2(0, -6), 62.0 + 5.0 * sin(now * 5.0), Color(gold, 0.13))
 	_dot(ci, at + Vector2(0, -6), 40.0, Color(gold, 0.16))
+	for k in 3:  # a pillar of light you can spot from across the dish
+		var bw := 34.0 - 9.0 * k
+		ci.draw_rect(Rect2(at.x - bw / 2.0, at.y - 190.0 + 30.0 * k, bw, 190.0 - 30.0 * k), Color(1.0, 0.86, 0.45, 0.07))
 	ci.draw_set_transform(at + Vector2(0, -8), now * 0.7, Vector2.ONE)
 	ci.draw_texture_rect(_rays_tex, Rect2(-100, -100, 200, 200), false, Color(1.0, 0.88, 0.5, 0.55))
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_dot(ci, at + Vector2(0, 20), 24.0 - 6.0 * hop, Color(0, 0, 0, 0.3))
-	var w := 68.0 * (1.0 + 0.05 * sin(now * 6.4))
+	var w := 88.0 * (1.0 + 0.05 * sin(now * 6.4))
 	var p := at + Vector2(0, -16.0 * hop)
 	ci.draw_texture_rect_region(_chest_tex, Rect2(p.x - w / 2.0, p.y + 22.0 - w * 107.0 / 128.0, w, w), Rect2(256, 256, 128, 128))
 	for k in 3:  # glints
@@ -2642,6 +2731,36 @@ func _fill_plague() -> void:
 
 # ---------------------------------------------------------- campaign organs
 
+## Organ scenery: floor key -> [props atlas cells (build_organ_props), tint].
+const PROPS := {"wound": [[0, 0, 0, 1], "#ff8a7a"], "blood": [[1], "#e0485e"], "lungs": [[2, 2, 7, 5], "#ffb3b0"],
+	"gut": [[3, 3, 5, 7], "#c9d46a"], "brain": [[4, 4, 4, 7], "#b9a2ff"], "": [[7, 5, 1], "#7fd8ff"]}
+const PROP_CELL := 420.0  # one piece of scenery per this square of the dish
+
+
+## Big, faint shapes of the organ drifting and slowly turning under the fight:
+## placed from the square they sit in, so they stay put as you move.
+func _draw_props() -> void:
+	if world == null or _prop_kinds.is_empty() or _props_tex == null:
+		return
+	var vp := get_viewport_rect().size / cam_zoom
+	var tl := cam.position - vp / 2.0 - Vector2(PROP_CELL, PROP_CELL) * 0.5
+	var x0 := int(floorf(tl.x / PROP_CELL))
+	var y0 := int(floorf(tl.y / PROP_CELL))
+	for ty in range(y0, y0 + int(ceilf((vp.y + PROP_CELL) / PROP_CELL)) + 1):
+		for tx in range(x0, x0 + int(ceilf((vp.x + PROP_CELL) / PROP_CELL)) + 1):
+			var h := fposmod(sin(tx * 127.1 + ty * 311.7) * 43758.5453, 1.0)
+			var h2 := fposmod(sin(tx * 269.5 + ty * 183.3) * 23421.631, 1.0)
+			var kind: int = _prop_kinds[int(h * 97.0) % _prop_kinds.size()]
+			var at := Vector2(tx + 0.15 + 0.7 * h, ty + 0.15 + 0.7 * h2) * PROP_CELL
+			at += Vector2(sin(_view_t * 0.21 + h * 6.0), cos(_view_t * 0.17 + h2 * 6.0)) * 18.0
+			var sz := 130.0 + 150.0 * h2
+			var rot := h * TAU + _view_t * 0.05 * (1.0 if h2 > 0.5 else -1.0) if kind != 3 else (h - 0.5) * 0.5 + sin(_view_t * 0.6 + h * 9.0) * 0.08
+			_props.draw_set_transform(at, rot, Vector2.ONE)
+			_props.draw_texture_rect_region(_props_tex, Rect2(-sz / 2.0, -sz / 2.0, sz, sz),
+				Rect2((kind % 4) * 128, (kind / 4) * 128, 128, 128), Color(_prop_tint, 0.13 + 0.08 * h))
+	_props.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 const HZ_COLORS := {"clot": "#f4efe6", "mucus": "#cfe86a", "acid": "#f4ff3a", "spore": "#7cffc4", "zap": "#7df9ff"}  # critic round 1: never the floor hue
 
 
@@ -2729,6 +2848,16 @@ func _draw_pools() -> void:
 				draw_arc(a, r, a0, a0 + TAU / 24.0, 6, Color(c, 0.55 + 0.3 * sin(_view_t * 16.0)), 4.0)
 			continue
 		var fade := clampf(minf(world.hz_life[k] / 0.8, (world.hz_life0[k] - world.hz_life[k]) / 0.25), 0.0, 1.0)
+		if kind == World.HZ_SLOW and str(world.org.get("kind", "")) != "mucus":  # a clot: a lumpy red gel, not a UI circle
+			_dot(self, a, r * 1.05, Color(0.42, 0.02, 0.1, 0.6 * fade))
+			for n in 6:
+				var ang := TAU * n / 6.0 + k
+				var lump := a + Vector2.from_angle(ang) * r * (0.62 + 0.06 * sin(_view_t * 3.0 + n * 2.0 + k))
+				_dot(self, lump, r * 0.42, Color(0.72, 0.06, 0.17, 0.55 * fade))
+			_dot(self, a, r * 0.66, Color(0.86, 0.12, 0.24, 0.5 * fade))
+			draw_arc(a, r, 0, TAU, 40, Color(1.0, 0.55, 0.62, 0.6 * fade), 3.0)
+			_dot(self, a + Vector2(-0.3, -0.34) * r, r * 0.16, Color(1.0, 0.8, 0.84, 0.55 * fade))
+			continue
 		_dot(self, a, r * 1.08, Color(c.darkened(0.4), 0.22 * fade))
 		_dot(self, a, r * 0.92, Color(c, 0.26 * fade))
 		draw_arc(a, r, 0, TAU, 40, Color(c, 0.55 * fade), 3.0)

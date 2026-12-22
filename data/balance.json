@@ -449,6 +449,7 @@
     "_art": "R1 (2026-11-27): 'darkfield' = the dark-field microscope art (assets/processed/overhaul/, built by tools/build_assets.py --overhaul: rim-lit germ atlas with one row per enemy type, player cell, slide floor with a counting grid; bullets/particles/gems/shots drawn additive). '' = the old art. enemy_colors replace data/enemies.json colours (visual only).",
     "art": "darkfield",
     "_germ_draw_scale": "Experimental overhaul (2026-12-20): germs are drawn this much bigger than their hit circle (the vivid art has an ink outline + contact shadow around the body). Visual only.",
+    "germ_type_scale": {"swarm": 1.35},
     "germ_draw_scale": 1.12,
     "player_draw_scale": 1.3,
     "player_eyes": true,

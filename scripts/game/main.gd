@@ -822,6 +822,7 @@ func _handle_events(events: Array) -> void:
 				_start_slowmo(float(bal.juice.get("slowmo_boss_s", 0.0)), float(bal.juice.get("slowmo_scale", 1.0)))
 				Analytics.event("boss_killed", {"t": int(world.time)})
 				if campaign and bool(world.bal.get("boss_kill_wins", false)):  # the stage is won: say so in the dish
+					hud.toasts.clear()  # her last "ENRAGES!" doesn't sit under it
 					hud.toast("STAGE CLEARED!", pal.ui_accent, 2.0, 84.0)
 					view.mega_kill(ev.pos)
 					view.boss_burst(ev.pos)

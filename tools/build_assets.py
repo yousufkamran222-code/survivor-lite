@@ -609,6 +609,9 @@ def build_overhaul_background(size: int = 512, base=(16, 34, 52), blot=(4, 8, 10
 
 
 def build_overhaul_art() -> None:
+    build_antibody_art()
+    build_gem_art()
+    build_organ_props()
     build_chest_art()
     build_overhaul_germs()
     build_overhaul_boss()
@@ -774,6 +777,145 @@ def build_chest_sfx() -> None:
     ding = mix(env(osc(880, 880, 0.3, "sine"), attack=0.003, decay_pow=2.0), env(osc(1320, 1320, 0.3, "tri"), attack=0.003, decay_pow=2.4) * 0.5,
                env(osc(2640, 2640, 0.12, "sine"), decay_pow=2.0) * 0.2)
     write("chest_card", ding, 0.6)
+
+
+# ------------------------------------------------- round 3: weapon, gem, scenery
+
+def _down(img: Image.Image, w: int, h: int) -> Image.Image:
+    return img.resize((w, h), Image.LANCZOS)
+
+
+def build_antibody_art() -> None:
+    """The orbiting antibody: a chunky Y (two arms, one stem), white with an ink
+    outline so the weapon colour tints it. 128 px, opening upwards."""
+    k = 4
+    n = 128 * k
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    arms = [((64, 74), (64, 112)), ((64, 74), (30, 26)), ((64, 74), (98, 26))]
+
+    def stroke(width, col, shift=(0, 0)):
+        for (a, b) in arms:
+            p0 = ((a[0] + shift[0]) * k, (a[1] + shift[1]) * k)
+            p1 = ((b[0] + shift[0]) * k, (b[1] + shift[1]) * k)
+            d.line([p0, p1], fill=col, width=int(width * k))
+            for q in (p0, p1):
+                r = width * k / 2
+                d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=col)
+    stroke(30, (14, 10, 34, 255))
+    stroke(20, (196, 196, 214, 255))
+    stroke(11, (255, 255, 255, 255), (-2.5, -2.0))
+    for tip in ((30, 26), (98, 26)):  # the binding tips
+        d.ellipse([(tip[0] - 8) * k, (tip[1] - 8) * k, (tip[0] + 8) * k, (tip[1] + 8) * k], fill=(255, 255, 255, 255))
+    out = ROOT / "assets" / "processed" / "overhaul" / "antibody.png"
+    _down(img, 128, 128).save(out, optimize=True)
+    print(f"wrote {out.relative_to(ROOT)}")
+
+
+def build_gem_art() -> None:
+    """XP gems: a faceted crystal inside a soft halo (drawn additive)."""
+    n = 64
+    y, x = (np.mgrid[0:n * 4, 0:n * 4] - (n * 2 - 0.5)) / (n * 2)
+    r = np.hypot(x, y)
+    halo = np.clip(1.0 - r, 0, 1) ** 2.2 * 0.6
+    body = np.clip((0.56 - (np.abs(x) * 1.25 + np.abs(y))) * 60.0, 0, 1)
+    facet = np.where(x < 0, np.where(y < 0, 1.0, 0.66), np.where(y < 0, 0.82, 0.5))
+    core = np.clip((0.2 - (np.abs(x + 0.04) * 1.25 + np.abs(y + 0.08))) * 60.0, 0, 1)
+    v = np.where(core > 0.5, 1.0, facet)
+    alpha = np.maximum(halo, body)
+    v = np.where(body > 0.5, v, 1.0)
+    arr = np.dstack([v, v, v, alpha])
+    out = ROOT / "assets" / "processed" / "overhaul" / "gem.png"
+    Image.fromarray((np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").resize((n, n), Image.LANCZOS).save(out, optimize=True)
+    print(f"wrote {out.relative_to(ROOT)}")
+
+
+def build_organ_props() -> None:
+    """Drifting scenery for each organ floor: a 4x2 atlas of 128 px shapes,
+    white-ish with their own shading (tinted and faded in the game):
+    0 wound fibres, 1 red cell, 2 air sacs, 3 villi, 4 neuron, 5 mucus,
+    6 platelet, 7 bubble."""
+    k = 4
+    cell = 128
+    atlas = Image.new("RGBA", (cell * 4, cell * 2), (0, 0, 0, 0))
+    rng = np.random.default_rng(77)
+
+    def part():
+        img = Image.new("RGBA", (cell * k, cell * k), (0, 0, 0, 0))
+        return img, ImageDraw.Draw(img)
+
+    def ell(d, cx, cy, rx, ry, v, a=255, width=0):
+        box = [(cx - rx) * k, (cy - ry) * k, (cx + rx) * k, (cy + ry) * k]
+        if width:
+            d.ellipse(box, outline=(v, v, v, a), width=width * k)
+        else:
+            d.ellipse(box, fill=(v, v, v, a))
+
+    def line(d, pts, v, w, a=255):
+        d.line([(px * k, py * k) for px, py in pts], fill=(v, v, v, a), width=int(w * k), joint="curve")
+        for px, py in (pts[0], pts[-1]):
+            ell(d, px, py, w / 2, w / 2, v, a)
+
+    parts = []
+    img, d = part()  # 0 fibrin threads
+    for _ in range(7):
+        pts = [(rng.uniform(8, 120), rng.uniform(8, 120))]
+        ang = rng.uniform(0, 6.28)
+        for _s in range(6):
+            ang += rng.uniform(-0.7, 0.7)
+            px, py = pts[-1]
+            pts.append((min(max(px + np.cos(ang) * 15, 6), 122), min(max(py + np.sin(ang) * 15, 6), 122)))
+        line(d, pts, 235, rng.uniform(2.5, 4.5))
+    parts.append(img)
+    img, d = part()  # 1 red cell
+    ell(d, 64, 64, 56, 42, 230)
+    ell(d, 64, 64, 28, 19, 140)
+    ell(d, 50, 46, 14, 6, 255, 190)
+    parts.append(img)
+    img, d = part()  # 2 alveoli
+    for cx, cy, r in ((44, 50, 30), (86, 48, 27), (64, 86, 32), (34, 90, 18), (98, 84, 19)):
+        ell(d, cx, cy, r, r, 190, 200)
+        ell(d, cx, cy, r, r, 255, 255, 4)
+        ell(d, cx - r * 0.35, cy - r * 0.4, r * 0.2, r * 0.14, 255, 200)
+    parts.append(img)
+    img, d = part()  # 3 villi
+    for x0, h in ((22, 72), (46, 96), (72, 84), (98, 100)):
+        line(d, [(x0, 122), (x0 + rng.uniform(-6, 6), 122 - h)], 215, 20)
+        line(d, [(x0 - 4, 118), (x0 - 4 + rng.uniform(-4, 4), 126 - h)], 255, 6, 180)
+    parts.append(img)
+    img, d = part()  # 4 neuron
+    for a0 in np.linspace(0, 6.28, 6, endpoint=False):
+        a = a0 + rng.uniform(-0.3, 0.3)
+        mid = (64 + np.cos(a) * 34, 64 + np.sin(a) * 34)
+        end = (64 + np.cos(a + 0.25) * 58, 64 + np.sin(a + 0.25) * 58)
+        line(d, [(64, 64), mid, end], 225, 5)
+        line(d, [mid, (64 + np.cos(a - 0.3) * 52, 64 + np.sin(a - 0.3) * 52)], 225, 3)
+    ell(d, 64, 64, 19, 19, 255)
+    ell(d, 64, 64, 8, 8, 150)
+    parts.append(img)
+    img, d = part()  # 5 mucus
+    for cx, cy, r in ((52, 62, 34), (82, 70, 28), (64, 44, 22), (38, 82, 18)):
+        ell(d, cx, cy, r, r, 210, 150)
+    ell(d, 44, 46, 9, 6, 255, 210)
+    parts.append(img)
+    img, d = part()  # 6 platelet
+    pts = []
+    for i in range(16):
+        r = 46 if i % 2 == 0 else 27
+        a = i / 16 * 6.283
+        pts.append(((64 + np.cos(a) * r) * k, (64 + np.sin(a) * r) * k))
+    d.polygon(pts, fill=(215, 215, 215, 255))
+    ell(d, 64, 64, 16, 16, 255)
+    parts.append(img)
+    img, d = part()  # 7 bubble
+    ell(d, 64, 64, 52, 52, 255, 255, 4)
+    ell(d, 46, 44, 12, 8, 255, 220)
+    parts.append(img)
+    for i, p_img in enumerate(parts):
+        atlas.paste(_down(p_img, cell, cell), ((i % 4) * cell, (i // 4) * cell))
+    out = ROOT / "assets" / "processed" / "overhaul" / "props.png"
+    atlas.save(out, optimize=True)
+    print(f"wrote {out.relative_to(ROOT)}")
 
 
 def build_evolution_sfx() -> None:
