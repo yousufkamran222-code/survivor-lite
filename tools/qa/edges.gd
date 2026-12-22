@@ -236,7 +236,13 @@ func _double_again() -> void:
 		_bad("S2 no results after the run (screen %s)" % main.screen)
 		return
 	var gold: int = save.profile.gold
-	var b := _find(main._results[1], "PLAY AGAIN")
+	var b: Button = null
+	for text in ["PLAY AGAIN", "TRY AGAIN", "NEXT:"]:  # the campaign words the button by what comes next
+		if b == null:
+			b = _find(main._results[1], text)
+	if b == null:
+		_bad("S2 no play-again button on the results")
+		return
 	b.pressed.emit()
 	b.pressed.emit()
 	await _secs(3.0)

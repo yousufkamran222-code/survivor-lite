@@ -194,6 +194,9 @@ func _center(c: Control) -> Vector2:
 func _run(mode: String = "classic") -> void:
 	main._hide_all()
 	save.mode = mode
+	if main.stages_build:  # the campaign: a mode other than the stages is a side mode
+		main._side = "" if mode == "classic" else mode
+		main.campaign = mode == "classic"
 	main._start_run(false)
 	main.world.time = 60.0
 	main.world.p_dash_charges = 9
