@@ -163,10 +163,9 @@ func test_crazygames_landscape_data() -> void:
 			check(allowed.has(k), "landscape override perf.%s" % k)
 	var lp: Dictionary = cg.landscape.perf
 	check(float(lp.spawn_min_distance) < float(lp.spawn_max_distance) and float(lp.spawn_max_distance) < float(lp.despawn_distance), "spawn < despawn")
-	# The box must stay outside the widest landscape view: height <= landscape_view_height,
-	# and Main caps the zoom so the view's corners stay inside spawn_min_distance.
+	# The box sits outside a 16:9 view; Main widens it for wider windows.
 	check(float(lp.spawn_box_y) > float(cg.landscape_view_height) / 2.0, "box below/above the view")
-	check(float(lp.spawn_box_x) >= float(lp.spawn_min_distance) - 20.0, "box beside the widest view")
+	check(float(lp.spawn_box_x) > float(cg.landscape_view_height) * 16.0 / 9.0 / 2.0, "box beside a 16:9 view")
 	check(Vector2(float(lp.spawn_box_x), float(lp.spawn_box_y)).length() + float(lp.spawn_max_distance) - float(lp.spawn_min_distance) < float(lp.despawn_distance), "box spawns never despawn at once")
 	var src := FileAccess.get_file_as_string("res://data/onboarding.json") + FileAccess.get_file_as_string("res://data/hints.json") + FileAccess.get_file_as_string("res://data/stages.json")
 	for line in cg.desktop_text:
