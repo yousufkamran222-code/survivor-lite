@@ -559,3 +559,20 @@ func test_a_worm_is_a_chain_and_a_linked_wire_hurts() -> void:
 	var hp2 := b.p_hp
 	b._wire_damage()
 	check_eq(b.p_hp, hp2, "no wire once a partner is gone")
+
+
+func test_a_linked_wire_snaps_when_a_partner_is_left_far_behind() -> void:
+	var w := _trait_world(4)
+	w._add_enemy("grunt", w.p_pos + Vector2(-60, 0))
+	var a := w.e_pos.size() - 1
+	w._add_enemy("grunt", w.p_pos + Vector2(900, 0))
+	var b := w.e_pos.size() - 1
+	w.e_cb[a] = World.CB_LINK
+	w.e_cb[b] = World.CB_LINK
+	w.e_link[w.e_uid[a]] = w.e_uid[b]
+	w.e_link[w.e_uid[b]] = w.e_uid[a]
+	w.p_iframes = 0.0
+	var hp := w.p_hp
+	w._wire_damage()
+	check_eq(w.p_hp, hp, "no wire across the screen")
+	check(w.e_link.is_empty(), "the pair is cut")

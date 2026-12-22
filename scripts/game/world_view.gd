@@ -1416,7 +1416,7 @@ func _draw_trait_marks() -> void:
 			draw_arc(p, r * (1.8 + 0.35 * k), 0, TAU, 20, Color(1.0, 0.75, 0.85, 0.85), 3.0)
 		if fl & World.CB_WORM:
 			var lead: int = world._uid_at.get(world.e_lead.get(world.e_uid[i], -1), -1)
-			if lead >= 0 and lead < world.e_pos.size() and world.e_pos[lead].distance_squared_to(p) < 6400.0:
+			if lead >= 0 and lead < world.e_pos.size() and world.e_uid[lead] == world.e_lead.get(world.e_uid[i], -1) and world.e_pos[lead].distance_squared_to(p) < 6400.0:
 				draw_line(p, world.e_pos[lead], Color(1.0, 0.72, 0.55, 0.85), r * 1.7)
 			_dot(self, p, r * 1.15, Color(1.0, 0.72, 0.55, 0.85))
 

@@ -1444,7 +1444,6 @@ func _add_enemy(id: String, pos: Vector2, elite: bool = false) -> void:
 		else:
 			fl |= CB_PUFF
 			e_spd[e_spd.size() - 1] *= float(trait_cfg.get("speed_mult", 0.75))
-		_tell_trait(pos)
 	e_cb.append(fl)
 	e_affix2.append(AFFIX_NONE)
 	e_atimer2.append(0.0)
@@ -3979,16 +3978,22 @@ func _update_lull() -> void:
 # Each campaign organ's own germ (balance.trait; stages.json "trait"): germs
 # of the usual types that carry one extra rule. Its own RNG stream.
 
-## The first germ with the organ's rule this run: the view introduces it.
-func _tell_trait(pos: Vector2) -> void:
-	if not _trait_told:
-		_trait_told = true
-		_emit({"type": "trait_seen", "id": str(trait_cfg.id), "pos": pos})
+## The first germ with the organ's rule that comes near enough to see: the
+## card introduces it then (at spawn it was still off screen).
+func _tell_trait() -> void:
+	if _trait_told:
+		return
+	for i in e_cb.size():
+		if e_cb[i] >= CB_CLOT and e_pos[i].distance_squared_to(p_pos) < 330.0 * 330.0:
+			_trait_told = true
+			_emit({"type": "trait_seen", "id": str(trait_cfg.id), "pos": e_pos[i]})
+			return
 
 
 ## Worms and linked pairs arrive as groups, never during the boss fight.
 func _update_trait(dt: float) -> void:
 	_wire_damage()
+	_tell_trait()
 	var id := str(trait_cfg.get("id", ""))
 	if (id != "worm" and id != "linked") or tut != null or cheat_no_spawn or def_on:
 		return
@@ -4012,7 +4017,6 @@ func _update_trait(dt: float) -> void:
 			if prev >= 0:
 				e_lead[e_uid[i]] = prev
 			prev = e_uid[i]
-		_tell_trait(at)
 		return
 	var side := away.orthogonal() * float(trait_cfg.get("gap", 220.0)) * 0.5
 	for k in int(trait_cfg.get("pairs", 2)):
@@ -4025,7 +4029,6 @@ func _update_trait(dt: float) -> void:
 		e_cb[b] |= CB_LINK
 		e_link[e_uid[a]] = e_uid[b]
 		e_link[e_uid[b]] = e_uid[a]
-	_tell_trait(at)
 
 
 ## A worm segment trails the one ahead (its head weaves); a linked germ keeps
@@ -4065,6 +4068,10 @@ func _wire_damage() -> void:
 		var a: int = _uid_at.get(uid, -1)
 		var b: int = _uid_at.get(e_link.get(uid, -1), -1)
 		if a < 0 or b < 0:
+			e_link.erase(uid)
+			continue
+		if e_pos[a].distance_to(e_pos[b]) > float(trait_cfg.get("gap", 220.0)) * 2.5:  # one was left behind and respawned: no wire across the screen
+			e_link.erase(e_link[uid])
 			e_link.erase(uid)
 			continue
 		if uid > e_link[uid] or p_dash_t > 0.0 or p_iframes > 0.0 or p_down > 0.0:
@@ -4286,7 +4293,8 @@ func _hz_fire(k: int) -> void:
 			if e_pos[i].distance_to(a + seg * te) < r + e_rad[i]:
 				_damage(i, e_maxhp[i] * hz_fx[k] * _hz_germ_mult(i), seg.normalized().orthogonal() * 120.0)
 	if hit_p and p_down <= 0.0 and p_dash_t <= 0.0 and p_iframes <= 0.0:
-		_hurt(hz_dmg[k], "spores" if kind == HZ_BURST else "synapse", a)
+		var burst := "puffer" if str(trait_cfg.get("id", "")) == "puffer" and boss_index < 0 else "spores"  # (the Spore Mother's own bursts only fall while she lives)
+		_hurt(hz_dmg[k], burst if kind == HZ_BURST else "synapse", a)
 	_emit({"type": "hazard_fire", "kind": kind, "a": a, "b": b, "radius": r})
 
 
