@@ -275,8 +275,10 @@ func set_world(w: World) -> void:
 		if _bg_default == null:
 			_bg_default = _bg_tex
 		_bg_tex = _bg_default
+		var ft := str(w.bal.get("floor_tex", ""))  # a side mode's own floor
 		if w.bal.has("stage") and w.data.has("stages"):
-			var ft := str(GameData.stage_def(w.data, int(w.bal.stage)).get("floor_tex", ""))
+			ft = str(GameData.stage_def(w.data, int(w.bal.stage)).get("floor_tex", ""))
+		if ft != "":
 			var path := "res://assets/processed/overhaul/bg_%s.png" % ft
 			if ft != "" and ResourceLoader.exists(path):
 				_bg_tex = load(path)

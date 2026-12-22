@@ -8,6 +8,8 @@ extends VBoxContainer
 const COLUMNS := 3
 const PINK := Color("#ff7ac8")
 
+## Looks this build can't earn (hidden unless already unlocked).
+static var hidden_ids: Array = []
 var cfg: Dictionary
 var pal: Dictionary
 var on_back: Callable
@@ -156,7 +158,8 @@ func _weapon_name(w: String) -> String:
 
 ## The items in the open tab (a weapon tab lists that weapon's styles).
 func _tab_items() -> Array:
-	return Cosmetics.weapon_items(cfg, _wsel) if _cat == "weapon" else Cosmetics.items(cfg, _cat)
+	var list: Array = Cosmetics.weapon_items(cfg, _wsel) if _cat == "weapon" else Cosmetics.items(cfg, _cat)
+	return list.filter(func(it: Dictionary) -> bool: return not hidden_ids.has(str(it.id)) or Cosmetics.earned(it, Save.profile))
 
 
 func _equipped_id() -> String:

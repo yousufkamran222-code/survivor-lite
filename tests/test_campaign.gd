@@ -82,7 +82,7 @@ func test_features_open_with_stage_clears() -> void:
 	check(not Campaign.feature_open(d, p, "dailies", 0), "dailies not on the first launch")
 	p.stats.runs = 3
 	check(Campaign.feature_open(d, p, "dailies", 0), "a player stuck on stage 1 still gets dailies")
-	check(not Campaign.feature_open(d, p, "swarm", 4), "Swarm after the Brain")
+	check(not Campaign.feature_open(d, p, "swarm", 2), "Swarm after the Lungs")
 	p.records["swarm"] = {"runs": 2}
 	check(Campaign.feature_open(d, p, "swarm", 0), "a mode already played is never taken back")
 	var opened := []
@@ -105,3 +105,10 @@ func test_campaign_dailies_only_ask_for_reachable_things() -> void:
 	var clear := Missions.find(cfg, "c_clear_1")
 	check_eq(Missions.mission_value({"won": true, "mode": "classic"}, clear), 1, "a stage win counts")
 	check_eq(Missions.mission_value({"won": true, "mode": "swarm"}, clear), 0, "a side-mode win is not a stage clear")
+
+
+func test_the_lab_stays_open_for_a_save_that_owns_nodes() -> void:
+	var d := GameData.load_all()
+	var p := Profile.new()
+	p.lab["tox_burst"] = 1
+	check(Campaign.feature_open(d, p, "lab", 0), "owned nodes are never locked away")

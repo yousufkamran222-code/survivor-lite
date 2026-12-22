@@ -13,6 +13,7 @@ const COL_W := 152.0
 const ROW_Y := [44.0, 190.0, 336.0, 482.0, 636.0, 798.0, 964.0]  # node centres per tier (below the 50 px header)
 const SIZES := [76.0, 76.0, 76.0, 76.0, 60.0, 96.0, 84.0]  # icon size per tier (5 = fork, 6 = keystone, 7 = ability)
 
+static var stage_genes := false  # the campaign says where Genes come from in its own words
 var cfg: Dictionary
 var pal: Dictionary
 var popup_layer: Control
@@ -533,6 +534,8 @@ func _genes_pill() -> Control:
 
 ## W7: says exactly where the next Genes come from (an empty balance says how to fill it).
 func _genes_hint() -> String:
+	if stage_genes:
+		return "Genes: clear a new stage, kill bosses, win side modes. Tap a node."
 	if not UiKit.motion:
 		return "Win Virulence levels to earn Genes. Tap a node."
 	var g: Dictionary = cfg.get("genes", {})

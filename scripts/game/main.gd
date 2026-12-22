@@ -608,6 +608,10 @@ func _process(delta: float) -> void:
 		_tick_countdown()
 	_update_hints()
 	_boss_warning()
+	if (campaign or _side != "") and world.ability != "" and world.ability_ready() and not bool(Save.profile.settings.get("seen_ability", false)):
+		Save.profile.settings["seen_ability"] = true
+		Save.write()
+		hud.toast("%s READY: %s" % [str(data.lab.abilities[world.ability].get("name", world.ability)).to_upper(), "press R" if hud.show_keys else "tap it"], Color("#8ef0ff"), 3.0, 34.0)
 	match world.state:
 		"defense_won":
 			_show_defense_won()
@@ -1260,6 +1264,8 @@ func _start_run(prologue: bool = false) -> void:
 		if _side != "":  # a side mode: your campaign weapons, the Surge fires itself
 			GameData.apply_deck(rd, _campaign_pool())
 			rd.balance.outbreak["auto"] = true
+			rd.balance.side_effects["enabled"] = false  # off in the campaign, so off here too
+			rd.balance["floor_tex"] = str(Campaign.feature(data, _side).get("floor", ""))
 		elif overhaul:  # crazygamesv2 V3: the weapon deck (ARSENAL)
 			var dk := Arsenal.deck(data.upgrades, Save.profile, str(bal.start_weapon), int(bal.upgrades.max_weapons))
 			GameData.apply_deck(rd, dk)
@@ -1274,7 +1280,8 @@ func _start_run(prologue: bool = false) -> void:
 			var ab_id := Save.profile.equipped_ability(data.lab)
 			world.equip_ability(ab_id, Lab.ability_level(data.lab, Save.profile.lab, ab_id))
 		Onboarding.mark_opened(Save.profile, mode_id)
-		if Onboarding.coach_due(data, Save.profile, mode_id):
+		var side_new: bool = _side != "" and data.onboarding.get("coaches", {}).has(mode_id) and not bool(Save.profile.onboarding.get("coached", {}).get(mode_id, false))
+		if Onboarding.coach_due(data, Save.profile, mode_id) or side_new:
 			world.start_tutorial(data.onboarding.coaches[mode_id])
 			_coached_mode = mode_id
 		var fresh := str(Save.profile.settings.get("fresh_weapon", ""))
@@ -1882,11 +1889,19 @@ func _feature_open(id: String) -> bool:
 ## The Lab ability you equipped, or the free Stasis once stage 2 is cleared.
 func _equip_campaign_ability() -> void:
 	var id := Save.profile.equipped_ability(data.lab)
-	var lv := Lab.ability_level(data.lab, Save.profile.lab, id)
-	if lv <= 0 and _feature_open("stasis"):
-		id = "stasis"
-		lv = maxi(1, Lab.ability_level(data.lab, Save.profile.lab, id))
-	world.equip_ability(id, lv)
+	var free := _free_abilities()
+	if id == "" and not free.is_empty():
+		id = str(free.keys()[0])
+	world.equip_ability(id, Lab.ability_level(data.lab, Save.profile.lab, id) + int(free.get(id, 0)))
+
+
+## Abilities the campaign hands out ({id: levels}); a Lab level adds on top.
+func _free_abilities() -> Dictionary:
+	if stages_build and _feature_open("stasis"):
+		var node := Lab.ability_node(data.lab, "stasis")
+		var extra := Lab.ability_level(data.lab, Save.profile.lab, "stasis") < int(node.get("costs", []).size())
+		return {"stasis": 1 if extra else 0}
+	return {}
 
 
 ## The side modes this save has opened.
@@ -3349,6 +3364,7 @@ func _show_lab() -> void:
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
 	var lab := LabScreen.new()
+	LabScreen.stage_genes = stages_build
 	lab.setup(data.lab, pal, _menu[0], _show_menu, _show_abilities)
 	col.add_child(lab)
 	UiKit.screen_in(lab, "lab")
@@ -3361,6 +3377,12 @@ func _show_style() -> void:
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
 	var scr := StyleScreen.new()
+	var unreachable := []
+	if stages_build:  # solo-deck masteries and the Patient Zero skin: no deck or prologue here
+		for it in Cosmetics.items(data.cosmetics):
+			if bool(it.get("mastery", false)) or str(it.id) == "prototype":
+				unreachable.append(str(it.id))
+	StyleScreen.hidden_ids = unreachable
 	StyleScreen.darkfield = overhaul and str(bal.overhaul.get("art", "")) == "darkfield"
 	StyleScreen.enemy_defs = data.enemies  # overhaul germ colours
 	StyleScreen.weapons = Cosmetics.ALL_WEAPONS if overhaul else Cosmetics.WEAPONS  # WD D3: a tab per weapon
@@ -3412,10 +3434,12 @@ func _guide_data() -> Dictionary:
 	var d := data.duplicate()
 	var g: Dictionary = data.guide.duplicate(true)
 	g["categories"] = g.categories.filter(func(c: Dictionary) -> bool: return str(c.get("id", "")) != "arsenal")
+	var over: Dictionary = data.stages.get("handbook", {})
 	for c in g.categories:
 		for e in c.get("entries", []):
-			if e.has("body"):
-				e["body"] = str(e.body).replace(", and in the Arsenal on new weapons", "").replace("from Mode Select", "on its card in Side Modes")
+			if over.has(str(e.id)):
+				e["body"] = str(over[str(e.id)])
+		c["entries"] = c.get("entries", []).filter(func(e: Dictionary) -> bool: return str(over.get(str(e.id), "-")) != "")
 	d["guide"] = g
 	return d
 
@@ -3424,6 +3448,8 @@ func _guide_data() -> Dictionary:
 func _handbook_badge(b: Control) -> void:
 	if not Handbook.opened(Save.profile):
 		_badge(b, "NEW")
+		return
+	if stages_build:
 		return
 	var n := Handbook.new_count(Save.profile, Handbook.categories(_guide_data(), Save.profile, overhaul))
 	if n > 0:
@@ -3437,6 +3463,7 @@ func _show_abilities() -> void:
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
 	var scr := AbilitiesScreen.new()
+	AbilitiesScreen.free = _free_abilities()
 	scr.setup(data.lab, pal, _show_lab)
 	col.add_child(scr)
 	UiKit.screen_in(scr, "abilities")
@@ -4690,6 +4717,8 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 				_collect(true)
 		elif not won:
 			again_text = "TRY AGAIN"
+	elif _side != "" and won:  # a side mode: name the level PLAY AGAIN starts
+		again_text = "PLAY %s %d" % [str(data.difficulty.name).to_upper(), Save.profile.virulence_selected(_side)]
 	var again := KeyNav.first(UiKit.button(again_text, again_fn, 120, "primary"))
 	again.add_theme_font_size_override("font_size", 44)
 	col.add_child(again)
@@ -4774,7 +4803,7 @@ func _stage_progress_card(k: int) -> Control:
 		v.add_child(kb)
 	var tid := Handbook.run_tip({"time": world.time, "won": false, "dashes": world.dashes, "evolutions": world.evolved.size(),
 		"chests": world.chests_opened, "outbreaks": 1, "deck": 0, "level": world.level})  # (the Surge is automatic here)
-	var tip := Handbook.entry(data, tid)
+	var tip := Handbook.entry(_guide_data(), tid)
 	if not tip.is_empty():
 		var opts := {"tap": "Click" if UiKit.hover else "Tap", "dash": "Press SPACE" if UiKit.hover else "Tap DASH",
 			"outbreak": GameData.text(bal, "Outbreak"), "move": "Use WASD or the arrow keys" if UiKit.hover else "Drag anywhere",
@@ -5095,7 +5124,7 @@ func _story_card(won: bool, animate: bool) -> Control:
 	if best != "":
 		var bl := UiKit.display(UiKit.label(best, 22, Color.WHITE), 4)
 		v.add_child(bl)
-	var tip := Handbook.entry(data, Handbook.run_tip({"time": world.time, "won": won, "dashes": world.dashes,
+	var tip := Handbook.entry(_guide_data(), Handbook.run_tip({"time": world.time, "won": won, "dashes": world.dashes,
 		"evolutions": world.evolved.size(), "chests": world.chests_opened, "outbreaks": world.outbreaks,
 		"deck": world.bal.get("deck", []).size(), "level": world.level}))
 	if not tip.is_empty():
@@ -5688,15 +5717,17 @@ func _feature_button(id: String, icon_key: String, accent: Color, text: String, 
 	if not open and wide_btn:  # the half-width pair has no room for both
 		label = ("%s  (STAGE %d)" if id == "infection" else "%.0sSTAGE %d") % [text, int(Campaign.feature(data, id).get("stage", 1))]
 	var b: Button = _hub_button(icon_key if open else "lock", accent if open else Color(0.6, 0.55, 0.75), label, act) if wide_btn \
-		else _tile_button(icon_key if open else "lock", accent if open else Color(0.6, 0.55, 0.75), text if open else "STAGE %d" % int(Campaign.feature(data, id).get("stage", 1)), act)
+		else _tile_button(icon_key if open else "lock", accent if open else Color(0.6, 0.55, 0.75), text, act)
 	b.set_meta("nav_id", "feature_%s" % id)
 	if not open:
 		b.modulate = Color(1, 1, 1, 0.55)
+		if not wide_btn:
+			_badge(b, "STAGE %d" % int(Campaign.feature(data, id).get("stage", 1)))
 	elif id == "dailies":
 		var waiting := Missions.unclaimed(_missions_today()).size()
 		if waiting > 0:
 			_badge(b, str(waiting))
-	elif not seen.has(id):
+	elif not seen.has(id) or (id == "infection" and _side_modes_open().any(func(x: Variant) -> bool: return not seen.has("side_" + str(x)))):
 		_badge(b, "NEW")
 	return b
 
@@ -5720,6 +5751,12 @@ func _feature_card(f: Dictionary) -> Control:
 ## The side modes: each with its own difficulty levels (the Virulence ladder
 ## these modes always had), or locked until its stage is cleared.
 func _show_side_modes() -> void:
+	var seen: Array = Save.profile.settings.get("seen_features", []).duplicate()
+	for x in _side_modes_open():
+		if not seen.has("side_" + str(x)):
+			seen.append("side_" + str(x))
+	Save.profile.settings["seen_features"] = seen
+	Save.write()
 	_menu_page = "side"
 	_menu_bg.show_hero = false
 	var col: VBoxContainer = _menu[1]
@@ -5749,6 +5786,9 @@ func _show_side_modes() -> void:
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 8)
 		card.add_child(v)
+		var ic := UpgradeIcon.make(str(md.get("icon", "mode_classic")), accent if open else Color(accent, 0.35), 64 if landscape else 52)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(ic)
 		v.add_child(UiKit.display(UiKit.label(str(f.name), 36, accent if open else Color(accent, 0.5)), 6))
 		var d := UiKit.label(str(f.desc), 19, Color(pal.text, 0.85 if open else 0.5))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -5777,7 +5817,7 @@ func _show_side_modes() -> void:
 					_show_side_modes())
 				step.add_child(b)
 				if dir < 0:
-					var ll := UiKit.display(UiKit.label("LEVEL %d" % lv, 30, Color.WHITE), 4)
+					var ll := UiKit.display(UiKit.label("%s %d" % [str(data.difficulty.name).to_upper(), lv], 28, Color.WHITE), 4)
 					ll.custom_minimum_size.x = 180
 					ll.autowrap_mode = TextServer.AUTOWRAP_OFF
 					step.add_child(ll)

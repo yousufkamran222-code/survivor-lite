@@ -4,6 +4,8 @@ extends VBoxContainer
 ## recharge, and EQUIP (one at a time; it goes on the button left of DASH).
 ## Locked ones say which branch unlocks them. main.gd only creates this node.
 
+## Abilities the campaign hands out ({id: extra levels}).
+static var free: Dictionary = {}
 var cfg: Dictionary
 var pal: Dictionary
 var on_back: Callable
@@ -49,8 +51,9 @@ func _build(animate: bool) -> void:
 func _card(id: String) -> Control:
 	var a: Dictionary = cfg.abilities[id]
 	var col := GameData.color(a.color)
-	var lv := Lab.ability_level(cfg, Save.profile.lab, id)
-	var equipped := Save.profile.equipped_ability(cfg) == id
+	var lab_lv := Lab.ability_level(cfg, Save.profile.lab, id)
+	var lv := lab_lv + int(free.get(id, 0))
+	var equipped := Save.profile.equipped_ability(cfg) == id or (Save.profile.equipped_ability(cfg) == "" and free.has(id))
 	var p := PanelContainer.new()
 	var sb := UiKit._box(MetaShop.TILE_BG, 22, 16)
 	sb.set_border_width_all(4 if equipped else 2)
@@ -92,7 +95,7 @@ func _card(id: String) -> Control:
 			var eq := UiKit.button("EQUIP", func() -> void:
 				if _scroll.was_dragged():
 					return
-				Save.profile.equip_ability(cfg, id)
+				Save.profile.equip_ability(cfg, "" if lab_lv <= 0 else id)  # the free one is the default
 				Save.write()
 				Sfx.play("upgrade", 0.0)
 				Sfx.vibrate(35)

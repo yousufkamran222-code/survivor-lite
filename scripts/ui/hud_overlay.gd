@@ -212,6 +212,9 @@ func orders_on() -> bool:
 
 
 func order_center() -> Vector2:
+	if lean:  # UPGRADE sits where the orders' row was: left of the ability (or in its place)
+		var x := ability_center().x - (POWER_R + ORDER_R + 24.0 if world != null and world.ability != "" else 0.0)
+		return Vector2(x, ability_center().y)
 	return outbreak_center() + Vector2(-(OUTBREAK_R + ORDER_R + 30.0), 0)
 
 

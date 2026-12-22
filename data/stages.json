@@ -42,10 +42,22 @@
     {"id": "handbook", "kind": "menu", "stage": 1, "or_runs": 3, "name": "HANDBOOK", "desc": "Germs, weapons and tips."},
     {"id": "stasis", "kind": "ability", "stage": 2, "name": "STASIS", "desc": "A new button: freeze every germ for a moment. Charges as you kill."},
     {"id": "lab", "kind": "menu", "stage": 3, "name": "THE LAB", "desc": "Spend Genes on new tricks and three more abilities."},
-    {"id": "infection", "kind": "mode", "stage": 4, "name": "DISINFECTION", "desc": "Draw loops to disinfect the dish. Clean enough of it to call the boss."},
-    {"id": "swarm", "kind": "mode", "stage": 5, "name": "SWARM", "desc": "Turn germs to your side and command them."},
-    {"id": "nucleus", "kind": "mode", "stage": 5, "name": "NUCLEUS", "desc": "Tower defence: build pads, hold the nucleus for 12 waves."}
+    {"id": "infection", "kind": "mode", "stage": 2, "floor": "gut", "name": "DISINFECTION", "desc": "Draw loops to disinfect the dish. Clean enough of it to call the boss."},
+    {"id": "swarm", "kind": "mode", "stage": 3, "floor": "lungs", "name": "SWARM", "desc": "Turn germs to your side and command them."},
+    {"id": "nucleus", "kind": "mode", "stage": 4, "floor": "brain", "name": "NUCLEUS", "desc": "Tower defence: build pads, hold the nucleus for 12 waves."}
   ],
+  "_handbook": "The campaign's Handbook text where the general entry describes something the campaign changed or cut (\"\" hides the entry).",
+  "handbook": {
+    "win": "A stage is won by killing its boss. She arrives a few minutes in (the timer shows BOSS IN m:ss); clear the dish around you before then and she is easier to reach.",
+    "outbreak": "Kills fill the ring around DASH. When it's full the Immune Surge fires by itself: 5 s of faster, harder weapons, half damage taken and more XP.",
+    "side_effects": "",
+    "evolve_fast": "",
+    "missions": "",
+    "dailies": "New dailies every day. A finished one waits on the Dailies page: press CLAIM to collect it. Finish them all for a bonus.",
+    "virulence": "Side modes have levels: win one to open the next. Each level adds a rule, makes germs tougher and pays more.",
+    "gold": "Every run pays gold for time, kills and the result. Spend it in Upgrades on permanent boosts.",
+    "genes": "Genes come from clearing a stage for the first time, boss kills and side-mode wins. Spend them in the Lab."
+  },
   "base_weapons": ["bolt", "orbit", "nova", "chain"],
   "_coach": "Coach lines on a player's very first run (World.start_tutorial beats; Main swaps touch wording for keys on desktop).",
   "coach": [
