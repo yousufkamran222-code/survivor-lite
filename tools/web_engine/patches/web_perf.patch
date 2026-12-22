@@ -1,0 +1,211 @@
+diff --git a/platform/web/display_server_web.cpp b/platform/web/display_server_web.cpp
+index 496bf89..801ed22 100644
+--- a/platform/web/display_server_web.cpp
++++ b/platform/web/display_server_web.cpp
+@@ -1139,7 +1139,13 @@ DisplayServerWeb::DisplayServerWeb(const String &p_rendering_driver, DisplayServ
+ 		attributes.alpha = OS::get_singleton()->is_layered_allowed();
+ 		attributes.antialias = false;
+ 		attributes.majorVersion = 2;
+-		attributes.explicitSwapControl = true;
++		// Petri Panic patch: let the browser present the canvas itself. With
++		// explicit swap control every frame was drawn into an offscreen buffer
++		// and copied over, reading GL state back (getParameter) each time, which
++		// stalls the GPU. 2D only, so no depth buffer either.
++		attributes.explicitSwapControl = false;
++		attributes.depth = false;
++		attributes.powerPreference = EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE;
+ 
+ 		webgl_ctx = emscripten_webgl_create_context(canvas_id, &attributes);
+ 		webgl2_inited = webgl_ctx && emscripten_webgl_make_context_current(webgl_ctx) == EMSCRIPTEN_RESULT_SUCCESS;
+@@ -1192,7 +1198,6 @@ DisplayServerWeb::~DisplayServerWeb() {
+ 	}
+ #ifdef GLES3_ENABLED
+ 	if (webgl_ctx) {
+-		emscripten_webgl_commit_frame();
+ 		emscripten_webgl_destroy_context(webgl_ctx);
+ 	}
+ #endif
+@@ -1508,9 +1513,5 @@ bool DisplayServerWeb::get_swap_cancel_ok() {
+ }
+ 
+ void DisplayServerWeb::swap_buffers() {
+-#ifdef GLES3_ENABLED
+-	if (webgl_ctx) {
+-		emscripten_webgl_commit_frame();
+-	}
+-#endif
++	// Petri Panic patch: implicit swap, the browser presents at the end of the frame.
+ }
+diff --git a/platform/web/js/libs/library_godot_audio.js b/platform/web/js/libs/library_godot_audio.js
+index d1c996e..f7708a7 100644
+--- a/platform/web/js/libs/library_godot_audio.js
++++ b/platform/web/js/libs/library_godot_audio.js
+@@ -124,7 +124,10 @@ class Sample {
+ 	 * @returns {AudioBuffer}
+ 	 */
+ 	getAudioBuffer() {
+-		return this._duplicateAudioBuffer();
++		// Petri Panic patch: share the decoded buffer between playbacks (Web
++		// Audio allows any number of sources on one AudioBuffer). The original
++		// copied the whole sound twice for every play.
++		return this._audioBuffer;
+ 	}
+ 
+ 	/**
+@@ -190,72 +193,13 @@ class SampleNodeBus {
+ 	 * @param {Bus} bus The bus related to the new `SampleNodeBus`.
+ 	 */
+ 	constructor(bus) {
+-		const NUMBER_OF_WEB_CHANNELS = 6;
+-
++		// Petri Panic patch: one stereo GainNode per playing sound instead of a
++		// 6-channel splitter, 6 gains and a merger (nothing here is positional).
+ 		/** @type {Bus} */
+ 		this._bus = bus;
+-
+-		/** @type {ChannelSplitterNode} */
+-		this._channelSplitter = GodotAudio.ctx.createChannelSplitter(NUMBER_OF_WEB_CHANNELS);
+-		/** @type {GainNode} */
+-		this._l = GodotAudio.ctx.createGain();
+-		/** @type {GainNode} */
+-		this._r = GodotAudio.ctx.createGain();
+ 		/** @type {GainNode} */
+-		this._sl = GodotAudio.ctx.createGain();
+-		/** @type {GainNode} */
+-		this._sr = GodotAudio.ctx.createGain();
+-		/** @type {GainNode} */
+-		this._c = GodotAudio.ctx.createGain();
+-		/** @type {GainNode} */
+-		this._lfe = GodotAudio.ctx.createGain();
+-		/** @type {ChannelMergerNode} */
+-		this._channelMerger = GodotAudio.ctx.createChannelMerger(NUMBER_OF_WEB_CHANNELS);
+-
+-		this._channelSplitter
+-			.connect(this._l, GodotAudio.WebChannel.CHANNEL_L)
+-			.connect(
+-				this._channelMerger,
+-				GodotAudio.WebChannel.CHANNEL_L,
+-				GodotAudio.WebChannel.CHANNEL_L
+-			);
+-		this._channelSplitter
+-			.connect(this._r, GodotAudio.WebChannel.CHANNEL_R)
+-			.connect(
+-				this._channelMerger,
+-				GodotAudio.WebChannel.CHANNEL_L,
+-				GodotAudio.WebChannel.CHANNEL_R
+-			);
+-		this._channelSplitter
+-			.connect(this._sl, GodotAudio.WebChannel.CHANNEL_SL)
+-			.connect(
+-				this._channelMerger,
+-				GodotAudio.WebChannel.CHANNEL_L,
+-				GodotAudio.WebChannel.CHANNEL_SL
+-			);
+-		this._channelSplitter
+-			.connect(this._sr, GodotAudio.WebChannel.CHANNEL_SR)
+-			.connect(
+-				this._channelMerger,
+-				GodotAudio.WebChannel.CHANNEL_L,
+-				GodotAudio.WebChannel.CHANNEL_SR
+-			);
+-		this._channelSplitter
+-			.connect(this._c, GodotAudio.WebChannel.CHANNEL_C)
+-			.connect(
+-				this._channelMerger,
+-				GodotAudio.WebChannel.CHANNEL_L,
+-				GodotAudio.WebChannel.CHANNEL_C
+-			);
+-		this._channelSplitter
+-			.connect(this._lfe, GodotAudio.WebChannel.CHANNEL_L)
+-			.connect(
+-				this._channelMerger,
+-				GodotAudio.WebChannel.CHANNEL_L,
+-				GodotAudio.WebChannel.CHANNEL_LFE
+-			);
+-
+-		this._channelMerger.connect(this._bus.getInputNode());
++		this._gain = GodotAudio.ctx.createGain();
++		this._gain.connect(this._bus.getInputNode());
+ 	}
+ 
+ 	/**
+@@ -263,7 +207,7 @@ class SampleNodeBus {
+ 	 * @returns {AudioNode}
+ 	 */
+ 	getInputNode() {
+-		return this._channelSplitter;
++		return this._gain;
+ 	}
+ 
+ 	/**
+@@ -271,11 +215,11 @@ class SampleNodeBus {
+ 	 * @returns {AudioNode}
+ 	 */
+ 	getOutputNode() {
+-		return this._channelMerger;
++		return this._gain;
+ 	}
+ 
+ 	/**
+-	 * Sets the volume for each (split) channel.
++	 * Sets the volume (the two front channels, averaged).
+ 	 * @param {Float32Array} volume Volume array from the engine for each channel.
+ 	 * @returns {void}
+ 	 */
+@@ -285,12 +229,8 @@ class SampleNodeBus {
+ 				`Volume length isn't "${GodotAudio.MAX_VOLUME_CHANNELS}", is ${volume.length} instead`
+ 			);
+ 		}
+-		this._l.gain.value = volume[GodotAudio.GodotChannel.CHANNEL_L] ?? 0;
+-		this._r.gain.value = volume[GodotAudio.GodotChannel.CHANNEL_R] ?? 0;
+-		this._sl.gain.value = volume[GodotAudio.GodotChannel.CHANNEL_SL] ?? 0;
+-		this._sr.gain.value = volume[GodotAudio.GodotChannel.CHANNEL_SR] ?? 0;
+-		this._c.gain.value = volume[GodotAudio.GodotChannel.CHANNEL_C] ?? 0;
+-		this._lfe.gain.value = volume[GodotAudio.GodotChannel.CHANNEL_LFE] ?? 0;
++		this._gain.gain.value = ((volume[GodotAudio.GodotChannel.CHANNEL_L] ?? 0)
++			+ (volume[GodotAudio.GodotChannel.CHANNEL_R] ?? 0)) / 2;
+ 	}
+ 
+ 	/**
+@@ -299,22 +239,8 @@ class SampleNodeBus {
+ 	 */
+ 	clear() {
+ 		this._bus = null;
+-		this._channelSplitter.disconnect();
+-		this._channelSplitter = null;
+-		this._l.disconnect();
+-		this._l = null;
+-		this._r.disconnect();
+-		this._r = null;
+-		this._sl.disconnect();
+-		this._sl = null;
+-		this._sr.disconnect();
+-		this._sr = null;
+-		this._c.disconnect();
+-		this._c = null;
+-		this._lfe.disconnect();
+-		this._lfe = null;
+-		this._channelMerger.disconnect();
+-		this._channelMerger = null;
++		this._gain.disconnect();
++		this._gain = null;
+ 	}
+ }
+ 
+@@ -617,12 +543,10 @@ class SampleNode {
+ 	 * If the worklet module is not loaded in, it will be added
+ 	 */
+ 	async connectPositionWorklet(start) {
+-		await GodotAudio.audioPositionWorkletPromise;
+-		if (this.isCanceled) {
+-			return;
+-		}
+-		this._source.connect(this.getPositionWorklet());
+-		if (start) {
++		// Petri Panic patch: no position-reporting AudioWorklet. It posted a
++		// message to the main thread every 128 samples (~3 ms) for every playing
++		// sound, and the game never reads a playback position.
++		if (!this.isCanceled && start) {
+ 			this.start();
+ 		}
+ 	}

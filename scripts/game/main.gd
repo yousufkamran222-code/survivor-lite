@@ -52,6 +52,7 @@ var _picking := false  # a level-up pick is animating
 var _cards: Array[Button] = []  # the level-up cards on screen
 var _chest_cont: Button = null  # the chest's CONTINUE once it shows (Space/Enter/E press it)
 var _chest_show: ChestShow = null  # the opening animation (a tap or key skips ahead)
+var _res_scale := 1.0  # auto quality's render-resolution share (web phones)
 var _chest_fast := false  # a second tap: every reward at once
 var _pick_keys: Array[Button] = []  # level-up cards in key order (1-4 pick, any build)
 var _evo_by_passive := {}  # passive id -> evolution def
@@ -1476,6 +1477,10 @@ func _feed_quality(delta: float) -> void:
 func _apply_quality() -> void:
 	var k := _quality.knobs()
 	view.set_quality(k)
+	var res := float(k.get("res", 1.0))
+	if res != _res_scale:
+		_res_scale = res
+		_apply_graphics()
 	hud.quality_tier = _quality.tier
 	Sfx.budget_ms = int(k.get("sound_gap_ms", 0))
 
@@ -1488,6 +1493,8 @@ func _apply_quality() -> void:
 ## Fast only applies when the screen has more pixels than the design size:
 ## on a small window (a desktop browser) it would draw more, not less.
 func _apply_graphics() -> void:
+	if _cap_web_resolution():
+		return
 	var px := DisplayServer.window_get_size()
 	var big := px.x * px.y > int(720 * 1280 * 1.15)
 	if landscape:
@@ -1496,6 +1503,30 @@ func _apply_graphics() -> void:
 	var mode := Window.CONTENT_SCALE_MODE_VIEWPORT if Save.graphics == 1 and big else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	if get_tree().root.content_scale_mode != mode:
 		get_tree().root.content_scale_mode = mode
+
+
+## A phone browser in Fast: instead of drawing into a 720-wide texture and
+## stretching it onto a 2x canvas (a second full-screen pass every frame),
+## make the canvas itself about 720 wide (the page's devicePixelRatio, see the
+## export's head_include) and draw straight into it; the browser scales it up
+## for free. Auto quality's `res` knob lowers it further on a phone that can't
+## keep up. True = handled; false = not a phone browser (or Sharp).
+func _cap_web_resolution() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	var cap := 0.0
+	if Save.graphics == 1 and not UiKit.hover:
+		var css: Variant = JavaScriptBridge.eval("window.innerWidth + 'x' + window.innerHeight", true)
+		var wh := str(css).split("x")
+		if wh.size() == 2 and int(wh[0]) > 0 and int(wh[1]) > 0:
+			var lg := _logical_size(Vector2i(int(wh[0]), int(wh[1])))
+			cap = clampf(lg.x / float(int(wh[0])), 1.0, 2.0) * _res_scale
+	JavaScriptBridge.eval("window.ppDpr=%.5f" % cap, true)
+	if cap <= 0.0:
+		return false
+	if get_tree().root.content_scale_mode != Window.CONTENT_SCALE_MODE_CANVAS_ITEMS:
+		get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	return true
 
 
 ## CrazyGames build only (desktop must be playable in landscape): in a window

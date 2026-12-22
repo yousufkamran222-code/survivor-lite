@@ -7,6 +7,7 @@ extends Control
 var world: World
 var pal: Dictionary
 var font: Font
+var _combo: DigitAtlas  # the streak counter's glyphs
 var stick_active := false
 var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
@@ -310,6 +311,13 @@ func _ready() -> void:
 			Prof.add("hud.panel_rebake", t0 if Prof.on else 0)
 			cpu_ms += (Time.get_ticks_usec() - t0) / 1000.0)
 	add_child(_bars_layer)
+	_combo = DigitAtlas.new()  # the streak counter changes on every kill: baked glyphs, no text layout
+	_combo.glyphs = "0123456789x"
+	_combo.px = 64
+	_combo.edge = 12
+	_combo.columns = 6
+	add_child(_combo)
+	_combo.bake()
 	_edge_tex = _make_edge_texs()
 	_blob_tex = _make_blob_tex()
 	_sig_strip.resize(5)
@@ -1372,7 +1380,7 @@ func _draw_streak(w: float) -> void:
 	if _streak_end_t < 0.6 and world.streak < streak_show:
 		var k := _streak_end_t / 0.6
 		var st0 := _streak_style(_streak_end_n)
-		_stext("x%d" % _streak_end_n, Vector2(right, base_y - 50.0 * k), 2, _streak_font(_streak_end_n) * (0.6 if lean else 1.0), 10.0, Color(st0[0], 1.0 - k))
+		_streak_number(_streak_end_n, Vector2(right, base_y - 50.0 * k), _streak_font(_streak_end_n) * (0.6 if lean else 1.0), Color(st0[0], 1.0 - k))
 	var n := world.streak
 	if n < streak_show:
 		return
@@ -1384,15 +1392,13 @@ func _draw_streak(w: float) -> void:
 	if _streak_pop > 0.0:
 		jit = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (1.0 + tier * 1.3) * _streak_pop
 	var pos := Vector2(right, base_y) + jit
-	var txt := "x%d" % n
-	var fb := _text_base(fs)
-	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fb).x * fs / fb
 	if _streak_burst > 0.0 and not lean:
+		var tw := _stext_w("x%d" % n, fs)
 		var c := pos + Vector2(-tw / 2.0, -fs * 0.35)
 		var rk := 1.0 - _streak_burst
 		draw_arc(c, tw * 0.6 + 120.0 * rk, 0, TAU, 40, Color(col, 0.9 * _streak_burst), 6.0 * _streak_burst + 1.0)
 		_dot(self, c, tw * 0.5 + 30.0 * rk, Color(col, 0.18 * _streak_burst))
-	_stext(txt, pos, 2, fs, 10.0, col)
+	_streak_number(n, pos, fs, col)
 	var name: String = st[1]
 	if name != "":
 		# The tier name swells on a milestone (that's the milestone call-out).
@@ -1407,6 +1413,13 @@ func _draw_streak(w: float) -> void:
 	var br := Rect2(right - bw, base_y + 44.0 + 18.0 * _streak_burst, bw, 6)
 	draw_rect(br, Color(0, 0, 0, 0.45))
 	draw_rect(Rect2(br.position + Vector2(bw * (1.0 - left), 0), Vector2(bw * left, 6)), Color(col, 0.9))
+
+
+func _streak_number(n: int, at: Vector2, fs: float, col: Color) -> void:
+	if _combo.baked:
+		_combo.draw_right(self, "x%d" % n, at, fs, col)
+	else:  # (the first two frames after launch)
+		_stext("x%d" % n, at, 2, fs, 10.0, col)
 
 
 ## Symptoms: while one is announced, a big banner (name + what it does +

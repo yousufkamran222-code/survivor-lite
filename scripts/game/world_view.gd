@@ -1996,6 +1996,37 @@ func _fill_dots() -> void:
 
 # ------------------------------------------------- immediate top layer (few)
 
+## Lightning (chain arcs, storm bolts): the thin strokes of every arc are
+## gathered into one multiline per layer (body, core, flash) instead of a draw
+## call per stroke (one 10-jump arc was ~30 draw calls, each dear in a phone's
+## browser). The wide under-glow stays a joined polyline per arc.
+var _bolt_pts := [PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+var _bolt_cols := [PackedColorArray(), PackedColorArray(), PackedColorArray()]
+var _bolt_w := PackedFloat32Array([0.0, 0.0, 0.0])
+
+
+func _bolt_seg(layer: int, a: Vector2, b: Vector2, w: float, c: Color) -> void:
+	_bolt_pts[layer].append(a)
+	_bolt_pts[layer].append(b)
+	_bolt_cols[layer].append(c)
+	_bolt_w[layer] = maxf(_bolt_w[layer], w)  # (one width per layer: arcs of one weapon share it)
+
+
+func _bolt_path(layer: int, pts: PackedVector2Array, w: float, c: Color) -> void:
+	for j in pts.size() - 1:
+		_bolt_seg(layer, pts[j], pts[j + 1], w, c)
+
+
+func _flush_bolts(ci: CanvasItem) -> void:
+	for layer in 3:
+		if _bolt_pts[layer].is_empty():
+			continue
+		ci.draw_multiline_colors(_bolt_pts[layer], _bolt_cols[layer], _bolt_w[layer])
+		_bolt_pts[layer] = PackedVector2Array()
+		_bolt_cols[layer] = PackedColorArray()
+		_bolt_w[layer] = 0.0
+
+
 func _draw_top() -> void:
 	if world == null:
 		return
@@ -2137,14 +2168,15 @@ func _draw_top_layer() -> void:
 				var jagp: PackedVector2Array = f.jag
 				if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
 					ci.draw_polyline(jagp, Color(zc, float(nc.get("glow_a", 0.28)) * za), float(nc.get("glow_w", 18.0)))
-				ci.draw_polyline(jagp, Color(zc, za), float(nc.get("body_w", 5.0)))
-				ci.draw_polyline(jagp, Color(zcore, za), float(nc.get("core_w", 2.2)))
+				_bolt_path(0, jagp, float(nc.get("body_w", 5.0)), Color(zc, za))
+				_bolt_path(1, jagp, float(nc.get("core_w", 2.2)), Color(zcore, za))
 				var fs := float(nc.get("flash_s", 0.0))
 				if zt < fs:  # the first instant of the strike: a thick white-hot flash
-					ci.draw_polyline(jagp, Color(1, 1, 1, 1.0 - zt / fs), float(nc.get("body_w", 5.0)) * float(nc.get("flash_w", 1.6)))
+					_bolt_path(2, jagp, float(nc.get("body_w", 5.0)) * float(nc.get("flash_w", 1.6)), Color(1, 1, 1, 1.0 - zt / fs))
 				var tw: PackedVector2Array = f.twigs
-				if tw.size() >= 2:
-					ci.draw_multiline(tw, Color(zc.lightened(0.3), 0.8 * za), 2.0)
+				var twc := Color(zc.lightened(0.3), 0.8 * za)
+				for j in range(0, tw.size() - 1, 2):
+					_bolt_seg(1, tw[j], tw[j + 1], 2.0, twc)
 			"heat":  # S3 Fever Spike front: haze band, hot front, white-hot edge, trailing echo
 				var hr: float = f.r * (0.25 + 0.75 * (1.0 - pow(1.0 - k, 3.0)))
 				var hw: float = f.w
@@ -2158,24 +2190,40 @@ func _draw_top_layer() -> void:
 			"chain":
 				var pts: PackedVector2Array = f.points
 				var c: Color = f.get("color", pal.chain)
+				var fade := 1.0 - k
+				var glow_w := 0.0  # 0 = no under-glow
+				var glow_a := 0.0
+				var body_w := 4.0
+				var core_w := 0.0
+				if not _wfx.is_empty() and _wfx.has("chain"):  # R5: every arc glows, evolved ones are thicker
+					var cw := float(_wfx.chain.get("evo_width" if f.get("evo", false) else "width", 1.0))
+					glow_w = 14.0 * cw
+					glow_a = 0.22
+					body_w = 4.5 * cw
+					core_w = 1.8 * cw
+				elif f.get("evo", false):  # evolved: wide glow + white-hot core
+					glow_w = 12.0
+					glow_a = 0.3
+					body_w = 5.0
+					core_w = 2.0
+				if not q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
+					glow_w = 0.0
+				var path := PackedVector2Array([pts[0]]) if not pts.is_empty() else PackedVector2Array()
 				for j in pts.size() - 1:
 					var a := pts[j]
 					var b := pts[j + 1]
 					var mid := (a + b) / 2.0 + (b - a).orthogonal().normalized() * randf_range(-14, 14)
-					var seg := PackedVector2Array([a, mid, b])
-					if not _wfx.is_empty() and _wfx.has("chain"):  # R5: every arc glows, evolved ones are thicker
-						var cw := float(_wfx.chain.get("evo_width" if f.get("evo", false) else "width", 1.0))
-						if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
-							ci.draw_polyline(seg, Color(c, 0.22 * (1.0 - k)), 14.0 * cw)
-						ci.draw_polyline(seg, Color(c, 1.0 - k), 4.5 * cw)
-						ci.draw_polyline(seg, Color(1, 1, 1, 1.0 - k), 1.8 * cw)
-					elif f.get("evo", false):  # evolved: wide glow + white-hot core
-						if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
-							ci.draw_polyline(seg, Color(c, 0.3 * (1.0 - k)), 12.0)
-						ci.draw_polyline(seg, Color(c, 1.0 - k), 5.0)
-						ci.draw_polyline(seg, Color(1, 1, 1, 1.0 - k), 2.0)
-					else:
-						ci.draw_polyline(seg, Color(c, 1.0 - k), 4.0)
+					path.append(mid)
+					path.append(b)
+					var bcol := Color(c, fade)
+					_bolt_seg(0, a, mid, body_w, bcol)
+					_bolt_seg(0, mid, b, body_w, bcol)
+					if core_w > 0.0:
+						var wc := Color(1, 1, 1, fade)
+						_bolt_seg(1, a, mid, core_w, wc)
+						_bolt_seg(1, mid, b, core_w, wc)
+				if glow_w > 0.0 and path.size() > 1:  # the wide glow stays one joined line (separate segments showed as blocks)
+					ci.draw_polyline(path, Color(c, glow_a * fade), glow_w)
 			"lance":
 				var lp: PackedVector2Array = f.points
 				var lc: Color = f.color
@@ -2226,6 +2274,7 @@ func _draw_top_layer() -> void:
 				if digits == null or not digits.baked:
 					var pos: Vector2 = f.pos + Vector2(0, -40.0 * k)
 					ci.draw_string(font, pos + Vector2(-20, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 40, 22, Color(1, 1, 1, 1.0 - k * k))
+	_flush_bolts(ci)
 	# Damage numbers last, from the baked digit texture: one batch, no text
 	# layout per frame (same look: rise 40 px and fade).
 	if digits != null and digits.baked:
