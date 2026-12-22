@@ -472,7 +472,7 @@
         "fade_in_s": 0.1
       },
       "orbit": {"track_w": 1.2, "track_alpha": 0.1, "halo": 1.9, "halo_alpha": 0.16},
-      "nova": {"alpha": 0.14, "alpha_evo": 0.26, "life_s": 0.24},
+      "nova": {"alpha": 0.3, "alpha_evo": 0.36, "life_s": 0.3},
       "chain": {"width": 1.0, "evo_width": 1.6},
       "kill_flavor": {"n": 4, "per_frame": 6},
       "neural": {"life_s": 0.4, "stagger_s": 0.05, "kinks": 4, "jag": 0.16, "reshape_s": 0.045, "branch_p": 0.35,

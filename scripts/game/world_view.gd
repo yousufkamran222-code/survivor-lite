@@ -437,7 +437,7 @@ func consume(events: Array) -> void:
 				if _wfx.has("fever") and _evo("nova") and ev.get("weapon", false) and not ev.get("tower", false):
 					_fever_pulse(ev, max_fx)
 					continue
-				_add_fx({"kind": "ring", "pos": ev.pos, "r": ev.radius, "life": 0.3, "color": _wcolor("nova", pal.nova), "w": 9.0 if _evo("nova") and not ev.get("tower", false) else 5.0}, max_fx + 4)
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": ev.radius, "life": 0.3, "color": _wcolor("nova", pal.nova), "w": 10.0 if _evo("nova") and not ev.get("tower", false) else 8.0}, max_fx + 4)
 				var nfx: Dictionary = _wfx.get("nova", {})
 				if not nfx.is_empty() and not ev.get("tower", false):  # R5: an additive shock fill
 					var ne := _evo("nova")
