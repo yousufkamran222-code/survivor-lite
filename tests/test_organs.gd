@@ -376,5 +376,54 @@ func test_boss_staggers_after_her_signature_move() -> void:
 	var hp0 := w.e_hp[bi]
 	w._damage(bi, 100.0, Vector2.ZERO, false)
 	check(hp0 - w.e_hp[bi] >= 100.0 * float(w._boss_fight.stagger_dmg_mult) - 0.5, "she takes extra damage while open")
+	var shots0 := w.s_pos.size()
+	w.e_timer[bi] = 0.0  # her ring burst is due
 	w.step(1.0 / 60.0, Vector2.ZERO)
 	check(w.e_pos[bi].distance_to(p0) < 2.0, "and doesn't move")
+	check(w.s_pos.size() <= shots0, "and doesn't fire her ring while dazed")
+
+
+func test_no_opening_if_her_move_hit_you_and_it_waits_for_the_spores() -> void:
+	var sd := GameData.apply_stage(_ov(), 2)  # the Spore Mother
+	var w := World.new(sd, 15)
+	w.bal.debug["invincible"] = true
+	w.cheat_no_spawn = true
+	w.boss_arrive_at = w.p_pos + Vector2(340, 0)
+	w.boss_arrive_t = 0.001
+	w._update_boss_arrival(0.01)
+	var sg: Dictionary = w.boss_def.sig
+	var resolve := w._sig_resolve_s(sg, 1)
+	check(resolve > 0.5, "spores take a while to land (%.2f s)" % resolve)
+	var act_t := -1.0
+	var open_t := -1.0
+	for n in 60 * 20:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		if act_t < 0.0 and w.boss_sig == 2:
+			act_t = w.time
+		for ev in w.events:
+			if ev.type == "boss_opening":
+				open_t = w.time
+		w.events.clear()
+		if w.state == "levelup":
+			w.choose_upgrade(w.offers[0])
+		if open_t >= 0.0:
+			break
+	check(open_t >= 0.0, "a clean dodge opens her")
+	check(open_t - act_t >= resolve - 0.05, "after her spores landed (%.2f s after acting)" % (open_t - act_t))
+	# A move that catches you: no opening.
+	w.boss_sig = 1
+	w.boss_sig_t = 0.01
+	w._sig_hp0 = w.p_hp + 10.0  # as if her move hit you
+	var shrug := false
+	var opened := false
+	for n in 60 * 4:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		for ev in w.events:
+			if ev.type == "boss_shrug":
+				shrug = true
+			if ev.type == "boss_opening":
+				opened = true
+		w.events.clear()
+		if shrug or opened:
+			break
+	check(shrug and not opened, "a move that hit you leaves no opening")

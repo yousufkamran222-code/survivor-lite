@@ -174,6 +174,7 @@ var _boss_spiral_t := 0.0
 var _boss_spiral_a := 0.0
 # Campaign organs (experimental overhaul round 1): each stage boss's own move
 # (boss_def.sig) and each organ's arena hazard (bal.organ). See "Organs".
+var _sig_hp0 := 0.0  # your HP when her signature move began
 var boss_sig := 0  # 0 idle, 1 windup (telegraphed), 2 acting, 3 staggered (open: boss_fight.stagger_s, x stagger_dmg_mult damage)
 var boss_sig_t := 0.0
 var boss_sig_at := Vector2.ZERO  # rush: start; blink: where she lands
@@ -1303,6 +1304,21 @@ func _update_purge(dt: float) -> void:
 		_purge_r = -9.0
 
 
+## Seconds after a signature move's windup until what it threw has landed
+## (spore bursts, acid pools, synapse lines); the opening starts after that.
+func _sig_resolve_s(sg: Dictionary, ph: int) -> float:
+	match str(sg.get("id", "")):
+		"spores":
+			var n := int((sg.get("count", [3, 4, 5]) as Array)[ph - 1])
+			return maxf(0.0, float(sg.get("warm_s", 1.3)) + 0.12 * (n - 1) - float(sg.get("windup_s", 1.0))) + 0.15
+		"acid":
+			var n := int((sg.get("count", [3, 4, 5]) as Array)[ph - 1])
+			return maxf(0.0, float(sg.get("warm_s", 0.9)) + 0.15 * (n - 1) - float(sg.get("windup_s", 1.0))) + 0.15
+		"blink":
+			return float(sg.get("zap_warm", 1.1)) + 0.15
+	return 0.0
+
+
 func _boss_land_r() -> float:
 	for e in enemy_defs:
 		if e.behavior == "boss":
@@ -1677,7 +1693,7 @@ func _special_behavior(i: int, t: int, beh: int, pos: Vector2, dir: Vector2, dis
 		BEH_BOSS:
 			boss_index = i
 			e_timer[i] -= dt
-			if e_timer[i] <= 0.0 and boss_phase < 3:
+			if e_timer[i] <= 0.0 and boss_phase < 3 and boss_sig != 3:  # (not while dazed: critic round 8)
 				e_timer[i] = float(d.burst_cooldown_s)
 				var n := int(d.burst_count)
 				var a0 := rng.randf() * TAU
@@ -4136,6 +4152,7 @@ func _boss_signature(i: int, sg: Dictionary, ph: int, pos: Vector2, dir: Vector2
 				return vel
 			boss_sig = 1
 			boss_sig_t = float(sg.get("windup_s", 1.0))
+			_sig_hp0 = p_hp  # a clean dodge (no damage until it resolves) earns the opening
 			match id:
 				"rush":
 					boss_sig_dir = dir
@@ -4164,7 +4181,7 @@ func _boss_signature(i: int, sg: Dictionary, ph: int, pos: Vector2, dir: Vector2
 			vel = Vector2.ZERO if id in ["rush", "blink"] else vel * 0.4
 			if boss_sig_t <= 0.0:
 				boss_sig = 2
-				boss_sig_t = float(sg.get("s", 0.5)) if id == "rush" else 0.0
+				boss_sig_t = float(sg.get("s", 0.5)) if id == "rush" else _sig_resolve_s(sg, ph)
 				_sig_drop = 0.0
 				if id == "blink":
 					_emit({"type": "boss_blink", "from": pos, "to": boss_sig_at})
@@ -4189,8 +4206,13 @@ func _boss_signature(i: int, sg: Dictionary, ph: int, pos: Vector2, dir: Vector2
 					if boss_sig_t > 0.0:
 						return vel
 				_:
-					pass
+					boss_sig_t -= dt  # her spores / acid / zaps still landing: the opening waits for them (critic round 8)
+					if boss_sig_t > 0.0:
+						return vel
 			var stg := float(sg.get("stagger_s", _boss_fight.get("stagger_s", 0.0)))
+			if stg > 0.0 and p_hp < _sig_hp0 - 0.01:  # it caught you (or something did): she shrugs it off, no opening
+				_emit({"type": "boss_shrug", "pos": pos})
+				stg = 0.0
 			if stg > 0.0:  # round 8: a dodged signature move leaves her open (critic round 7: reward the dodge, give the fight a rhythm)
 				boss_sig = 3
 				boss_sig_t = stg

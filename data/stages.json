@@ -54,7 +54,7 @@
      "boss": {"name": "MOTHER CELL", "intro": "hunts you, pulls you in, slams where you stand", "color": "#ff2d55", "min_life_s": 16}, "unlock_weapon": "lash", "rule": "",
      "overrides": {"difficulty": {"damage_taken_mult": 0.7}}},
     {"id": "blood", "floor_tex": "blood", "name": "BLOODSTREAM", "organ": "Blood", "desc": "Fast germs ride the current. Some split when popped.",
-     "floor": "#ffc4c4", "accent": "#ff5a6e", "ramp": 0.4, "mods": {"enemy_speed_mult": 1.05}, "curveballs": ["fragments"], "boss_s": 220,
+     "floor": "#ffc4c4", "accent": "#ff5a6e", "ramp": 0.25, "mods": {"enemy_speed_mult": 1.05}, "curveballs": ["fragments"], "boss_s": 220,
      "spawn_weights": {"runner": 4.0},
      "hazard": {"kind": "flow", "hint": "The current carries you. Watch the arrows when it turns", "flow": 32, "shift_every_s": 20, "turn_rate": 0.7, "germ_share": 0.45, "gem_share": 1.0},
      "boss": {"name": "CLOT QUEEN", "min_life_s": 17, "sprite": "clot", "intro": "watch her lane: she charges and leaves sticky clots", "color": "#f4efe6", "sig": {"id": "rush", "every_s": [7.0, 6.0, 5.0], "windup_s": 1.0, "speed": 800, "s": 0.6, "range": 650, "clot_every_s": 0.08, "clot_r": 58, "clot_life_s": 5, "slow": 0.65}}, "unlock_weapon": "mines", "rule": "Fragments: small germs burst into tiny fast ones"},

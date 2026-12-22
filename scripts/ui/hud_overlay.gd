@@ -97,7 +97,14 @@ func drop_toast(text: String) -> void:
 			toasts.remove_at(i)
 
 
+var _toast_wait: Array = []  # campaign: lines held back while a boss name card shows (critic round 8: STIRS! ran into it)
+
+
 func toast(text: String, color: Color, life: float = 2.0, px: float = 40.0) -> void:
+	if lean and px < 50.0 and _big_toast(0.2):  # (its own subtitle, sent with it, still joins it)
+		if _toast_wait.size() < 2:
+			_toast_wait.append({"text": text, "color": color, "life": life, "px": px})
+		return
 	for t in toasts:
 		if t.text == text:
 			t.t = 0.0
@@ -353,6 +360,9 @@ func _process(delta: float) -> void:
 			title_t = -1.0
 	if show_perf and world != null:
 		_update_perf(delta)
+	if not _toast_wait.is_empty() and not _big_toast():  # the boss card is gone: what waited behind it shows now
+		var tw: Dictionary = _toast_wait.pop_front()
+		toast(tw.text, tw.color, tw.life, tw.px)
 	var i := 0
 	for p in pops:
 		p.t += delta
@@ -417,10 +427,19 @@ func _draw_hud() -> void:
 	var tsc := (0.72 if w > size.y else 0.82) if lean else 1.0  # (phone: a little smaller over the fight, critic round 6)  # campaign desktop: a smaller card in a lane clear of the fight (critic round 4)
 	if lean and not toasts.is_empty():
 		ty = _toast_lane(w, tsc)
+	var under := 1.0
+	if lean and world != null and world.boss_index >= 0 and world.boss_index < world.e_pos.size() and not toasts.is_empty():
+		var bs := (world.e_pos[world.boss_index] - cam_pos) * cam_zoom + size / 2.0
+		var brs := world.e_rad[world.boss_index] * cam_zoom
+		var hgt := 0.0
+		for t in toasts:
+			hgt += float(t.get("px", 40.0)) * tsc * 1.45
+		if bs.y + brs > ty - 70.0 and bs.y - brs < ty + hgt:
+			under = 0.35  # she walked under the card: let her show through (critic round 8)
 	for t in toasts:
 		var k: float = t.t / t.life
 		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - t.t * 6.0)
-		var a := clampf((1.0 - k) * 3.0, 0.0, 1.0)
+		var a := clampf((1.0 - k) * 3.0, 0.0, 1.0) * under
 		var px: float = t.get("px", 40.0) * (tsc if t.get("px", 40.0) > 30.0 else 1.0)
 		if lean:  # a dark plate under each line: readable over any floor or hazard
 			var tw := _stext_w(t.text, px) + 36.0
@@ -1468,9 +1487,9 @@ func _toast_lane(w: float, tsc: float) -> float:
 var _lane_low := -1  # campaign toast lane for the current card: 1 low, 0 high, -1 not chosen
 
 
-func _big_toast() -> bool:
+func _big_toast(older_than: float = -1.0) -> bool:
 	for t in toasts:
-		if float(t.get("px", 40.0)) >= 50.0:
+		if float(t.get("px", 40.0)) >= 50.0 and float(t.t) > older_than:
 			return true
 	return false
 

@@ -61,7 +61,10 @@ func _initialize() -> void:
 				var nn := n
 				plan.append([at + 420 + nn * 55, func() -> void: _shot("s%d_boss%d" % [k, nn])])
 			plan.append([at + 700, func() -> void: _shot("s%d_boss" % k)])
-			at += 720
+			for n in 4:  # later in her fight: her signature move, an opening, the fodder ring (critic round 8: frames stopped 4 s after she landed)
+				var nn := n
+				plan.append([at + 800 + nn * 110, func() -> void: _shot("s%d_fight%d" % [k, nn])])
+			at += 1260
 	if only == "fresh":  # a brand-new player's first launch: straight into Stage 1 with the coach
 		plan.append([at, func() -> void:
 			var sv := root.get_node("Save")

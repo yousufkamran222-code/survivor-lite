@@ -840,6 +840,10 @@ func _draw_claim_wave(ci: CanvasItem) -> void:
 ## shockwave racing out across the screen (outline rings only: no big fills).
 ## Round 6 critic: the stage boss bursts into a fountain of gem and gold
 ## sparks (presentation only; the gold is already counted).
+func float_text(at: Vector2, text: String, c: Color, size: int = 40) -> void:
+	_add_fx({"kind": "tag", "pos": at, "text": text, "life": 1.2, "size": size, "color": c}, _fx_cap() + 8)
+
+
 func boss_burst(at: Vector2) -> void:
 	var max_fx := _fx_cap() + 60
 	var gold := Color("#ffd166")
@@ -2437,6 +2441,8 @@ func _draw_trail(ci: CanvasItem, now: float) -> void:
 ## instead of a spray), and each hit throws a couple of sparks (budgeted per
 ## frame).
 func _on_hit(ev: Dictionary, max_fx: int) -> void:
+	if world != null and world.boss_sig == 3 and world.boss_index >= 0 and world.boss_index < world.e_uid.size() and int(ev.get("uid", -1)) == world.e_uid[world.boss_index]:
+		ev["crit"] = true  # her opening: hits on her read gold and big (critic round 8)
 	if juice.damage_numbers and (not _num_big or ev.get("crit", false) or ev.get("big", false)):
 		var uid := int(ev.get("uid", -1))
 		var old: Variant = _num_by_uid.get(uid)

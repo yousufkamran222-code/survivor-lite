@@ -440,7 +440,7 @@
     "_first_session": "WF (2026-12-04, docs/CRAZYGAMESV3_PLAN.md 'WF'): a simple first ten minutes. hide_locked: locked menu tiles aren't shown (no padlocks) and only the next locked mode is; runs: the player's first `runs` real runs are the first session (PLAY skips Mode Select while one mode is open, compact results, a NEXT teaser on the menu); side_effects_from_runs: Side Effect cards are off before that many real runs (Main switches them off in the run's balance; World and the sims are untouched).",
     "first_session": {"hide_locked": true, "runs": 1, "side_effects_from_runs": 2},
     "_text_in": "Replacements for one data file only: Pandemic stays the name of Virulence 10 (the germs' side), but the 50,000-kills achievement becomes Eradicator.",
-    "text_in": {"online": {"Pandemic": "Eradicator"}},
+    "text_in": {"online": {"Pandemic": "Eradicator"}, "enemies": {"Spore": "Speck"}},
     "_presentation": "Merged into balance when the overhaul is on (GameData.apply_overhaul): juice + palette only (drawn bolt size, kill flash/burst, colours). Visual, never gameplay (a test checks only juice/palette are touched).",
     "presentation": {
       "juice": {"bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25, "splat_max": 90, "splat_s": 8.0, "splat_darken": -0.35, "splat_alpha": 0.14, "num_max": 22, "gem_scale": 1.5, "pop_ghost_s": 0.13, "flash_mix": 0.65, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5},

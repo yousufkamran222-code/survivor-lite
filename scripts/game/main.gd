@@ -973,10 +973,14 @@ func _handle_events(events: Array) -> void:
 				if campaign:  # a phase break: a beat of hit-stop and a shove of the camera (she sheds fodder + a chest)
 					hitstop = maxf(hitstop, 0.12)
 					view.add_shake(10.0)
-			"boss_opening":  # round 8: she's dazed after her move: hit her now
-				hud.pop("OPENING!", Color("#ffd166"), 1.2)
+			"boss_opening":  # round 8: you dodged her move cleanly: she's dazed, hit her now
+				view.float_text(ev.pos + Vector2(0, -world.e_rad[world.boss_index] - 50.0) if world.boss_index >= 0 else ev.pos, "OPENING!", Color("#ffd166"))
 				Sfx.play("crit", 0.0, 0.8)
 				view.add_shake(5.0)
+				if not bool(Save.profile.settings.get("seen_opening", false)):  # once: what just happened (critic round 8: nothing taught it)
+					Save.profile.settings["seen_opening"] = true
+					Save.write()
+					hud.toast("Clean dodge! She's dazed: hit her", Color("#ffd166"), 2.6, 30.0)
 			"boss_sig_windup":
 				Sfx.play("boss", 0.0, 1.45)
 				Sfx.vibrate(30)
