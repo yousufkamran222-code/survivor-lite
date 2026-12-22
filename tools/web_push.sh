@@ -11,6 +11,7 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then SHA="${SHA}+"; 
 echo "{\"sha\": \"${SHA}\", \"run\": 0, \"built\": \"$(date -u +%Y-%m-%dT%H:%MZ)\"}" > data/build_info.json
 rm -rf build/web && mkdir -p build/web
 godot --headless --path . --export-release "Web" build/web/index.html
+tools/web_music.sh build/web
 ls -la build/web
 "$BUTLER" push build/web "$TARGET" --userversion "$SHA"
 "$BUTLER" status "$TARGET"

@@ -76,13 +76,65 @@ const VOLUME_DB := {"tick": -20.0, "shoot": -14.0, "hit": -13.0, "kill": -8.0, "
 
 ## Music: Juhani Junkala's "5 Chiptunes (Action)" (CC0, OpenGameArt; see
 ## assets/MANIFEST.md), re-encoded to OGG and imported as seamless loops.
+## The web build leaves these out of its package and streams the files beside
+## it (tools/web_music.sh): Godot's web audio decodes a whole song on the main
+## thread the first time it plays (a freeze as the boss arrived) and keeps it
+## all in memory.
 const MUSIC := {
-	"menu": preload("res://assets/raw/juhani_junkala_action_chiptunes/title_screen.ogg"),
-	"level_1": preload("res://assets/raw/juhani_junkala_action_chiptunes/level_1.ogg"),
-	"level_2": preload("res://assets/raw/juhani_junkala_action_chiptunes/level_2.ogg"),
-	"level_3": preload("res://assets/raw/juhani_junkala_action_chiptunes/level_3.ogg"),
-	"ending": preload("res://assets/raw/juhani_junkala_action_chiptunes/ending.ogg"),
+	"menu": "title_screen",
+	"level_1": "level_1",
+	"level_2": "level_2",
+	"level_3": "level_3",
+	"ending": "ending",
 }
+const MUSIC_DIR := "res://assets/raw/juhani_junkala_action_chiptunes/"
+## The web player: one <audio> element per track, routed through a gain node
+## (iOS ignores an element's volume), unlocked by the first tap or key,
+## paused while the tab is hidden. Silent tracks are paused.
+const WEB_MUSIC_JS := """
+window.ppMusic = window.ppMusic || (function () {
+	var ctx = null, els = {}, gains = {}, want = {}, primed = {};
+	var ext = new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? '.ogg' : '.mp3';
+	function el(n) {
+		if (els[n]) return els[n];
+		var a = new Audio('music/' + n + ext);
+		a.loop = true; a.preload = 'auto'; els[n] = a;
+		try {
+			ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+			var g = ctx.createGain(); g.gain.value = 0; g.connect(ctx.destination);
+			ctx.createMediaElementSource(a).connect(g); gains[n] = g;
+		} catch (e) {}
+		return a;
+	}
+	function apply(n) {
+		var a = els[n], v = want[n] || 0;
+		if (!a) return;
+		if (gains[n]) gains[n].gain.value = v; else a.volume = Math.min(1, v);
+		if (v > 0.001 && !document.hidden) { if (a.paused) a.play().catch(function () {}); }
+		else if (!a.paused) a.pause();
+	}
+	function unlock() {
+		if (ctx && ctx.state !== 'running' && !document.hidden) ctx.resume();
+		Object.keys(els).forEach(function (n) {
+			var a = els[n];
+			if ((want[n] || 0) > 0.001) apply(n);
+			else if (!primed[n]) { a.play().then(function () { if (!((want[n] || 0) > 0.001)) a.pause(); }).catch(function () { primed[n] = false; }); }
+			primed[n] = true;
+		});
+	}
+	['pointerdown', 'touchend', 'keydown'].forEach(function (e) { window.addEventListener(e, unlock, true); });
+	document.addEventListener('visibilitychange', function () {
+		if (document.hidden) { Object.keys(els).forEach(function (n) { els[n].pause(); }); if (ctx) ctx.suspend(); }
+		else { if (ctx) ctx.resume(); Object.keys(els).forEach(apply); }
+	});
+	return {
+		load: function (n) { el(n); },
+		start: function (n, v) { var a = el(n); try { a.currentTime = 0; } catch (e) {} want[n] = v; apply(n); },
+		volume: function (n, v) { want[n] = v; apply(n); },
+		stop: function (n) { delete want[n]; if (els[n]) els[n].pause(); }
+	};
+})();
+"""
 const LEVELS := ["level_1", "level_2", "level_3"]
 const MUSIC_DB := -8.0  # music sits under the effects
 const DUCK_DB := -7.0
@@ -106,6 +158,10 @@ var gap_mult := 1.0
 var _budget_last := -100000
 var count_names := false  # perf tools: also count plays per sound group in `by_name`
 var by_name := {}
+var _web: JavaScriptObject = null  # window.ppMusic on web (WEB_MUSIC_JS)
+var _web_a := ""  # its current track and boss track (file names)
+var _web_b := ""
+var _web_b_on := false
 var _music_a: AudioStreamPlayer  # the current track (menu, run level, ending)
 var _music_b: AudioStreamPlayer  # the boss track, cross-faded in during a run
 var _track := ""
@@ -140,6 +196,11 @@ func _ready() -> void:
 	_music_b = AudioStreamPlayer.new()
 	add_child(_music_a)
 	add_child(_music_b)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval(WEB_MUSIC_JS, true)
+		_web = JavaScriptBridge.get_interface("ppMusic")
+		for id in ["title_screen", "level_1"]:
+			_web.load(id)  # both fetch in the background; neither blocks
 	apply_settings()
 
 
@@ -156,6 +217,12 @@ func _apply_music_volume() -> void:
 	var base := _music_db + DUCK_DB * _duck if _music_on else -80.0
 	_music_a.volume_db = base + linear_to_db(maxf(1.0 - _xf, 0.001))
 	_music_b.volume_db = base + linear_to_db(maxf(_xf, 0.001))
+	if _web != null:
+		var v := db_to_linear(base) if _music_on else 0.0
+		if _web_a != "":
+			_web.volume(_web_a, v * (1.0 - _xf))
+		if _web_b_on:
+			_web.volume(_web_b, v * _xf)
 
 
 ## "menu", "run" (a random level track per run), "ending" (won), or ""
@@ -168,15 +235,33 @@ func play_music(track: String) -> void:
 	_music_b.stop()
 	_boss = false
 	_xf = 0.0
+	var a := ""
+	var b := ""
 	match track:
 		"menu", "ending":
-			_music_a.stream = MUSIC[track]
-			_music_a.play()
+			a = MUSIC[track]
 		"run":
 			var i := randi() % LEVELS.size()
-			_music_a.stream = MUSIC[LEVELS[i]]
-			_music_b.stream = MUSIC[LEVELS[(i + 1) % LEVELS.size()]]  # boss: a different level
+			a = MUSIC[LEVELS[i]]
+			b = MUSIC[LEVELS[(i + 1) % LEVELS.size()]]  # boss: a different level
+	if _web != null:
+		if _web_a != "" and _web_a != a:
+			_web.stop(_web_a)
+		if _web_b_on:
+			_web.stop(_web_b)
+		_web_a = a
+		_web_b = b
+		_web_b_on = false
+		if a != "":
+			_web.start(a, 0.0)  # the volume follows below
+		if b != "":
+			_web.load(b)  # fetched now, so it starts at once when the boss lands
+	else:
+		if a != "":
+			_music_a.stream = load(MUSIC_DIR + a + ".ogg")
 			_music_a.play()
+		if b != "":
+			_music_b.stream = load(MUSIC_DIR + b + ".ogg")
 	_apply_music_volume()
 
 
@@ -185,7 +270,11 @@ func set_boss(on: bool) -> void:
 	if _track != "run" or on == _boss:
 		return
 	_boss = on
-	if on and not _music_b.playing:
+	if _web != null:
+		if on and not _web_b_on and _web_b != "":
+			_web_b_on = true
+			_web.start(_web_b, 0.0)
+	elif on and not _music_b.playing:
 		_music_b.play()
 
 
@@ -202,6 +291,9 @@ func _process(delta: float) -> void:
 		changed = true
 		if _xf <= 0.0 and _music_b.playing:
 			_music_b.stop()
+		if _xf <= 0.0 and _web_b_on:
+			_web_b_on = false
+			_web.stop(_web_b)
 	if _duck > 0.0:
 		_duck = maxf(0.0, _duck - delta * 2.5)
 		changed = true

@@ -33,6 +33,7 @@ jobs:
           mkdir -p build/crazygames
           godot --headless --path . --export-release "CrazyGames" build/crazygames/index.html
           rm -f build/crazygames/*.import
+          tools/web_music.sh build/crazygames
           ls -la build/crazygames
 
       - uses: actions/upload-artifact@v4

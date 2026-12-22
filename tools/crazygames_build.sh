@@ -12,5 +12,6 @@ echo "{\"sha\": \"${SHA}\", \"run\": 0, \"built\": \"$(date -u +%Y-%m-%dT%H:%MZ)
 rm -rf build/crazygames build/crazygames.zip && mkdir -p build/crazygames
 godot --headless --path . --export-release "CrazyGames" build/crazygames/index.html
 rm -f build/crazygames/*.import
+tools/web_music.sh build/crazygames
 (cd build/crazygames && zip -q -r ../crazygames.zip .)
 ls -la build/crazygames build/crazygames.zip
