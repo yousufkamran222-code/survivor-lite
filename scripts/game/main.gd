@@ -4585,7 +4585,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 
 ## A passive card's running total: "Total +24% » +36%" (one stat per level).
 func _passive_total(def: Dictionary, nl: int) -> String:
-	if str(def.get("type", "")) != "passive" or nl < 2:
+	if str(def.get("type", "")) != "passive" or nl < 1:
 		return ""
 	var lv: Array = def.get("levels", [])
 	if lv.is_empty() or (lv[0] as Dictionary).size() != 1 or nl > lv.size():
@@ -4597,6 +4597,11 @@ func _passive_total(def: Dictionary, nl: int) -> String:
 	var nxt := have + float(lv[nl - 1].get(key, 0.0))
 	var pct := absf(float(lv[0][key])) < 1.0
 	var f := func(x: float) -> String: return ("+%d%%" % roundi(x * 100.0)) if pct else ("+%s" % str(snappedf(x, 0.1)).trim_suffix(".0"))
+	if nl == 1:  # a new passive: where it can go (critic round 6: one line in a tall card)
+		var top := 0.0
+		for row in lv:
+			top += float(row.get(key, 0.0))
+		return "Up to %s at level %d" % [f.call(top), lv.size()] if lv.size() > 1 else ""
 	return "Total %s  »  %s" % [f.call(have), f.call(nxt)]
 
 

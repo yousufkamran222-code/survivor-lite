@@ -135,7 +135,11 @@ func _draw_pops() -> void:
 		var f: float = t.t / t.life
 		var pop_s := 1.0 + 0.3 * maxf(0.0, 1.0 - t.t * 8.0)
 		var a := clampf((1.0 - f) * 2.5, 0.0, 1.0)
-		_stext(t.text, base + Vector2(0, y - 30.0 * f), 1, 30.0 * pop_s, 7.0, Color(t.color, a), 0.6)
+		var at := base + Vector2(0, y - 30.0 * f)
+		if lean:  # a dark plate: readable over a boss or a hazard (critic round 6: PERFECT! vanished on the Spore Mother)
+			var tw := _stext_w(t.text, 30.0) + 24.0
+			draw_rect(Rect2(at.x - tw / 2.0, at.y - 28.0, tw, 36.0), Color(0.02, 0.03, 0.08, 0.45 * a))
+		_stext(t.text, at, 1, 30.0 * pop_s, 7.0, Color(t.color, a), 0.6)
 		y -= 36.0
 
 
@@ -712,7 +716,7 @@ func _draw_bars(ci: CanvasItem) -> void:
 	var w := size.x
 	var o := UiKit.OUTLINE
 	# Panel.
-	_rrect(ci, TOP_PANEL, 22.0, Color(0.06, 0.03, 0.13, 0.72))
+	_rrect(ci, TOP_PANEL, 22.0, Color(0.06, 0.03, 0.13, 0.9 if lean else 0.72))
 	# Level badge: a glossy gold disc with the level.
 	var bc := Vector2(58, 58)
 	_gloss_disc(ci, bc, 34.0, pal.ui_accent)
@@ -1113,7 +1117,7 @@ func _draw_owned(ci: CanvasItem) -> void:
 	# level as pips (a gold star when evolved), then a "+N" chip for passives.
 	# Tapping it opens the paused build overlay (Main / BuildScreen).
 	var r := build_rect()
-	_rrect(ci, r, 18.0, Color(0.06, 0.03, 0.13, 0.62))
+	_rrect(ci, r, 18.0, Color(0.06, 0.03, 0.13, 0.86 if lean else 0.62))
 	var px := 40.0
 	var x := r.position.x + 8.0 + px / 2.0
 	var cy := r.position.y + 24.0
