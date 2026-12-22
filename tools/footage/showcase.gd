@@ -74,7 +74,32 @@ func _process(_delta: float) -> bool:
 
 # ------------------------------------------------------------ shot list
 
+## Campaign shots (stage = organ index; needs --crazygames): the current game.
+func _campaign_cfg(name: String) -> Dictionary:
+	var strong := {"bolt": 5, "multishot": 2, "orbit": 5, "nova": 5, "chain": 4, "haste": 4, "might": 4, "magnet": 3}
+	var dashy := {"bolt": 3, "orbit": 2, "flagella2": 2, "might": 2}
+	match name:
+		"c_devour":  # the signature move: dash through the crowd, swallow, swell
+			return {"stage": 0, "time": 40.0, "shop": 0.2, "loadout": dashy, "evolve": [], "warm": 4.0, "dur": 7.0, "devour": true}
+		"c_blood":  # a full late-stage fight on the Bloodstream
+			return {"stage": 1, "time": 170.0, "shop": 0.4, "loadout": strong, "evolve": ["bolt", "orbit"], "warm": 7.0, "dur": 7.0}
+		"c_gut":
+			return {"stage": 3, "time": 180.0, "shop": 0.6, "loadout": strong, "evolve": ["nova", "chain"], "warm": 7.0, "dur": 7.0}
+		"c_evolution":  # a chest that evolves Pulse Bolt, mid-fight
+			return {"stage": 0, "time": 120.0, "shop": 0.3, "loadout": {"bolt": 5, "multishot": 2, "nova": 3, "orbit": 3}, "evolve": [], "warm": 8.0, "dur": 9.0, "chest": true}
+		"c_boss1":  # the Mother Cell arrives
+			return {"stage": 0, "time": 178.0, "shop": 0.4, "loadout": strong, "evolve": ["bolt"], "warm": 3.0, "dur": 9.0}
+		"c_boss3":  # the Spore Mother
+			return {"stage": 2, "time": 258.0, "shop": 0.6, "loadout": strong, "evolve": ["bolt", "nova"], "warm": 3.0, "dur": 9.0}
+		"c_cover":  # cover art: the big hero mid-meal, germs crowding in (no HUD)
+			return {"stage": 0, "time": 8.0, "shop": 0.0, "loadout": {"orbit": 2}, "evolve": [], "warm": 1.0, "dur": 2.0,
+				"hide_hud": true, "zoom": 2.4, "no_numbers": true, "cover": true}
+	return {}
+
+
 func _shot_cfg(name: String) -> Dictionary:
+	if name.begins_with("c_"):
+		return _campaign_cfg(name)
 	var strong := {"bolt": 5, "multishot": 2, "orbit": 5, "vitality": 5, "nova": 5, "regen": 3, "chain": 5, "haste": 5, "might": 5, "magnet": 3}
 	match name:
 		"fever":  # Phase S3/S5 review: Fever Spike on its own in a busy dish (bolt kept low so the pulses read)
@@ -144,9 +169,17 @@ func _prepare_profile() -> void:
 	for m in main.data.meta:  # a part-upgraded shop (cfg.shop: share of every tier)
 		meta[m.id] = int(round((m.costs as Array).size() * float(cfg.get("shop", 0.5))))
 	sv.meta_levels = meta
-	sv.mode = str(cfg.mode)
-	sv.profile.settings["dev_all_virulence"] = true
-	sv.profile.set_virulence(str(cfg.mode), int(cfg.get("vir", 1)))
+	sv.profile.stats["runs"] = maxi(int(sv.profile.stats.get("runs", 0)), 5)  # no first-run coach lines
+	if cfg.has("stage"):
+		sv.profile.settings["dev_all_virulence"] = false
+		if not sv.profile.records.has("classic"):
+			sv.profile.records["classic"] = {}
+		sv.profile.records.classic["virulence"] = int(cfg.stage)
+		sv.mode = "classic"
+	else:
+		sv.mode = str(cfg.mode)
+		sv.profile.settings["dev_all_virulence"] = true
+		sv.profile.set_virulence(str(cfg.mode), int(cfg.get("vir", 1)))
 	sv.profile.settings["dev_all_cosmetics"] = true
 	sv.profile.settings["cosmetics"] = {}
 	var look: Dictionary = cfg.get("look", {})
@@ -160,6 +193,8 @@ func _setup() -> void:
 		Onboarding.reset(root.get_node("Save").profile)
 		main._start_run(true)
 	else:
+		if cfg.has("stage"):
+			main._select_stage(int(cfg.stage))
 		main._start_run(false)
 	var w: World = main.world
 	w.bal.debug["invincible"] = true
@@ -179,6 +214,14 @@ func _setup() -> void:
 	main._hints = []
 	main._hint_queue = []
 	match shot:
+		"c_cover":  # germs crowding the hero from all sides, small ones close enough to eat
+			var ids := ["grunt", "swarm", "grunt", "swarm", "spitter", "swarm", "runner", "grunt"]
+			for ring in 3:
+				var n := 8 + ring * 5
+				for k in n:
+					var a := TAU * k / n + ring * 0.37
+					var id: String = "swarm" if ring == 0 else ids[(k + ring * 3) % ids.size()]
+					w._add_enemy(id, w.p_pos + Vector2(cos(a), sin(a)) * (105.0 + ring * 80.0 + (k % 3) * 14.0))
 		"keyart":  # a colourful crowd in rings around the hero (cover art)
 			var ids := ["grunt", "runner", "spitter", "charger", "splitter", "brute", "grunt", "swarm"]
 			for ring in 3:
@@ -210,12 +253,38 @@ func _steer(w: World) -> Vector2:
 		"infection":
 			if t >= warm - 0.3:
 				return _follow_loop(w)
-		"cover":
+		"cover", "c_cover":
 			return Vector2.ZERO
 		"outbreak":
 			if t >= warm and t < warm + 3.5:
 				return Vector2.ZERO  # hold still while the ring closes in and bursts
+	if cfg.get("devour", false) and t >= warm - 0.5:
+		return _hunt(w)
 	return bot.move(w)
+
+
+## Toward the thickest knot of small germs, dashing into it.
+func _hunt(w: World) -> Vector2:
+	var best := Vector2.ZERO
+	var best_n := 0
+	for i in w.e_pos.size():
+		var d := w.e_pos[i].distance_to(w.p_pos)
+		if d < 90.0 or d > 320.0 or w.e_team[i] != 0:
+			continue
+		var n := 0
+		for j in w.e_pos.size():
+			if w.e_pos[i].distance_squared_to(w.e_pos[j]) < 80.0 * 80.0:
+				n += 1
+		if n > best_n:
+			best_n = n
+			best = w.e_pos[i]
+	if best_n == 0:
+		return bot.move(w)
+	var dir := (best - w.p_pos).normalized()
+	if best_n >= 3 and w.p_pos.distance_to(best) < 170.0 and w.p_dash_t <= 0.0:
+		w.p_move = dir
+		w.dash()
+	return dir
 
 
 ## Infection: out of the start land, round a wide loop, back in to claim.
@@ -245,12 +314,23 @@ func _direct() -> void:
 		w.open_banked()
 		while w.state == "levelup":
 			w.choose_upgrade(bot.pick(w))
-	if main.screen == "chest" and shot != "evolution":
+	if main.screen == "chest" and shot != "evolution" and not cfg.get("chest", false):
 		main._close_chest()
 	w.p_hp = w.p_max_hp
 	var warm := float(cfg.warm)
 	if cfg.has("zoom"):
 		main.view.base_zoom = _zoom0 * float(cfg.zoom)
+	if cfg.get("chest", false):
+		if _once("chest", warm + 0.8):
+			w._open_chest(1)
+		if main.screen == "chest" and t > warm + 3.0:
+			main._close_chest()
+	if cfg.get("devour", false):
+		for k in 9:
+			if _once("feed%d" % k, warm - 1.5 + k * 0.9):
+				var at := w.p_pos + Vector2.from_angle(k * 2.3) * 230.0
+				for j in 14:
+					w._add_enemy("swarm" if j % 3 else "grunt", at + Vector2.from_angle(j * 2.4) * (8.0 + 5.0 * j))
 	match shot:
 		"hotstart":
 			var c := w.coach()
