@@ -548,7 +548,7 @@
     "cheats": true,
     "prologue_skip_after_s": 6,
     "landscape_ui_height": 960,
-    "landscape_view_height": 820,
+    "landscape_view_height": 740,
     "landscape": {"perf": {"spawn_min_distance": 1000, "spawn_max_distance": 1100, "despawn_distance": 1600, "spawn_box_x": 1000, "spawn_box_y": 470}},
     "_desktop_text": "Tutorial/coach/hint lines swapped for key wording when the HUD shows keys (desktop landscape). Exact matches only.",
     "desktop_text": {

@@ -911,11 +911,9 @@ func _update_deaths(delta: float) -> void:
 		var at: Vector2 = _deaths[k][1]
 		_deaths.remove_at(k)
 		var max_fx := _fx_cap() + 90
-		if _deaths.is_empty():  # the cure: a wide wave across the dish
+		if _deaths.is_empty():  # the last and biggest (the cure wave itself is drawn at World's purge radius)
 			add_shake(14.0)
 			_add_fx({"kind": "pop", "pos": at, "color": Color("#eafff4"), "r": 150.0, "life": 0.45}, max_fx)
-			_add_fx({"kind": "ring", "pos": at, "r": 1500.0, "life": 0.9, "color": Color("#8cffc0"), "w": 42.0}, max_fx)
-			_add_fx({"kind": "ring", "pos": at, "r": 1100.0, "life": 0.8, "color": Color.WHITE, "w": 12.0}, max_fx)
 			continue
 		var p := at + Vector2(randf_range(-90, 90), randf_range(-90, 90))
 		add_shake(8.0)
@@ -1573,7 +1571,7 @@ func _fill_gems(view: Rect2) -> void:
 			col = pal.gem_medium
 		if _darkfield:  # a faceted crystal in a halo, bobbing; a streak while it flies to you
 			p.y += sin(_view_t * 3.5 + float(i) * 0.7) * 2.5
-			base *= 1.7  # (the texture's halo)
+			base *= 2.3  # (the texture's halo)
 			if i < world.g_pull.size() and world.g_pull[i] != 0:
 				var back := (p - world.p_pos).normalized()
 				_gems.add(p + back * 22.0, base * sz * 0.55, Color(col, 0.35))
@@ -1614,6 +1612,8 @@ var _gh_next := 0
 func _add_ghost(pos: Vector2, t: int, r: float) -> void:
 	if t < 0 or t >= enemy_colors.size():
 		return
+	if t < _type_scale.size():
+		r *= _type_scale[t]
 	if _gh_pos.size() < POP_GHOSTS:
 		_gh_pos.append(pos)
 		_gh_type.append(t)
@@ -1956,6 +1956,10 @@ func _draw_top_layer() -> void:
 	var ci := _top
 	var now := Time.get_ticks_msec() / 1000.0
 	var tp := Prof.t()
+	if world._purge_r > 0.0 and _darkfield:  # the cure: the ring is where germs are popping right now
+		var fade := clampf(1.0 - world._purge_r / 2200.0, 0.0, 1.0)
+		ci.draw_arc(world._purge_at, world._purge_r, 0, TAU, 72, Color(0.55, 1.0, 0.75, 0.75 * fade), 46.0)
+		ci.draw_arc(world._purge_at, world._purge_r + 26.0, 0, TAU, 72, Color(1, 1, 1, 0.9 * fade), 8.0)
 	_draw_trail(ci, now)
 	_draw_loot(ci, now)
 	_draw_mines(ci, now)
@@ -2011,9 +2015,10 @@ func _draw_top_layer() -> void:
 				_dot(ci, world.p_pos + out.rotated(-0.17 * k), world.orbit_size * (1.0 - 0.18 * k), Color(oc, 0.26 - 0.06 * k))
 			_dot(ci, p, world.orbit_size * 1.7, Color(oc, 0.24 if orbit_evo else 0.16))
 		var sz := world.orbit_size * (3.9 if orbit_evo else 3.4)
-		for p in world.orbit_points:
+		for k in world.orbit_points.size():
+			var p: Vector2 = world.orbit_points[k]
 			var out: Vector2 = p - world.p_pos
-			ci.draw_set_transform(p, out.angle() + PI / 2.0 + sin(_view_t * 9.0 + out.x) * 0.18, Vector2.ONE)
+			ci.draw_set_transform(p, out.angle() + PI / 2.0 + sin(_view_t * 9.0 + k * 2.1) * 0.18, Vector2.ONE)
 			ci.draw_texture_rect(_ab_tex, Rect2(-sz / 2.0, -sz / 2.0, sz, sz), false, oc.lightened(0.15))
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if orbit_evo:  # Immune Wall: white cores
@@ -2355,6 +2360,10 @@ func _draw_decoy(ci: CanvasItem) -> void:
 	var q := r / ShapeTextures.CELL_BODY * (1.0 + 0.12 * k)
 	ci.draw_texture_rect(_disc_tex, Rect2(p - Vector2(r, r) * 1.8, Vector2(r, r) * 3.6), false, Color(body, 0.12 + 0.1 * blink))
 	ci.draw_texture_rect(_cell_tex, Rect2(p - Vector2(q, q), Vector2(q, q) * 2.0), false, Color(body, 0.38 + 0.12 * blink))
+	if _player_eyes:  # (critic: a faceless grey disc read as an unknown enemy)
+		ci.draw_set_transform(p, 0.0, Vector2.ONE)
+		CosmeticArt.draw_eyes(ci, _disc_tex, Vector2.ZERO, Vector2.UP, Vector2.UP, r)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var br := float(bal.player.decoy_blast_radius)
 	ci.draw_arc(p, br, 0, TAU, 48, Color(body, 0.18), 2.0)  # where the burst will reach
 	ci.draw_arc(p, lerpf(br, r * 1.2, k), 0, TAU, 40, Color(pal.ui_accent, 0.35 + 0.45 * k), 3.0 + 2.0 * k)  # the fuse
@@ -2525,9 +2534,9 @@ func _draw_chest(ci: CanvasItem, at: Vector2, now: float) -> void:
 	var hop := maxf(0.0, sin(now * 3.2)) * pow(maxf(0.0, sin(now * 0.8)), 4.0)
 	_dot(ci, at + Vector2(0, -6), 62.0 + 5.0 * sin(now * 5.0), Color(gold, 0.13))
 	_dot(ci, at + Vector2(0, -6), 40.0, Color(gold, 0.16))
-	for k in 3:  # a pillar of light you can spot from across the dish
-		var bw := 34.0 - 9.0 * k
-		ci.draw_rect(Rect2(at.x - bw / 2.0, at.y - 190.0 + 30.0 * k, bw, 190.0 - 30.0 * k), Color(1.0, 0.86, 0.45, 0.07))
+	var lit := Color(1.0, 0.86, 0.45, 0.3)  # a pillar of light you can spot from across the dish
+	var dim := Color(1.0, 0.86, 0.45, 0.0)
+	ci.draw_polygon(PackedVector2Array([at + Vector2(-16, 0), at + Vector2(16, 0), at + Vector2(28, -200), at + Vector2(-28, -200)]), PackedColorArray([lit, lit, dim, dim]))
 	ci.draw_set_transform(at + Vector2(0, -8), now * 0.7, Vector2.ONE)
 	ci.draw_texture_rect(_rays_tex, Rect2(-100, -100, 200, 200), false, Color(1.0, 0.88, 0.5, 0.55))
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -2733,9 +2742,9 @@ func _fill_plague() -> void:
 # ---------------------------------------------------------- campaign organs
 
 ## Organ scenery: floor key -> [props atlas cells (build_organ_props), tint].
-const PROPS := {"wound": [[0, 0, 0, 1], "#ff8a7a"], "blood": [[1], "#e0485e"], "lungs": [[2, 2, 7, 5], "#ffb3b0"],
+const PROPS := {"wound": [[0, 0, 0, 1], "#ff8a7a"], "blood": [[1], "#e0485e"], "lungs": [[2, 2, 5], "#ffb3b0"],
 	"gut": [[3, 3, 5, 7], "#c9d46a"], "brain": [[4, 4, 4, 7], "#b9a2ff"], "": [[], "#7fd8ff"]}
-const PROP_CELL := 420.0  # one piece of scenery per this square of the dish
+const PROP_CELL := 560.0  # one piece of scenery per this square of the dish
 
 
 ## Big, faint shapes of the organ drifting and slowly turning under the fight:
@@ -2755,10 +2764,12 @@ func _draw_props() -> void:
 			var at := Vector2(tx + 0.15 + 0.7 * h, ty + 0.15 + 0.7 * h2) * PROP_CELL
 			at += Vector2(sin(_view_t * 0.21 + h * 6.0), cos(_view_t * 0.17 + h2 * 6.0)) * 18.0
 			var sz := 130.0 + 150.0 * h2
+			if not _view_rect.grow(sz * 0.5).has_point(at):
+				continue
 			var rot := h * TAU + _view_t * 0.05 * (1.0 if h2 > 0.5 else -1.0) if kind != 3 else (h - 0.5) * 0.5 + sin(_view_t * 0.6 + h * 9.0) * 0.08
 			_props.draw_set_transform(at, rot, Vector2.ONE)
 			_props.draw_texture_rect_region(_props_tex, Rect2(-sz / 2.0, -sz / 2.0, sz, sz),
-				Rect2((kind % 4) * 128, (kind / 4) * 128, 128, 128), Color(_prop_tint, 0.13 + 0.08 * h))
+				Rect2((kind % 4) * 128, (kind / 4) * 128, 128, 128), Color(_prop_tint, (0.13 + 0.08 * h) * (0.6 if kind in [2, 3] else 1.0)))  # (sacs and villi read as walls when strong)
 	_props.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
