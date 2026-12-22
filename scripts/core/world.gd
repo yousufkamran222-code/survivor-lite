@@ -3541,9 +3541,11 @@ func _burst_ring() -> void:
 func _pick_mutation() -> void:
 	mutated_offer = ""
 	mutation_all = false
-	if float(stats.get("mutation", 0.0)) <= 0.0:
+	var every := int(bal.get("mutation_every", 0))  # campaign: built into the level-up pacing
+	if float(stats.get("mutation", 0.0)) <= 0.0 and every <= 0:
 		return
-	var every := int(lab_cfg.get("mutation_every", 0))
+	if every <= 0:
+		every = int(lab_cfg.get("mutation_every", 0))
 	if every > 0:  # overhaul Lab: every Nth level-up mutates every card instead
 		mutation_all = _lu_count > 0 and _lu_count % every == 0
 		return

@@ -782,7 +782,10 @@ func _handle_events(events: Array) -> void:
 			"engulfed":
 				Sfx.play("pickup", 0.03, 0.7)
 			"hurt":
-				if not (_prologue and overhaul and bool(bal.overhaul.prologue.get("hide_hurt_label", false))):
+				# (the campaign names only what isn't obvious: a plain germ
+				# touching you read as a stray "GERM" on the dish)
+				if not (_prologue and overhaul and bool(bal.overhaul.prologue.get("hide_hurt_label", false))) \
+						and not (campaign and _plain_germ(str(ev.get("cause", "")))):
 					hud.hurt_by(_cause_name(str(ev.get("cause", ""))))
 				var from: Vector2 = ev.get("from", Vector2.INF)
 				if from != Vector2.INF and from != world.p_pos:
@@ -5053,7 +5056,11 @@ func _stage_progress_card(k: int) -> Control:
 	var tid := Handbook.run_tip({"time": world.time, "won": false, "dashes": world.dashes, "evolutions": world.evolved.size(),
 		"chests": world.chests_opened, "outbreaks": 1, "deck": 0, "level": world.level})  # (the Surge is automatic here)
 	var tip := Handbook.entry(_guide_data(), tid)
-	if not tip.is_empty():
+	if campaign:  # one short line: the Handbook paragraph went unread on a death screen
+		var short := str(data.get("stages", {}).get("short_tips", {}).get(tid, ""))
+		if short != "":
+			v.add_child(UiKit.label(short, 18, Color(pal.text, 0.8)))
+	elif not tip.is_empty():
 		var opts := {"tap": "Click" if UiKit.hover else "Tap", "dash": "Press SPACE" if UiKit.hover else "Tap DASH",
 			"outbreak": GameData.text(bal, "Outbreak"), "move": "Use WASD or the arrow keys" if UiKit.hover else "Drag anywhere",
 			"slots": int(bal.upgrades.max_weapons)}
@@ -5864,8 +5871,8 @@ func _load_hints(mode_id: String) -> void:
 			continue
 		if not skill_tip and data.onboarding.get("coaches", {}).has(mode_id) and h.get(mode_id, []).has(hint):
 			continue  # the mode's coach replaces its text tips
-		if campaign and int(Save.profile.stats.runs) == 0 and str(hint.id) in ["build_menu", "skill_perfect"]:
-			continue  # a first run: no B tip, no dodge tip before you've even been hit (critic round 4)
+		if campaign and int(Save.profile.stats.runs) < 2 and (skill_tip or str(hint.id) == "build_menu"):
+			continue  # the first two runs: only how to play; skill moves and the BUILD screen later
 		if campaign and str(hint.id) == "skill_perfect":
 			hint = hint.duplicate()
 			hint["event"] = "hurt"  # the dodge tip right after a hit, when it means something
@@ -5939,6 +5946,14 @@ func _set_order(o: int) -> void:
 func _use_rift_power() -> void:
 	if not world.use_rift_power():
 		Sfx.play("deny", 0.0)
+
+
+## A hit from an ordinary germ's body (not a shot, an elite, a boss or a hazard).
+func _plain_germ(cause: String) -> bool:
+	for e in data.enemies:
+		if e.id == cause:
+			return str(e.behavior) != "boss"
+	return false
 
 
 ## "elite_brute" -> "ELITE LUMP", "shot" -> "SHOT": what just hit you.

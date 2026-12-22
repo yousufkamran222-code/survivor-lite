@@ -13,8 +13,8 @@
     "free_rerolls": 1,
     "boss_entrance": {"warn_s": 1.3, "dist": 340, "clear_radius": 1000, "xp_mult": 0.15},
     "elite_cap": 2,
-    "victory_purge": {"speed": 1400, "radius": 1800},
-    "xp": {"drift_after_s": 14},
+    "juice": {"num_only_big": true, "num_max": 14}, "victory_purge": {"speed": 1400, "radius": 1800},
+    "xp": {"drift_after_s": 14, "base": 4, "linear": 4, "quad": 0.32}, "mutation_every": 3,
     "perf": {"max_enemy_radius": 96}
   },
   "_waves_overrides": "Merged into every stage's waves: no final minute (a stage ends on its boss, not at 5:00).",
@@ -36,7 +36,9 @@
   "relapse": {"enabled": true, "prefix": "RELAPSE", "ramp_base": 4.0, "ramp_step": 0.5, "gold_mult": 2.0, "desc": "The infection is back, and stronger. Symptoms flare up."},
   "_boss_radius": "Every stage boss's radius (the Mother Cell's own is 70: elites at 1.7x grow to ~55).",
   "boss_radius": 84,
-  "_features": "Content brought back into the campaign (his playtest 2026-12-22: the campaign cut too much). Each opens once `stage` stages are cleared (or after `or_runs` runs, or if the save already has runs in that mode). kind: menu = a menu button, ability = a free starting ability in campaign runs, mode = a side mode (its own screen, its own difficulty levels). Announced on the win screen.",
+  "_short_tips": "The one line under a loss on the results screen (Handbook.run_tip ids).",
+"short_tips": {"dash": "Tip: dash into small germs to swallow them", "perfect_dodge": "Tip: dash just before a hit: PERFECT dodge", "chests": "Tip: kill elite germs, open their chests", "evolve": "Tip: max a weapon, then open a chest to evolve it", "evolve_fast": "Tip: max a weapon, then open a chest to evolve it"},
+"_features": "Content brought back into the campaign (his playtest 2026-12-22: the campaign cut too much). Each opens once `stage` stages are cleared (or after `or_runs` runs, or if the save already has runs in that mode). kind: menu = a menu button, ability = a free starting ability in campaign runs, mode = a side mode (its own screen, its own difficulty levels). Announced on the win screen.",
   "features": [
     {"id": "dailies", "kind": "menu", "stage": 1, "or_runs": 3, "name": "DAILY MISSIONS", "desc": "New goals every day. Gold, Genes and styles."},
     {"id": "handbook", "kind": "menu", "stage": 1, "or_runs": 3, "name": "HANDBOOK", "desc": "Germs, weapons and tips."},
