@@ -348,3 +348,33 @@ func test_wound_has_its_own_opening_curve_and_a_landing_wave() -> void:
 	check(landed >= 0.0, "she landed")
 	check(w._land_wave_done, "a fodder ring follows her landing")
 	check(w.hostile_count() >= before + int(lw.count) - 4, "the ring arrived (%d -> %d)" % [before, w.hostile_count()])
+
+
+func test_boss_staggers_after_her_signature_move() -> void:
+	var sd := GameData.apply_stage(_ov(), 1)  # the Clot Queen's rush
+	var w := World.new(sd, 14)
+	w.bal.debug["invincible"] = true
+	w.cheat_no_spawn = true
+	w.boss_arrive_at = w.p_pos + Vector2(340, 0)
+	w.boss_arrive_t = 0.001
+	w._update_boss_arrival(0.01)
+	var opened := false
+	for n in 60 * 20:
+		w.step(1.0 / 60.0, Vector2.ZERO)
+		for ev in w.events:
+			if ev.type == "boss_opening":
+				opened = true
+		w.events.clear()
+		if w.state == "levelup":
+			w.choose_upgrade(w.offers[0])
+		if opened:
+			break
+	check(opened, "a signature move ends in an opening")
+	check_eq(w.boss_sig, 3, "she is staggered")
+	var bi := w.boss_index
+	var p0 := w.e_pos[bi]
+	var hp0 := w.e_hp[bi]
+	w._damage(bi, 100.0, Vector2.ZERO, false)
+	check(hp0 - w.e_hp[bi] >= 100.0 * float(w._boss_fight.stagger_dmg_mult) - 0.5, "she takes extra damage while open")
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.e_pos[bi].distance_to(p0) < 2.0, "and doesn't move")

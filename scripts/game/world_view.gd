@@ -1932,7 +1932,7 @@ func _draw_top_layer() -> void:
 	_draw_rift(ci, now)
 	_draw_beam(ci, now)
 	_draw_threats(ci)
-	if not world.hz_kind.is_empty() or world.boss_sig == 1 or world.boss_arrive_t > 0.0:
+	if not world.hz_kind.is_empty() or world.boss_sig == 1 or world.boss_sig == 3 or world.boss_arrive_t > 0.0:
 		_draw_hazard_tells(ci, now)
 	_draw_clone(ci)
 	_draw_decoy(ci)
@@ -2713,6 +2713,16 @@ func _draw_hazard_tells(ci: CanvasItem, now: float) -> void:
 		_dot(ci, world.boss_arrive_at, br * g0, Color(bc0, 0.3))
 		ci.draw_arc(world.boss_arrive_at, br, 0, TAU, 48, Color(bc0, 0.6 + 0.35 * sin(now * 20.0)), 6.0)
 		ci.draw_arc(world.boss_arrive_at, br * (2.2 - 1.2 * g0), 0, TAU, 48, Color(bc0, 0.5 * g0), 4.0)
+	if world.boss_sig == 3 and world.boss_index >= 0 and world.boss_index < world.e_pos.size():  # round 8: dazed and open (stars over her, a gold ring)
+		var bp := world.e_pos[world.boss_index]
+		var brr := world.e_rad[world.boss_index]
+		var gold := Color("#ffd166")
+		ci.draw_arc(bp, brr + 14.0, 0, TAU, 48, Color(gold, 0.55 + 0.3 * sin(now * 14.0)), 5.0)
+		for n in 4:
+			var a := now * 5.0 + TAU * n / 4.0
+			var sp := bp + Vector2(cos(a) * brr * 0.8, -brr - 18.0 + sin(a) * 10.0)
+			_dot(ci, sp, 7.0, gold)
+			_dot(ci, sp, 3.0, Color.WHITE)
 	if world.boss_sig == 1:
 		var sg: Dictionary = world.boss_def.get("sig", {})
 		var red: Color = pal.player_hurt

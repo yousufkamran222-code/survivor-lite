@@ -973,6 +973,10 @@ func _handle_events(events: Array) -> void:
 				if campaign:  # a phase break: a beat of hit-stop and a shove of the camera (she sheds fodder + a chest)
 					hitstop = maxf(hitstop, 0.12)
 					view.add_shake(10.0)
+			"boss_opening":  # round 8: she's dazed after her move: hit her now
+				hud.pop("OPENING!", Color("#ffd166"), 1.2)
+				Sfx.play("crit", 0.0, 0.8)
+				view.add_shake(5.0)
 			"boss_sig_windup":
 				Sfx.play("boss", 0.0, 1.45)
 				Sfx.vibrate(30)

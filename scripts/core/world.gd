@@ -174,7 +174,7 @@ var _boss_spiral_t := 0.0
 var _boss_spiral_a := 0.0
 # Campaign organs (experimental overhaul round 1): each stage boss's own move
 # (boss_def.sig) and each organ's arena hazard (bal.organ). See "Organs".
-var boss_sig := 0  # 0 idle, 1 windup (telegraphed), 2 acting
+var boss_sig := 0  # 0 idle, 1 windup (telegraphed), 2 acting, 3 staggered (open: boss_fight.stagger_s, x stagger_dmg_mult damage)
 var boss_sig_t := 0.0
 var boss_sig_at := Vector2.ZERO  # rush: start; blink: where she lands
 var boss_sig_dir := Vector2.RIGHT  # rush lane
@@ -1724,6 +1724,8 @@ func _damage(i: int, amount: float, knock: Vector2, show: bool = true, flash: bo
 	if amount < 1.0e5 and e_team[i] == 0 and _src != "allies" and _src != "towers":
 		amount *= skill_damage_mult()  # Perfect Dodge buff, streak buffs
 	if amount < 1.0e5 and e_team[i] == 0:
+		if boss_sig == 3 and i == boss_index:  # round 8: she's open after her signature move
+			amount *= float(_boss_fight.get("stagger_dmg_mult", 1.0))
 		if e_cb[i] & CB_CMD:  # Commander: armoured by a nearby elite
 			amount *= 1.0 - float(_cb_cmd.armor)
 		if not resist.is_empty() and resist.has(_src):  # Resistance: adapted to this weapon
@@ -3824,6 +3826,8 @@ func _boss_threat(i: int, d: Dictionary, pos: Vector2, dir: Vector2, dist: float
 			var n := int(ps.count)
 			for k in n:
 				_add_enemy(str(ps.enemy), _valid_spawn(pos + Vector2.from_angle(TAU * k / n) * (e_rad[i] + 40.0)))
+	if d.has("sig") and boss_sig == 3:  # staggered after her signature move: no pull, no shots, no moving
+		return _boss_signature(i, d.sig, ph, pos, dir, dist, vel, dt)
 	var pulls: Array = d.pull
 	if dist < float(d.pull_radius) and dist > 1.0:
 		p_pull += -dir * float(pulls[ph - 1])
@@ -4186,8 +4190,20 @@ func _boss_signature(i: int, sg: Dictionary, ph: int, pos: Vector2, dir: Vector2
 						return vel
 				_:
 					pass
+			var stg := float(sg.get("stagger_s", _boss_fight.get("stagger_s", 0.0)))
+			if stg > 0.0:  # round 8: a dodged signature move leaves her open (critic round 7: reward the dodge, give the fight a rhythm)
+				boss_sig = 3
+				boss_sig_t = stg
+				_emit({"type": "boss_opening", "pos": pos, "s": stg})
+				return Vector2.ZERO
 			boss_sig = 0
 			_boss_sig_cd = float(every[ph - 1])
+		3:
+			boss_sig_t -= dt
+			if boss_sig_t <= 0.0:
+				boss_sig = 0
+				_boss_sig_cd = float(every[ph - 1])
+			return Vector2.ZERO
 	return vel
 
 
