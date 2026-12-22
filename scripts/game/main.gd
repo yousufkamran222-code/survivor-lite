@@ -981,6 +981,11 @@ func _handle_events(events: Array) -> void:
 					Save.profile.settings["seen_opening"] = true
 					Save.write()
 					hud.toast("Clean dodge! She's dazed: hit her", Color("#ffd166"), 2.6, 30.0)
+			"boss_shrug":  # her move caught you: no opening (said the first few times, critic round 9)
+				var ns := int(Save.profile.settings.get("seen_shrug", 0))
+				if ns < 3 and world.boss_index >= 0:
+					Save.profile.settings["seen_shrug"] = ns + 1
+					view.float_text(ev.pos + Vector2(0, -world.e_rad[world.boss_index] - 50.0), "SHRUGGED IT OFF", Color(0.8, 0.8, 0.85), 28)
 			"boss_sig_windup":
 				Sfx.play("boss", 0.0, 1.45)
 				Sfx.vibrate(30)
@@ -1214,6 +1219,7 @@ func _select_stage(idx: int) -> void:
 
 func _start_run(prologue: bool = false) -> void:
 	_lu_open_t = -1.0
+	hud._toast_wait.clear()
 	if campaign:
 		prologue = false  # the campaign has no prologue
 	_death_beat = -1.0

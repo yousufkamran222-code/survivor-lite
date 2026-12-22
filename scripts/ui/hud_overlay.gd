@@ -1478,7 +1478,10 @@ func _toast_lane(w: float, tsc: float) -> float:
 	var py: float = ((focus - cam_pos) * cam_zoom + size / 2.0).y
 	var top := (128.0 if w > size.y else 290.0) + first * 0.9
 	if _lane_low < 0:  # chosen once per card, so it never jumps lanes mid-card (critic round 6)
-		_lane_low = 1 if py < size.y * 0.5 else 0
+		var rel := py < size.y * 0.5
+		if world != null and focus != world.p_pos:
+			rel = focus.y < world.p_pos.y  # by where she is from you: the camera leans toward her, so screen halves were a coin flip (critic round 9)
+		_lane_low = 1 if rel else 0
 	if _lane_low == 1:
 		return size.y - (150.0 if w > size.y else 330.0) - hgt + first
 	return top

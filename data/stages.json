@@ -9,7 +9,7 @@
     "outbreak": {"auto": true},
     "side_effects": {"enabled": false},
     "rift": {"enabled": false},
-    "boss_fight": {"budget_mult": 0.6, "elites": false, "hazards": false, "phase_chest_items": 1, "phase_spawn": {"enemy": "swarm", "count": 10}, "landing_wave": {"enemy": "swarm", "count": 14, "delay_s": 4.0, "radius": 420}, "stagger_s": 1.6, "stagger_dmg_mult": 1.5},
+    "boss_fight": {"budget_mult": 0.6, "elites": false, "hazards": false, "phase_chest_items": 1, "phase_spawn": {"enemy": "swarm", "count": 10}, "landing_wave": {"enemy": "swarm", "count": 14, "delay_s": 4.0, "radius": 420}, "stagger_s": 1.6, "stagger_dmg_mult": 1.5, "stagger_hp_slack": 0.1},
     "free_rerolls": 1,
     "boss_entrance": {"warn_s": 1.3, "dist": 340, "clear_radius": 1000, "xp_mult": 0.15},
     "elite_cap": 2,

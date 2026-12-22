@@ -413,7 +413,7 @@ func test_no_opening_if_her_move_hit_you_and_it_waits_for_the_spores() -> void:
 	# A move that catches you: no opening.
 	w.boss_sig = 1
 	w.boss_sig_t = 0.01
-	w._sig_hp0 = w.p_hp + 10.0  # as if her move hit you
+	w._sig_hp0 = w.p_hp + w.p_max_hp * 0.3  # as if her move hit you hard (past the slack)
 	var shrug := false
 	var opened := false
 	for n in 60 * 4:
@@ -453,3 +453,28 @@ func test_mother_cell_is_open_after_a_dodged_slam() -> void:
 			break
 	check(opened, "a dodged slam leaves her open")
 	check_eq(w.boss_sig, 3, "she is dazed")
+
+
+func test_stage_win_beat_is_not_hijacked() -> void:
+	var sd := GameData.apply_stage(_ov(), 0)
+	var w := World.new(sd, 17)
+	w.bal.debug["invincible"] = true
+	w.cheat_no_spawn = true
+	var boss_id := ""
+	for e in w.enemy_defs:
+		if e.behavior == "boss":
+			boss_id = str(e.id)
+	w._add_enemy(boss_id, w.p_pos + Vector2(200, 0))
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	var chests0 := w.c_pos.size()
+	w._damage(w.boss_index, 1.0e7, Vector2.ZERO, false)
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check_eq(w.c_pos.size(), chests0, "no boss or phase chest when her death wins the stage")
+	w.outbreak = 1.0  # a full Surge meter during the win beat
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.outbreak_t <= 0.0, "no auto-Surge in the win beat")
+	# And no lull/horde around her fight.
+	var w2 := World.new(sd, 18)
+	w2.time = w2.boss_due_t() - 5.0
+	w2._update_lull()
+	check_eq(w2.lull, 0, "no lull or horde just before she's due")

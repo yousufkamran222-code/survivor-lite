@@ -667,7 +667,7 @@ func step(dt: float, move: Vector2) -> void:
 		if outbreak_t <= 0.0:
 			outbreak_t = 0.0
 			_emit({"type": "outbreak_end"})
-	elif bool(bal.get("outbreak", {}).get("auto", false)) and outbreak_ready() and tut == null and (boss_landed_t < 0.0 or time - boss_landed_t > 4.0):
+	elif bool(bal.get("outbreak", {}).get("auto", false)) and outbreak_ready() and tut == null and (boss_landed_t < 0.0 or time - boss_landed_t > 4.0) and _cure_t < 0.0:
 		trigger_outbreak()  # campaign: the Surge fires itself when the meter is full (no button)
 	if terr != null:
 		_src = "land"
@@ -2351,7 +2351,8 @@ func _process_dead() -> void:
 					_purge_r = 0.0
 					_purge_at = pos
 			_drop_gem(pos, float(d.xp))
-			_drop_chest(pos, int(bal.chests.boss_items))
+			if not (bool(bal.get("boss_kill_wins", false)) and not def_on):  # campaign: the stage is won, her chest would only hijack the win beat (critic round 9)
+				_drop_chest(pos, int(bal.chests.boss_items))
 			if boss_kill_t < 0.0:
 				boss_kill_t = time
 			_emit({"type": "boss_killed", "pos": pos})
@@ -3835,10 +3836,10 @@ func _boss_threat(i: int, d: Dictionary, pos: Vector2, dir: Vector2, dist: float
 	if ph != boss_phase:
 		boss_phase = ph
 		_emit({"type": "boss_phase", "phase": ph, "pos": pos})
-		if int(_boss_fight.get("phase_chest_items", 0)) > 0:  # campaign: no elites in her fight, so she drops the chests
+		if int(_boss_fight.get("phase_chest_items", 0)) > 0 and e_hp[i] > 0.0:  # campaign: no elites in her fight, so she drops the chests (not from a killing blow)
 			_drop_chest(pos - (p_pos - pos).normalized().orthogonal() * (e_rad[i] + 150.0), int(_boss_fight.phase_chest_items))  # beside her, off her path to you (critic round 6: she walked over it)
 		var ps: Dictionary = _boss_fight.get("phase_spawn", {})
-		if not ps.is_empty() and enemy_idx.has(str(ps.enemy)):  # a phase break: she sheds a ring of fodder that pops into gems (round 5 critic: the fight paid nothing)
+		if not ps.is_empty() and enemy_idx.has(str(ps.enemy)) and e_hp[i] > 0.0:  # a phase break: she sheds a ring of fodder that pops into gems (round 5 critic: the fight paid nothing)
 			var n := int(ps.count)
 			for k in n:
 				_add_enemy(str(ps.enemy), _valid_spawn(pos + Vector2.from_angle(TAU * k / n) * (e_rad[i] + 40.0)))
@@ -3880,15 +3881,16 @@ func _boss_threat(i: int, d: Dictionary, pos: Vector2, dir: Vector2, dist: float
 				if boss_slam_t <= 0.0:
 					boss_slam = 0
 					_boss_slam_cd = float(d.slam_every_s)
-					var n := int(d.slam_shots)
+					var clean := float(_boss_fight.get("stagger_s", 0.0)) > 0.0 and p_hp >= _sig_hp0 - p_max_hp * float(_boss_fight.get("stagger_hp_slack", 0.0)) - 0.01
+					var n := int(d.slam_shots) / (2 if clean else 1)  # a dodged slam: half the ring and no grunts, so the opening reads as one (critic round 9)
 					for k in n:
 						var a := TAU * k / n
 						_enemy_shot(boss_slam_at, Vector2(cos(a), sin(a)), float(d.shot_speed), float(d.shot_damage))
-					for k in int(d.slam_spawn_count):
+					for k in (0 if clean else int(d.slam_spawn_count)):
 						_add_enemy(str(d.slam_spawn), boss_slam_at + Vector2.from_angle(TAU * k / maxf(float(d.slam_spawn_count), 1.0)) * (e_rad[i] + 30.0))
 					_emit({"type": "boss_slam", "pos": boss_slam_at, "radius": float(d.slam_radius)})
 					var stg := float(_boss_fight.get("stagger_s", 0.0))
-					if stg > 0.0 and p_hp >= _sig_hp0 - 0.01:  # round 9: the Mother Cell is open after a dodged slam too (stage 1 teaches it)
+					if stg > 0.0 and p_hp >= _sig_hp0 - p_max_hp * float(_boss_fight.get("stagger_hp_slack", 0.0)) - 0.01:  # round 9: the Mother Cell is open after a dodged slam too (stage 1 teaches it)
 						boss_sig = 3
 						boss_sig_t = stg
 						_emit({"type": "boss_opening", "pos": boss_slam_at, "s": stg})
@@ -3923,6 +3925,9 @@ func _update_lull() -> void:
 		elif time >= a + float(l.s) and time < a + float(l.s) + float(l.get("surge_s", 0.0)):
 			st = 2
 			m = float(l.get("surge_mult", 1.0))
+	if not _entrance.is_empty() and (boss_index >= 0 or boss_arrive_t > 0.0 or (boss_due_t() > 0.0 and boss_due_t() - time < 12.0 and not boss_killed)):
+		st = 0  # campaign: no lull or horde around her arrival and fight (critic round 9: HORDE INCOMING! 5 s into the first boss fight)
+		m = 1.0
 	if st != lull:
 		lull = st
 		_emit({"type": ["lull_end", "lull", "surge"][st]})
@@ -4216,7 +4221,7 @@ func _boss_signature(i: int, sg: Dictionary, ph: int, pos: Vector2, dir: Vector2
 					if boss_sig_t > 0.0:
 						return vel
 			var stg := float(sg.get("stagger_s", _boss_fight.get("stagger_s", 0.0)))
-			if stg > 0.0 and p_hp < _sig_hp0 - 0.01:  # it caught you (or something did): she shrugs it off, no opening
+			if stg > 0.0 and p_hp < _sig_hp0 - p_max_hp * float(_boss_fight.get("stagger_hp_slack", 0.0)) - 0.01:  # her move caught you (a stray bump is forgiven): she shrugs it off, no opening
 				_emit({"type": "boss_shrug", "pos": pos})
 				stg = 0.0
 			if stg > 0.0:  # round 8: a dodged signature move leaves her open (critic round 7: reward the dodge, give the fight a rhythm)
