@@ -27,7 +27,9 @@ var _bg_tex: Texture2D = BG_TILE
 var _bg_default: Texture2D = null  # the overhaul's own floor (stages swap theirs in)
 var _floor: Node2D  # draws the tiled floor (the only repeat-enabled node)
 var _flow: SpriteBatch  # the current's cells and streaks (node rotated to the flow)
-var _chest_tex: Texture2D  # the overhaul chest (ChestShow.ATLAS)
+var _chest_tex: Texture2D  # the overhaul chest (CHEST_ATLAS)
+var _rays_tex: Texture2D
+const CHEST_ATLAS := "res://assets/processed/overhaul/chest.png"
 var _bullet_scale := 1.0  # juice.bullet_scale: bolts drawn bigger than their hit radius
 var pal := {}
 var enemy_colors: Array = []
@@ -230,7 +232,8 @@ func setup(game_data: Dictionary) -> void:
 	_bubbles = _batch(ShapeTextures.ring(), int(game_data.waves.max_alive) + 120)
 	_blob_scale = 2.0 / (DF_BODY if _darkfield else ShapeTextures.BLOB_BODY)  # body radius -> quad width
 	_cell_tex = load("res://assets/processed/overhaul/player_df.png") if _darkfield else ShapeTextures.player_cell()
-	_chest_tex = load(ChestShow.ATLAS) if _darkfield else null
+	_chest_tex = load(CHEST_ATLAS) if _darkfield else null
+	_rays_tex = load("res://assets/processed/overhaul/chest_rays.png") if _darkfield else null
 	if _darkfield:
 		# Light on a dark slide: shots, particles, rings and gems add up and glow.
 		var glow_mat := CanvasItemMaterial.new()
@@ -2433,10 +2436,9 @@ func _draw_chest(ci: CanvasItem, at: Vector2, now: float) -> void:
 	var hop := maxf(0.0, sin(now * 3.2)) * pow(maxf(0.0, sin(now * 0.8)), 4.0)
 	_dot(ci, at + Vector2(0, -6), 62.0 + 5.0 * sin(now * 5.0), Color(gold, 0.13))
 	_dot(ci, at + Vector2(0, -6), 40.0, Color(gold, 0.16))
-	for k in 7:
-		var a := TAU * k / 7.0 + now * 0.7
-		ci.draw_polygon(PackedVector2Array([at + Vector2(0, -8), at + Vector2(0, -8) + Vector2.from_angle(a - 0.13) * 96.0, at + Vector2(0, -8) + Vector2.from_angle(a + 0.13) * 96.0]),
-			PackedColorArray([Color(1.0, 0.92, 0.6, 0.38), Color(1.0, 0.8, 0.3, 0.0), Color(1.0, 0.8, 0.3, 0.0)]))
+	ci.draw_set_transform(at + Vector2(0, -8), now * 0.7, Vector2.ONE)
+	ci.draw_texture_rect(_rays_tex, Rect2(-100, -100, 200, 200), false, Color(1.0, 0.88, 0.5, 0.55))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_dot(ci, at + Vector2(0, 20), 24.0 - 6.0 * hop, Color(0, 0, 0, 0.3))
 	var w := 68.0 * (1.0 + 0.05 * sin(now * 6.4))
 	var p := at + Vector2(0, -16.0 * hop)
@@ -2444,9 +2446,8 @@ func _draw_chest(ci: CanvasItem, at: Vector2, now: float) -> void:
 	for k in 3:  # glints
 		var ph := fmod(now * 0.9 + k * 0.37, 1.0)
 		var g := at + Vector2(cos(k * 2.4 + floorf(now * 0.9 + k * 0.37)) * 40.0, sin(k * 1.9 + floorf(now * 0.9 + k * 0.37) * 2.0) * 28.0 - 10.0)
-		var r := 8.0 * sin(PI * ph)
-		ci.draw_line(g - Vector2(r, 0), g + Vector2(r, 0), Color(1, 1, 0.9, 0.9), 2.0)
-		ci.draw_line(g - Vector2(0, r), g + Vector2(0, r), Color(1, 1, 0.9, 0.9), 2.0)
+		var r := 11.0 * sin(PI * ph)
+		ci.draw_texture_rect_region(_chest_tex, Rect2(g - Vector2(r, r), Vector2(r, r) * 2.0), Rect2(384, 256, 128, 128), Color(1, 1, 0.9))
 
 
 ## The trail you're drawing outside your land; blinks when about to fade.
@@ -2491,7 +2492,7 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 			old.frac += float(ev.get("frac", 0.0))
 			old.t = 0.0
 			old.vel = Vector2(old.vel.x * 0.5, -float(juice.get("num_rise", 0.0)) * 0.6)  # hop again
-		elif _damage_numbers < mini(int(bal.perf.max_damage_numbers), mini(int(juice.get("num_max", 999)), _num_cap)) and fx_count() < max_fx:  # a refused number must not be registered
+		elif _damage_numbers < mini(int(juice.get("num_cap", bal.perf.max_damage_numbers)), mini(int(juice.get("num_max", 999)), _num_cap)) and fx_count() < max_fx:  # a refused number must not be registered
 			_damage_numbers += 1
 			# Numbers hop out sideways and fall back under gravity (instead of
 			# a straight rise), so a burst of hits sprays instead of stacking.

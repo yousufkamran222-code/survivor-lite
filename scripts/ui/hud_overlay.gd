@@ -178,7 +178,7 @@ var lean := false
 
 
 func in_upgrade_button(p: Vector2) -> bool:
-	return p.distance_to(upgrade_center()) <= UPGRADE_R * 1.2
+	return world != null and world.pending_levelups > 0 and p.distance_to(upgrade_center()) <= UPGRADE_R * 1.2
 
 
 ## The Outbreak button sits above DASH (right thumb owns both).
@@ -891,7 +891,9 @@ func _gloss_disc(ci: CanvasItem, c: Vector2, r: float, face: Color) -> void:
 ## Desktop (show_keys): a small key chip under each button and a soft ring
 ## around the one under the mouse. Fixed font size, a handful of quads.
 func _draw_keys() -> void:
-	var btns := [[dash_center(), dash_radius, "SPACE"], [upgrade_center(), UPGRADE_R, "E"]]
+	var btns := [[dash_center(), dash_radius, "SPACE"]]
+	if world.pending_levelups > 0:
+		btns.append([upgrade_center(), UPGRADE_R, "E"])
 	if outbreak_on():
 		btns.append([outbreak_center(), OUTBREAK_R, "Q"])
 	if world.ability != "":
@@ -917,7 +919,9 @@ func _draw_keys() -> void:
 func _draw_key_chips(ci: CanvasItem) -> void:
 	if not show_keys:
 		return
-	var btns := [[dash_center(), dash_radius, "SPACE"], [upgrade_center(), UPGRADE_R, "E"]]
+	var btns := [[dash_center(), dash_radius, "SPACE"]]
+	if world.pending_levelups > 0:
+		btns.append([upgrade_center(), UPGRADE_R, "E"])
 	if outbreak_on():
 		btns.append([outbreak_center(), OUTBREAK_R, "Q"])
 	if world.ability != "":
@@ -954,10 +958,8 @@ func _draw_strip(ci: CanvasItem) -> void:
 	_text(ci, dc + Vector2(-dash_radius, 10), "DASH", dash_radius * 2.0, 28, Color(1, 1, 1, 1.0 if world.can_dash() else 0.45), 7 if world.can_dash() else 0, HORIZONTAL_ALIGNMENT_CENTER)
 	var uc := upgrade_center()
 	var n := world.pending_levelups
-	var on := n > 0
-	var accent: Color = pal.ui_accent
-	_text(ci, uc + Vector2(-UPGRADE_R, 8.0), "UPGRADE", UPGRADE_R * 2.0, 18, Color("#3a2200") if on else Color(1, 1, 1, 0.45), 0, HORIZONTAL_ALIGNMENT_CENTER)
-	if on:
+	if n > 0:
+		_text(ci, uc + Vector2(-UPGRADE_R, 8.0), "UPGRADE", UPGRADE_R * 2.0, 18, Color("#3a2200"), 0, HORIZONTAL_ALIGNMENT_CENTER)
 		var b := uc + Vector2(UPGRADE_R * 0.72, -UPGRADE_R * 0.72)
 		_dot(ci, b, 21.0, UiKit.OUTLINE)
 		_dot(ci, b, 18.0, pal.player_hurt)
@@ -1080,8 +1082,13 @@ func _draw_upgrade_button() -> void:
 	var c := upgrade_center()
 	var n := world.pending_levelups
 	var on := n > 0
-	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0) if on else 0.0
 	var accent: Color = pal.ui_accent
+	if _notice_t > 0.0:
+		var na := clampf(_notice_t / 0.5, 0.0, 1.0)
+		draw_string(font, Vector2(c.x - UPGRADE_R - 372.0, c.y + 8.0), _notice_text, HORIZONTAL_ALIGNMENT_RIGHT, 360.0, 24, Color(accent, na))
+	if not on:
+		return  # nothing banked: no button (it swallowed drags and dash taps)
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
 	if on:
 		_dot(self, c, UPGRADE_R + 8.0 + 6.0 * pulse, Color(accent, 0.14 + 0.14 * pulse))
 		# A level just arrived: a ring bursts off the button (nothing covers the fight).
@@ -1091,10 +1098,7 @@ func _draw_upgrade_button() -> void:
 		for s in 4:  # sparks circling while it waits
 			var a := Time.get_ticks_msec() / 520.0 + s * TAU / 4.0
 			_dot(self, c + Vector2.from_angle(a) * (UPGRADE_R + 9.0), 4.0, Color(1.0, 0.97, 0.8, 0.55 + 0.45 * pulse))
-	_gloss_disc(self, c, UPGRADE_R * (1.0 + 0.22 * _up_pop * _up_pop), Color(accent, 0.95) if on else Color(0.24, 0.2, 0.38, 0.5))
-	if _notice_t > 0.0:
-		var a := clampf(_notice_t / 0.5, 0.0, 1.0)
-		draw_string(font, Vector2(c.x - UPGRADE_R - 372.0, c.y + 8.0), _notice_text, HORIZONTAL_ALIGNMENT_RIGHT, 360.0, 24, Color(accent, a))
+	_gloss_disc(self, c, UPGRADE_R * (1.0 + 0.22 * _up_pop * _up_pop), Color(accent, 0.95))
 
 
 ## Lean HUD: the Surge meter as a ring around DASH (fills with kills, white

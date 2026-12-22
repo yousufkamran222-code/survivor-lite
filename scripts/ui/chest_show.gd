@@ -9,7 +9,7 @@ signal opened
 
 const DROP_S := 0.32
 const RATTLE_S := 1.25  # the lid bursts at this time
-const ATLAS := "res://assets/processed/overhaul/chest.png"
+const ATLAS := WorldView.CHEST_ATLAS
 const SKIP_GRACE_S := 0.25  # a finger already tapping DASH shouldn't skip it
 
 var color := Color("#ffd166")
@@ -17,6 +17,7 @@ var rich := false  # 3 items or an evolution: more of everything
 var t := 0.0
 var is_open := false
 var _tex: Texture2D
+var _rays: Texture2D
 var _landed := false
 var _rattling := false
 var _open_t := 0.0
@@ -30,6 +31,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_tex = load(ATLAS)
+	_rays = load("res://assets/processed/overhaul/chest_rays.png")
 
 
 func skip() -> void:
@@ -106,14 +108,11 @@ func _draw() -> void:
 	elif t > DROP_S:
 		glow = 0.3 * pow(clampf((t - DROP_S) / (RATTLE_S - DROP_S), 0.0, 1.0), 2.0)
 	if glow > 0.0:
-		var rays := 16 if rich else 12
-		var reach := side * (1.55 if rich else 1.25) * (0.7 + 0.3 * glow)
-		for k in rays:
-			var a := TAU * k / rays + t * 0.55
-			var half := TAU / rays * (0.28 if k % 2 == 0 else 0.16)
-			var c := color if k % 2 == 0 else Color.WHITE
-			draw_polygon(PackedVector2Array([m, m + Vector2.from_angle(a - half) * reach, m + Vector2.from_angle(a + half) * reach]),
-				PackedColorArray([Color(c, 0.42 * glow), Color(c, 0.0), Color(c, 0.0)]))
+		var reach := side * (1.7 if rich else 1.35) * (0.7 + 0.3 * glow)
+		for k in (2 if rich else 1):  # a second set turning the other way for a big one
+			draw_set_transform(m, t * (0.55 if k == 0 else -0.35), Vector2.ONE)
+			draw_texture_rect(_rays, Rect2(-reach, -reach, reach * 2.0, reach * 2.0), false, Color(color if k == 0 else Color.WHITE, 0.4 * glow))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		for k in 3:
 			var r := side * (0.5 - 0.12 * k)
 			draw_circle(m, r, Color(color, 0.07 * glow))
@@ -166,7 +165,7 @@ func _draw() -> void:
 		var p: Vector2 = q[0]
 		var r: float = q[4] * (0.35 + 0.65 * f)
 		var c := Color(q[5], minf(1.0, f * 2.0))
-		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r * 1.5), p + Vector2(r, 0), p + Vector2(0, r * 1.5), p + Vector2(-r, 0)]), c)
+		draw_texture_rect_region(_tex, Rect2(p - Vector2(r, r) * 1.8, Vector2(r, r) * 3.6), Rect2(384, 256, 128, 128), c)  # glints: one batch
 	for o in _orbs:
 		var k: float = o[2] / ORB_S
 		var from: Vector2 = o[0]

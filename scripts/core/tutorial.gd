@@ -85,6 +85,8 @@ func update(w: World, dt: float) -> void:
 	# pops first), or a beat with pause_after_s alone freezes only if the
 	# player still hasn't acted by then (a missed dash).
 	prompt.text = str(b.get("text", "")) if t < float(b.get("show_s", INF)) else ""
+	if bool(b.get("only_when_ready", false)) and not can_act(w, str(b.get("target", ""))):
+		prompt.text = ""  # "tap UPGRADE" waits until there is a level to spend
 	prompt.slowmo = bool(b.get("slowmo", false)) and not met
 	prompt.pause = not met and ((b.has("pause_after_s") and t >= float(b.pause_after_s)) or (str(b.get("freeze_on", "")) == "impact" and _impact(w)))
 	if prompt.pause and not can_act(w, str(b.get("target", ""))):

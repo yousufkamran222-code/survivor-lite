@@ -725,9 +725,24 @@ def build_chest_art() -> None:
     atlas.paste(small(base, 256), (256, 0))
     atlas.paste(small(lid, 256), (0, 256))
     atlas.paste(small(closed, 128), (256, 256))
+    # A four-point glint (384,256, 128 px): one textured quad instead of lines.
+    y, x = (np.mgrid[0:128, 0:128] - 63.5) / 63.5
+    star = np.clip(1.0 - (np.abs(x) * np.abs(y)) * 38.0 - np.hypot(x, y), 0, 1) ** 0.8
+    atlas.paste(Image.fromarray(np.dstack([np.full((128, 128), 255), np.full((128, 128), 255), np.full((128, 128), 255), star * 255]).astype(np.uint8), "RGBA"), (384, 256))
     out = ROOT / "assets" / "processed" / "overhaul" / "chest.png"
     atlas.save(out, optimize=True)
     print(f"wrote {out.relative_to(ROOT)}")
+    # Light rays (white, fading outwards): drawn turning behind the chest.
+    y, x = (np.mgrid[0:256, 0:256] - 127.5) / 127.5
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    n = 14
+    k = np.floor((a / (2 * np.pi) % 1.0) * n)
+    frac = (a / (2 * np.pi) * n) % 1.0
+    half = np.where(k % 2 == 0, 0.3, 0.18)
+    edge = np.clip((half - np.abs(frac - 0.5)) * r * 30.0 + 0.5, 0, 1)
+    alpha = edge * np.clip(1.0 - r, 0, 1) ** 0.8
+    rays = np.dstack([np.full_like(alpha, 1.0)] * 3 + [alpha])
+    _save_rgba(rays, ROOT / "assets" / "processed" / "overhaul" / "chest_rays.png")
 
 
 def build_chest_sfx() -> None:

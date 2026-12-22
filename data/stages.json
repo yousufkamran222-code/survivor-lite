@@ -41,7 +41,7 @@
   "coach": [
     {"id": "move", "text": "Drag anywhere to move. Your cell fires by itself", "target": "move", "max_s": 6, "start": {"ambient": 1.0, "offers": [["nova", "chain", "orbit"]]}, "until": {"moved": 200}},
     {"id": "gems", "text": "Grab the gems to level up", "show_s": 4, "max_s": 12, "start": {"ambient": 1.0}, "until": {"banked": 1}},
-    {"id": "upgrade", "text": "LEVEL UP! Tap UPGRADE", "target": "upgrade", "max_s": 20, "start": {"ambient": 1.0}, "until": {"picks": 1}},
+    {"id": "upgrade", "text": "LEVEL UP! Tap UPGRADE", "target": "upgrade", "only_when_ready": true, "max_s": 25, "start": {"ambient": 1.0}, "until": {"picks": 1}},
     {"id": "dash", "text": "Tap DASH to burst through a crowd", "target": "dash", "max_s": 20, "start": {"ambient": 1.0}, "until": {"dashes": 1}},
     {"id": "goal", "text": "Survive until the boss comes. Kill it to clear the stage", "show_s": 5, "max_s": 6, "start": {"ambient": 1.0}, "until": {"time": 6}}
   ],

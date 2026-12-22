@@ -2719,7 +2719,8 @@ func _update_pickups() -> void:
 	if state != "playing":
 		return
 	var cr := p_radius + float(bal.chests.pickup_radius)
-	for i in range(c_pos.size() - 1, -1, -1):
+	var won_beat := boss_killed and not def_on and bool(bal.get("boss_kill_wins", false))  # a leftover chest must not cut into STAGE CLEARED
+	for i in range(c_pos.size() - 1 if not won_beat else -1, -1, -1):
 		if c_pos[i].distance_squared_to(p_pos) < cr * cr:
 			var n := c_items[i]
 			c_pos.remove_at(i)

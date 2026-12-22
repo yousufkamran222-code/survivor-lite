@@ -50,6 +50,7 @@ var _picking := false  # a level-up pick is animating
 var _cards: Array[Button] = []  # the level-up cards on screen
 var _chest_cont: Button = null  # the chest's CONTINUE once it shows (Space/Enter/E press it)
 var _chest_show: ChestShow = null  # the opening animation (a tap or key skips ahead)
+var _chest_fast := false  # a second tap: every reward at once
 var _pick_keys: Array[Button] = []  # level-up cards in key order (1-4 pick, any build)
 var _evo_by_passive := {}  # passive id -> evolution def
 var _evo_by_weapon := {}  # weapon id -> evolution def
@@ -226,9 +227,10 @@ func _ready() -> void:
 	_results = UiKit.overlay(ui_root)
 	_pause = UiKit.overlay(ui_root)
 	_chest = UiKit.overlay(ui_root, 0.8)
+	_chest[0].set_meta("nav_pass", [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E])  # Main handles these: skip, then continue
 	_chest[0].gui_input.connect(func(e: InputEvent) -> void:  # tap to skip the chest animation
-		if e is InputEventMouseButton and e.pressed and is_instance_valid(_chest_show):
-			_chest_show.skip())
+		if e is InputEventMouseButton and e.pressed:
+			_chest_skip())
 	_build = UiKit.overlay(ui_root, 0.82)
 	if Save.muted:
 		# The old SOUND button was a mute toggle; the Settings sliders replace
@@ -309,8 +311,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if is_instance_valid(_chest_cont) and _chest_cont.is_visible_in_tree() and not _chest_cont.disabled:
 			_chest_cont = null
 			_close_chest()  # keyboard players need no mouse for the chest (any build)
-		elif is_instance_valid(_chest_show):
-			_chest_show.skip()
+		else:
+			_chest_skip()
 		return
 	if screen != "playing" or not _evo_seq.is_empty():
 		return
@@ -3951,6 +3953,9 @@ func _evolution_hint(id: String, next_level: int) -> String:
 func _show_chest() -> void:
 	_set_screen("chest")
 	var rewards: Array = world.chest_rewards.duplicate()
+	rewards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.kind != "evolution" and b.kind == "evolution")  # the big one last
+	_chest_fast = false
+	_chest_cont = null
 	Sfx.play("chest", 0.0)
 	Sfx.vibrate(50)
 	Analytics.event("chest_open", {"items": rewards.size(), "t": int(world.time)})
@@ -3963,6 +3968,7 @@ func _show_chest() -> void:
 	var title := UiKit.label("JACKPOT!" if rewards.size() >= 3 else "TREASURE!", 72 if rewards.size() >= 3 else 64, pal.gem_large)
 	title.add_theme_constant_override("outline_size", 12)
 	title.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.02))
+	title.z_index = 2  # the chest falls behind it
 	col.add_child(title)
 	var show := ChestShow.new()
 	show.color = pal.ui_accent
@@ -4042,8 +4048,9 @@ func _show_chest() -> void:
 			return  # closed while it was still opening
 		var card := cards[k]
 		var evo: bool = rewards[k].kind == "evolution"
-		show.launch(card.get_global_rect().get_center(), accents[k])
-		await get_tree().create_timer(ChestShow.ORB_S).timeout
+		if not _chest_fast:
+			show.launch(card.get_global_rect().get_center(), accents[k])
+			await get_tree().create_timer(ChestShow.ORB_S).timeout
 		if not is_instance_valid(card) or not is_instance_valid(burst):
 			return
 		card.pivot_offset = card.size / 2.0
@@ -4060,16 +4067,29 @@ func _show_chest() -> void:
 			Sfx.vibrate(150)
 			view.add_shake(14.0)
 			Analytics.event("evolution", {"id": rewards[k].id, "t": int(world.time)})
-		await get_tree().create_timer(0.55 if evo else 0.16).timeout
-	if is_instance_valid(cont):
+		await get_tree().create_timer(0.03 if _chest_fast else (0.55 if evo else 0.16)).timeout
+	await get_tree().create_timer(0.35).timeout  # a mashed dash key must not close it unseen
+	if is_instance_valid(cont) and is_instance_valid(show):
 		cont.disabled = false
 		cont.create_tween().tween_property(cont, "modulate:a", 1.0, 0.15)
 		_chest_cont = cont
 		KeyNav.first(cont)  # Enter/Space continue at once
 
 
+## A tap or key while the chest opens: first to the burst, then everything.
+func _chest_skip() -> void:
+	if not is_instance_valid(_chest_show):
+		return
+	if _chest_show.is_open:
+		_chest_fast = true
+	else:
+		_chest_show.skip()
+
+
 func _close_chest() -> void:
 	_chest[0].visible = false
+	_chest_show = null
+	UiKit.clear(_chest[1])  # the ChestShow stops with it (no sounds or work behind the run)
 	for c in _chest[0].get_children():
 		if c is MetaShop.Burst:
 			c.queue_free()

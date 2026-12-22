@@ -470,6 +470,9 @@ func test_stage_win_beat_is_not_hijacked() -> void:
 	w._damage(w.boss_index, 1.0e7, Vector2.ZERO, false)
 	w.step(1.0 / 60.0, Vector2.ZERO)
 	check_eq(w.c_pos.size(), chests0, "no boss or phase chest when her death wins the stage")
+	w._drop_chest(w.p_pos, 1)  # a phase chest left lying, under your feet
+	w.step(1.0 / 60.0, Vector2.ZERO)
+	check(w.state != "chest", "a leftover chest can't cut into the win beat")
 	w.outbreak = 1.0  # a full Surge meter during the win beat
 	w.step(1.0 / 60.0, Vector2.ZERO)
 	check(w.outbreak_t <= 0.0, "no auto-Surge in the win beat")
