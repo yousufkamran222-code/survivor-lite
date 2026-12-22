@@ -1010,6 +1010,16 @@ func _handle_events(events: Array) -> void:
 					Sfx.play("neural", 0.0, 1.2)
 				else:
 					Sfx.play("bomb", 0.0, 1.4)
+			"trait_seen":  # an organ's own germ: introduced the first time you ever meet it
+				var seen: Array = Save.profile.settings.get("seen_traits", [])
+				if not seen.has(ev.id):
+					var s2 := seen.duplicate()
+					s2.append(ev.id)
+					Save.profile.settings["seen_traits"] = s2
+					Save.write()
+					hud.toast("NEW GERM: %s" % str(world.trait_cfg.get("name", ev.id)), Color("#ffd166"), 3.6, 44.0)
+					hud.toast(str(world.trait_cfg.get("desc", "")), Color.WHITE, 3.6, 24.0)
+					Sfx.play("elite", 0.0, 1.3)
 			"flow_shift":
 				hud.toast("THE CURRENT TURNS", Color("#ffb3c1"), 1.6)
 			"lull":
@@ -2033,6 +2043,8 @@ func _refresh_stage_card() -> void:
 	chips.add_child(UiKit.chip("BOSS: %s" % str(boss.get("name", "MOTHER CELL")), bcol, Color(0.1, 0.06, 0.15) if bcol.get_luminance() > 0.55 else Color.WHITE, 18))  # dark text on a light chip
 	if str(st.get("rule", "")) != "":
 		chips.add_child(UiKit.chip(str(st.rule), Color("#3a2f66"), Color.WHITE, 18))
+	if st.get("trait") is Dictionary:
+		chips.add_child(UiKit.chip(str(st.trait.get("chip", st.trait.get("name", ""))), Color("#6b2f55"), Color.WHITE, 18))
 	var uw := str(st.get("unlock_weapon", ""))
 	if uw != "":
 		var u := Arsenal.def_of(data.upgrades, uw)
@@ -5678,6 +5690,8 @@ func _use_rift_power() -> void:
 
 ## "elite_brute" -> "ELITE LUMP", "shot" -> "SHOT": what just hit you.
 func _cause_name(cause: String) -> String:
+	if cause == "wire":
+		return "LIVE WIRE"
 	var elite := cause.begins_with("elite_")
 	var id := cause.trim_prefix("elite_")
 	for e in data.enemies:

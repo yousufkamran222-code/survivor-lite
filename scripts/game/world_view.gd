@@ -1389,6 +1389,58 @@ func _draw_glows() -> void:
 		var pr := world.e_rad[bi] * (1.35 + 0.08 * sin(_view_t * 4.0))
 		draw_arc(world.e_pos[bi], pr, 0, TAU, 48, Color(bc, 0.55), 5.0)
 		draw_arc(world.e_pos[bi], pr + 14.0 + 10.0 * fmod(_view_t, 1.0), 0, TAU, 48, Color(bc, 0.35 * (1.0 - fmod(_view_t, 1.0))), 3.0)
+	if not world.trait_cfg.is_empty():
+		_draw_trait_marks()
+
+
+## Organ traits, under the germs so each reads at a glance: a platelet sits on
+## a red star, a puffer in a pulsing sac, a worm is a fat body through its
+## segments.
+func _draw_trait_marks() -> void:
+	for i in world.e_pos.size():
+		var fl := world.e_cb[i]
+		if fl < World.CB_CLOT:
+			continue
+		var p := world.e_pos[i]
+		if not _view_rect.has_point(p):
+			continue
+		var r := world.e_rad[i]
+		if fl & World.CB_CLOT and _props_tex != null:
+			draw_set_transform(p, _view_t * 1.4 + float(i), Vector2.ONE)
+			var s := r * 4.2
+			draw_texture_rect_region(_props_tex, Rect2(-s / 2.0, -s / 2.0, s, s), Rect2(256, 128, 128, 128), Color(1.0, 0.2, 0.3, 0.9))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if fl & World.CB_PUFF:
+			var k := 0.5 + 0.5 * sin(_view_t * 5.0 + float(i))
+			_dot(self, p, r * (1.8 + 0.35 * k), Color(1.0, 0.6, 0.75, 0.3))
+			draw_arc(p, r * (1.8 + 0.35 * k), 0, TAU, 20, Color(1.0, 0.75, 0.85, 0.85), 3.0)
+		if fl & World.CB_WORM:
+			var lead: int = world._uid_at.get(world.e_lead.get(world.e_uid[i], -1), -1)
+			if lead >= 0 and lead < world.e_pos.size() and world.e_pos[lead].distance_squared_to(p) < 6400.0:
+				draw_line(p, world.e_pos[lead], Color(1.0, 0.72, 0.55, 0.85), r * 1.7)
+			_dot(self, p, r * 1.15, Color(1.0, 0.72, 0.55, 0.85))
+
+
+## The linked pairs' live wires, over the germs: a jittering bright line you
+## mustn't touch.
+func _draw_wires(ci: CanvasItem) -> void:
+	for uid in world.e_link:
+		var other: int = world.e_link[uid]
+		if uid > other:
+			continue
+		var a: int = world._uid_at.get(uid, -1)
+		var b: int = world._uid_at.get(other, -1)
+		if a < 0 or b < 0 or a >= world.e_pos.size() or b >= world.e_pos.size() or world.e_uid[a] != uid or world.e_uid[b] != other:
+			continue
+		var from := world.e_pos[a]
+		var to := world.e_pos[b]
+		var side := (to - from).orthogonal().normalized()
+		var pts := PackedVector2Array([from])
+		for k in range(1, 6):
+			pts.append(from.lerp(to, k / 6.0) + side * sin(_view_t * 23.0 + k * 2.7 + uid) * 9.0)
+		pts.append(to)
+		ci.draw_polyline(pts, Color(0.35, 0.95, 1.0, 0.4), 12.0)
+		ci.draw_polyline(pts, Color(0.95, 1.0, 1.0, 0.95), 3.0)
 
 
 func _draw_territory() -> void:
@@ -1961,6 +2013,8 @@ func _draw_top_layer() -> void:
 		ci.draw_arc(world._purge_at, world._purge_r, 0, TAU, 72, Color(0.55, 1.0, 0.75, 0.75 * fade), 46.0)
 		ci.draw_arc(world._purge_at, world._purge_r + 26.0, 0, TAU, 72, Color(1, 1, 1, 0.9 * fade), 8.0)
 	_draw_trail(ci, now)
+	if not world.e_link.is_empty():
+		_draw_wires(ci)
 	_draw_loot(ci, now)
 	_draw_mines(ci, now)
 	_draw_tcells(ci)

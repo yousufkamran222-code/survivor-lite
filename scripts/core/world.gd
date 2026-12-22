@@ -33,6 +33,11 @@ const CB_FRAG := 1  # e_cb flags: a fragment (no XP, never fragments again)
 const CB_SHIELD := 2  # wears a bubble that blocks the next hit
 const CB_CMD := 4  # inside a Commander's aura this step
 const CB_DAUGHTER := 8  # the Daughter Cell
+# Organ traits (campaign stages, balance.trait, World "Organ traits").
+const CB_CLOT := 16  # platelet: leaves a clot when popped
+const CB_PUFF := 32  # puffer: bursts a moment after it's popped
+const CB_WORM := 64  # a segment of a worm: follows the one ahead
+const CB_LINK := 128  # one half of a linked pair: a live wire to its partner
 var _frame := 0
 const SEP_EVERY := 3  # separation: each pass handles 1/SEP_EVERY of the enemies
 ## Separation passes per second. Time-based, not per rendered frame: at 30
@@ -209,6 +214,13 @@ var hz_dmg := PackedFloat32Array()
 var hz_fx := PackedFloat32Array()  # slow: speed mult; acid/burst/zap: share of a germ's max HP
 var p_slow_mult := 1.0  # this step's slow from mucus / clots
 var _org_rng := RandomNumberGenerator.new()  # own stream: runs without organs stay byte-identical
+var trait_cfg := {}  # bal.trait ({} = none)
+var e_lead := {}  # worm segment uid -> the uid it follows
+var e_link := {}  # linked germ uid -> its partner's uid (both ways)
+var _uid_at := {}  # uid -> index for the worm's leaders (rebuilt each step while there are worms)
+var _trait_t := 0.0
+var _trait_told := false
+var _trait_rng := RandomNumberGenerator.new()
 var lull := 0  # timed modes: 0 normal, 1 lull, 2 surge (waves.lulls)
 var momentum := 0.0  # Lab: Momentum, 0..1 (builds while moving)
 var clot_pool := 0.0  # Lab: Clotting, HP still to heal back
@@ -521,6 +533,7 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	_side_rng.seed = seed_value * 7919 + 17
 	_sym_rng.seed = seed_value * 104729 + 31
 	_org_rng.seed = seed_value * 15485863 + 7
+	_trait_rng.seed = seed_value * 32452843 + 11
 	meta_bonus = meta
 	run_length = float(bal.run_length_s)
 	_max_er = float(bal.perf.max_enemy_radius)
@@ -569,6 +582,8 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 			boss_def = e
 	_boss_slam_cd = float(boss_def.get("slam_every_s", 6.5))
 	org = bal.get("hazard", {})
+	trait_cfg = bal.get("trait", {})
+	_trait_t = 0.0  # the first group arrives as soon as first_s is reached
 	_boss_fight = bal.get("boss_fight", {})
 	for e in data.enemies:
 		if e.behavior == "boss" and e.has("sig"):
@@ -701,6 +716,8 @@ func step(dt: float, move: Vector2) -> void:
 		_update_symptoms(dt)
 	if (not org.is_empty() or not hz_kind.is_empty()) and not frozen:
 		_update_organ(dt)
+	if not trait_cfg.is_empty() and not frozen:
+		_update_trait(dt)
 	var tg := Prof.t()
 	_rebuild_grid()
 	Prof.add("sim.grid", tg)
@@ -1420,6 +1437,14 @@ func _add_enemy(id: String, pos: Vector2, elite: bool = false) -> void:
 	var fl := 0
 	if not _cb_shield.is_empty() and not elite and d.behavior != "boss" and rng.randf() < float(_cb_shield.chance):
 		fl |= CB_SHIELD
+	var tr := str(trait_cfg.get("id", ""))
+	if (tr == "clot" or tr == "puffer") and not elite and d.behavior != "boss" and time >= float(trait_cfg.get("first_s", 15.0)) and r >= 12.0 and _trait_rng.randf() < float(trait_cfg.get("chance", 0.06)):
+		if tr == "clot":
+			fl |= CB_CLOT
+		else:
+			fl |= CB_PUFF
+			e_spd[e_spd.size() - 1] *= float(trait_cfg.get("speed_mult", 0.75))
+		_tell_trait(pos)
 	e_cb.append(fl)
 	e_affix2.append(AFFIX_NONE)
 	e_atimer2.append(0.0)
@@ -1606,6 +1631,8 @@ func _update_enemies(dt: float) -> void:
 					vel = _elite_affix(i, pos, dir, dist, vel, dt)
 				if e_affix2[i] != AFFIX_NONE and not cloaked:  # Twin affixes
 					vel = _elite_affix(i, pos, dir, dist, vel, dt, 1)
+				if e_cb[i] & (CB_WORM | CB_LINK):
+					vel = _trait_velocity(i, pos, vel, spd)
 			if regrow and beh != BEH_BOSS and e_hp[i] > 0.0 and e_hp[i] < e_maxhp[i] and time - e_hit_t[i] > float(_cb_regrow.delay_s):
 				e_hp[i] = minf(e_maxhp[i], e_hp[i] + e_maxhp[i] * float(_cb_regrow.rate) * dt)  # Regrowth
 		# Soft separation so swarms read as a crowd, not one blob. Each enemy
@@ -2367,6 +2394,8 @@ func _process_dead() -> void:
 			if _try_convert(i, d):
 				continue
 		var frag: bool = not _cb_frag.is_empty() and not _landing_clear and not elite and d.behavior != "boss" and e_cb[i] & CB_FRAG == 0 and not d.has("split_into") and e_rad[i] <= float(_cb_frag.max_radius)
+		if e_cb[i] & (CB_CLOT | CB_PUFF) and not _landing_clear and not boss_killed:
+			_trait_death(e_cb[i], pos)
 		_remove_enemy(i)
 		if d.has("split_into"):
 			for k in int(d.split_count):
@@ -3946,6 +3975,114 @@ func _update_lull() -> void:
 ## flow = Bloodstream's current (turns every shift_every_s); mucus = slow
 ## patches (the Lungs); acid = pools that hurt everything inside (the Gut);
 ## zap = telegraphed synapse lines (the Brain). Own random stream.
+# ------------------------------------------------------------- organ traits
+# Each campaign organ's own germ (balance.trait; stages.json "trait"): germs
+# of the usual types that carry one extra rule. Its own RNG stream.
+
+## The first germ with the organ's rule this run: the view introduces it.
+func _tell_trait(pos: Vector2) -> void:
+	if not _trait_told:
+		_trait_told = true
+		_emit({"type": "trait_seen", "id": str(trait_cfg.id), "pos": pos})
+
+
+## Worms and linked pairs arrive as groups, never during the boss fight.
+func _update_trait(dt: float) -> void:
+	_wire_damage()
+	var id := str(trait_cfg.get("id", ""))
+	if (id != "worm" and id != "linked") or tut != null or cheat_no_spawn or def_on:
+		return
+	if time < float(trait_cfg.get("first_s", 15.0)) or boss_index >= 0 or boss_arrive_t > 0.0 or boss_killed:
+		return
+	_trait_t -= dt
+	if _trait_t > 0.0:
+		return
+	_trait_t = float(trait_cfg.get("every_s", 18.0)) * _trait_rng.randf_range(0.85, 1.15)
+	var kind := str(trait_cfg.get("enemy", "grunt"))
+	if not enemy_idx.has(kind) or hostile_count() >= int(data.waves.max_alive):
+		return
+	var at := p_pos + _ring_offset(_trait_rng.randf() * TAU)
+	var away := (at - p_pos).normalized()
+	if id == "worm":
+		var prev := -1
+		for k in int(trait_cfg.get("count", 9)):
+			_add_enemy(kind, at + away * 24.0 * k)
+			var i := e_pos.size() - 1
+			e_cb[i] |= CB_WORM
+			if prev >= 0:
+				e_lead[e_uid[i]] = prev
+			prev = e_uid[i]
+		_tell_trait(at)
+		return
+	var side := away.orthogonal() * float(trait_cfg.get("gap", 220.0)) * 0.5
+	for k in int(trait_cfg.get("pairs", 2)):
+		var c := at + away * 90.0 * k
+		_add_enemy(kind, c + side)
+		var a := e_pos.size() - 1
+		_add_enemy(kind, c - side)
+		var b := e_pos.size() - 1
+		e_cb[a] |= CB_LINK
+		e_cb[b] |= CB_LINK
+		e_link[e_uid[a]] = e_uid[b]
+		e_link[e_uid[b]] = e_uid[a]
+	_tell_trait(at)
+
+
+## A worm segment trails the one ahead (its head weaves); a linked germ keeps
+## its partner at arm's length, so the wire stays stretched.
+func _trait_velocity(i: int, pos: Vector2, vel: Vector2, spd: float) -> Vector2:
+	var uid := e_uid[i]
+	if e_cb[i] & CB_WORM:
+		var lead: int = _uid_at.get(e_lead.get(uid, -1), -1)
+		if lead >= 0 and lead < e_uid.size() and e_uid[lead] == e_lead.get(uid, -1):
+			var to := e_pos[lead] - pos
+			var d := to.length()
+			return to / maxf(d, 0.001) * spd * (1.35 if d > 24.0 else 0.5)
+		return vel.rotated(sin(time * 3.0 + uid) * float(trait_cfg.get("weave", 0.8)))
+	var other: int = _uid_at.get(e_link.get(uid, -1), -1)
+	if other >= 0 and other < e_uid.size() and e_uid[other] == e_link.get(uid, -1):
+		var off := pos - e_pos[other]
+		var d := off.length()
+		if d < float(trait_cfg.get("gap", 220.0)):
+			return vel + off / maxf(d, 0.001) * spd * 0.7
+	return vel
+
+
+## The live wires: touching one hurts (the usual hit immunity paces it). Also
+## rebuilds the uid lookup and forgets germs that are gone.
+func _wire_damage() -> void:
+	_uid_at.clear()
+	if e_lead.is_empty() and e_link.is_empty():
+		return
+	for i in e_uid.size():
+		if e_cb[i] & (CB_WORM | CB_LINK):
+			_uid_at[e_uid[i]] = i
+	for uid in e_lead.keys():
+		if not _uid_at.has(uid):
+			e_lead.erase(uid)
+	var half := float(trait_cfg.get("wire_w", 12.0)) + p_radius * 0.5
+	for uid in e_link.keys():
+		var a: int = _uid_at.get(uid, -1)
+		var b: int = _uid_at.get(e_link.get(uid, -1), -1)
+		if a < 0 or b < 0:
+			e_link.erase(uid)
+			continue
+		if uid > e_link[uid] or p_dash_t > 0.0 or p_iframes > 0.0 or p_down > 0.0:
+			continue
+		var seg := e_pos[b] - e_pos[a]
+		var t := clampf((p_pos - e_pos[a]).dot(seg) / maxf(seg.length_squared(), 1.0), 0.0, 1.0)
+		if p_pos.distance_squared_to(e_pos[a] + seg * t) < half * half:
+			_hurt(float(trait_cfg.get("wire_dmg", 9.0)), "wire", e_pos[a] + seg * t)
+
+
+## Popping a platelet leaves a clot; popping a puffer arms a burst where it was.
+func _trait_death(flags: int, pos: Vector2) -> void:
+	if flags & CB_CLOT and _hz_count(HZ_SLOW) < int(trait_cfg.get("max", 9)):
+		add_hazard(HZ_SLOW, pos, pos, float(trait_cfg.get("radius", 55.0)), 0.3, float(trait_cfg.get("life_s", 6.0)), 0.0, float(trait_cfg.get("slow", 0.55)))
+	if flags & CB_PUFF:
+		add_hazard(HZ_BURST, pos, pos, float(trait_cfg.get("radius", 80.0)), float(trait_cfg.get("warm_s", 0.8)), 0.0, float(trait_cfg.get("dmg", 10.0)), float(trait_cfg.get("germ_frac", 0.35)))
+
+
 func _update_organ(dt: float) -> void:
 	var kind := str(org.get("kind", ""))
 	if kind == "flow":

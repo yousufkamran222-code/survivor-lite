@@ -140,6 +140,8 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 				e["intro"] = str(bs.intro)  # the line under her name card
 			if bs.has("sig"):
 				e["sig"] = bs.sig.duplicate(true)  # her signature move (World._boss_signature)
+	if st.get("trait") is Dictionary:
+		out.balance["trait"] = st.trait.duplicate(true)  # the organ's own germ (World "Organ traits")
 	if st.get("hazard") is Dictionary:
 		out.balance["hazard"] = st.hazard.duplicate(true)  # the organ's arena hazard (World "Organs")
 	if out.balance.has("overhaul") and bs.has("color"):

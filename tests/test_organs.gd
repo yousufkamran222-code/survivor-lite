@@ -497,3 +497,65 @@ func test_boss_index_never_points_at_the_germ_swapped_into_her_slot() -> void:
 	w._damage(0, 1.0e8, Vector2.ZERO, false)
 	w._process_dead()
 	check_eq(w.boss_index, -1, "no boss index once she's gone, even before the next step")
+
+
+func _trait_world(k: int) -> World:
+	var w := _stage_world(k, 31)
+	w.cheat_no_spawn = true
+	w.time = 60.0
+	return w
+
+
+func test_each_later_organ_has_its_own_germ_trait() -> void:
+	var d := GameData.load_all()
+	var ids := []
+	for k in range(1, 5):
+		ids.append(str(GameData.apply_stage(_ov(), k).balance.get("trait", {}).get("id", "")))
+	check_eq(ids, ["clot", "puffer", "worm", "linked"], "Blood, Lungs, Gut, Brain")
+	check(not GameData.apply_stage(_ov(), 0).balance.has("trait"), "the Wound has none (it teaches the basics)")
+
+
+func test_popping_a_platelet_leaves_a_clot_and_a_puffer_arms_a_burst() -> void:
+	for k in [1, 2]:
+		var w := _trait_world(k)
+		w._add_enemy("grunt", w.p_pos + Vector2(300, 0))
+		var i := w.e_pos.size() - 1
+		w.e_cb[i] = World.CB_CLOT if k == 1 else World.CB_PUFF
+		var before := w.hz_kind.size()
+		w._damage(i, 1.0e8, Vector2.ZERO, false)
+		w._process_dead()
+		check_eq(w.hz_kind.size(), before + 1, "a hazard where it popped")
+		check_eq(int(w.hz_kind[before]), World.HZ_SLOW if k == 1 else World.HZ_BURST, "clot or burst")
+
+
+func test_a_worm_is_a_chain_and_a_linked_wire_hurts() -> void:
+	var w := _trait_world(3)
+	w.cheat_no_spawn = false
+	w.bal["trait"]["every_s"] = 100.0
+	w._trait_t = 0.0
+	w.cheat_no_spawn = false
+	w._update_trait(1.0 / 60.0)
+	var segs := 0
+	for f in w.e_cb:
+		if f & World.CB_WORM:
+			segs += 1
+	check_eq(segs, int(w.trait_cfg.count), "every segment")
+	check_eq(w.e_lead.size(), segs - 1, "each follows the one ahead")
+	var b := _trait_world(4)
+	b._add_enemy("grunt", b.p_pos + Vector2(-60, 0))
+	var a1 := b.e_pos.size() - 1
+	b._add_enemy("grunt", b.p_pos + Vector2(60, 0))
+	var a2 := b.e_pos.size() - 1
+	b.e_cb[a1] = World.CB_LINK
+	b.e_cb[a2] = World.CB_LINK
+	b.e_link[b.e_uid[a1]] = b.e_uid[a2]
+	b.e_link[b.e_uid[a2]] = b.e_uid[a1]
+	var hp := b.p_hp
+	b.p_iframes = 0.0
+	b._wire_damage()
+	check(b.p_hp < hp, "standing on the wire hurts")
+	b.e_cb[a2] = 0
+	b.p_iframes = 0.0
+	var hp2 := b.p_hp
+	b._wire_damage()
+	check_eq(b.p_hp, hp2, "no wire once a partner is gone")
