@@ -55,7 +55,7 @@ func setup(meta_defs: Array, palette: Dictionary, layer: Control, back: Callable
 	if not UiKit.wide:  # desktop: the room goes to the third row
 		add_child(hint)
 	_scroll = DragScroll.new()
-	_scroll.custom_minimum_size = Vector2(1440, 3 * 246 + 2 * 12 + 4) if UiKit.wide else Vector2(640, UiKit.tall(870))
+	_scroll.custom_minimum_size = Vector2(1440, minf(3 * 246 + 2 * 12 + 4, 1280.0 - UiKit.trim - 244.0)) if UiKit.wide else Vector2(640, UiKit.tall(870))
 	_grid = GridContainer.new()
 	_grid.columns = 7 if UiKit.wide else COLUMNS  # desktop layout (R3, W3): a wider grid
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -181,7 +181,7 @@ func _tile(m: Dictionary) -> Button:
 	what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	what.clip_text = true
 	if sections:  # two lines instead of an ellipsis, and the total so far
-		what.add_theme_font_size_override("font_size", 15)
+		what.add_theme_font_size_override("font_size", UiKit.fs(15))
 		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		what.clip_text = false
 		what.max_lines_visible = 2

@@ -28,6 +28,10 @@ static var trim := 0.0
 ## CrazyGames desktop (landscape) layout: screens may use wider grids and two
 ## columns (Main sets it with the orientation).
 static var wide := false
+## Smallest font size any text is drawn at (logical px; 0 = none). Main sets it
+## on the CrazyGames build: their smallest frame is 800x450, where the 900-tall
+## canvas is drawn at half size, so 22 is their 11 px minimum.
+static var min_fs := 0
 ## Desktop hover feedback (CrazyGames build without a touchscreen; set by Main):
 ## every button grows a little and brightens under the mouse (`hover_feedback`).
 static var hover := false
@@ -36,6 +40,11 @@ static var hover := false
 static var motion := false
 static var _last_screen := ""
 static var _gloss := {}
+
+
+## A text size raised to the legibility floor (`min_fs`).
+static func fs(size: int) -> int:
+	return maxi(size, min_fs)
 
 
 static func display_font() -> Font:
@@ -69,7 +78,7 @@ static func make_theme(pal: Dictionary) -> Theme:
 	# W7: desktop tooltips on icon tiles (shop, Lab, Arsenal) look like our cards.
 	t.set_stylebox("panel", "TooltipPanel", card(Color("#1f1738", 0.97), Color(1, 1, 1, 0.25), 12, 10))
 	t.set_color("font_color", "TooltipLabel", pal.text)
-	t.set_font_size("font_size", "TooltipLabel", 20)
+	t.set_font_size("font_size", "TooltipLabel", fs(20))
 	_theme = t
 	return t
 
@@ -94,9 +103,11 @@ static func tip(c: Control, text: String) -> void:
 	c.mouse_entered.connect(func() -> void:
 		_tip_n += 1
 		var n := _tip_n
+		var id := c.get_instance_id()  # the tile may be rebuilt before the delay ends
 		c.get_tree().create_timer(TIP_DELAY_S).timeout.connect(func() -> void:
-			if n == _tip_n and is_instance_valid(c) and c.is_visible_in_tree():
-				_tip_show(c)))
+			var t := instance_from_id(id) as Control
+			if n == _tip_n and t != null and t.is_visible_in_tree():
+				_tip_show(t)))
 	c.mouse_exited.connect(_tip_hide)
 	c.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed:
@@ -198,7 +209,7 @@ static func style_button(b: Button, kind: String = "secondary", font_size: int =
 	b.add_theme_font_override("font", display_font())
 	b.add_theme_constant_override("outline_size", 8 if fc.v > 0.5 else 0)
 	if font_size > 0:
-		b.add_theme_font_size_override("font_size", font_size)
+		b.add_theme_font_size_override("font_size", fs(font_size))
 	press_feedback(b)
 	return b
 
@@ -347,7 +358,7 @@ static func label(text: String, size: int = 30, color: Color = Color.WHITE) -> L
 	l.text = text
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", fs(size))
 	l.add_theme_color_override("font_color", color)
 	if size >= 34:
 		l.add_theme_font_override("font", display_font())
@@ -669,7 +680,7 @@ static func _card_label(text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", fs(size))
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l

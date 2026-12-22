@@ -248,6 +248,8 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 			else:
 				u[k] = up[u.id][k]
 	# 2026-12-09: the low-health safety net (balance.safety_net, World._hurt).
+	if ov.has("devour") and d.balance.has("devour"):
+		_merge(d.balance.devour, ov.devour.duplicate(true))
 	if ov.has("safety_net") and d.balance.has("safety_net"):
 		_merge(d.balance.safety_net, ov.safety_net.duplicate(true))
 	# WF: a simple first session (hidden locks, compact results, see Onboarding).

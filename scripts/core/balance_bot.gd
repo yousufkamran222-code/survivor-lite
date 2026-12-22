@@ -164,6 +164,42 @@ func move(w: World) -> Vector2:
 	return dir
 
 
+## How a real player moves, for difficulty tuning (the bot above reads every
+## threat at once and never hesitates, so its win rates say nothing about
+## people). "casual": looks at what is right next to them, a beat late, and
+## dashes now and then. "wander": a first-timer not reading threats at all.
+var skill := "bot"
+var _next := 0.0
+var _dir := Vector2.RIGHT
+
+
+func move_as(w: World) -> Vector2:
+	if skill == "bot":
+		return move(w)
+	if w.time < _next:
+		return _dir
+	if skill == "wander":
+		_next = w.time + rng.randf_range(0.8, 2.2)
+		_dir = Vector2.from_angle(rng.randf() * TAU)
+		return _dir
+	_next = w.time + 0.3
+	var away := Vector2.ZERO
+	for i in w.e_pos.size():
+		if w.e_team[i] != 0:
+			continue
+		var off := w.p_pos - w.e_pos[i]
+		if off.length_squared() < 130.0 * 130.0:
+			away += off / maxf(off.length_squared(), 64.0)
+	if away != Vector2.ZERO:
+		_dir = away.normalized()
+		if away.length() > 0.02 and rng.randf() < 0.5:
+			w.p_move = _dir
+			w.dash()
+	elif rng.randf() < 0.15:
+		_dir = Vector2.from_angle(rng.randf() * TAU)
+	return _dir
+
+
 func pick(w: World) -> String:
 	if w.mutated_offer != "" and rng.randf() < 0.7:  # Lab: Mutation Lab (2 levels at once)
 		return w.mutated_offer

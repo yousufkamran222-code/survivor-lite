@@ -9,6 +9,12 @@
 set -euo pipefail
 BUTLER="${1:-butler}"
 TARGET="${2:-light213/petri-cg}:html5"
+# CHEATS=1: a playtest build with the cheat menu; never upload that to CrazyGames.
+if [ "${CHEATS:-0}" = 1 ]; then
+  cp data/balance.json /tmp/balance.json.bak
+  trap 'cp /tmp/balance.json.bak data/balance.json' EXIT
+  sed -i 's/"cheats": false,/"cheats": true,/' data/balance.json
+fi
 tools/crazygames_build.sh
 "$BUTLER" push build/crazygames "$TARGET" --userversion "$(git rev-parse --short=7 HEAD)"
 "$BUTLER" status "$TARGET"

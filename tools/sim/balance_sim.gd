@@ -12,7 +12,10 @@ extends SceneTree
 ## --level N (Virulence level, 1-10),
 ## --lab all|alt (a maxed Lab on top of --meta or alone; all = first side of each fork, alt = second side),
 ## --labx stat,stat (drop those Lab stats, e.g. --labx lysis to measure one keystone),
-## --ability ID [--ability-level N] (equip a Lab ability, default level 3)
+## --ability ID [--ability-level N] (equip a Lab ability, default level 3),
+## --player bot|casual|wander (BalanceBot.move_as: how good the player is),
+## --crazygames (the upload build: its juice and wider desktop spawn box),
+## --coach (a first run's coach lines on stage 1)
 
 const DT := 1.0 / 30.0
 
@@ -28,6 +31,13 @@ func _initialize() -> void:
 		mode_id = d.modes[0].id
 	if args.has("deck"):  # --deck bolt,nova: the weapon deck (Arsenal; slot 1 = starting weapon)
 		GameData.apply_deck(d, Array(str(args.deck).split(",")))
+	player = str(args.get("player", "bot"))
+	coach = args.has("coach")
+	if args.has("crazygames"):
+		GameData.apply_crazygames_build(d, true)
+		var lp: Dictionary = d.balance.get("crazygames", {}).get("landscape", {}).get("perf", {})
+		for k in lp:
+			d.balance.perf[k] = lp[k]
 	if args.has("overhaul"):  # the overhaul's gameplay (balance.overhaul.mode_overrides)
 		GameData.apply_overhaul(d, true)
 		if args.has("no-curveballs"):  # W6: the overhaul without the Virulence curveballs (before/after)
@@ -129,6 +139,8 @@ func _parse(argv: PackedStringArray) -> Dictionary:
 
 var free := false  # --free: Nucleus runs continue into Free Mode after the win
 var force_order := -1  # --order: Swarm bot keeps this order
+var player := "bot"  # --player
+var coach := false  # --coach
 var nobait := false  # --nobait: the bot doesn't lure the Seeker Phage (rift tuning)
 var ability := ""  # --ability: equipped Lab ability
 var loadout := {}  # --loadout id:level,...: owned from the start
@@ -148,6 +160,9 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 		w._recompute_stats()
 		w.p_hp = w.p_max_hp
 	var bot := BalanceBot.new(seed_value)
+	bot.skill = player
+	if coach and not d.get("stages", {}).get("coach", []).is_empty():
+		w.start_tutorial(d.stages.coach)
 	bot.force_order = force_order
 	bot.bait = not nobait
 	if force_order >= 0:
@@ -173,7 +188,7 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 		if w.state == "chest":
 			w.close_chest()
 			continue
-		w.step(DT, bot.move(w))
+		w.step(DT, bot.move_as(w))
 		peak_enemies = maxi(peak_enemies, w.enemy_count())
 		if fmod(w.time, 0.5) < DT and w.time >= 15.0:  # on-screen density: hostiles within 650 of the cell (about a desktop view)
 			var near := 0
@@ -283,6 +298,10 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 			bosses += 1
 	times.sort()
 	levels.sort()
+	var early := 0  # died within a minute: a new player who leaves
+	for r in results:
+		if not r.won and float(r.time) < 60.0:
+			early += 1
 	inf_list.sort()
 	win_times.sort()
 	waves.sort()
@@ -307,6 +326,7 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 		"time_p50": snappedf(_pct(times, 0.5), 0.1),
 		"time_p90": snappedf(_pct(times, 0.9), 0.1),
 		"win_rate": snappedf(float(wins) / maxf(results.size(), 1), 0.01),
+		"dead_under_60s": snappedf(float(early) / maxf(results.size(), 1), 0.01),
 		"boss_kill_rate": snappedf(float(bosses) / maxf(results.size(), 1), 0.01),
 		"level_p50": _pct(levels, 0.5),
 		"mean_kills": snappedf(float(kills) / maxf(results.size(), 1), 0.1),

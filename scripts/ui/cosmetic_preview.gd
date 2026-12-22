@@ -362,7 +362,7 @@ func _draw_focus(cp: Vector2, r: float, face: float) -> void:
 					draw_line(cp, cp + dir * size.x, Color(col, 0.85 * (1.0 - k)), 9.0 * (1.0 - 0.5 * k))
 					draw_line(cp, cp + dir * size.x, Color(1, 1, 1, 0.7 * (1.0 - k)), 3.0)
 	var tag := "EVOLVED" if evo else "NORMAL"
-	draw_string(ThemeDB.fallback_font, Vector2(14, size.y - 14), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.85) if evo else Color(1, 1, 1, 0.45))
+	draw_string(ThemeDB.fallback_font, Vector2(14, size.y - 14), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(20), Color(1, 1, 1, 0.85) if evo else Color(1, 1, 1, 0.45))
 
 
 func _shape(sh: String, c: Vector2, rr: float, col: Color) -> void:

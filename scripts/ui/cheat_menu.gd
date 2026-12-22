@@ -43,7 +43,7 @@ func setup(palette: Dictionary, game_data: Dictionary, w: World, close: Callable
 	top.add_child(_toast)
 	var close_b := UiKit.button("CLOSE (F2)", close_menu, 60, "primary")
 	close_b.custom_minimum_size = Vector2(200, 60)
-	close_b.add_theme_font_size_override("font_size", 22)
+	close_b.add_theme_font_size_override("font_size", UiKit.fs(22))
 	top.add_child(close_b)
 	outer.add_child(top)
 	_scroll = DragScroll.new()
@@ -88,7 +88,7 @@ func _section(title: String) -> GridContainer:
 ## A cheat button. `rebuild` refreshes the labels (toggles show their state).
 func _add(g: GridContainer, text: String, act: Callable, rebuild: bool = false, kind: String = "secondary") -> void:
 	var b := UiKit.button(text, func() -> void: pass, 54, kind)
-	b.add_theme_font_size_override("font_size", 19)
+	b.add_theme_font_size_override("font_size", UiKit.fs(19))
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, 54)
 	b.mouse_filter = Control.MOUSE_FILTER_PASS  # lets DragScroll see the drag

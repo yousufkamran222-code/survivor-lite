@@ -970,8 +970,20 @@ def build_evolution_sfx() -> None:
     write("wall", mix(bonk, np.concatenate([np.zeros(int(0.03 * RATE)), sparkle])), 0.6)
 
 
+def build_gulp_sfx() -> None:
+    """The swallow (balance.devour): a wet, rounded "blup" with a squish.
+    Own function so nothing else changes (python3 tools/build_assets.py --gulp)."""
+    blup = mix(env(osc(520, 150, 0.11, "sine"), attack=0.004, decay_pow=1.6),
+               np.concatenate([np.zeros(int(0.02 * RATE)), env(osc(230, 430, 0.07, "sine"), attack=0.004, decay_pow=2.0) * 0.7]),
+               sample("ezduzziteh_squish/squish_03.wav", 0.09, pitch=1.2) * 0.3)
+    write("gulp", blup, 0.75)
+
+
 if __name__ == "__main__":
     import sys
+    if "--gulp" in sys.argv:
+        build_gulp_sfx()
+        raise SystemExit(0)
     if "--evo-sfx" in sys.argv:  # only the evolved-weapon sounds (fast)
         build_evolution_sfx()
         raise SystemExit(0)
@@ -986,4 +998,5 @@ if __name__ == "__main__":
     build_background()
     build_overhaul_art()
     build_evolution_sfx()
+    build_gulp_sfx()
     build_chest_sfx()

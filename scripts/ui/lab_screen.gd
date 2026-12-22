@@ -57,7 +57,7 @@ func setup(lab_cfg: Dictionary, palette: Dictionary, layer: Control, back: Calla
 		hint.text = "Earn Genes: first win of a Virulence level, +%d per repeat win, +%d per minute on a loss from V%d." % [int(g.get("repeat_win", 0)), int(g.get("per_minute", 0)), int(g.get("per_minute_from_v", 0))]
 		if int(g.get("boss_kill", 0)) > 0:  # W9 overhaul Lab (short, so it stays on two lines)
 			hint.text = "Earn Genes: first Virulence wins, +%d repeat win, +%d/min on a V%d+ loss, +%d per Mother Cell kill." % [int(g.get("repeat_win", 0)), int(g.get("per_minute", 0)), int(g.get("per_minute_from_v", 0)), int(g.boss_kill)]
-		hint.add_theme_font_size_override("font_size", 15)
+		hint.add_theme_font_size_override("font_size", UiKit.fs(15))
 		hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hint.custom_minimum_size.x = 400
@@ -68,7 +68,7 @@ func setup(lab_cfg: Dictionary, palette: Dictionary, layer: Control, back: Calla
 		add_child(hint)
 	var scroll := DragScroll.new()
 	_scroll = scroll
-	scroll.custom_minimum_size = Vector2(640, UiKit.tall(830))
+	scroll.custom_minimum_size = Vector2(640, UiKit.tall(720 if UiKit.wide else 830))
 	if UiKit.wide:
 		_k_row = 0.66
 		_k_size = 0.7
@@ -85,7 +85,7 @@ func setup(lab_cfg: Dictionary, palette: Dictionary, layer: Control, back: Calla
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 12)
 	var respec := UiKit.button(_respec_text(), func() -> void: pass, 90)
-	respec.add_theme_font_size_override("font_size", 20)
+	respec.add_theme_font_size_override("font_size", UiKit.fs(20))
 	respec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	respec.pressed.connect(_respec.bind(respec))
 	bottom.add_child(respec)
@@ -93,7 +93,7 @@ func setup(lab_cfg: Dictionary, palette: Dictionary, layer: Control, back: Calla
 		var abl := UiKit.button("ABILITIES", func() -> void:
 			_close_popup()
 			on_abilities.call(), 90)
-		abl.add_theme_font_size_override("font_size", 24)
+		abl.add_theme_font_size_override("font_size", UiKit.fs(24))
 		abl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bottom.add_child(abl)
 	var back_b := UiKit.button("BACK", func() -> void:

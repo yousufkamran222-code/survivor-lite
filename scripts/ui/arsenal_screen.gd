@@ -78,7 +78,7 @@ func setup(game_data: Dictionary, palette: Dictionary, back: Callable, gold_chan
 	_grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	body.add_child(_grid)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560 if wide else 640, 372)  # fixed height: the page never jumps
+	panel.custom_minimum_size = Vector2(560 if wide else 640, 326 if wide else 372)  # fixed height: the page never jumps
 	var sb := UiKit._box(MetaShop.PANEL_BG, 26, 20)
 	sb.set_border_width_all(2)
 	sb.border_color = Color(1, 1, 1, 0.12)
@@ -220,7 +220,7 @@ func _fill_hint() -> void:
 		_hint.add_child(l)
 		if _held != "":
 			var c := UiKit.button("CANCEL", func() -> void: cancel_hold(), 46, "secondary")
-			c.add_theme_font_size_override("font_size", 18)
+			c.add_theme_font_size_override("font_size", UiKit.fs(18))
 			c.custom_minimum_size.x = 120
 			c.set_meta("nav_id", "ars_cancel")
 			_hint.add_child(c)
@@ -391,7 +391,7 @@ func _slot(i: int, deck: Array) -> Button:
 			x.text = "x"
 			x.custom_minimum_size = Vector2(36, 36)
 			x.position = Vector2(sw - 42, 6)
-			x.add_theme_font_size_override("font_size", 20)
+			x.add_theme_font_size_override("font_size", UiKit.fs(20))
 			x.set_meta("nav_id", "slot_x_%d" % i)
 			UiKit.style_button(x, "danger")
 			x.pressed.connect(func() -> void:
@@ -708,7 +708,7 @@ func _tip(deck: Array) -> String:
 
 func _btn(text: String, kind: String, f: Callable) -> Button:
 	var b := UiKit.button(text, f, 64, kind)
-	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_font_size_override("font_size", UiKit.fs(24))
 	b.custom_minimum_size.x = 190
 	b.set_meta("nav_id", "ars_" + text.to_lower())
 	return b
@@ -849,7 +849,7 @@ class SlotFx:
 		_fill.set_corner_radius_all(12)
 		draw_style_box(_fill, r)
 		_fill.set_corner_radius_all(22)
-		draw_string(font, Vector2(r.position.x, r.position.y + 23), text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 19, Color(fg, a))
+		draw_string(font, Vector2(r.position.x, r.position.y + 23), text, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, UiKit.fs(19), Color(fg, a))
 
 
 ## What follows the pointer while dragging: the weapon on a lifted card,

@@ -96,6 +96,10 @@ var dashes := 0
 var p_move := Vector2.ZERO  # last movement input
 var p_vel := Vector2.ZERO  # actual velocity (eases toward the input: player.accel_s / decel_s)
 var p_dash_t := 0.0  # time left in the current dash
+var devoured := 0  # germs swallowed this run (balance.devour)
+var _devour_n := 0  # ... by the current dash
+var _devour_heal := 0.0
+var _devour_cut := 0.0
 var p_dash_cd := 0.0
 var p_dash_dir := Vector2.RIGHT
 var p_dash_charges := 1
@@ -197,6 +201,7 @@ var flow_angle := 0.0
 var _flow_to := 0.0
 var _flow_t := 0.0
 var _flow_germ := 0.0
+var _devour: Dictionary = {}  # bal.devour: a dash swallows small germs
 var _boss_fight: Dictionary = {}  # bal.boss_fight (campaign): spawn budget / elites / hazards while the boss lives
 var _base_budget_mult := 1.0
 var _flow_gem := 0.0
@@ -585,6 +590,7 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	trait_cfg = bal.get("trait", {})
 	_trait_t = 0.0  # the first group arrives as soon as first_s is reached
 	_boss_fight = bal.get("boss_fight", {})
+	_devour = bal.get("devour", {})
 	for e in data.enemies:
 		if e.behavior == "boss" and e.has("sig"):
 			_boss_sig_cd = float(e.sig.get("first_s", 5.0))  # a breath after she lands before her first move
@@ -920,6 +926,9 @@ func dash() -> bool:
 		p_dash_cd = dash_cooldown()
 	p_iframes = maxf(p_iframes, float(pl.dash_iframes_s))
 	_dash_hits = {}
+	_devour_n = 0
+	_devour_heal = 0.0
+	_devour_cut = 0.0
 	dashes += 1
 	var decoy_lv := float(stats.get("dash_decoy", 0.0))
 	if decoy_lv > 0.0 and decoy_cd <= 0.0:
@@ -1155,6 +1164,8 @@ func _update_player(dt: float, move: Vector2) -> void:
 	if p_dash_t > 0.0:
 		p_dash_t -= dt
 		p_pos += p_dash_dir * float(bal.player.dash_speed) * dt
+		if bool(_devour.get("enabled", false)):
+			_devour_hits()
 		if float(stats.get("dash_damage", 0.0)) > 0.0:
 			_lunge_hits()
 		if float(stats.get("dash_phase", 0.0)) > 0.0:
@@ -3205,6 +3216,34 @@ func _dash_power(base: float) -> float:
 
 func _power_scale() -> float:
 	return _hp_mult() / _vhp()
+
+
+## Phagocytosis (balance.devour): a dash swallows every small germ it passes
+## through, whatever its HP. Each one heals a little and hands back some of
+## the dash's cooldown, both capped per dash. Elites, bosses and big germs
+## are too large to swallow (the dash still slips through them).
+func _devour_hits() -> void:
+	var reach := p_radius + float(_devour.get("reach", 14.0))
+	var max_r := float(_devour.get("max_radius", 18.0))
+	for i: int in query(p_pos, reach):
+		if e_hp[i] <= 0.0 or e_team[i] != 0 or e_elite[i] == 1 or _tbeh[e_type[i]] == BEH_BOSS or e_rad[i] > max_r or e_uid[i] == rift_uid:
+			continue
+		var at := e_pos[i]
+		var prev := _src
+		_src = "devour"
+		_damage(i, 1.0e6, p_dash_dir * 60.0, false, false)  # >= 1e5: no multipliers, ignores a shield
+		_src = prev
+		_devour_n += 1
+		devoured += 1
+		var heal := minf(float(_devour.get("heal", 1.0)), float(_devour.get("max_heal", 8.0)) - _devour_heal)
+		if heal > 0.0:
+			_devour_heal += heal
+			p_hp = minf(p_max_hp, p_hp + heal)
+		var cut := minf(float(_devour.get("recharge_per", 0.0)), float(_devour.get("max_recharge", 0.0)) - _devour_cut)
+		if cut > 0.0 and p_dash_cd > 0.0:
+			_devour_cut += cut
+			p_dash_cd = maxf(0.001, p_dash_cd - cut)  # not 0: the charge comes back through the normal tick
+		_emit({"type": "devour", "pos": at, "etype": e_type[i], "n": _devour_n})
 
 
 ## Lunge: everything the dash passes through takes damage once per dash.

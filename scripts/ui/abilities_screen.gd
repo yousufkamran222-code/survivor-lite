@@ -27,7 +27,7 @@ func setup(lab_cfg: Dictionary, palette: Dictionary, back: Callable) -> void:
 	add_child(hint)
 	var scroll := DragScroll.new()
 	_scroll = scroll
-	scroll.custom_minimum_size = Vector2(640, UiKit.tall(880))
+	scroll.custom_minimum_size = Vector2(640, UiKit.tall(840 if UiKit.wide else 880))
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 14)
@@ -101,7 +101,7 @@ func _card(id: String) -> Control:
 				Sfx.vibrate(35)
 				Analytics.event("ability_equip", {"id": id})
 				_build(false), 70)
-			eq.add_theme_font_size_override("font_size", 26)
+			eq.add_theme_font_size_override("font_size", UiKit.fs(26))
 			eq.mouse_filter = Control.MOUSE_FILTER_PASS  # let drags on the button scroll the list
 			v.add_child(eq)
 	else:

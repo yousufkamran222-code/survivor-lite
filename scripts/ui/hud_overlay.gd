@@ -129,12 +129,13 @@ func toast(text: String, color: Color, life: float = 2.0, px: float = 40.0) -> v
 var pops: Array = []
 
 
-func pop(text: String, color: Color, life: float = 1.0) -> void:
+func pop(text: String, color: Color, life: float = 1.0, key: String = "") -> void:
 	for t in pops:
-		if t.text == text:
+		if t.text == text or (key != "" and str(t.get("key", "")) == key):
 			t.t = 0.0
+			t.text = text  # a counter (GULP x5) updates in place
 			return
-	pops.append({"text": text, "color": color, "t": 0.0, "life": life})
+	pops.append({"text": text, "color": color, "t": 0.0, "life": life, "key": key})
 	if pops.size() > 2:
 		pops.pop_front()
 
@@ -268,9 +269,9 @@ func _draw_orders() -> void:
 		# Paused: dim the field and say so.
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35 * clampf(_orders_t / 0.12, 0.0, 1.0)))
 		var ty := c.y - ORDER_FAN - 90.0
-		draw_string_outline(font, Vector2(0, ty), "SWARM ORDERS", HORIZONTAL_ALIGNMENT_CENTER, size.x, 34, 8, Color(0, 0, 0, 0.6))
-		draw_string(font, Vector2(0, ty), "SWARM ORDERS", HORIZONTAL_ALIGNMENT_CENTER, size.x, 34, Color.WHITE)
-		draw_string(font, Vector2(0, ty + 34), "Paused. Tap an order, or anywhere to resume.", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color(1, 1, 1, 0.75))
+		draw_string_outline(font, Vector2(0, ty), "SWARM ORDERS", HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(34), 8, Color(0, 0, 0, 0.6))
+		draw_string(font, Vector2(0, ty), "SWARM ORDERS", HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(34), Color.WHITE)
+		draw_string(font, Vector2(0, ty + 34), "Paused. Tap an order, or anywhere to resume.", HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(20), Color(1, 1, 1, 0.75))
 	_dot(self, c, ORDER_R, Color(col, 0.22 if orders_open else 0.12))
 	Strokes.arc(self, c, ORDER_R, 0, TAU, 40, Color(col, 0.85), 3.0)
 	if world.order_cd > 0.0:
@@ -290,8 +291,8 @@ func _draw_orders() -> void:
 		_draw_order_icon("order_" + World.ORDER_IDS[k], p, ORDER_OPT_R * 1.2, oc)
 		var name := str(world.bal.conversion.orders[World.ORDER_IDS[k]].name).to_upper()
 		var lp := p + Vector2(-60, ORDER_OPT_R + 22.0)
-		draw_string_outline(font, lp, name, HORIZONTAL_ALIGNMENT_CENTER, 120, 18, 5, Color(0, 0, 0, 0.7))
-		draw_string(font, lp, name, HORIZONTAL_ALIGNMENT_CENTER, 120, 18, Color.WHITE if on else oc)
+		draw_string_outline(font, lp, name, HORIZONTAL_ALIGNMENT_CENTER, 120, UiKit.fs(18), 5, Color(0, 0, 0, 0.7))
+		draw_string(font, lp, name, HORIZONTAL_ALIGNMENT_CENTER, 120, UiKit.fs(18), Color.WHITE if on else oc)
 
 
 ## Small, non-blocking reminder above the UPGRADE button.
@@ -485,11 +486,11 @@ func _draw_hud() -> void:
 		# very bottom it was too long for a phone and hidden by screen edges).
 		var py := TOP_PANEL.end.y + 76.0
 		draw_rect(Rect2(w / 2.0 - 250.0, py - 4.0, 500.0, 54.0), Color(0, 0, 0, 0.5))
-		draw_string(font, Vector2(0, py + 20.0), _perf_text, HORIZONTAL_ALIGNMENT_CENTER, w, 22, Color(1, 1, 0.6))
-		draw_string(font, Vector2(0, py + 44.0), _perf_text2, HORIZONTAL_ALIGNMENT_CENTER, w, 18, Color(1, 1, 0.6, 0.85))
+		draw_string(font, Vector2(0, py + 20.0), _perf_text, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(22), Color(1, 1, 0.6))
+		draw_string(font, Vector2(0, py + 44.0), _perf_text2, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(18), Color(1, 1, 0.6, 0.85))
 	if bench_text != "":
-		draw_string_outline(font, Vector2(0, 200), bench_text, HORIZONTAL_ALIGNMENT_CENTER, w, 34, 8, Color(0, 0, 0, 0.6))
-		draw_string(font, Vector2(0, 200), bench_text, HORIZONTAL_ALIGNMENT_CENTER, w, 34, Color(1, 1, 0.6))
+		draw_string_outline(font, Vector2(0, 200), bench_text, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(34), 8, Color(0, 0, 0, 0.6))
+		draw_string(font, Vector2(0, 200), bench_text, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(34), Color(1, 1, 0.6))
 	if not evo_seq.is_empty():
 		_draw_evolution(w)
 		return
@@ -523,8 +524,8 @@ func _draw_evolution(w: float) -> void:
 	if t < burst:
 		var pulse := 0.6 + 0.4 * sin(t * 18.0)
 		var es := int(36.0 + 10.0 * t / burst)
-		draw_string_outline(font, Vector2(0, cy + 40), "EVOLVING...", HORIZONTAL_ALIGNMENT_CENTER, w, es, 9, Color(0, 0, 0, 0.7 * dim))
-		draw_string(font, Vector2(0, cy + 40), "EVOLVING...", HORIZONTAL_ALIGNMENT_CENTER, w, es, Color(col.lightened(0.35), (0.7 + 0.3 * pulse) * dim))
+		draw_string_outline(font, Vector2(0, cy + 40), "EVOLVING...", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(es), 9, Color(0, 0, 0, 0.7 * dim))
+		draw_string(font, Vector2(0, cy + 40), "EVOLVING...", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(es), Color(col.lightened(0.35), (0.7 + 0.3 * pulse) * dim))
 		return
 	var k := t - burst
 	if k < 0.3:
@@ -542,12 +543,12 @@ func _draw_evolution(w: float) -> void:
 	else:
 		IconArt.draw(self, key, ic, ip, col, true)
 	var t1 := cy + 60.0
-	draw_string_outline(font, Vector2(0, t1), "EVOLUTION!", HORIZONTAL_ALIGNMENT_CENTER, w, 32, 8, Color(0, 0, 0, 0.7 * a))
-	draw_string(font, Vector2(0, t1), "EVOLUTION!", HORIZONTAL_ALIGNMENT_CENTER, w, 32, Color(pal.ui_accent, a))
+	draw_string_outline(font, Vector2(0, t1), "EVOLUTION!", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(32), 8, Color(0, 0, 0, 0.7 * a))
+	draw_string(font, Vector2(0, t1), "EVOLUTION!", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(32), Color(pal.ui_accent, a))
 	var name := str(evo_seq.name).to_upper()
 	_stext(name, Vector2(w / 2.0, t1 + 76), 1, 64.0 * pop, 12.0, Color(col.lightened(0.15), a), 0.75)
-	draw_string_outline(font, Vector2(0, t1 + 122), str(evo_seq.desc), HORIZONTAL_ALIGNMENT_CENTER, w, 24, 6, Color(0, 0, 0, 0.6 * a))
-	draw_string(font, Vector2(0, t1 + 122), str(evo_seq.desc), HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(1, 1, 1, 0.9 * a))
+	draw_string_outline(font, Vector2(0, t1 + 122), str(evo_seq.desc), HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(24), 6, Color(0, 0, 0, 0.6 * a))
+	draw_string(font, Vector2(0, t1 + 122), str(evo_seq.desc), HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(24), Color(1, 1, 1, 0.9 * a))
 
 
 ## Rift Power button (left of DASH, once you've won one): kill meter ring,
@@ -638,15 +639,15 @@ func _draw_rift_hud(w: float) -> void:
 		draw_rect(r, Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(r.position, Vector2(r.size.x * left / dur, r.size.y)), col if left > 5.0 else pal.player_hurt)
 		var txt := "RIFT  %d" % ceili(left)
-		draw_string_outline(font, Vector2(0, 184), txt, HORIZONTAL_ALIGNMENT_CENTER, w, 26, 7, Color(0, 0, 0, 0.6))
-		draw_string(font, Vector2(0, 184), txt, HORIZONTAL_ALIGNMENT_CENTER, w, 26, col if left > 5.0 else pal.player_hurt)
+		draw_string_outline(font, Vector2(0, 184), txt, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(26), 7, Color(0, 0, 0, 0.6))
+		draw_string(font, Vector2(0, 184), txt, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(26), col if left > 5.0 else pal.player_hurt)
 	elif world.rift_grace > 0.0 and world.rift_ejected:
 		var pulse := 1.0 + 0.15 * sin(Time.get_ticks_msec() / 60.0)
 		var y := size.y * 0.32
 		_stext("RUN!", Vector2(w / 2.0, y), 1, 84.0 * pulse, 12.0, pal.player_hurt)
 		var sub := "%.1f" % world.rift_grace
-		draw_string_outline(font, Vector2(0, y + 56), sub, HORIZONTAL_ALIGNMENT_CENTER, w, 40, 8, Color(0, 0, 0, 0.6))
-		draw_string(font, Vector2(0, y + 56), sub, HORIZONTAL_ALIGNMENT_CENTER, w, 40, Color.WHITE)
+		draw_string_outline(font, Vector2(0, y + 56), sub, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(40), 8, Color(0, 0, 0, 0.6))
+		draw_string(font, Vector2(0, y + 56), sub, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(40), Color.WHITE)
 
 
 func beat() -> void:
@@ -696,13 +697,13 @@ func _draw_hurt_info() -> void:
 		_hurt_by_t -= get_process_delta_time()
 		var a := clampf(_hurt_by_t * 2.0, 0.0, 1.0)
 		var y := size.y * 0.5 + 64.0
-		draw_string_outline(font, Vector2(0, y), _hurt_by, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, 6, Color(0, 0, 0, 0.7 * a))
-		draw_string(font, Vector2(0, y), _hurt_by, HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color(pal.player_hurt.lightened(0.3), a))
+		draw_string_outline(font, Vector2(0, y), _hurt_by, HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(22), 6, Color(0, 0, 0, 0.7 * a))
+		draw_string(font, Vector2(0, y), _hurt_by, HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(22), Color(pal.player_hurt.lightened(0.3), a))
 	if low_hp > 0.35:
 		var a := 0.55 + 0.45 * _beat
 		var y := size.y * 0.5 - 70.0
-		draw_string_outline(font, Vector2(0, y), "LOW HP", HORIZONTAL_ALIGNMENT_CENTER, size.x, 30, 8, Color(0, 0, 0, 0.7 * a))
-		draw_string(font, Vector2(0, y), "LOW HP", HORIZONTAL_ALIGNMENT_CENTER, size.x, 30, Color(pal.player_hurt.lightened(0.2), a))
+		draw_string_outline(font, Vector2(0, y), "LOW HP", HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(30), 8, Color(0, 0, 0, 0.7 * a))
+		draw_string(font, Vector2(0, y), "LOW HP", HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(30), Color(pal.player_hurt.lightened(0.2), a))
 
 
 static func _make_edge_texs() -> Array:
@@ -880,8 +881,8 @@ func _bar(ci: CanvasItem, r: Rect2, f: float, col: Color) -> void:
 ## Text with an optional dark outline (outline 0 = none).
 func _text(ci: CanvasItem, pos: Vector2, txt: String, width: float, fs: int, col: Color, outline: int, align: HorizontalAlignment) -> void:
 	if outline > 0:
-		ci.draw_string_outline(font, pos, txt, align, width, fs, outline, UiKit.OUTLINE)
-	ci.draw_string(font, pos, txt, align, width, fs, col)
+		ci.draw_string_outline(font, pos, txt, align, width, UiKit.fs(fs), outline, UiKit.OUTLINE)
+	ci.draw_string(font, pos, txt, align, width, UiKit.fs(fs), col)
 
 
 ## A filled circle as one textured quad (perf: draw_circle builds a polygon
@@ -957,7 +958,7 @@ func _key_chip(ci: CanvasItem, at: Vector2, key: String) -> void:
 	var r := Rect2(at.x - tw / 2.0 - 8.0, at.y - 10.0, tw + 16.0, 22.0)
 	_rrect(ci, r.grow(2.0), 8.0, UiKit.OUTLINE)
 	_rrect(ci, r, 7.0, Color(0.93, 0.92, 1.0))
-	ci.draw_string(font, Vector2(r.position.x, r.position.y + 16.0), key, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color("#2a1f52"))
+	ci.draw_string(font, Vector2(r.position.x, r.position.y + 16.0), key, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, UiKit.fs(fs), Color("#2a1f52"))
 
 
 ## True when the mouse is over one of the HUD's own buttons (pointer cursor).
@@ -1106,7 +1107,7 @@ func _draw_upgrade_button() -> void:
 	var accent: Color = pal.ui_accent
 	if _notice_t > 0.0:
 		var na := clampf(_notice_t / 0.5, 0.0, 1.0)
-		draw_string(font, Vector2(c.x - UPGRADE_R - 372.0, c.y + 8.0), _notice_text, HORIZONTAL_ALIGNMENT_RIGHT, 360.0, 24, Color(accent, na))
+		draw_string(font, Vector2(c.x - UPGRADE_R - 372.0, c.y + 8.0), _notice_text, HORIZONTAL_ALIGNMENT_RIGHT, 360.0, UiKit.fs(24), Color(accent, na))
 	if not on:
 		return  # nothing banked: no button (it swallowed drags and dash taps)
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
@@ -1253,8 +1254,8 @@ func _draw_defense_live(w: float) -> void:
 	if wd.wave_state == "breather" and wd.state == "playing":
 		if wd.next_wave_is_boss():
 			var a := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 150.0)
-			draw_string_outline(font, Vector2(0, 202), "MOTHER CELL INCOMING", HORIZONTAL_ALIGNMENT_CENTER, w, 34, 8, Color(0, 0, 0, 0.6 * a))
-			draw_string(font, Vector2(0, 202), "MOTHER CELL INCOMING", HORIZONTAL_ALIGNMENT_CENTER, w, 34, Color(pal.player_hurt, a))
+			draw_string_outline(font, Vector2(0, 202), "MOTHER CELL INCOMING", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(34), 8, Color(0, 0, 0, 0.6 * a))
+			draw_string(font, Vector2(0, 202), "MOTHER CELL INCOMING", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(34), Color(pal.player_hurt, a))
 		if wd.wave_t <= 3.0 and wd.wave_t > 0.0:
 			var frac := wd.wave_t - floorf(wd.wave_t)
 			var fs := 96.0 * (1.0 + 0.35 * frac)
@@ -1266,11 +1267,11 @@ func _draw_defense_live(w: float) -> void:
 	if pad >= 0 and wd.pad_tower[pad] >= 0:
 		var cost := wd.pad_next_cost(pad)
 		var hint := "Fully upgraded" if cost < 0 else "Hold to upgrade" if wd.biomass >= cost else "Need %d biomass" % cost
-		draw_string_outline(font, Vector2(0, size.y * 0.5 + 100.0), hint, HORIZONTAL_ALIGNMENT_CENTER, w, 30, 6, Color(0, 0, 0, 0.6))
-		draw_string(font, Vector2(0, size.y * 0.5 + 100.0), hint, HORIZONTAL_ALIGNMENT_CENTER, w, 30, pal.pad if cost >= 0 and wd.biomass >= cost else Color(pal.text, 0.75))
+		draw_string_outline(font, Vector2(0, size.y * 0.5 + 100.0), hint, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(30), 6, Color(0, 0, 0, 0.6))
+		draw_string(font, Vector2(0, size.y * 0.5 + 100.0), hint, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(30), pal.pad if cost >= 0 and wd.biomass >= cost else Color(pal.text, 0.75))
 	if wd.p_down > 0.0:
-		draw_string_outline(font, Vector2(0, size.y * 0.42), "REFORMING  %d" % ceili(wd.p_down), HORIZONTAL_ALIGNMENT_CENTER, w, 46, 8, Color(0, 0, 0, 0.6))
-		draw_string(font, Vector2(0, size.y * 0.42), "REFORMING  %d" % ceili(wd.p_down), HORIZONTAL_ALIGNMENT_CENTER, w, 46, pal.player)
+		draw_string_outline(font, Vector2(0, size.y * 0.42), "REFORMING  %d" % ceili(wd.p_down), HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(46), 8, Color(0, 0, 0, 0.6))
+		draw_string(font, Vector2(0, size.y * 0.42), "REFORMING  %d" % ceili(wd.p_down), HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(46), pal.player)
 
 
 # ---------------------------------------------------- Nucleus tower bar
@@ -1303,8 +1304,8 @@ func tower_button_at(p: Vector2) -> int:
 func _draw_tower_bar() -> void:
 	var first := _tower_rect(0)
 	var bar_w := _tower_rect(world.tower_defs.size() - 1).end.x - first.position.x
-	draw_string_outline(font, Vector2(first.position.x, first.position.y - 14), "TAP A TOWER TO BUILD", HORIZONTAL_ALIGNMENT_CENTER, bar_w, 24, 6, Color(0, 0, 0, 0.6))
-	draw_string(font, Vector2(first.position.x, first.position.y - 14), "TAP A TOWER TO BUILD", HORIZONTAL_ALIGNMENT_CENTER, bar_w, 24, pal.pad)
+	draw_string_outline(font, Vector2(first.position.x, first.position.y - 14), "TAP A TOWER TO BUILD", HORIZONTAL_ALIGNMENT_CENTER, bar_w, UiKit.fs(24), 6, Color(0, 0, 0, 0.6))
+	draw_string(font, Vector2(first.position.x, first.position.y - 14), "TAP A TOWER TO BUILD", HORIZONTAL_ALIGNMENT_CENTER, bar_w, UiKit.fs(24), pal.pad)
 	for i in world.tower_defs.size():
 		var d: Dictionary = world.tower_defs[i]
 		var r := _tower_rect(i)
@@ -1315,8 +1316,8 @@ func _draw_tower_bar() -> void:
 		draw_rect(r, Color(0.16, 0.11, 0.29, 0.9))
 		draw_rect(r, Color(tc, 0.85 * a), false, 3.0)
 		IconArt.draw(self, d.weapon, r.position + Vector2(r.size.x / 2.0, 40), 52, Color(tc, a))
-		draw_string(font, r.position + Vector2(0, 86), str(d.name), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Color(1, 1, 1, a))
-		draw_string(font, r.position + Vector2(0, 109), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 22, Color(pal.pad, a) if ok else Color("#ff9a9a"))
+		draw_string(font, r.position + Vector2(0, 86), str(d.name), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, UiKit.fs(15), Color(1, 1, 1, a))
+		draw_string(font, r.position + Vector2(0, 109), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, UiKit.fs(22), Color(pal.pad, a) if ok else Color("#ff9a9a"))
 
 
 ## Perf readout (debug.show_perf): FPS with the worst 1 s minimum, the
@@ -1472,8 +1473,8 @@ func _draw_symptom(w: float) -> void:
 func _rtext(txt: String, pos: Vector2, fs: int, outline: int, col: Color) -> void:
 	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var p := Vector2(pos.x - tw, pos.y)
-	draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, Color(0, 0, 0, 0.7 * col.a))
-	draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(fs), outline, Color(0, 0, 0, 0.7 * col.a))
+	draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(fs), col)
 
 
 ## Bigger as the streak grows (roughly logarithmic), capped.
@@ -1501,6 +1502,7 @@ func _text_base(fs: float) -> int:
 ## centre (1) or right (2) end of the baseline; the outline keeps roughly
 ## its on-screen width (quantised to even pixels at the base size).
 func _stext_w(txt: String, fs: float) -> float:
+	fs = maxf(fs, UiKit.min_fs)
 	var base := _text_base(fs)
 	return font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, base).x * fs / base
 
@@ -1541,6 +1543,7 @@ func _big_toast(older_than: float = -1.0) -> bool:
 
 
 func _stext(txt: String, anchor: Vector2, align: int, fs: float, outline_px: float, col: Color, outline_a: float = 0.7) -> void:
+	fs = maxf(fs, UiKit.min_fs)  # legibility floor (800x450 frames)
 	var base := _text_base(fs)
 	var s := fs / base
 	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, base).x
@@ -1693,8 +1696,8 @@ func _coach_line(w: float, txt: String, a: float, pop: float, dy: float) -> void
 		draw_multiline_string_outline(font, Vector2(30, y - base * 0.6), txt, HORIZONTAL_ALIGNMENT_CENTER, room, base, -1, 12, Color(UiKit.OUTLINE, 0.9 * a))
 		draw_multiline_string(font, Vector2(30, y - base * 0.6), txt, HORIZONTAL_ALIGNMENT_CENTER, room, base, -1, Color(1, 1, 1, a))
 	else:
-		draw_string_outline(font, Vector2(30, y), txt, HORIZONTAL_ALIGNMENT_CENTER, room, base, 12, Color(UiKit.OUTLINE, 0.9 * a))
-		draw_string(font, Vector2(30, y), txt, HORIZONTAL_ALIGNMENT_CENTER, room, base, Color(1, 1, 1, a))
+		draw_string_outline(font, Vector2(30, y), txt, HORIZONTAL_ALIGNMENT_CENTER, room, UiKit.fs(base), 12, Color(UiKit.OUTLINE, 0.9 * a))
+		draw_string(font, Vector2(30, y), txt, HORIZONTAL_ALIGNMENT_CENTER, room, UiKit.fs(base), Color(1, 1, 1, a))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -1736,8 +1739,8 @@ func _draw_title(w: float) -> void:
 	var ts := 84
 	while ts > 40 and font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > w - 36.0:
 		ts -= 4  # "RELAPSE: BLOODSTREAM" ran off a phone
-	draw_string_outline(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, ts, 16, Color(UiKit.OUTLINE, a))
-	draw_string(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, ts, Color(pal.ui_accent, a))
+	draw_string_outline(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(ts), 16, Color(UiKit.OUTLINE, a))
+	draw_string(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(ts), Color(pal.ui_accent, a))
 	var fs := 28  # a long stage line wraps (shrunk to one line it was unreadable on a phone)
 	var sw := minf(w - 40.0, 900.0)
 	var at := Vector2((w - sw) / 2.0, 300 + rise)

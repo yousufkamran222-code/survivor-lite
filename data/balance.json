@@ -1,5 +1,5 @@
 {
-  "title": "Petri Panic",
+  "title": "Immune Frenzy",
   "run_length_s": 300,
   "start_weapon": "bolt",
   "player": {
@@ -325,7 +325,10 @@
     "sfx": {"_doc": "W8 (2026-12-02): each sound start costs ~0.4-0.8 ms on a phone's browser (late game started ~60/s = ~4 ms a frame on a 4x-throttled CPU). The frequent sounds share one gap (Sfx.configure) and every per-sound gap is x gap_mult. Native builds keep today's sound.",
       "budget_ms": 55, "budget_groups": ["hit", "pickup", "shoot", "storm", "wall", "crit"], "gap_mult": 1.5}
   },
+  "devour": {"_doc": "A dash swallows every small germ it passes through (World._devour_hits): heal per germ (max_heal per dash), recharge_per seconds of dash cooldown back per germ (max_recharge per dash). Elites, bosses and germs wider than max_radius are too big. Off here; the overhaul turns it on (balance.overhaul.devour).", "enabled": false, "max_radius": 18, "reach": 14, "heal": 1.0, "max_heal": 8, "recharge_per": 0.08, "max_recharge": 0.7},
   "overhaul": {
+    "_devour": "Immune Frenzy's signature move (2026-12-22): see balance.devour.",
+    "devour": {"enabled": true},
     "_doc": "The CrazyGames overhaul (Phase Q + Phase R, docs/CRAZYGAMES_PLAN.md). ON in the CrazyGames build; all_builds = true turns it on in EVERY build (Android, itch) once CrazyGames approves (Yousuf, 2026-11-27: one simple toggle). GameData.overhaul_on / apply_overhaul; Main reads its `overhaul` flag, never `crazygames`, for anything in here. Portal-only things (landscape layout, key hints, no ads, SKIP TUTORIAL) stay in balance.crazygames.",
     "all_builds": false,
     "lab": {
@@ -544,10 +547,11 @@
   },
   "crazygames": {
     "_doc": "CrazyGames web build only (export preset CrazyGames, OS feature crazygames; GameData.apply_crazygames_build). Debug flags are forced off there, ads are off (Basic Launch: NoAdBackend), and Patient Zero shows a SKIP TUTORIAL button after prologue_skip_after_s seconds. In a wide window (desktop) the canvas is landscape_ui_height tall (1280 = portrait screens unchanged, smaller text; lower = bigger text, screens must fit) and the camera keeps the portrait diagonal of dish on screen (Main._apply_orientation). Other builds never read this block. Plan: docs/CRAZYGAMES_PLAN.md.",
-    "_cheats": "TEMPORARY playtest cheat menu (CHEATS button, F2 or `; Main.cheats_on, CheatMenu, Cheats). Set false before resubmitting.",
-    "cheats": true,
+    "_cheats": "Playtest cheat menu (CHEATS button, F2 or `; Main.cheats_on, CheatMenu, Cheats). Keep false; `CHEATS=1 tools/cg_push.sh` turns it on for a playtest build only.",
+    "cheats": false,
+    "min_font": 22,
     "prologue_skip_after_s": 6,
-    "landscape_ui_height": 960,
+    "landscape_ui_height": 900,
     "landscape_view_height": 740,
     "landscape": {"perf": {"spawn_min_distance": 1000, "spawn_max_distance": 1100, "despawn_distance": 1600, "spawn_box_x": 1000, "spawn_box_y": 470}},
     "_desktop_text": "Tutorial/coach/hint lines swapped for key wording when the HUD shows keys (desktop landscape). Exact matches only.",

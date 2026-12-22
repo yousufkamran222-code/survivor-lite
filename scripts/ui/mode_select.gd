@@ -77,7 +77,7 @@ func _build(animate: bool) -> void:
 		else:
 			Sfx.play("deny", 0.0), 104, "primary" if open else "secondary")
 	go.custom_minimum_size.x = 460
-	go.add_theme_font_size_override("font_size", 48)
+	go.add_theme_font_size_override("font_size", UiKit.fs(48))
 	go.disabled = not open
 	go.set_meta("nav_id", "mode_start")
 	bottom.add_child(KeyNav.first(go))

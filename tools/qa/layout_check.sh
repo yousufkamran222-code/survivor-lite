@@ -10,7 +10,7 @@ OUT="${1:-build/qa/layout}"
 shift || true
 mkdir -p "$OUT"
 PHONES="720x1280 720x1560 720x1600 720x1100 900x1200"
-DESKTOPS="1280x720 1920x1080 1280x800 1024x600"
+DESKTOPS="800x450 907x510 1280x720 1920x1080 1280x800 1024x600"
 rc=0
 for build in crazygames plain; do
   for size in $PHONES $DESKTOPS; do

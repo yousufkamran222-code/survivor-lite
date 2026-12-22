@@ -400,10 +400,12 @@ func consume(events: Array) -> void:
 		match ev.type:
 			"hit":
 				_on_hit(ev, max_fx)
+			"devour":
+				_swallow(ev)
 			"kill":
 				var c := GameData.color(ev.color)
 				_kills_this_frame += 1
-				if _detail_row0 > 0 and ev.has("etype"):  # overhaul: the germ pops like a balloon (swells + fades)
+				if _detail_row0 > 0 and ev.has("etype") and str(ev.get("src", "")) != "devour":  # overhaul: the germ pops like a balloon (swells + fades)
 					_add_ghost(ev.pos, int(ev.etype), float(ev.radius))
 				_kill_sum += ev.pos
 				if _wfx.has("kill_flavor") and _kills_this_frame <= int(_wfx.kill_flavor.get("per_frame", 6)):
@@ -1568,7 +1570,7 @@ func _draw_defense() -> void:
 		if w.pad_tower[k] < 0:
 			_dot(self, pos, ps, Color(pal.pad, 0.10 if afford else 0.05))
 			Strokes.arc(self, pos, ps, 0, TAU, 32, Color(pal.pad, 0.75 if afford else 0.3), 4.0)
-			draw_string(font, pos + Vector2(-40, 9), str(cost), HORIZONTAL_ALIGNMENT_CENTER, 80, 26, Color(1, 1, 1, 0.9 if afford else 0.45))
+			draw_string(font, pos + Vector2(-40, 9), str(cost), HORIZONTAL_ALIGNMENT_CENTER, 80, UiKit.fs(26), Color(1, 1, 1, 0.9 if afford else 0.45))
 		else:
 			var t: Dictionary = w.tower_defs[w.pad_tower[k]]
 			var tc := GameData.color(t.get("color", "#ffffff"))
@@ -1581,7 +1583,7 @@ func _draw_defense() -> void:
 				_dot(self, pos + Vector2((j - (lv - 1) / 2.0) * 13.0, ps * 0.66 + 12.0), 4.5, pal.ui_accent if maxed else tc)
 			if k == on or w.p_pos.distance_squared_to(pos) < 160.0 * 160.0:
 				var label := "MAX" if maxed else "UP %d" % cost
-				draw_string(font, pos + Vector2(-60, -ps - 10), label, HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(pal.pad if afford else Color(1, 1, 1, 0.5)) if not maxed else pal.ui_accent)
+				draw_string(font, pos + Vector2(-60, -ps - 10), label, HORIZONTAL_ALIGNMENT_CENTER, 120, UiKit.fs(22), Color(pal.pad if afford else Color(1, 1, 1, 0.5)) if not maxed else pal.ui_accent)
 		if w.pad_progress[k] > 0.0:
 			Strokes.arc(self, pos, ps + 8.0, -PI / 2.0, -PI / 2.0 + TAU * minf(w.pad_progress[k], 1.0), 32, pal.pad, 7.0)
 	# The nucleus: soft glow, membrane, nucleus; flashes when hit.
@@ -1689,6 +1691,43 @@ func _add_ghost(pos: Vector2, t: int, r: float) -> void:
 	_gh_t0[_gh_next] = _view_t
 	_gh_face[_gh_next] = (world.p_pos - pos).angle()
 	_gh_next = (_gh_next + 1) % POP_GHOSTS
+
+
+## Phagocytosis: the swallowed germ is pulled into the cell, shrinking as it
+## goes, and the cell swells (visual only) for a moment per germ.
+const SWALLOW_S := 0.22
+const SWELL_MAX := 0.45
+var _swell := 0.0
+var _sw_from := PackedVector2Array()
+var _sw_type := PackedInt32Array()
+var _sw_t0 := PackedFloat32Array()
+
+
+func _swallow(ev: Dictionary) -> void:
+	_swell = minf(SWELL_MAX, _swell + 0.07)
+	_squash = maxf(_squash, 0.16)
+	if _detail_row0 <= 0 or int(ev.etype) >= enemy_colors.size():
+		return
+	if _sw_from.size() >= 24:
+		_sw_from.remove_at(0)
+		_sw_type.remove_at(0)
+		_sw_t0.remove_at(0)
+	_sw_from.append(ev.pos)
+	_sw_type.append(int(ev.etype))
+	_sw_t0.append(_view_t)
+
+
+func _fill_swallows() -> void:
+	for i in _sw_from.size():
+		var k := (_view_t - _sw_t0[i]) / SWALLOW_S
+		if k < 0.0 or k >= 1.0:
+			continue
+		var t := _sw_type[i]
+		var at := _sw_from[i].lerp(world.p_pos, k * k)
+		var sz := 18.0 * _blob_scale * _germ_scale * (1.0 - 0.75 * k)
+		var face := (world.p_pos - _sw_from[i]).angle()
+		_enemies.add(at, sz, Color(enemy_colors[t].lerp(Color.WHITE, 0.3), 1.0 - 0.5 * k), face, 1.0, t)
+		_enemies.add(at, sz, Color(1, 1, 1, 1.0 - 0.6 * k), face, 1.0, _detail_row0 + t)
 
 
 func _fill_ghosts() -> void:
@@ -1853,6 +1892,7 @@ func _fill_enemies(view: Rect2) -> void:
 			_enemies.add(p, sz, Color(1, 1, 1, c.a), face, asp, _detail_row0 + t)
 	if _detail_row0 > 0:
 		_fill_ghosts()
+		_fill_swallows()
 	_enemies.commit()
 	if _boss_batch != null:
 		_boss_batch.commit()
@@ -2287,12 +2327,12 @@ func _draw_top_layer() -> void:
 				var tp2: Vector2 = f.pos + Vector2(0, -50.0 * k)
 				var a := 1.0 - maxf(0.0, (k - 0.6) / 0.4)
 				var sz := int(f.size)
-				ci.draw_string_outline(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, sz, 8, Color(0, 0, 0, 0.7 * a))
-				ci.draw_string(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, sz, Color(f.color.lightened(0.4), a))
+				ci.draw_string_outline(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, UiKit.fs(sz), 8, Color(0, 0, 0, 0.7 * a))
+				ci.draw_string(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, UiKit.fs(sz), Color(f.color.lightened(0.4), a))
 			"num":
 				if digits == null or not digits.baked:
 					var pos: Vector2 = f.pos + Vector2(0, -40.0 * k)
-					ci.draw_string(font, pos + Vector2(-20, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 40, 22, Color(1, 1, 1, 1.0 - k * k))
+					ci.draw_string(font, pos + Vector2(-20, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 40, UiKit.fs(22), Color(1, 1, 1, 1.0 - k * k))
 	_flush_bolts(ci)
 	# Damage numbers last, from the baked digit texture: one batch, no text
 	# layout per frame (same look: rise 40 px and fade).
@@ -2348,13 +2388,14 @@ func _update_cell_pose(delta: float) -> void:
 		_move_ang = rotate_toward(_move_ang, v.angle(), turn)
 	_squash = lerpf(_squash, stretch, 1.0 - exp(-14.0 * delta))
 	_hurt_squish = maxf(0.0, _hurt_squish - delta * 5.0)
+	_swell = maxf(0.0, _swell - delta * 0.22)  # digesting
 
 
 func _draw_player(ci: CanvasItem) -> void:
 	if world.p_down > 0.0 or player_popped:
 		return  # reforming at the nucleus / burst at death
 	var p := world.p_pos
-	var r := world.p_radius * _player_scale  # drawn bigger than the hit circle in the overhaul (visual only)
+	var r := world.p_radius * _player_scale * (1.0 + _swell)  # drawn bigger than the hit circle in the overhaul (visual only); fuller after a gulp
 	var body: Color = CosmeticArt.body_color(_skin, pal.player, _cell_t)
 	if _hurt_t > 0.0 and fmod(_hurt_t, 0.12) < 0.06:
 		body = pal.player_hurt
@@ -2524,8 +2565,8 @@ func _draw_threats(ci: CanvasItem) -> void:
 			ci.draw_circle(p, cmd_r, Color(cmd_col, 0.07))  # a soft zone, not a stray arc (critic round 4)
 			Strokes.arc(ci, p, cmd_r, 0, TAU, 48, Color(cmd_col, 0.14 + 0.06 * sin(t * 3.0)), 2.0)
 		if cmd_r > 0.0:  # what that crown is (critic round 4: unexplained circles)
-			ci.draw_string_outline(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, 22, 7, Color(0, 0, 0, 0.75))
-			ci.draw_string(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, 22, cmd_col)
+			ci.draw_string_outline(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, UiKit.fs(22), 7, Color(0, 0, 0, 0.75))
+			ci.draw_string(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, UiKit.fs(22), cmd_col)
 		if world.affix2_id(i) == "magnet" and pd < float(aff.magnet.radius):  # W6 Twin affixes: a passive second affix
 			Strokes.arc(ci, p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
 		if world.e_affix[i] == World.AFFIX_NONE:

@@ -44,13 +44,13 @@ func _draw() -> void:
 		var r := 9.0 if str(m[1]).begins_with("end") or str(m[1]).begins_with("boss") else 6.0
 		draw_circle(Vector2(x, y), r + 2.0, Color(0, 0, 0, 0.6))
 		draw_circle(Vector2(x, y), r, c)
-	draw_string(font, Vector2(x0, y + 26.0), "0:00", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.5))
-	draw_string(font, Vector2(x1 - 60.0, y + 26.0), UiKit.fmt_time(length), HORIZONTAL_ALIGNMENT_RIGHT, 60.0, 14, Color(1, 1, 1, 0.5))
+	draw_string(font, Vector2(x0, y + 26.0), "0:00", HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(14), Color(1, 1, 1, 0.5))
+	draw_string(font, Vector2(x1 - 60.0, y + 26.0), UiKit.fmt_time(length), HORIZONTAL_ALIGNMENT_RIGHT, 60.0, UiKit.fs(14), Color(1, 1, 1, 0.5))
 	# Legend under the strip (only kinds that happened).
 	var lx := x0 + 60.0
 	for l in LEGEND:
 		if not moments.any(func(m: Array) -> bool: return str(m[1]) == l[0]):
 			continue
 		draw_circle(Vector2(lx, y + 41.0), 5.0, COLORS[l[0]])
-		draw_string(font, Vector2(lx + 10.0, y + 46.0), str(l[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.7))
+		draw_string(font, Vector2(lx + 10.0, y + 46.0), str(l[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(14), Color(1, 1, 1, 0.7))
 		lx += 24.0 + font.get_string_size(str(l[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x

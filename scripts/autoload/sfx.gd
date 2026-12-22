@@ -21,6 +21,7 @@ const SOUNDS := {
 	"kill5": preload("res://assets/processed/sfx/kill5.wav"),
 	"kill6": preload("res://assets/processed/sfx/kill6.wav"),
 	"thump": preload("res://assets/processed/sfx/thump.wav"),
+	"gulp": preload("res://assets/processed/sfx/gulp.wav"),
 	"crunch": preload("res://assets/processed/sfx/crunch.wav"),
 	"crit": preload("res://assets/processed/sfx/crit.wav"),
 	"mega": preload("res://assets/processed/sfx/mega.wav"),
@@ -70,9 +71,9 @@ const GROUP := {"kill1": "kill", "kill2": "kill", "kill3": "kill", "kill4": "kil
 	"pop_glass": "kill", "pop_chime": "kill", "pop_zap": "kill", "pop_slime": "kill", "pop_boom": "kill", "pop_squeak": "kill"}
 const KILLS := ["kill1", "kill2", "kill3", "kill4", "kill5", "kill6"]
 const MIN_GAP_MS := {"shoot": 70, "hit": 45, "kill": 40, "pickup": 35, "chain": 80, "click": 40, "tick": 70, "convert": 90, "nova": 60,
-	"thump": 120, "crit": 60, "crunch": 60, "mega": 500, "fever": 150, "fever2": 150, "neural": 110, "storm": 70, "wall": 90}
+	"thump": 120, "crit": 60, "crunch": 60, "mega": 500, "fever": 150, "fever2": 150, "neural": 110, "storm": 70, "wall": 90, "gulp": 45}
 const VOLUME_DB := {"tick": -20.0, "shoot": -14.0, "hit": -13.0, "kill": -8.0, "pickup": -13.0, "chain": -10.0,
-	"thump": -5.0, "crunch": -4.0, "crit": -7.0, "mega": -2.0, "fever": -4.0, "fever2": -5.0, "neural": -6.0, "storm": -9.0, "wall": -11.0}
+	"thump": -5.0, "crunch": -4.0, "crit": -7.0, "mega": -2.0, "fever": -4.0, "fever2": -5.0, "neural": -6.0, "storm": -9.0, "wall": -11.0, "gulp": -6.0}
 
 ## Music: Juhani Junkala's "5 Chiptunes (Action)" (CC0, OpenGameArt; see
 ## assets/MANIFEST.md), re-encoded to OGG and imported as seamless loops.

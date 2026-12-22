@@ -59,7 +59,7 @@ func _build() -> void:
 	for i in range(gfx_from, get_child_count()):
 		get_child(i).set_meta("right", true)
 	var tips := UiKit.button("Show tips again", func() -> void: pass, 70)
-	tips.add_theme_font_size_override("font_size", 22)
+	tips.add_theme_font_size_override("font_size", UiKit.fs(22))
 	tips.pressed.connect(func() -> void:
 		Save.hints_seen = []
 		tips.text = "Tips will show again"
@@ -68,11 +68,11 @@ func _build() -> void:
 	add_child(tips)
 	if Ads.privacy_options_required():  # GDPR: change your ad consent (UMP form)
 		var priv := UiKit.button("Privacy options (ads)", func() -> void: Ads.show_privacy_options(), 70)
-		priv.add_theme_font_size_override("font_size", 22)
+		priv.add_theme_font_size_override("font_size", UiKit.fs(22))
 		add_child(priv)
 	if privacy_url != "" and not GameData.is_crazygames():  # store listing requirement; no outside links on CrazyGames
 		var pol := UiKit.button("Privacy policy", func() -> void: OS.shell_open(privacy_url), 70)
-		pol.add_theme_font_size_override("font_size", 22)
+		pol.add_theme_font_size_override("font_size", UiKit.fs(22))
 		add_child(pol)
 	if not dev_meta.is_empty():
 		var dev_from := get_child_count()
@@ -114,7 +114,7 @@ func _two_columns() -> void:
 ## keyboard needed). Unlocks until the app is closed.
 func _dev_lock() -> void:
 	var open := UiKit.button("DEVELOPER", func() -> void: pass, 64)
-	open.add_theme_font_size_override("font_size", 20)
+	open.add_theme_font_size_override("font_size", UiKit.fs(20))
 	add_child(open)
 	open.pressed.connect(func() -> void:
 		var at := open.get_index()
@@ -138,7 +138,7 @@ func _keypad() -> Control:
 	for key in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "<", "0", "OK"]:
 		var b := UiKit.button(key, func() -> void: pass, 52)
 		b.custom_minimum_size = Vector2(100, 52)
-		b.add_theme_font_size_override("font_size", 26)
+		b.add_theme_font_size_override("font_size", UiKit.fs(26))
 		b.pressed.connect(func() -> void:
 			Sfx.play("click", 0.0)
 			if key == "<":
@@ -176,7 +176,7 @@ func _dev_rows() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var gold := UiKit.button("+10,000 gold", func() -> void: pass, 70)
-	gold.add_theme_font_size_override("font_size", 22)
+	gold.add_theme_font_size_override("font_size", UiKit.fs(22))
 	gold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gold.pressed.connect(func() -> void:
 		Save.profile.dev_grant_gold(10000, Save.now())
@@ -185,7 +185,7 @@ func _dev_rows() -> void:
 		gold.text = "Gold: %d" % Save.profile.gold)
 	row.add_child(gold)
 	var refund := UiKit.button("Refund upgrades", func() -> void: pass, 70)
-	refund.add_theme_font_size_override("font_size", 22)
+	refund.add_theme_font_size_override("font_size", UiKit.fs(22))
 	refund.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	refund.pressed.connect(func() -> void:
 		var back := Save.profile.refund_meta(dev_meta, Save.now())
@@ -196,7 +196,7 @@ func _dev_rows() -> void:
 	add_child(row)
 	var genes_amt := int(GameData.load_json("res://data/lab.json").get("genes", {}).get("dev_grant", 50))
 	var genes := UiKit.button("+%d Genes (Lab)" % genes_amt, func() -> void: pass, 70)
-	genes.add_theme_font_size_override("font_size", 22)
+	genes.add_theme_font_size_override("font_size", UiKit.fs(22))
 	genes.pressed.connect(func() -> void:
 		Save.profile.dev_grant_genes(genes_amt, Save.now())
 		Save.write()
@@ -207,7 +207,7 @@ func _dev_rows() -> void:
 		Save.profile.settings["dev_all_virulence"] = i == 1
 		Save.write()))
 	var tut := UiKit.button("Replay new-player start", func() -> void: pass, 70)
-	tut.add_theme_font_size_override("font_size", 22)
+	tut.add_theme_font_size_override("font_size", UiKit.fs(22))
 	tut.pressed.connect(func() -> void:
 		Onboarding.reset(Save.profile)  # next launch: the prologue, coaches and unlock popups again
 		Save.write()
@@ -284,7 +284,7 @@ func _choice_row(text: String, options: Array, selected: int, pick: Callable) ->
 		b.text = str(options[i])
 		b.custom_minimum_size = Vector2(0, 64)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 22)
+		b.add_theme_font_size_override("font_size", UiKit.fs(22))
 		b.focus_mode = Control.FOCUS_NONE
 		buttons.append(b)
 		h.add_child(b)

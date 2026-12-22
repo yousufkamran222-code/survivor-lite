@@ -151,6 +151,8 @@ func _ready() -> void:
 	ui_root = Control.new()
 	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# CrazyGames checks text in an 800x450 frame: 11 px minimum (their rule).
+	UiKit.min_fs = int(bal.get("crazygames", {}).get("min_font", 0)) if crazygames else 0
 	ui_root.theme = UiKit.make_theme(pal)
 	hud_layer.add_child(ui_root)
 
@@ -201,7 +203,7 @@ func _ready() -> void:
 		if UiKit.hover:
 			get_tree().node_added.connect(func(n: Node) -> void:
 				if n is BaseButton:
-					UiKit.hover_feedback.call_deferred(n, n == _play_btn))
+					_hover_later.call_deferred(n.get_instance_id()))
 		_apply_orientation()  # needs view + hud
 		var pk := UiKit.label("P", 16, Color(1, 1, 1, 0.7))
 		pk.name = "Key"
@@ -212,7 +214,7 @@ func _ready() -> void:
 		pause_btn.add_child(pk)
 	if crazygames:
 		skip_btn = _text_button("SKIP TUTORIAL", _quit_prologue)
-		skip_btn.add_theme_font_size_override("font_size", 22)
+		skip_btn.add_theme_font_size_override("font_size", UiKit.fs(22))
 		skip_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		skip_btn.position = Vector2(-230, 104)
 		skip_btn.size = Vector2(210, 48)
@@ -247,7 +249,7 @@ func _ready() -> void:
 	cheats_on = crazygames and bool(bal.get("crazygames", {}).get("cheats", false))
 	if cheats_on:
 		_cheat_btn = UiKit.button("CHEATS (F2)", _open_cheats, 48, "danger")
-		_cheat_btn.add_theme_font_size_override("font_size", 18)
+		_cheat_btn.add_theme_font_size_override("font_size", UiKit.fs(18))
 		_cheat_btn.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		_cheat_btn.position = Vector2(12, -60)
 		_cheat_btn.size = Vector2(150, 48)
@@ -835,6 +837,13 @@ func _handle_events(events: Array) -> void:
 				Sfx.vibrate(200)
 			"dash":
 				Sfx.play("dash")
+			"devour":
+				var n := int(ev.n)
+				Sfx.play("gulp", 0.04, minf(1.0 + 0.07 * (n - 1), 1.9))  # each gulp of one dash climbs
+				if n >= 2:
+					hud.pop("GULP x%d" % n, Color("#a8ffd0"), 0.9, "gulp")
+				if n == 1:
+					Sfx.vibrate(20)
 			"claim":
 				# crazygamesv2 V2: claims in quick succession climb in pitch.
 				var lad: Dictionary = bal.get("overhaul", {}).get("land", {}) if overhaul else {}
@@ -2085,7 +2094,7 @@ func _stage_row(from: int, to: int, px: int) -> Control:
 		UiKit.style_button(b, "positive" if k < cleared else "secondary")
 		_style_node(b, "done" if k < cleared else ("open" if open else "locked"), false)
 		b.add_theme_font_override("font", UiKit.display_font())
-		b.add_theme_font_size_override("font_size", 46 if px >= 90 else 36)
+		b.add_theme_font_size_override("font_size", UiKit.fs(46 if px >= 90 else 36))
 		UiKit.press_feedback(b)
 		b.set_meta("nav_id", "stage_%d" % k)
 		b.disabled = not open
@@ -2938,7 +2947,7 @@ func _on_play() -> void:
 func _arrow_button(text: String, on_press: Callable, height: float = 200.0) -> Button:
 	var b := UiKit.button(text, on_press, height, "secondary")
 	b.custom_minimum_size = Vector2(60 if height > 100.0 else 76, height)
-	b.add_theme_font_size_override("font_size", 36)
+	b.add_theme_font_size_override("font_size", UiKit.fs(36))
 	return b
 
 
@@ -3274,7 +3283,7 @@ func _missions_pill() -> Button:
 	UiKit.press_feedback(b)
 	b.text = "DAILY  %d/%d" % [n, total]
 	b.add_theme_font_override("font", UiKit.display_font())
-	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_font_size_override("font_size", UiKit.fs(24))
 	b.pressed.connect(func() -> void:
 		Sfx.play("click", 0.0)
 		_show_missions())
@@ -3388,7 +3397,7 @@ func _show_dailies() -> void:
 		bar_row.add_child(ca)
 	page.add_child(bar_row)
 	var scroll := DragScroll.new()
-	scroll.custom_minimum_size = Vector2(1240, 600) if UiKit.wide else Vector2(640, UiKit.tall(820))
+	scroll.custom_minimum_size = Vector2(1240, 560) if UiKit.wide else Vector2(640, UiKit.tall(820))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var cols := HBoxContainer.new()  # desktop: the groups in two columns
 	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3694,7 +3703,17 @@ func _show_abilities() -> void:
 
 
 ## "build abc1234 #12" from data/build_info.json (written by CI), else "dev build".
+## A button made and freed in the same frame (a rebuilt screen) is gone by the
+## time the deferred hover hookup runs, so it is looked up by id.
+func _hover_later(id: int) -> void:
+	var b := instance_from_id(id) as BaseButton
+	if b != null:
+		UiKit.hover_feedback(b, b == _play_btn)
+
+
 func _build_label() -> String:
+	if crazygames and not cheats_on:
+		return ""  # no build id on the portal (playtest builds with cheats keep it)
 	if not FileAccess.file_exists("res://data/build_info.json"):
 		return "dev build"
 	var info: Variant = GameData.load_json("res://data/build_info.json")
@@ -3823,7 +3842,7 @@ func _text_button(text: String, on_press: Callable) -> Button:
 	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		b.add_theme_stylebox_override(st, empty)
 	b.add_theme_font_override("font", UiKit.display_font())
-	b.add_theme_font_size_override("font_size", 26)
+	b.add_theme_font_size_override("font_size", UiKit.fs(26))
 	b.add_theme_constant_override("outline_size", 6)
 	b.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
 	for c in ["font_color", "font_hover_color", "font_focus_color"]:
@@ -4944,7 +4963,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	elif _side != "" and won:  # a side mode: name the level PLAY AGAIN starts
 		again_text = "PLAY %s %d" % [str(data.difficulty.name).to_upper(), Save.profile.virulence_selected(_side)]
 	var again := KeyNav.first(UiKit.button(again_text, again_fn, 120, "primary"))
-	again.add_theme_font_size_override("font_size", 44)
+	again.add_theme_font_size_override("font_size", UiKit.fs(44))
 	col.add_child(again)
 	if campaign and won:  # round 6: the way on glows (brightness, so it never fights the press squash)
 		var glow := again.create_tween().set_loops()
@@ -5138,7 +5157,7 @@ func _show_prologue_results() -> void:
 			Save.mode = dm
 			_start_run(false), 120, "primary")
 		KeyNav.first(go)
-		go.add_theme_font_size_override("font_size", 44)
+		go.add_theme_font_size_override("font_size", UiKit.fs(44))
 		col.add_child(go)
 		col.add_child(_text_button("Menu", func() -> void:
 			_prologue = false
@@ -5150,11 +5169,11 @@ func _show_prologue_results() -> void:
 			_prologue = false
 			_show_menu(), 120, "primary")
 		KeyNav.first(cont)
-		cont.add_theme_font_size_override("font_size", 44)
+		cont.add_theme_font_size_override("font_size", UiKit.fs(44))
 		col.add_child(cont)
 	else:
 		var again := KeyNav.first(UiKit.button("PLAY AGAIN", func() -> void: _start_run(true), 120, "primary"))
-		again.add_theme_font_size_override("font_size", 44)
+		again.add_theme_font_size_override("font_size", UiKit.fs(44))
 		col.add_child(again)
 		col.add_child(_text_button("Menu", func() -> void:
 			_prologue = false
@@ -5809,7 +5828,7 @@ func _finish_benchmark() -> void:
 	box.editable = false
 	box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	box.custom_minimum_size = Vector2(600, 260)
-	box.add_theme_font_size_override("font_size", 20)
+	box.add_theme_font_size_override("font_size", UiKit.fs(20))
 	box.add_theme_color_override("font_readonly_color", Color(pal.text, 0.95))
 	col.add_child(box)
 	col.add_child(UiKit.label("Tap COPY and paste it to Claude (or select the text above).", 22, Color(pal.text, 0.6)))

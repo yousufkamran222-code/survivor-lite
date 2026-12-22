@@ -363,6 +363,8 @@ func _check(name: String) -> void:
 				probs.append([3, "OVERLAP %s / %s by %dx%d px" % [_name(ca), _name(cb), int(x.size.x), int(x.size.y)]])
 	if scope != null and not in_run:
 		_labels(scope, vp, probs)
+	if main.landscape:
+		_tiny(main.ui_root, probs)
 	for o in [main._menu, main._levelup, main._dead, main._results, main._pause, main._chest, main._victory, main._build]:
 		var center: Control = o[1].get_parent()
 		if o[0].visible and o[1].get_combined_minimum_size().x * center.scale.x > vp.size.x + 1.0:
@@ -425,6 +427,24 @@ func _labels(n: Node, vp: Rect2, probs: Array) -> void:
 			elif l.autowrap_mode != TextServer.AUTOWRAP_OFF and l.size.x < 80.0 and l.get_line_count() > 3:
 				probs.append([3, "TEXT squashed \"%s\" (%d px wide, %d lines)" % [txt, int(l.size.x), l.get_line_count()]])
 		_labels(ch, vp, probs)
+
+
+## CrazyGames asks for at least 11 px text in an 800x450 frame (desktop layout).
+const MIN_PX := 10.9
+
+
+func _tiny(n: Node, probs: Array) -> void:
+	for ch in n.get_children():
+		if not (ch is Control) or not (ch as Control).is_visible_in_tree():
+			continue
+		var c := ch as Control
+		var txt := str(c.get("text")) if (c is Label or c is Button) else ""
+		if txt.strip_edges() != "" and c.modulate.a > 0.05:
+			var sc: float = (root.get_screen_transform() * c.get_global_transform_with_canvas()).get_scale().y
+			var px := c.get_theme_font_size("font_size") * sc
+			if px < MIN_PX:
+				probs.append([3, "TINY text %.1f px \"%s\"" % [px, txt.left(24).replace("\n", " ")]])
+		_tiny(c, probs)
 
 
 ## The chain of controls that forces a column wider than `limit` (deepest last).
