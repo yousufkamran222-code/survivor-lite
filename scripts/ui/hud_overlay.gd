@@ -474,7 +474,12 @@ func _draw_hud() -> void:
 		var px: float = t.get("px", 40.0) * (tsc if t.get("px", 40.0) > 30.0 else 1.0)
 		if lean:  # a dark plate under each line: readable over any floor or hazard
 			var tw := _stext_w(t.text, px) + 36.0
-			draw_rect(Rect2(w / 2.0 - tw / 2.0, ty - px * 0.92, tw, px * 1.22), Color(0.02, 0.03, 0.08, 0.72 * a))
+			var plate := Rect2(w / 2.0 - tw / 2.0, ty - px * 0.92, tw, px * 1.22)
+			var see := 1.0
+			if world != null and plate.grow(world.p_radius * cam_zoom * 1.5).has_point((world.p_pos - cam_pos) * cam_zoom + size / 2.0):
+				see = 0.3  # over your cell: the plate clears, the outlined words stay
+				a *= 0.75
+			draw_rect(plate, Color(0.02, 0.03, 0.08, 0.72 * a * see))
 		_stext(t.text, Vector2(w / 2.0, ty), 1, px * pop, 8.0 * px / 40.0, Color(t.color, a), 0.6)
 		ty += px * 1.45  # room for the pop-in (x1.25) without touching the next line
 	_draw_pops()
@@ -695,19 +700,26 @@ func _draw_danger() -> void:
 		draw_texture_rect(_blob_tex, Rect2(edge - gs / 2.0, gs), false, Color(col, ha * (1.0 - k) * (1.0 - k)))
 
 
+## A text line `below` HUD units under the cell (the floating words go above it).
+func _under_player(below: float) -> float:
+	if world == null:
+		return size.y * 0.5 + below
+	return ((world.p_pos - cam_pos) * cam_zoom).y + size.y * 0.5 + below
+
+
 func _draw_hurt_info() -> void:
 	var font := get_theme_default_font()
 	if _hurt_by_t > 0.0 and _hurt_by != "":
 		_hurt_by_t -= get_process_delta_time()
 		var a := clampf(_hurt_by_t * 2.0, 0.0, 1.0)
-		var y := size.y * 0.5 + 64.0
+		var y := _under_player(64.0)
 		draw_string_outline(font, Vector2(0, y), _hurt_by, HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(22), 6, Color(0, 0, 0, 0.7 * a))
 		draw_string(font, Vector2(0, y), _hurt_by, HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(22), Color(pal.player_hurt.lightened(0.3), a))
 	if low_hp > 0.35:
 		var a := 0.55 + 0.45 * _beat
-		var y := size.y * 0.5 - 70.0
+		var y := _under_player(98.0)
 		draw_string_outline(font, Vector2(0, y), "LOW HP", HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(30), 8, Color(0, 0, 0, 0.7 * a))
-		draw_string(font, Vector2(0, y), "LOW HP", HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(30), Color(pal.player_hurt.lightened(0.2), a))
+		draw_string(font, Vector2(0, y), "LOW HP", HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(30), Color(pal.player_hurt.lightened(0.55), a))
 
 
 static func _make_edge_texs() -> Array:
@@ -793,9 +805,9 @@ func _draw_bars(ci: CanvasItem) -> void:
 			_dot(ci, Vector2(bar.end.x, bar.position.y + 3.0), 9.0, bcol)
 			_dot(ci, Vector2(bar.end.x, bar.position.y + 3.0), 4.0, Color(0.1, 0.05, 0.1))
 		elif world.boss_killed:
-			_text(ci, Vector2(372, 98), "STAGE CLEARED", 156.0, 16, Color("#7cff9b"), 4, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(ci, Vector2(372, 98), "CLEARED!", 156.0, 16, Color("#7cff9b"), 4, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
-			_text(ci, Vector2(372, 98), "STAGE %d  ·  BOSS!" % (int(world.bal.stage) + 1), 156.0, 16, bcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(ci, Vector2(372, 98), "BOSS FIGHT!", 156.0, 16, bcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
 	elif vlev > 1:
 		_text(ci, Vector2(372, 98), "VIRULENCE %d" % vlev, 156.0, 16, Color("#ff5a7a"), 4, HORIZONTAL_ALIGNMENT_CENTER)
 	# Kills and run gold (gold brightens in a frenzy).

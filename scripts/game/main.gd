@@ -211,7 +211,7 @@ func _ready() -> void:
 		pk.position = Vector2(0, 74)
 		pk.size = Vector2(72, 20)
 		pk.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pk.visible = landscape  # _apply_orientation ran before this chip existed
+		pk.visible = landscape and UiKit.hover  # _apply_orientation ran before this chip existed
 		pause_btn.add_child(pk)
 	if crazygames:
 		skip_btn = _text_button("SKIP TUTORIAL", _quit_prologue)
@@ -231,6 +231,7 @@ func _ready() -> void:
 	_levelup[0].set_meta("nav_pass", [KEY_TAB])  # Tab = later there (Main._levelup_key)
 	_dead = UiKit.overlay(ui_root)
 	_results = UiKit.overlay(ui_root)
+	_results[0].set_meta("nav_pass", [KEY_SPACE])  # a player still tapping DASH must not skip the results (Enter or click)
 	_pause = UiKit.overlay(ui_root, 0.9)  # "PAUSED" printed over the HUD's clock
 	_chest = UiKit.overlay(ui_root, 0.8)
 	_chest[0].set_meta("nav_pass", [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E])  # Main handles these: skip, then continue
@@ -1576,7 +1577,7 @@ func _apply_orientation() -> void:
 		if screen == "menu" and _menu_page in ["home", "modes"] and _menu is Array and _menu.size() > 0 and _menu[0].visible:
 			_show_menu.call_deferred()  # the menu has its own landscape layout (R3)
 	if pause_btn != null and pause_btn.has_node("Key"):
-		pause_btn.get_node("Key").visible = landscape
+		pause_btn.get_node("Key").visible = hud.show_keys
 	var lg := _logical_size(px)
 	# landscape_view_height world units top to bottom (more dish than the old
 	# portrait-diagonal view), but never so wide that the view's corners reach

@@ -24,6 +24,8 @@
   "_hazard": "A stage's `hazard` (merged as balance.hazard, World \"Organs\"): its arena hazard. flow = a current that carries you (flow px/s; germs/gems drift germ_share/gem_share) and turns every shift_every_s; mucus = slow patches ahead of you (slow = speed mult); acid = pools that hurt you (dmg per tick_s) and germs (germ_frac of max HP per tick); zap = telegraphed synapse lines (dmg, germ_frac). A boss `sig` is its signature move (replaces the slam): rush (telegraphed charge leaving slowing clots), spores (telegraphed bursts around you + a ring of shots), acid (acid pools lobbed toward you), blink (lands near you in a ring of shots, then synapse lines fan out). every_s / count per HP phase.",
   "_budget_curve": "Replaces waves.budget_curve in every stage: more germs in the first two minutes than the old Classic (an empty opening read as a slow game); from 3:00 the same as before.",
   "budget_curve": [[0, 5.0], [30, 5.5], [90, 7.0], [150, 9.5], [180, 13.5], [210, 16.9], [240, 24.0], [300, 30.0]],
+  "_shop_costs": "Campaign prices for a shop item's first tiers: the first health step must be within a first death's gold (~87), it was 126.",
+  "shop_costs": {"meta_hp": [8, 10, 14, 18, 25]},
   "_shop_cut": "Shop items hidden in the campaign (their mode is cut).",
   "shop_cut": ["meta_convert"],
   "_stars": "Round 2 (Campaign.gd): three goals per stage, each paying gold x stage number the first time (x relapse.gold_mult on a Relapse). Kept in settings.stage_stars.",
@@ -42,7 +44,7 @@
 "shop_steps": 5,
 "_features": "Content brought back into the campaign (his playtest 2026-12-22: the campaign cut too much). Each opens once `stage` stages are cleared (or after `or_runs` runs, or if the save already has runs in that mode). kind: menu = a menu button, ability = a free starting ability in campaign runs, mode = a side mode (its own screen, its own difficulty levels). Announced on the win screen.",
   "features": [
-    {"id": "dailies", "kind": "menu", "stage": 1, "or_runs": 3, "name": "DAILY MISSIONS", "desc": "New goals every day. Gold, Genes and styles."},
+    {"id": "dailies", "kind": "menu", "stage": 1, "or_runs": 2, "name": "DAILY MISSIONS", "desc": "New goals every day. Gold, Genes and styles."},
     {"id": "handbook", "kind": "menu", "stage": 1, "or_runs": 3, "name": "HANDBOOK", "desc": "Germs, weapons and tips."},
     {"id": "stasis", "kind": "ability", "stage": 2, "name": "STASIS", "desc": "A new button: freeze every germ for a moment. Charges as you kill."},
     {"id": "lab", "kind": "menu", "stage": 3, "name": "THE LAB", "desc": "Spend Genes on new tricks and three more abilities."},

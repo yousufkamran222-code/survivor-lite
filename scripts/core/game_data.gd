@@ -266,6 +266,11 @@ static func apply_overhaul(d: Dictionary, on: bool) -> void:
 		for m in d.get("meta", []):
 			if not m.has("tier_text") and m.costs.size() > steps:
 				m["bundle"] = ceili(m.costs.size() / float(steps))
+		var cheap: Dictionary = d.get("stages", {}).get("shop_costs", {})  # {shop id: its first tiers' prices}
+		for m in d.get("meta", []):
+			var first: Array = cheap.get(str(m.id), [])
+			for k in mini(first.size(), m.costs.size()):
+				m.costs[k] = first[k]
 	_overhaul_lab(d, ov.get("lab", {}))
 	# Balance pass B3: weapon numbers ({upgrade id: patch}, {evolution id: patch};
 	# deep-merged, so a "levels" / "desc" list replaces the whole list).
