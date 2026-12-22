@@ -107,6 +107,8 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 	var cmp: Dictionary = d.get("stages", {})
 	_merge(out.balance, cmp.get("overrides", {}).duplicate(true))
 	_merge(out.balance, st.get("overrides", {}).duplicate(true))
+	if not bool(st.get("relapse", false)):  # the first pass is gentler than the Relapse of the same organ
+		_merge(out.balance, st.get("first_overrides", {}).duplicate(true))
 	if cmp.has("budget_curve"):
 		out.waves["budget_curve"] = cmp.budget_curve.duplicate(true)
 	if st.has("budget_curve"):  # a stage's own curve (critic round 7: the Wound's first 30 s outgrew a fresh kit)

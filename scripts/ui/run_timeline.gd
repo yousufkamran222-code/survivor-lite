@@ -53,4 +53,4 @@ func _draw() -> void:
 			continue
 		draw_circle(Vector2(lx, y + 41.0), 5.0, COLORS[l[0]])
 		draw_string(font, Vector2(lx + 10.0, y + 46.0), str(l[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(14), Color(1, 1, 1, 0.7))
-		lx += 24.0 + font.get_string_size(str(l[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		lx += 24.0 + font.get_string_size(str(l[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(14)).x

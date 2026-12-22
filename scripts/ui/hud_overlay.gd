@@ -799,7 +799,7 @@ func _draw_bars(ci: CanvasItem) -> void:
 	_text(ci, Vector2(530, 66), "KILLS", 72.0, 13, Color(1, 1, 1, 0.6), 0, HORIZONTAL_ALIGNMENT_RIGHT)
 	var gcol: Color = pal.ui_accent if world.outbreak_t <= 0.0 else Color(1, 0.95, 0.6)
 	var gtxt := str(world.run_gold_now())
-	var gw := font.get_string_size(gtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	var gw := font.get_string_size(gtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(22)).x
 	IconArt.draw(ci, "gold", Vector2(602.0 - gw - 14.0, 87.0), 20.0, pal.ui_accent)
 	_text(ci, Vector2(530, 95), gtxt, 72.0, 22, gcol, 5, HORIZONTAL_ALIGNMENT_RIGHT)
 	# Second row, right: the mode's readout.
@@ -953,12 +953,12 @@ func _draw_key_chips(ci: CanvasItem) -> void:
 
 
 func _key_chip(ci: CanvasItem, at: Vector2, key: String) -> void:
-	var fs := 15
+	var fs := UiKit.fs(15)  # measured at the size it is drawn (the floor made "B BUILD" read "B BUIL")
 	var tw := font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var r := Rect2(at.x - tw / 2.0 - 8.0, at.y - 10.0, tw + 16.0, 22.0)
+	var r := Rect2(at.x - tw / 2.0 - 8.0, at.y - 10.0, tw + 16.0, fs + 7.0)
 	_rrect(ci, r.grow(2.0), 8.0, UiKit.OUTLINE)
 	_rrect(ci, r, 7.0, Color(0.93, 0.92, 1.0))
-	ci.draw_string(font, Vector2(r.position.x, r.position.y + 16.0), key, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, UiKit.fs(fs), Color("#2a1f52"))
+	ci.draw_string(font, Vector2(r.position.x, r.position.y + fs + 1.0), key, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color("#2a1f52"))
 
 
 ## True when the mouse is over one of the HUD's own buttons (pointer cursor).
@@ -1471,7 +1471,7 @@ func _draw_symptom(w: float) -> void:
 ## Right-aligned outlined text ending at pos.x (draw_string's RIGHT alignment
 ## needs a width, so measure instead).
 func _rtext(txt: String, pos: Vector2, fs: int, outline: int, col: Color) -> void:
-	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(fs)).x
 	var p := Vector2(pos.x - tw, pos.y)
 	draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(fs), outline, Color(0, 0, 0, 0.7 * col.a))
 	draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(fs), col)

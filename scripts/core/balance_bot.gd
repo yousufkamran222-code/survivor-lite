@@ -170,6 +170,8 @@ func move(w: World) -> Vector2:
 ## dashes now and then. "wander": a first-timer not reading threats at all.
 var skill := "bot"
 var _next := 0.0
+var _slam_seen := false
+var _slam_dodge := false
 var _dir := Vector2.RIGHT
 
 
@@ -188,8 +190,23 @@ func move_as(w: World) -> Vector2:
 		if w.e_team[i] != 0:
 			continue
 		var off := w.p_pos - w.e_pos[i]
-		if off.length_squared() < 130.0 * 130.0:
-			away += off / maxf(off.length_squared(), 64.0)
+		var gap := off.length() - w.e_rad[i]  # to its edge, not its centre (a boss is 84 px wide)
+		if gap < 115.0:
+			away += off.normalized() / maxf(gap, 8.0)
+	for i in w.s_pos.size():  # spit shots, noticed late (only up close)
+		var off := w.p_pos - w.s_pos[i]
+		if off.length_squared() < 90.0 * 90.0:
+			away += off.normalized() / maxf(off.length() - 20.0, 12.0)
+	# A big red circle gets noticed: half of the Mother Cell's slams are stepped out of.
+	if w.boss_slam == 1:
+		if not _slam_seen:
+			_slam_seen = true
+			_slam_dodge = rng.randf() < 0.5
+		var off := w.p_pos - w.boss_slam_at
+		if _slam_dodge and off.length() < float(w.boss_def.get("slam_radius", 120.0)) + 40.0:
+			away += (off.normalized() if off.length_squared() > 1.0 else Vector2.RIGHT) * 0.1
+	else:
+		_slam_seen = false
 	if away != Vector2.ZERO:
 		_dir = away.normalized()
 		if away.length() > 0.02 and rng.randf() < 0.5:
