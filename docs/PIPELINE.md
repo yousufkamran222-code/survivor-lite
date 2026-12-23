@@ -574,3 +574,12 @@ His answers to the 5 WD questions (~10 dailies a day in groups; rewards gold + G
 
 ### 2026-12-03 crazygamesv3 W9: the Lab rework (overhaul only)
 - His decisions + edits: Toxin/Membrane bigger numbers, Inflammation (new, replaces Feed, refunded), Recoil hurts, Biofilm shockwave, Thick Skin ram, Second Wind 40% + Inflammation, MUTATION every 3rd level-up (every card x2), +1 Gene per Mother Cell kill. Sim (V5, half shop, one branch maxed): Toxin 58-67% -> 92-100% win, Membrane 79-92% -> 96%, Genome 63-71% -> 46-54%. Details: CRAZYGAMESV3_PLAN "W9".
+
+### 2026-12-20/22 experimental overhaul (branch `experimental-overhaul`)
+Parts 1-6: the campaign of five organ stages, swallow dash, performance and GUI, critic rounds, renamed Immune Frenzy, new store kit, cheats off. Full log: `docs/EXPERIMENTAL_OVERHAUL.md` (decisions D-053).
+
+### 2026-12-23 player cell: test skins, then shape + colour
+- Damage numbers back on every hit (`tests/test_campaign.gd` guards it).
+- Five cell shapes and 13 colours, chosen separately; Bandana default; Hungry/Visor/Amoeba unlock with Stages 1-3; colours retuned after two critic rounds (D-054, `docs/EXPERIMENTAL_OVERHAUL.md` "The player cell"). No save version bump. Tests 543.
+- Store covers and trailers redone with the Bandana cell.
+

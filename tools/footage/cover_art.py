@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Painted key art for the store covers: the white cell, mouth wide open,
+"""Painted key art for the store covers: the default cell (Bandana), mouth wide open,
 swallowing germs while the rest flee. A screenshot's sprites are too small to
 read as a thumbnail; this uses the game's colours and characters at cover size.
 
@@ -150,44 +150,77 @@ def antibody(im, x, y, r, ang):
         d.ellipse([x - width / 2, y - width / 2, x + width / 2, y + width / 2], fill=colour)
 
 
+def stroke(d, pts, colour, width):
+    """A thick polyline with round joints and ends."""
+    d.line(pts, fill=colour, width=int(width), joint="curve")
+    for px, py in (pts[0], pts[-1]):
+        d.ellipse([px - width / 2, py - width / 2, px + width / 2, py + width / 2], fill=colour)
+
+
 def hero(im, x, y, r, face, gape=True, halo=True):
-    """The white cell, lunging toward `face`, mouth open (`gape`) or set."""
+    """The player's default cell (HeroArt "bandana"), lunging toward `face`:
+    a red headband with streaming tails, mouth wide open (`gape`) or grinning."""
     if halo:
         glow(im, x, y, r * 1.35, CYAN, 120)
     d = ImageDraw.Draw(im)
-    for k in range(30):  # cilia
-        a = math.tau * k / 30
-        if abs((a - face + math.pi) % math.tau - math.pi) < 0.75:
-            continue
-        a2 = a - 0.12
-        d.line([(x + math.cos(a) * r, y + math.sin(a) * r), (x + math.cos(a2) * r * 1.2, y + math.sin(a2) * r * 1.2)], fill=(214, 236, 255), width=int(r * 0.055))
-    d.ellipse([x - r * 1.08, y - r * 1.08, x + r * 1.08, y + r * 1.08], fill=INK)
-    d.ellipse([x - r, y - r, x + r, y + r], fill=(190, 208, 236))
-    d.ellipse([x - r * 0.93, y - r * 0.95, x + r * 0.86, y + r * 0.82], fill=(240, 246, 255))
-    # Mouth: a wide gape on the side it is lunging to.
-    mx, my = x + math.cos(face) * r * 0.42, y + math.sin(face) * r * 0.42 + r * 0.16
-    mr = r * 0.52
-    if gape:
-        d.ellipse([mx - mr * 1.12, my - mr * 1.02, mx + mr * 1.12, my + mr * 1.02], fill=INK)
-        d.ellipse([mx - mr, my - mr * 0.9, mx + mr, my + mr * 0.9], fill=(92, 22, 66))
-        d.ellipse([mx - mr * 0.6, my + mr * 0.08, mx + mr * 0.62, my + mr * 0.84], fill=(255, 112, 150))
-    else:  # a confident grin
-        box = [mx - mr * 0.85, my - mr * 0.95, mx + mr * 0.85, my + mr * 0.45]
-        d.chord(box, 12, 168, fill=(92, 22, 66), outline=INK, width=int(r * 0.075))
-    # Nucleus and eyes (big, fierce).
-    nx, ny = x - math.cos(face) * r * 0.55, y - math.sin(face) * r * 0.2 + r * 0.3
-    d.ellipse([nx - r * 0.24, ny - r * 0.24, nx + r * 0.24, ny + r * 0.24], fill=CYAN)
-    d.ellipse([nx - r * 0.16, ny - r * 0.17, nx - r * 0.02, ny - r * 0.04], fill=(225, 255, 255))
+    band_red = (255, 61, 94)
+    hx, hy = math.cos(face), math.sin(face)
+    # Tails, behind the ball.
+    kx, ky = -hx * 0.85, -hy * 0.85 - 0.42
+    k = min(1.0, 0.95 / math.hypot(kx, ky))
+    kx, ky = x + kx * k * r, y + ky * k * r
     for side in (-1, 1):
-        ex, ey = x + math.cos(face) * r * 0.2 + side * r * 0.3, y - r * 0.5
-        er = r * 0.25
-        d.ellipse([ex - er * 1.16, ey - er * 1.16, ex + er * 1.16, ey + er * 1.16], fill=INK)
+        a = face + math.pi + side * 0.3
+        pts = []
+        for n in range(25):
+            f = n / 24.0
+            wave = math.sin(f * 5.5 + side * 1.3) * r * 0.16 * f
+            pts.append((kx + math.cos(a) * r * 1.65 * f - math.sin(a) * wave, ky + math.sin(a) * r * 1.65 * f + math.cos(a) * wave))
+        stroke(d, pts, INK, r * 0.4)
+        stroke(d, pts, band_red, r * 0.24)
+    d.ellipse([x - r * 1.09, y - r * 1.09, x + r * 1.09, y + r * 1.09], fill=INK)
+    d.ellipse([x - r, y - r, x + r, y + r], fill=(196, 214, 240))
+    d.ellipse([x - r * 0.93, y - r * 0.95, x + r * 0.86, y + r * 0.82], fill=(243, 241, 255))
+    # The band across the brow, following the round of the ball.
+    by, half = (-0.49 + hy * 0.07) * r, 0.19 * r
+    band = []
+    for edge, order in ((-half, range(21)), (half, range(20, -1, -1))):
+        for n in order:
+            t = -1.0 + 2.0 * n / 20.0
+            yy = by + edge
+            wide = math.sqrt(max(r * r - yy * yy, 0.0))
+            band.append((x + t * wide, y + yy + (1.0 - t * t) * r * 0.08))
+    d.polygon(band, fill=band_red)
+    stroke(d, band + band[:2], INK, r * 0.08)
+    ex0, ey0 = x + hx * 0.5 * r, y + by + r * 0.07
+    d.ellipse([ex0 - r * 0.09, ey0 - r * 0.09, ex0 + r * 0.09, ey0 + r * 0.09], fill=(255, 255, 255))
+    # Eyes (big, fierce); they lift a little to make room for the gulp.
+    lift = 0.1 if gape else 0.0
+    for side in (-1, 1):
+        squeeze = 1.0 - 0.14 * max(0.0, side * hx)
+        ex = x + (hx * 0.34 + side * 0.31) * r
+        ey = y + (0.06 - lift + hy * 0.17) * r
+        er = r * 0.25 * squeeze
+        d.ellipse([ex - er * 1.2, ey - er * 1.2, ex + er * 1.2, ey + er * 1.2], fill=INK)
         d.ellipse([ex - er, ey - er, ex + er, ey + er], fill=(255, 255, 255))
-        px, py = ex + math.cos(face) * er * 0.4, ey + math.sin(face) * er * 0.4 + er * 0.1
-        pr = er * 0.55
+        px, py = ex + hx * er * 0.38, ey + hy * er * 0.38 + er * 0.08
+        pr = er * 0.56
         d.ellipse([px - pr, py - pr, px + pr, py + pr], fill=INK)
         d.ellipse([px - pr * 0.6, py - pr * 0.65, px - pr * 0.05, py - pr * 0.1], fill=(255, 255, 255))
-        d.line([(ex + side * er * 1.15, ey - er * 1.7), (ex - side * er * 1.0, ey - er * 0.98)], fill=INK, width=int(r * 0.09))  # lowered toward the middle: hungry
+        stroke(d, [(ex + side * er * 1.15, ey - er * 1.7), (ex - side * er, ey - er * 0.98)], INK, r * 0.11 * squeeze)
+    mx, my = x + hx * 0.4 * r, y + (0.49 + hy * 0.13) * r
+    if gape:
+        my += 0.04 * r
+        rx, ry = r * 0.52, r * 0.42
+        d.ellipse([mx - rx * 1.12, my - ry * 1.12, mx + rx * 1.12, my + ry * 1.12], fill=INK)
+        d.ellipse([mx - rx, my - ry, mx + rx, my + ry], fill=(74, 16, 54))
+        d.ellipse([mx - rx * 0.62, my + ry * 0.08, mx + rx * 0.62, my + ry * 0.92], fill=(255, 111, 150))
+    else:  # a confident grin with a bar of teeth
+        w2, h2 = r * 0.4, r * 0.25
+        smile = [(mx + math.cos(math.pi * n / 24) * w2, my + math.sin(math.pi * n / 24) * h2) for n in range(25)]
+        d.polygon(smile, fill=(74, 16, 54))
+        d.rectangle([mx - w2 * 0.78, my, mx + w2 * 0.78, my + h2 * 0.36], fill=(255, 255, 255))
+        stroke(d, smile + smile[:2], INK, r * 0.08)
 
 
 def art(out, w, h):
@@ -247,7 +280,7 @@ def art(out, w, h):
     for ax, ay, ang in ((-0.55, -1.45, -1.9), (0.35, 1.45, 1.4), (-1.55, 0.35, 2.9)):
         antibody(im, hx + r * ax, hy + r * ay, r * 0.2, ang)
     # The catch: one germ half way into the mouth, another tumbling after it.
-    mx, my = hx + r * 0.98, hy + r * 0.14
+    mx, my = hx + r * 0.98, hy + r * 0.42
     germ(im, mx, my, r * 0.27, "spiky", VIOLET, away(mx, my), spin=0.4)
     germ(im, hx + r * 1.42, hy - r * 0.22, r * 0.19, "blob", GREEN, math.pi, spin=2.0)
     im.resize((w, h), Image.LANCZOS).convert("RGB").save(out)

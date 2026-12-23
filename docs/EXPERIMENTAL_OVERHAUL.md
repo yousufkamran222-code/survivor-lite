@@ -198,14 +198,21 @@ ms total 3.26 → 3.18, draw calls 126.6 → 123.8, sprites +5%, **fill +14%** (
 5. Disinfection V5+: still too punishing early?
 6. The new covers: use them for the resubmission?
 
-## Picking the player cell (2026-12-23, open)
+## The player cell (2026-12-23, decided)
 
-He was unsure about the hero, so the playtest build has a switch (CELL button bottom of the screen, or C / X) across 7 looks: Cover (the store-art face, now turning further with two trailing bumps), Original (the pre-Part-6 googly eyes, unchanged, for comparison), Visor, Bandana, Chomper, Brawler (cover face with fists) and Amoeba. All turn smoothly through every direction.
+### Picking it
+He was unsure about the hero, so a test build had a CELL switch across 7 looks: Cover, Original, Visor, Bandana, Chomper, Brawler, Amoeba. Design notes: at this size the outline and one strong direction cue matter more than facial detail; the hero must not read as another googly-eyed germ. Two critic rounds had already cut Cyclops (reads as a virus), Neutrophil (germ colours), Comet (reads as a backwards arrow), Antibody (looks like the weapon), Arrow (looks like UI) and Grabber (same as Brawler). His playtest: disliked Brawler and Chomper (removed), liked the other five. Asked which looks best and most fun (eating germs mattering less), Claude said Bandana; he agreed (D-054). The switch and test skins are gone.
 
-Design notes: at this size the outline and one strong direction cue matter more than facial detail; the hero must not read as another googly-eyed germ. Two critic rounds cut Cyclops (reads as a virus), Neutrophil (germ colours), Comet (reads as a backwards arrow), Antibody (looks like the weapon), Arrow (looks like UI) and Grabber (same as Brawler). The critic ranks Brawler, Chomper, Bandana.
+Fixed on the way: damage numbers show on every hit again (an earlier declutter change had limited them to big hits); every skin, bought ones too, had been drawn with the White Cell's face.
 
-Also fixed on the way: damage numbers show on every hit again; since the layered face, every skin (bought ones too) had been drawn with the White Cell's face; the find-me ring is fainter and starts later.
+### Shape and colour
+- **Shapes** (cosmetics category `shape`, `scripts/game/hero_art.gd`, overhaul builds): Bandana (default), Original (free), Hungry (the old cover face), Visor, Amoeba. The last three open on clearing Stages 1, 2 and 3 (stat `virulence_classic`, so stages already cleared count). The stage card names the cell a clear opens; the results screen shows it as a card.
+- **Colours** (the 13 old cell skins, tab "Colour"): every colour works on every shape (body, outline, cilia, glow, pattern, see-through, rainbow, glitch; `band` and `visor` accents). Style tiles wear your other choice. Locked cell tiles are dimmed only lightly.
+- **Saves:** no version bump. `settings.cosmetics` gains a `shape` key; bought and equipped colours are kept, the shape starts as Bandana.
+- Other builds (`overhaul_on` false) keep the classic cell and have no shape tab; the colour values are shared, so a few colours look slightly different there too.
+- One drawing everywhere: run, menu hero, Style preview and tiles, unlock card. The store cover paints the same Bandana cell (`cover_art.hero`).
 
-To finish once he picks: see the note in CLAUDE.md. Code: `scripts/game/hero_test.gd`, `balance.hero_test`, `_cycle_hero`/`_place_hero_btn` in `main.gd`.
+### Colour review (two critic rounds, all 65 combinations on the stage floors)
+Round 1 verdict "not ready": Jelly, Chrome, Glitch, Rainbow and Galaxy did not look worth getting, Patient Zero/Tiger read like germs, the Visor lost several colours' identity. Fixes: new hex values (Jelly, Chrome, Galaxy, Patient Zero, Golden, Tiger, Macrophage, Prototype), bolder patterns (metal reflection, torn glitch bars, claw stripes from the rim, four-point twinkles, a rainbow ring), darker visor panel on dark bodies, a light edge for the dark Original. Round 2: ready; its last notes (sparkles read as heal "+", Chrome's reflection as a second mouth, ring behind the eyes) fixed. Scores moved from 3.5-8 to 6.5-8.
 
-His playtest (2026-12-23): he disliked Brawler and Chomper (removed) and liked playing all the others (Cover, Original, Visor, Bandana, Amoeba). Open: which is the default, and how the rest live beside the colour skins.
+A later colour or shape change: render every shape x colour on the floors again before shipping.

@@ -55,6 +55,8 @@ Last updated **2026-12-04** (crazygamesv3: WQ QT tutorial fixes + the deck bonus
 
 ## 0. First 10 minutes in a new session (checklist)
 
+**Newest (2026-12-23): the game is "Immune Frenzy" and the current work is on branch `experimental-overhaul`** (the CrazyGames campaign overhaul; push only there). Read `docs/EXPERIMENTAL_OVERHAUL.md` first; it supersedes steps 4-5 below and the older priorities in §10. Tests: 543. Playtest upload: `tools/cg_push.sh <butler>`.
+
 1. Read `CLAUDE.md`, then this file, then skim `docs/PIPELINE.md` (dated log) and `docs/ROADMAP.md` (plan).
 2. Set up the tools (section 3). Godot 4.7.2 + export templates, then `godot --headless --path . --import` **twice**.
 3. Run the tests: `godot --headless --path . -s res://tests/run_tests.gd` should report **480 tests, 0 failure(s)** (as of 2026-12-04, after the WD docs pass, branch `crazygamesv3`). Some `ERROR: Parse JSON failed` lines are expected: one test deliberately corrupts a save file.
@@ -458,7 +460,9 @@ Yousuf's feel overrides the bot; use the bot for relative comparisons and catchi
 
 ## 10. What's next (prioritised backlog)
 
-**Top priority (2026-12-04): phase WD** (dailies overhaul, a cosmetics tab per weapon, small-deck goals; `docs/CRAZYGAMESV3_PLAN.md` "WD"), then Q7 his manual pass + Q8, then W10 resubmit. **(2026-12-01): the crazygamesv3 overhaul** on `crazygamesv3`: W1-W7 + W9 done, W8 paused for his Chromebook benchmark → **WQ the bug sweep (`docs/QA_PLAN.md` Q1-Q8, Q1 + Q2 first; his call 2026-12-03; Q1-Q6 done, Q7 his manual pass next; a perf rise he wants → `tools/qa/perf_guard.py --accept`)** + his W9 playtest → W10 cheats off, zip, resubmit (`docs/CRAZYGAMESV3_PLAN.md`). The Play launch still waits until CrazyGames approves.
+**Top priority (2026-12-23): his playtest of the experimental overhaul** (`docs/EXPERIMENTAL_OVERHAUL.md` "Still to check" + the new cell shapes and colours), then resubmit to CrazyGames (`docs/CRAZYGAMES_SUBMISSION.md` "Resubmitting").
+
+**(Older, before the overhaul) Top priority (2026-12-04): phase WD** (dailies overhaul, a cosmetics tab per weapon, small-deck goals; `docs/CRAZYGAMESV3_PLAN.md` "WD"), then Q7 his manual pass + Q8, then W10 resubmit. **(2026-12-01): the crazygamesv3 overhaul** on `crazygamesv3`: W1-W7 + W9 done, W8 paused for his Chromebook benchmark → **WQ the bug sweep (`docs/QA_PLAN.md` Q1-Q8, Q1 + Q2 first; his call 2026-12-03; Q1-Q6 done, Q7 his manual pass next; a perf rise he wants → `tools/qa/perf_guard.py --accept`)** + his W9 playtest → W10 cheats off, zip, resubmit (`docs/CRAZYGAMESV3_PLAN.md`). The Play launch still waits until CrazyGames approves.
 
 **(Older) Top priority (2026-11-27): finish the CrazyGames overhaul** on `crazygames1`: all Phase R build steps done (R8 kit made) → his playtest → resubmit (`docs/CRAZYGAMES_PLAN.md` "Remaining Phase R steps"). Everything below waits until CrazyGames approves (his call), except A6 which can ship with the resubmission.
 
