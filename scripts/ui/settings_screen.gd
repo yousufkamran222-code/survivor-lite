@@ -86,23 +86,22 @@ func _build() -> void:
 			_dev_lock()
 		for i in range(dev_from, get_child_count()):
 			get_child(i).set_meta("right", true)
-	if UiKit.wide:
-		_two_columns()
+	_cards()
 
 
-## W3 desktop: the rows side by side in two cards (sound and feel left;
-## graphics and the developer tools right) under the header.
-func _two_columns() -> void:
-	custom_minimum_size.x = 1240
+## The rows in two cards under the header (sound and feel; graphics and the
+## developer tools): side by side on a desktop (W3), stacked on a phone.
+func _cards() -> void:
+	var wide := UiKit.wide
+	custom_minimum_size.x = 1240 if wide else 660
 	var kids := get_children()
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 48)
-	row.add_theme_constant_override("separation", 24)
+	var row: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
+	row.add_theme_constant_override("separation", 24 if wide else 20)
 	var l := VBoxContainer.new()
 	var r := VBoxContainer.new()
 	for c: VBoxContainer in [l, r]:
 		c.add_theme_constant_override("separation", 16)
-		c.custom_minimum_size.x = 560
+		c.custom_minimum_size.x = 560 if wide else 600
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", UiKit.card(Color(0.13, 0.09, 0.26, 0.95), Color(1, 1, 1, 0.1), 26, 26))
 		var v := VBoxContainer.new()

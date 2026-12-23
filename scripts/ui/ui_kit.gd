@@ -39,6 +39,7 @@ static var hover := false
 ## hovered controls tick, item names use the display font.
 static var motion := false
 static var _last_screen := ""
+const PAGE_MARGIN := 24.0  # phones: space above a page's header and below its end
 static var _gloss := {}
 
 
@@ -459,19 +460,31 @@ static func reveal(overlay: Array) -> void:
 	root.modulate.a = 0.0
 	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.16)
 	fade_in(col)
-	_last_screen = ""  # the next menu screen after an overlay slides in again
 	if motion:
 		_slide(col, Vector2(0, 26))
 
 
-## W7: a menu screen's entrance: the usual pop-in, plus (with `motion`) a short
-## slide from the right when the screen changed (`key`), so moving between
-## screens always looks the same. Rebuilding the same screen only pops.
+## A menu screen's entrance, played only when the screen changes (`key`): the
+## pop-in plus (with `motion`) a short slide from the right. Rebuilding the
+## screen you are on (a claim, a stage tap, a difficulty arrow) must not move:
+## replaying the entrance read as the whole page reloading.
 static func screen_in(c: Control, key: String) -> void:
-	fade_in(c)
-	if motion and key != _last_screen:
-		_slide(c, Vector2(44, 0))
+	if key != "menu" and not wide and c.is_inside_tree():
+		# Phones: every page starts at the same height, so BACK stays put
+		# instead of floating with however much the page holds.
+		c.custom_minimum_size.y = maxf(c.custom_minimum_size.y, c.get_viewport_rect().size.y - PAGE_MARGIN * 2.0)
+	if key == _last_screen:
+		return
 	_last_screen = key
+	fade_in(c)
+	if motion:
+		_slide(c, Vector2(44, 0))
+
+
+## Call when the player leaves the menus (a run, pause, results): whatever menu
+## screen comes next is an arrival again.
+static func forget_screen() -> void:
+	_last_screen = ""
 
 
 ## Slides the overlay's centring box (found from `c` up) from `off` to rest.

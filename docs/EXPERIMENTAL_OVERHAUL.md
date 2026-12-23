@@ -237,3 +237,13 @@ The first vector version failed the performance guard twice: +27 draw calls (eve
 Round 1 verdict "not ready": Jelly, Chrome, Glitch, Rainbow and Galaxy did not look worth getting, Patient Zero/Tiger read like germs, the Visor lost several colours' identity. Fixes: new hex values (Jelly, Chrome, Galaxy, Patient Zero, Golden, Tiger, Macrophage, Prototype), bolder patterns (metal reflection, torn glitch bars, claw stripes from the rim, four-point twinkles, a rainbow ring), darker visor panel on dark bodies, a light edge for the dark Original. Round 2: ready; its last notes (sparkles read as heal "+", Chrome's reflection as a second mouth, ring behind the eyes) fixed. Scores moved from 3.5-8 to 6.5-8.
 
 A later colour or shape change: render every shape x colour on the floors again before shipping.
+
+## Part 8: menu fixes from the second playtest (2026-12-23)
+
+- A press on the screen you are on no longer replays its entrance (it read as the page reloading): difficulty arrows, stage taps, daily claims, picking a starting weapon.
+- Phone pages start at the same height, so BACK stays put.
+- Daily missions, side modes and the home menu were being scaled down to fit a 16:9 phone (83%, 88%, 94%); they now fit at full size.
+- The phone Lab opens on an overview of the four branches; a branch opens on tap, BACK returns.
+- Phone Settings uses the same two cards as desktop.
+- Side modes: the pause rules are a two-column list, results no longer push MENU off screen, no stray "GERM" label.
+- The name "Chompocyte" was rejected; no new cover art or trailers until a name is chosen.

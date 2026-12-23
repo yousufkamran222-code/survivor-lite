@@ -36,7 +36,9 @@ func build(p_cfg: Dictionary, p_st: Dictionary, cosmetics: Dictionary, p_pal: Di
 	var right: Array = []
 	if Missions.unclaimed(st).size() >= 2:  # one press for the lot
 		var all := UiKit.button("CLAIM ALL", func() -> void: pass, 60, "positive")
-		all.custom_minimum_size.x = 210 if UiKit.wide else 180
+		all.custom_minimum_size.x = 210 if UiKit.wide else 140
+		if not UiKit.wide:
+			all.add_theme_font_size_override("font_size", UiKit.fs(20))
 		all.set_meta("nav_id", "claim_all")
 		all.pressed.connect(func() -> void: _claim(all, ""))
 		right.append(all)
@@ -44,13 +46,14 @@ func build(p_cfg: Dictionary, p_st: Dictionary, cosmetics: Dictionary, p_pal: Di
 		right.append(UiKit.pill("NEW IN %dh %02dm" % [left_s / 3600, (left_s % 3600) / 60], Color("#5ce1e6"), 22))
 	if wallet != null:
 		right.append(wallet)
-	add_child(UiKit.header("DAILY MISSIONS", pal.ui_accent, on_back, right, 46 if UiKit.wide else 32))
+	# (a phone's header with CLAIM ALL and a big wallet must not widen the page)
+	add_child(UiKit.header("DAILY MISSIONS", pal.ui_accent, on_back, right, 46 if UiKit.wide else (32 if right.size() < 2 else 27)))
 	var cards: BoxContainer = HBoxContainer.new() if UiKit.wide else VBoxContainer.new()
 	cards.add_theme_constant_override("separation", 18 if UiKit.wide else 14)
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(cards)
 	for id in st.ids:
-		var c := _card(str(id))
+		var c := _card(str(id)) if UiKit.wide else _card_narrow(str(id))
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cards.add_child(c)
 	var swaps := int(st.get("rerolls", 0))
@@ -71,20 +74,134 @@ static func progress_text(state: Dictionary, m: Dictionary) -> String:
 	return t
 
 
+## A phone's card: the badge beside the goal, bar, and one line with the reward
+## and the button, so three cards and the chest fit without shrinking the page.
+func _card_narrow(id: String) -> Control:
+	var m := Missions.find(cfg, id)
+	var g := Missions.group_of(cfg, id)
+	var accent := GameData.color(str(g.get("color", "#5ce1e6")))
+	var done := Missions.is_done(st, id)
+	var claimed := Missions.is_claimed(st, id)
+	var card := _card_panel(accent, done, claimed, 16)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	card.add_child(h)
+	h.add_child(_mission_icon(m, accent, 88.0))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var top := HBoxContainer.new()
+	top.add_child(UiKit.chip(str(g.get("name", "DAILY")), accent, Color("#140a24"), 18))
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(sp)
+	if claimed:
+		top.add_child(_claimed_stamp(22))
+	v.add_child(top)
+	var title := UiKit.display(UiKit.label(Missions.title(st, cfg, id), 25, Color.WHITE), 6)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.custom_minimum_size.x = 420
+	v.add_child(title)
+	v.add_child(UiKit.bar(float(Missions.progress(st, m)), float(m.n), DONE if done else accent, 30.0,
+		"COMPLETE!" if done and not claimed else progress_text(st, m)))
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 14)
+	foot.custom_minimum_size.y = 62
+	var rw := _rewards(m, 26)
+	rw.alignment = BoxContainer.ALIGNMENT_BEGIN
+	rw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if claimed:
+		rw.modulate = Color(1, 1, 1, 0.55)
+	foot.add_child(rw)
+	if done and not claimed:
+		var cb := _claim_button(id, str(g.get("id", "")), 62)
+		cb.custom_minimum_size.x = 200
+		foot.add_child(cb)
+	elif Missions.can_reroll(st, id):
+		var sw := _swap_button(id, str(g.get("id", "")), Vector2(130, 46))
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		foot.add_child(sw)
+	v.add_child(foot)
+	return card
+
+
+func _card_panel(accent: Color, done: bool, claimed: bool, pad: int) -> PanelContainer:
+	var card := PanelContainer.new()
+	var sb := UiKit.card(DONE_BG if done else CARD_BG, Color(DONE if done else accent, 0.9 if done and not claimed else 0.55), 28, pad)
+	sb.border_width_top = 10
+	card.add_theme_stylebox_override("panel", sb)
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
+	return card
+
+
+func _claimed_stamp(px: int) -> Label:
+	var stamp := UiKit.display(UiKit.label("CLAIMED", px, DONE), 6)
+	stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
+	stamp.rotation = -0.14
+	return stamp
+
+
+func _mission_icon(m: Dictionary, accent: Color, px: float) -> MissionIcon:
+	var icon_key := str(m.get("icon", "mode_classic"))
+	if icon_key == "weapon":
+		icon_key = str(m.get("param", "bolt"))
+	var ic := MissionIcon.new()
+	ic.key = icon_key
+	ic.accent = accent
+	ic.custom_minimum_size = Vector2(px, px)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return ic
+
+
+func _rewards(m: Dictionary, px: int) -> HBoxContainer:
+	var rw := HBoxContainer.new()
+	rw.alignment = BoxContainer.ALIGNMENT_CENTER
+	rw.add_theme_constant_override("separation", 18)
+	rw.add_child(UiKit.amount("gold", "+%d" % int(m.get("reward", 0)), pal.ui_accent, px))
+	if int(m.get("genes", 0)) > 0 and show_genes:
+		rw.add_child(UiKit.amount("gene", "+%d" % int(m.genes), GENE, px))
+	return rw
+
+
+func _claim_button(id: String, group: String, height: float) -> Button:
+	var cb := UiKit.button("CLAIM", func() -> void: pass, height, "positive")
+	cb.pressed.connect(func() -> void: _claim(cb, id))
+	cb.add_theme_font_size_override("font_size", UiKit.fs(30))
+	cb.mouse_filter = Control.MOUSE_FILTER_PASS
+	cb.set_meta("nav_id", "claim_%s" % group)
+	KeyNav.first(cb)
+	_pulse(cb)
+	return cb
+
+
+func _swap_button(id: String, group: String, size_px: Vector2) -> Button:
+	var sw := Button.new()
+	sw.text = "SWAP"
+	sw.custom_minimum_size = size_px
+	_quiet(sw)
+	sw.set_meta("nav_id", "swap_%s" % group)
+	sw.mouse_filter = Control.MOUSE_FILTER_PASS
+	sw.pressed.connect(func() -> void:
+		Sfx.play("click", 0.0)
+		on_reroll.call(id))
+	UiKit.tip(sw, "Swap this mission for another")
+	return sw
+
+
+## A desktop's card: stacked, three side by side.
 func _card(id: String) -> Control:
 	var m := Missions.find(cfg, id)
 	var g := Missions.group_of(cfg, id)
 	var accent := GameData.color(str(g.get("color", "#5ce1e6")))
 	var done := Missions.is_done(st, id)
 	var claimed := Missions.is_claimed(st, id)
-	var card := PanelContainer.new()
-	var sb := UiKit.card(DONE_BG if done else CARD_BG, Color(DONE if done else accent, 0.9 if done and not claimed else 0.55), 28, 20)
-	sb.border_width_top = 10
-	card.add_theme_stylebox_override("panel", sb)
-	card.mouse_filter = Control.MOUSE_FILTER_PASS
-	var wide := UiKit.wide
+	var card := _card_panel(accent, done, claimed, 20)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12 if wide else 8)
+	v.add_theme_constant_override("separation", 12)
 	card.add_child(v)
 	# Top row: difficulty chip, then the stamp once claimed.
 	var top := HBoxContainer.new()
@@ -94,78 +211,36 @@ func _card(id: String) -> Control:
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(sp)
 	if claimed:
-		var stamp := UiKit.display(UiKit.label("CLAIMED", 26, DONE), 6)
-		stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
-		stamp.rotation = -0.14
-		top.add_child(stamp)
+		top.add_child(_claimed_stamp(26))
 	v.add_child(top)
-	# Icon and goal: stacked on desktop cards, side by side on phones.
-	var mid: BoxContainer = VBoxContainer.new() if wide else HBoxContainer.new()
-	mid.add_theme_constant_override("separation", 12)
-	var icon_key := str(m.get("icon", "mode_classic"))
-	if icon_key == "weapon":
-		icon_key = str(m.get("param", "bolt"))
-	var ic := MissionIcon.new()
-	ic.key = icon_key
-	ic.accent = accent
-	ic.custom_minimum_size = Vector2(124, 124) if wide else Vector2(92, 92)
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mid.add_child(ic)
-	var title := UiKit.display(UiKit.label(Missions.title(st, cfg, id), 30 if wide else 26, Color.WHITE), 6)
+	v.add_child(_mission_icon(m, accent, 124.0))
+	var title := UiKit.display(UiKit.label(Missions.title(st, cfg, id), 30, Color.WHITE), 6)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	if wide:
-		title.custom_minimum_size = Vector2(300, 80)
-	else:
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		title.custom_minimum_size.x = 300
-	mid.add_child(title)
-	v.add_child(mid)
+	title.custom_minimum_size = Vector2(300, 80)
+	v.add_child(title)
 	v.add_child(UiKit.bar(float(Missions.progress(st, m)), float(m.n), DONE if done else accent, 34.0,
 		"COMPLETE!" if done and not claimed else progress_text(st, m)))
 	# Rewards, and the claim button when it's ready.
-	var rw := HBoxContainer.new()
-	rw.alignment = BoxContainer.ALIGNMENT_CENTER
-	rw.add_theme_constant_override("separation", 18)
-	rw.add_child(UiKit.amount("gold", "+%d" % int(m.get("reward", 0)), pal.ui_accent, 28))
-	if int(m.get("genes", 0)) > 0 and show_genes:
-		rw.add_child(UiKit.amount("gene", "+%d" % int(m.genes), GENE, 28))
+	var rw := _rewards(m, 28)
 	if done and not claimed:
-		var cb := UiKit.button("CLAIM", func() -> void: pass, 72, "positive")
-		cb.pressed.connect(func() -> void: _claim(cb, id))
-		cb.add_theme_font_size_override("font_size", UiKit.fs(30))
-		cb.mouse_filter = Control.MOUSE_FILTER_PASS
+		var cb := _claim_button(id, str(g.get("id", "")), 72)
 		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cb.set_meta("nav_id", "claim_%s" % str(g.get("id", "")))
-		KeyNav.first(cb)
-		_pulse(cb)
 		v.add_child(rw)
 		v.add_child(cb)
 	elif Missions.can_reroll(st, id):  # in CLAIM's place, so the arrow keys reach it along the row
-		var sw := Button.new()
-		sw.text = "SWAP"
-		sw.custom_minimum_size = Vector2(190, 52 if wide else 44)
-		_quiet(sw)
-		sw.set_meta("nav_id", "swap_%s" % str(g.get("id", "")))
-		sw.mouse_filter = Control.MOUSE_FILTER_PASS
-		sw.pressed.connect(func() -> void:
-			Sfx.play("click", 0.0)
-			on_reroll.call(id))
-		UiKit.tip(sw, "Swap this mission for another")
 		var slot := CenterContainer.new()
-		slot.custom_minimum_size.y = 72 if wide else 44
-		slot.add_child(sw)
+		slot.custom_minimum_size.y = 72
+		slot.add_child(_swap_button(id, str(g.get("id", "")), Vector2(190, 52)))
 		v.add_child(rw)
 		v.add_child(slot)
 	else:
 		if claimed:
 			rw.modulate = Color(1, 1, 1, 0.55)
 		var holder := CenterContainer.new()
-		holder.custom_minimum_size.y = 72 if wide else 44
+		holder.custom_minimum_size.y = 72
 		holder.add_child(rw)
 		v.add_child(holder)
 	return card
@@ -181,9 +256,9 @@ func _chest_panel() -> Control:
 	v.add_theme_constant_override("separation", 14)
 	panel.add_child(v)
 	var row: BoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 22)
+	row.add_theme_constant_override("separation", 22 if UiKit.wide else 14)
 	v.add_child(row)
-	var chest := _chest_pic(140 if UiKit.wide else 108)
+	var chest := _chest_pic(140 if UiKit.wide else 92)
 	chest.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(chest)
 	if ready:
@@ -217,14 +292,14 @@ func _chest_panel() -> Control:
 		pic.item = it
 		pic.pal = pal
 		pic.weapon = str(it.get("weapon", "bolt"))
-		pic.custom_minimum_size = Vector2(180, 100)
+		pic.custom_minimum_size = Vector2(180, 100) if UiKit.wide else Vector2(128, 66)
 		pic.clip_contents = true
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tile := PanelContainer.new()
 		tile.add_theme_stylebox_override("panel", UiKit._box(Color(0.09, 0.05, 0.17, 0.9), 16, 4))
 		tile.add_child(pic)
 		rw.add_child(tile)
-		var nm := UiKit.display(UiKit.label("NEW STYLE: %s" % style_name(it).to_upper(), 24, STYLE_PINK), 6)
+		var nm := UiKit.display(UiKit.label("NEW STYLE: %s" % style_name(it).to_upper(), 24 if UiKit.wide else 19, STYLE_PINK), 6)
 		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
 		nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		rw.add_child(nm)
@@ -232,9 +307,9 @@ func _chest_panel() -> Control:
 	if ready:
 		var open := UiKit.button("OPEN", func() -> void: pass, 96, "primary")
 		open.pressed.connect(func() -> void: _claim(open, "all"))
-		open.custom_minimum_size.x = 220
+		open.custom_minimum_size.x = 220 if UiKit.wide else 164
 		open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		open.add_theme_font_size_override("font_size", UiKit.fs(36))
+		open.add_theme_font_size_override("font_size", UiKit.fs(36 if UiKit.wide else 30))
 		KeyNav.first(open)
 		_pulse(open)
 		row.add_child(open)

@@ -468,6 +468,8 @@ func _menu_back() -> void:
 		_chest_pop[0].visible = false
 	elif _menu_page == "abilities":
 		_show_lab()
+	elif _menu_page == "lab" and _lab_go_up():
+		pass  # a phone's Lab: branch → overview first
 	elif _menu_page == "arsenal" and _arsenal_holding():
 		pass  # Back first drops the weapon in hand
 	elif _menu_page != "home":
@@ -809,7 +811,7 @@ func _handle_events(events: Array) -> void:
 				# (the campaign names only what isn't obvious: a plain germ
 				# touching you read as a stray "GERM" on the dish)
 				if not (_prologue and overhaul and bool(bal.overhaul.prologue.get("hide_hurt_label", false))) \
-						and not (campaign and _plain_germ(str(ev.get("cause", "")))):
+						and not (stages_build and _plain_germ(str(ev.get("cause", "")))):
 					hud.hurt_by(_cause_name(str(ev.get("cause", ""))))
 				var from: Vector2 = ev.get("from", Vector2.INF)
 				if from != Vector2.INF and from != world.p_pos:
@@ -1460,6 +1462,8 @@ func _set_screen(s: String) -> void:
 	if s != screen:
 		_screen_since = Time.get_ticks_msec()
 	screen = s
+	if s != "menu":
+		UiKit.forget_screen()
 	get_viewport().gui_release_focus()  # no clicked button keeps Godot focus (Space/Enter in a run)
 	_apply_fps()
 	var in_run := s in ["playing", "levelup", "chest", "dead", "paused", "defense_won", "build", "cheats"]
@@ -1916,20 +1920,26 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	left.add_child(title)
 	var two_rows := _stages_cleared() >= _base_stage_count() and _stage_count() > _base_stage_count()
 	var tight := not wide and two_rows  # the Relapse row needs the room
+	var short_phone := not wide and get_viewport().get_visible_rect().size.y < 1400.0
+	_short_menu = tight and short_phone
+	if _short_menu:
+		title.fs = 68
 	if tight:
 		col.add_theme_constant_override("separation", 4)
 		right.add_theme_constant_override("separation", 6)
 		left.add_theme_constant_override("separation", 4)
-	if not tight:
+	# A 16:9 phone can't hold everything at full size (the whole page shrank):
+	# the hero gets less room, and the tagline is for first-timers only.
+	if not tight and not (short_phone and int(Save.profile.stats.get("runs", 0)) > 0):
 		var tag := UiKit.label("Fight the infection organ by organ.", 24 if wide else 22, Color(pal.text, 0.7))
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
 		left.add_child(tag)
 	# The hero (its weapons orbiting), then the map and the card.
 	var hero := Control.new()
-	hero.custom_minimum_size.y = (190 if two_rows else 250) if wide else (28 if tight else 150)
+	hero.custom_minimum_size.y = (190 if two_rows else 250) if wide else ((0 if short_phone else 28) if tight else (104 if short_phone else 150))
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu_hero = hero
-	_menu_bg.hero_scale = (1.0 if two_rows else 1.45) if wide else (0.0 if tight else 0.95)  # two map rows: a smaller hero
+	_menu_bg.hero_scale = (1.0 if two_rows else 1.45) if wide else (0.0 if tight else (0.78 if short_phone else 0.95))  # two map rows: a smaller hero
 	(right if wide else left).add_child(hero)
 	var cols := []
 	for wid in GameData.stage_weapons(data, _stages_cleared(), Save.profile.weapons.keys()).slice(0, 4):
@@ -1940,6 +1950,8 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	right.add_child(_stage_card)
 	# PLAY + the rest.
 	_stage_play = _play_button()
+	if _short_menu:
+		_stage_play.custom_minimum_size.y = 124
 	if wide:
 		var pad := Control.new()
 		pad.custom_minimum_size.y = 14
@@ -1999,6 +2011,7 @@ func _next_opening() -> String:
 
 
 var _menu_left: Control  # the desktop hub's title column
+var _short_menu := false  # a 16:9 phone showing both map rows: trim the menu
 var _start_pop = null  # the starting-weapon picker (a UiKit.overlay), built on demand
 
 
@@ -2345,14 +2358,15 @@ func _refresh_stage_card() -> void:
 	UiKit.clear(_stage_card)
 	var panel := PanelContainer.new()
 	var accent := GameData.color(str(st.get("accent", "#5ce1e6")))
-	panel.add_theme_stylebox_override("panel", UiKit.card(Color("#221a40"), Color(accent, 0.85), 26, 22))
+	panel.add_theme_stylebox_override("panel", UiKit.card(Color("#221a40"), Color(accent, 0.85), 26, 12 if _short_menu else 22))
 	_stage_card.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	panel.add_child(v)
-	var head := UiKit.display(UiKit.label("STAGE %d  ·  %s" % [k + 1, str(st.get("name", ""))], 40, accent), 8)
+	var head := UiKit.display(UiKit.label("STAGE %d  ·  %s" % [k + 1, str(st.get("name", ""))], 34 if _short_menu else 40, accent), 8)
 	v.add_child(head)
-	v.add_child(UiKit.label(str(st.get("desc", "")), 22, Color(pal.text, 0.85)))
+	if not _short_menu:  # the two-row map on a short phone: the rule says enough
+		v.add_child(UiKit.label(str(st.get("desc", "")), 22, Color(pal.text, 0.85)))
 	if str(st.get("rule", "")) != "":  # a sentence, not a fifth chip
 		var rl := UiKit.label("Rule: %s" % str(st.rule), 20, accent.lightened(0.25))
 		v.add_child(rl)
@@ -2415,7 +2429,7 @@ func _refresh_stage_card() -> void:
 			UiKit.tip(cell, str(goals[gi].text))
 			gl.add_child(cell)
 		v.add_child(gl)
-	if k < _stages_cleared():
+	if k < _stages_cleared() and not _short_menu:  # (its green node says it)
 		var done := UiKit.label("CLEARED  ·  replay it for gold", 20, Color("#7cff9b"))
 		v.add_child(done)
 	_set_play_sub("Stage %d  ·  %s" % [k + 1, str(st.get("name", "")).capitalize()])
@@ -3731,6 +3745,13 @@ func _show_lab() -> void:
 	UiKit.screen_in(lab, "lab")
 
 
+func _lab_go_up() -> bool:
+	for c in _menu[1].get_children():
+		if c is LabScreen and not c.is_queued_for_deletion():
+			return (c as LabScreen).go_up()
+	return false
+
+
 ## Cosmetics: preview, buy and equip skins, weapon styles and pops (StyleScreen).
 func _show_style() -> void:
 	_menu_page = "style"
@@ -4942,7 +4963,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	var daily_bars := _dailies_open() and Missions.is_v2(_missions_cfg())
 	if daily_bars and won:  # a win's right column is full of unlocks: the bars sit on the left
 		col.add_child(_daily_progress_card())
-	if overhaul and not campaign:
+	if overhaul and not stages_build:  # (not the campaign's side modes: too long for a phone)
 		col.add_child(_story_card(won, animate))
 	# Score (counts up), NEW BEST stamp.
 	var score_row := HBoxContainer.new()
@@ -5092,7 +5113,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	if after_rewards != null:
 		col.add_child(after_rewards)
 	# "What next": one or two concrete goals, so PLAY AGAIN has a reason.
-	var goals := _next_goals(won) if not campaign else []
+	var goals := _next_goals(won) if not stages_build else []
 	if not goals.is_empty():
 		var gp := UiKit.panel(Color(0.08, 0.05, 0.14, 0.6), Color(1, 1, 1, 0.08), 18, 12)
 		var gv := VBoxContainer.new()
@@ -5770,17 +5791,18 @@ func _build_pause() -> void:
 	if world != null and not world.cb.is_empty():  # crazygamesv3 W6: this run's Virulence curveballs
 		var panel := PanelContainer.new()
 		panel.add_theme_stylebox_override("panel", UiKit.card(Color("#1f1738", 0.95), Color("#ff5a7a", 0.5), 18, 14))
-		var lines := []
-		for id in world.cb:
-			lines.append("%s: %s" % [str(world.cb[id].name), str(world.cb[id].desc)])
 		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 4)
+		box.add_theme_constant_override("separation", 8)
 		var rules_head := "STAGE RULE" if world.bal.has("stage") else "%s %d RULES" % [str(data.difficulty.name).to_upper(), int(world.bal.get("virulence", 1))]
 		box.add_child(UiKit.label(rules_head, 20, Color("#ff5a7a")))
-		var rl := UiKit.label("\n".join(lines), 17, Color(pal.text, 0.85))
-		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		rl.custom_minimum_size = Vector2(500, 0)
-		box.add_child(rl)
+		var grid := GridContainer.new()  # two columns: seven rules still fit
+		grid.columns = 2 if world.cb.size() > 1 else 1
+		grid.add_theme_constant_override("h_separation", 16)
+		grid.add_theme_constant_override("v_separation", 10)
+		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		for id in world.cb:
+			grid.add_child(_rule_row(world.cb[id]))
+		box.add_child(grid)
 		panel.add_child(box)
 		info.add_child(panel)
 	btns.add_child(KeyNav.first(UiKit.button("RESUME", _resume, 120, "primary")))
@@ -5803,6 +5825,29 @@ func _build_pause() -> void:
 		UiKit.reveal(_pause)
 	else:
 		UiKit.fade_in(col)
+
+
+## A stage or difficulty rule on the pause screen: picture, name, what it does.
+func _rule_row(rule: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var key := str(rule.get("icon", "skull"))
+	key = {"split": "multishot", "shield": "armor", "star": "keystone", "heart": "vitality"}.get(key, key)
+	var ic := UpgradeIcon.make(key, Color("#ff8aa0"), 34)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(ic)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", -2)
+	row.add_child(v)
+	var nm := UiKit.display(UiKit.label(str(rule.name), 18, Color.WHITE), 4)
+	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.add_child(nm)
+	var d := UiKit.label(str(rule.desc), 15, Color(pal.text, 0.7))
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(212, 0)
+	v.add_child(d)
+	return row
 
 
 ## W7: the pause screen's build card (desktop): the run so far and every
@@ -6450,46 +6495,30 @@ func _show_side_modes() -> void:
 		art.icon = str(md.get("icon", "mode_classic"))
 		art.accent = accent
 		art.locked = not open
-		art.custom_minimum_size = Vector2(0, 160 if landscape else 120)
+		art.custom_minimum_size = Vector2(0, 160 if landscape else 96)
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		art.clip_contents = true
 		v.add_child(art)
 		v.add_child(UiKit.display(UiKit.label(str(f.name), 36, accent if open else Color(accent, 0.5)), 6))
 		var d := UiKit.label(str(f.desc), 19, Color(pal.text, 0.85 if open else 0.5))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size = Vector2(340, 112 if landscape else 56)  # cards line up
+		d.custom_minimum_size = Vector2(340, 112 if landscape else 0)  # desktop cards line up
 		v.add_child(d)
 		if not open:
 			v.add_child(UiKit.chip("CLEAR STAGE %d TO OPEN" % int(f.stage), Color("#3a2f66"), Color.WHITE, 20))
 		else:
-			var lv := Save.profile.virulence_selected(id)
-			var top := Save.profile.virulence_unlocked(id)
-			var step := HBoxContainer.new()
-			step.alignment = BoxContainer.ALIGNMENT_CENTER
-			step.add_theme_constant_override("separation", 12)
-			for dir in [-1, 1]:
-				var b := Button.new()
-				b.custom_minimum_size = Vector2(72, 60)
-				b.text = "<" if dir < 0 else ">"
-				UiKit.style_button(b, "secondary")
-				UiKit.press_feedback(b)
-				b.disabled = lv + dir < 1 or lv + dir > top
-				b.set_meta("nav_id", "side_%s_%d" % [id, dir])
-				b.pressed.connect(func() -> void:
-					Sfx.play("click", 0.0)
-					Save.profile.set_virulence(id, lv + dir)
-					Save.write()
-					_show_side_modes())
-				step.add_child(b)
-				if dir < 0:
-					var ll := UiKit.display(UiKit.label("%s %d" % [str(data.difficulty.name).to_upper(), lv], 28, Color.WHITE), 4)
-					ll.custom_minimum_size.x = 180
-					ll.autowrap_mode = TextServer.AUTOWRAP_OFF
-					step.add_child(ll)
-			v.add_child(step)
-			var play := UiKit.button("PLAY", _start_side.bind(id), 88, "primary")
+			var play := UiKit.button("PLAY", _start_side.bind(id), 88 if landscape else 76, "primary")
 			play.set_meta("nav_id", "side_play_%s" % id)
-			v.add_child(play)
+			if landscape:
+				v.add_child(_difficulty_stepper(id))
+				v.add_child(play)
+			else:  # one row: three cards fit a phone without the page shrinking
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation", 16)
+				row.add_child(_difficulty_stepper(id))
+				play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				row.add_child(play)
+				v.add_child(row)
 			if first == null:
 				first = play
 		holder.add_child(card)
@@ -6497,6 +6526,41 @@ func _show_side_modes() -> void:
 	if first != null:
 		KeyNav.first(first)
 	UiKit.screen_in(page, "side")
+
+
+## < DIFFICULTY n > for a side mode. A press changes the number where it is:
+## nothing else on the page moves.
+func _difficulty_stepper(id: String) -> Control:
+	var step := HBoxContainer.new()
+	step.alignment = BoxContainer.ALIGNMENT_CENTER
+	step.add_theme_constant_override("separation", 12)
+	var num := UiKit.display(UiKit.label("", 28 if landscape else 24, Color.WHITE), 4)
+	num.custom_minimum_size.x = 180 if landscape else 156
+	num.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var arrows: Array[Button] = []
+	var refresh := func() -> void:
+		var lv := Save.profile.virulence_selected(id)
+		num.text = "%s %d" % [str(data.difficulty.name).to_upper(), lv]
+		arrows[0].disabled = lv <= 1
+		arrows[1].disabled = lv >= Save.profile.virulence_unlocked(id)
+	for dir in [-1, 1]:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(72, 60)
+		b.text = "<" if dir < 0 else ">"
+		UiKit.style_button(b, "secondary")
+		UiKit.press_feedback(b)
+		b.set_meta("nav_id", "side_%s_%d" % [id, dir])
+		b.pressed.connect(func() -> void:
+			Sfx.play("click", 0.0)
+			Save.profile.set_virulence(id, Save.profile.virulence_selected(id) + dir)
+			Save.write()
+			refresh.call())
+		arrows.append(b)
+	step.add_child(arrows[0])
+	step.add_child(num)
+	step.add_child(arrows[1])
+	refresh.call()
+	return step
 
 
 func _start_side(id: String) -> void:
