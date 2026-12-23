@@ -53,6 +53,9 @@ func build(p_cfg: Dictionary, p_st: Dictionary, cosmetics: Dictionary, p_pal: Di
 		var c := _card(str(id))
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cards.add_child(c)
+	var swaps := int(st.get("rerolls", 0))
+	if swaps > 0 and Array(st.ids).any(func(i: Variant) -> bool: return Missions.can_reroll(st, str(i))):  # said once, not on every card
+		add_child(UiKit.label("%d free swap%s today" % [swaps, "" if swaps == 1 else "s"], 18, Color(pal.text, 0.6)))
 	add_child(_chest_panel())
 
 
@@ -92,7 +95,7 @@ func _card(id: String) -> Control:
 	top.add_child(sp)
 	if Missions.can_reroll(st, id):
 		var sw := Button.new()
-		sw.text = "SWAP · %d FREE" % int(st.get("rerolls", 0))
+		sw.text = "SWAP"
 		sw.custom_minimum_size = Vector2(150, 40)
 		_quiet(sw)
 		sw.set_meta("nav_id", "swap_%s" % str(g.get("id", "")))
@@ -100,7 +103,7 @@ func _card(id: String) -> Control:
 		sw.pressed.connect(func() -> void:
 			Sfx.play("click", 0.0)
 			on_reroll.call(id))
-		UiKit.tip(sw, "Swap this mission for another (once a day)")
+		UiKit.tip(sw, "Swap this mission for another")
 		top.add_child(sw)
 	elif claimed:
 		var stamp := UiKit.display(UiKit.label("CLAIMED", 26, DONE), 6)

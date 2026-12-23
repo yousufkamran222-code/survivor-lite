@@ -1017,6 +1017,9 @@ func _draw_strip(ci: CanvasItem) -> void:
 		return  # under an overlay (the buttons aren't drawn either)
 	var dc := dash_center()
 	_text(ci, dc + Vector2(-dash_radius, 10), "DASH", dash_radius * 2.0, 28, Color(1, 1, 1, 1.0 if world.can_dash() else 0.45), 7 if world.can_dash() else 0, HORIZONTAL_ALIGNMENT_CENTER)
+	if lean and size.y > size.x and world.ability != "":  # phone: an hourglass alone said nothing
+		var ac := ability_center()
+		_text(ci, ac + Vector2(-90.0, POWER_R + 30.0), str(world.ab.get("name", world.ability)).to_upper(), 180.0, 20, Color.WHITE, 6, HORIZONTAL_ALIGNMENT_CENTER)
 	var uc := upgrade_center()
 	var n := world.pending_levelups
 	if n > 0:
@@ -1155,6 +1158,8 @@ func _draw_upgrade_button() -> void:
 		if lean:  # under the weapon strip, where the weapons it talks about are
 			var br := build_rect()
 			pr.position = Vector2(br.position.x, br.end.y + 10.0)
+			if size.y > size.x and world.boss_index >= 0:  # phone: the boss bar spans that line
+				pr.position.y = maxf(pr.position.y, (248.0 if world.def_on else 214.0) + 30.0)
 		var sb := UiKit._box(Color(0.07, 0.04, 0.13, 0.8 * na), 19, 0)
 		sb.set_border_width_all(2)
 		sb.border_color = Color(accent, 0.6 * na)

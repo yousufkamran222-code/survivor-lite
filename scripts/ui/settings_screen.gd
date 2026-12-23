@@ -68,7 +68,7 @@ func _build() -> void:
 		Save.hints_seen = []
 		tips.text = "Tips will show again"
 		tips.disabled = true)
-	tips.disabled = Save.hints_seen.is_empty()
+	tips.visible = not Save.hints_seen.is_empty()  # greyed out on a first visit it looked broken
 	add_child(tips)
 	if Ads.privacy_options_required():  # GDPR: change your ad consent (UMP form)
 		var priv := UiKit.button("Privacy options (ads)", func() -> void: Ads.show_privacy_options(), 70)

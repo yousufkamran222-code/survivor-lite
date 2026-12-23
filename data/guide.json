@@ -13,7 +13,9 @@
         {"id": "chests", "title": "Elites and chests", "icon": "keystone", "body": "Elites are big glowing germs with a health bar and one special trick (see Germs). They drop a chest with a free level, or an evolution when a weapon is ready.", "unlock": {"stat": "elites", "min": 1}, "locked": "Defeat your first elite."},
         {"id": "outbreak", "title": "Outbreak", "icon": "outbreak", "body": "Kills fill the {outbreak} meter. When it's full, {tap} {OUTBREAK} for a 5 s frenzy: weapons fire faster, hit harder, you take half damage and earn more XP. Nearby germs turn gold and drop extra gold.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run."},
         {"id": "streaks", "title": "Kill streaks", "icon": "might", "body": "Kills less than a second apart build a streak. Higher streak tiers give extra damage, speed and fire rate while they last. Getting hit restarts the bonus from that point.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run."},
-        {"id": "side_effects", "title": "Side Effects", "icon": "viral", "body": "From level 6 a level-up can offer a Side Effect: a big boost with a drawback (faster germs, tougher germs or more damage taken). At most 2 per run. Take them when your build can handle the drawback.", "unlock": {"stat": "runs", "min": 3}, "locked": "Play 3 runs."}
+        {"id": "side_effects", "title": "Side Effects", "icon": "viral", "body": "From level 6 a level-up can offer a Side Effect: a big boost with a drawback (faster germs, tougher germs or more damage taken). At most 2 per run. Take them when your build can handle the drawback.", "unlock": {"stat": "runs", "min": 3}, "locked": "Play 3 runs."},
+        {"id": "missions", "title": "Daily missions", "icon": "trophy", "body": "Three new missions every day, easy to hard. They pay gold, plus a bonus when all three are done. Find them under DAILY on the menu.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run.", "plain": true},
+        {"id": "dailies", "title": "Daily missions", "icon": "trophy", "body": "Ten new dailies every day in five groups: General, Weapons, Small deck, Modes and Skill. Most take a few runs. They pay gold, the hard ones pay Genes too, and one of them carries a style you can see before you start. A finished daily waits on the Dailies page: press CLAIM to collect it (or CLAIM ALL). Finish all ten for a bonus.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run.", "overhaul": true}
       ]
     },
     {
@@ -80,11 +82,7 @@
       "name": "Modes",
       "icon": "mode_classic",
       "color": "#ffd166",
-      "auto": "modes",
-      "entries": [
-        {"id": "missions", "title": "Daily missions", "icon": "trophy", "body": "Three new missions every day, easy to hard. They pay gold, plus a bonus when all three are done. Find them under DAILY on the menu.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run.", "plain": true},
-        {"id": "dailies", "title": "Daily missions", "icon": "trophy", "body": "Ten new dailies every day in five groups: General, Weapons, Small deck, Modes and Skill. Most take a few runs. They pay gold, the hard ones pay Genes too, and one of them carries a style you can see before you start. A finished daily waits on the Dailies page: press CLAIM to collect it (or CLAIM ALL). Finish all ten for a bonus.", "unlock": {"stat": "runs", "min": 1}, "locked": "Finish your first run.", "overhaul": true}
-      ]
+      "auto": "modes"
     },
     {
       "id": "virulence",

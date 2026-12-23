@@ -654,7 +654,7 @@ STAGE_FLOORS = [
     ("wound", (58, 31, 31), (16, 7, 7), (24, 11, 10), [(184, 100, 88), (170, 78, 92), (150, 90, 66)], 25),  # warm flesh
     ("blood", (44, 10, 18), (12, 3, 5), (16, 4, 8), [(150, 30, 50), (120, 20, 60), (170, 60, 60)], 21),
     ("lungs", (44, 36, 46), (9, 7, 9), (7, 5, 7), [(130, 100, 112), (112, 88, 108), (140, 112, 118)], 22),  # cool dusty rose with a honeycomb of air sacs (it was a second Wound); kept dark so small germs show
-    ("gut", (48, 30, 8), (10, 6, 2), (16, 10, 3), [(140, 98, 30), (128, 66, 30), (152, 112, 40)], 23),  # warm amber (the dull ochre read as mud; green hid the green germs)
+    ("gut", (46, 22, 14), (10, 5, 3), (16, 8, 5), [(150, 84, 58), (132, 58, 46), (164, 100, 62)], 23),  # dark terracotta (ochre read as mud and swallowed the acid and yellow germs)
     ("brain", (44, 14, 42), (11, 4, 11), (16, 6, 16), [(170, 60, 150), (120, 50, 160), (190, 90, 170)], 24),
 ]
 

@@ -130,8 +130,11 @@ func _achievements(list: VBoxContainer) -> void:
 	# Done ones first, then by progress.
 	var rows := []
 	for a in achs:
-		rows.append([Save.profile.achievements.has(a.id), Save.profile.achievement_progress(a), a])
-	rows.sort_custom(func(x: Array, y: Array) -> bool: return x[0] and not y[0] or (x[0] == y[0] and x[1] > y[1]))
+		rows.append([Save.profile.achievements.has(a.id), Save.profile.achievement_progress(a), a, rows.size()])
+	rows.sort_custom(func(x: Array, y: Array) -> bool:  # ties keep the list's own order: easy goals first
+		if x[0] != y[0]:
+			return x[0]
+		return x[1] > y[1] if not is_equal_approx(x[1], y[1]) else x[3] < y[3])
 	var flat := Save.profile.flat()
 	for row in rows:
 		var done: bool = row[0]

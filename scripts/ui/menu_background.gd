@@ -154,7 +154,7 @@ func _draw_hero() -> void:
 	draw_texture_rect(_glow, Rect2(hc - Vector2(sl, sl), Vector2(sl, sl) * 2.0), false, Color(halo, 0.16))
 	_disc_at(hc, hr + 22.0 * hk, Color(halo, 0.08))
 	if darkfield:  # your cell, glancing around and gulping now and then
-		var a := -0.1 + 1.1 * sin(_t * 0.5) + 0.5 * sin(_t * 1.3)
+		var a := 0.28 * sin(_t * 0.5) + 0.1 * sin(_t * 1.3)  # looks about, but the tails stay out to the side (up they read as horns, down as legs)
 		var h := Vector2.from_angle(a)
 		var chomp := sin(clampf((fmod(_t, 4.0) - 3.5) / 0.4, 0.0, 1.0) * PI)
 		HeroArt.draw(self, hc + Vector2(0, sin(_t * 1.7) * 4.0 * hk), hr * 1.12, HeroArt.shape_of(look.get("shape", {})), skin,

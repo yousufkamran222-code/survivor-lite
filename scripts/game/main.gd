@@ -94,6 +94,7 @@ var _boss_warn_at := -1.0  # W7: run time of the Mother Cell warning (-1 = none 
 var _menu_gold_seen := -1  # W7: the gold the menu pill last showed (it counts from here)
 var _results_gold_tween: Tween
 var _collecting := false
+var _results_flown := false  # this results screen's coins have already flown in
 var _pickup_chain := 0  # gems collected in quick succession (pitch ladder)
 var _pickup_ms := 0
 var _life_best_streak := 0  # lifetime best at run start (for the NEW BEST STREAK call-out)
@@ -5122,6 +5123,12 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	_results_wallet = wallet
 	_results_gold_label = gold
 	_results_gold_tween = null
+	_results_flown = false
+	if _results_gold > 0:  # no press needed: "0" beside "+31 gold" read as not paid
+		get_tree().create_timer(t + (2.0 if animate or gold_from > 0 else 0.2)).timeout.connect(func() -> void:
+			if _results[0].visible and is_instance_valid(wallet) and wallet == _results_wallet and not _collecting and not _results_flown:
+				_results_flown = true
+				_gold_fly_in(_results_gold, false))
 	if animate or gold_from > 0:
 		_results_gold_tween = UiKit.count_up(gold, gold_from, _results_gold, 0.9, "+%d gold", t + (0.6 if animate else 0.0), 1.3)
 	else:
@@ -5434,7 +5441,7 @@ func _stat_tile(caption: String, value: float, kind: String, delay: float) -> Co
 func _collect(again: bool) -> void:
 	if _collecting:
 		return
-	if not again and _results_gold > 0 and is_instance_valid(_results_wallet) and is_instance_valid(_results_gold_icon):  # retry is instant
+	if not again and not _results_flown and _results_gold > 0 and is_instance_valid(_results_wallet) and is_instance_valid(_results_gold_icon):  # retry is instant
 		_collecting = true
 		await _gold_fly_in(_results_gold)
 		_collecting = false
@@ -5455,12 +5462,13 @@ func _collect(again: bool) -> void:
 ## The run total counts down as each coin leaves, the wallet counts up as it
 ## lands (climbing chime, little punch), then the game moves on. Buttons are
 ## locked meanwhile, and a still-running count-up is stopped first.
-func _gold_fly_in(amount: int) -> void:
+func _gold_fly_in(amount: int, leaving: bool = true) -> void:
 	if _results_gold_tween != null and _results_gold_tween.is_valid():
 		_results_gold_tween.kill()
-	for c in _results[1].get_children():
-		if c is Button:
-			c.disabled = true
+	if leaving:  # on the way out the run's total counts down and the buttons wait
+		for c in _results[1].get_children():
+			if c is Button:
+				c.disabled = true
 	var root: Control = _results[0]
 	var origin := root.get_global_rect().position
 	var src := _results_gold_icon.get_global_rect().get_center() - origin
@@ -5497,7 +5505,7 @@ func _gold_fly_in(amount: int) -> void:
 		tw.tween_callback(func() -> void:
 			coin.modulate.a = 1.0
 			left[0] -= part
-			if is_instance_valid(_results_gold_label):  # B-013: the results may have been rebuilt meanwhile
+			if leaving and is_instance_valid(_results_gold_label):  # B-013: the results may have been rebuilt meanwhile
 				_results_gold_label.text = "+%d gold" % maxi(left[0], 0))
 		tw.tween_method(func(q: float) -> void:
 			coin.position = p0.lerp(c1, q).lerp(c1.lerp(p2, q), q)
@@ -5765,7 +5773,7 @@ func _build_pause() -> void:
 			lines.append("%s: %s" % [str(world.cb[id].name), str(world.cb[id].desc)])
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 4)
-		var rules_head := "BOSS RULES" if world.bal.has("stage") else "%s %d RULES" % [str(data.difficulty.name).to_upper(), int(world.bal.get("virulence", 1))]
+		var rules_head := "STAGE RULE" if world.bal.has("stage") else "%s %d RULES" % [str(data.difficulty.name).to_upper(), int(world.bal.get("virulence", 1))]
 		box.add_child(UiKit.label(rules_head, 20, Color("#ff5a7a")))
 		var rl := UiKit.label("\n".join(lines), 17, Color(pal.text, 0.85))
 		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -5773,16 +5781,22 @@ func _build_pause() -> void:
 		box.add_child(rl)
 		panel.add_child(box)
 		info.add_child(panel)
-	btns.add_child(KeyNav.first(UiKit.button("RESUME", _resume, 120)))
+	btns.add_child(KeyNav.first(UiKit.button("RESUME", _resume, 120, "primary")))
 	if cheats_on:
 		btns.add_child(UiKit.button("CHEATS", _open_cheats, 80, "danger"))
 	btns.add_child(UiKit.button("SETTINGS", func() -> void:
 		UiKit.clear(col)
 		col.add_child(_settings_screen(_build_pause)), 90))
 	if _prologue:
-		btns.add_child(UiKit.button("Quit to menu", _quit_prologue, 80))
-	else:
-		btns.add_child(UiKit.button("Quit run", func() -> void: _show_results(false), 80))
+		btns.add_child(UiKit.button("QUIT TO MENU", _quit_prologue, 80))
+	else:  # ending a run takes two presses
+		var quit := UiKit.button("QUIT RUN", func() -> void: pass, 80)
+		quit.pressed.connect(func() -> void:
+			if quit.text == "QUIT RUN":
+				quit.text = "%s AGAIN TO QUIT" % ("CLICK" if UiKit.hover else "TAP")
+			else:
+				_show_results(false))
+		btns.add_child(quit)
 	if not _pause[0].visible:
 		UiKit.reveal(_pause)
 	else:
@@ -5829,9 +5843,8 @@ func _pause_build_card() -> Control:
 		cell.add_child(ic)
 		if not many:
 			var nm := UiKit.label(str(def.name), 15, Color.WHITE)
-			nm.custom_minimum_size.x = 128
-			nm.autowrap_mode = TextServer.AUTOWRAP_OFF
-			nm.clip_text = true
+			nm.custom_minimum_size.x = 142  # long names take two lines rather than losing letters
+			nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			cell.add_child(nm)
 		var lv := UiKit.label("EVOLVED" if evolved else "Lv %d" % int(world.owned[id]), 15, pal.ui_accent if evolved else Color(pal.text, 0.75))
 		lv.autowrap_mode = TextServer.AUTOWRAP_OFF

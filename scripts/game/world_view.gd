@@ -2390,7 +2390,7 @@ func _draw_top_layer() -> void:
 				if f.killed:
 					h *= 1.0 + kill_k
 				h *= 1.0 - 0.6 * maxf(0.0, (k - 0.75) / 0.25)  # shrink away at the end
-				if big < 0.2 and not f.killed and not f.crit:
+				if big < 0.2 and not f.killed and not f.crit and not f.get("boss", false):
 					h *= float(juice.get("num_small_scale", 1.0))  # chip hits: smaller, never fainter
 				var col := _num_color(big, f.killed)
 				if f.crit:  # Lab crit: a big gold number
@@ -2399,7 +2399,7 @@ func _draw_top_layer() -> void:
 				elif f.get("gold", false):
 					col = gold
 				col.a = 1.0 - maxf(0.0, (k - 0.75) / 0.25)
-				if big < 0.2 and not f.killed and not f.crit:
+				if big < 0.2 and not f.killed and not f.crit and not f.get("boss", false):
 					col.a *= small_a
 				digits.draw_number(ci, int(f.value), f.pos, h, col)
 	Prof.add("view.fx_draw", tp)
@@ -2815,9 +2815,13 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 		ev["gold"] = true  # her opening: hits on her read gold (size by damage, like any hit)
 	if juice.damage_numbers and (not _num_big or ev.get("crit", false) or ev.get("gold", false) or ev.get("big", false)):
 		var uid := int(ev.get("uid", -1))
+		var bi := world.boss_index if world != null else -1
+		var on_boss: bool = bi >= 0 and bi < world.e_uid.size() and world.e_uid[bi] == uid
 		var old: Variant = _num_by_uid.get(uid)
 		if old == null or old.t >= float(juice.get("num_merge_s", 0.0)) or old.killed:
 			old = _number_near(ev.pos)
+			if old != null and on_boss and not old.get("boss", false):
+				old = null  # her hits never adopt a germ's number (it would sit on her face)
 			if old != null:
 				if _num_by_uid.size() > 300:
 					_num_by_uid.clear()
@@ -2836,7 +2840,9 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 			# Numbers hop out sideways and fall back under gravity (instead of
 			# a straight rise), so a burst of hits sprays instead of stacking.
 			var spread := float(juice.get("num_spread", 0.0))
-			var f := {"kind": "num", "pos": _free_number_spot(ev.pos + Vector2(randf_range(-10, 10), randf_range(-24, -8))), "text": str(roundi(ev.amount)),
+			# A boss's numbers sit on her rim, not over her face (critic round 3: they read as debug labels).
+			var from: Vector2 = ev.pos + (Vector2(randf_range(-0.8, 0.8) * world.e_rad[bi], -world.e_rad[bi] - 16.0) if on_boss else Vector2(randf_range(-10, 10), randf_range(-24, -8)))
+			var f := {"kind": "num", "pos": _free_number_spot(from), "boss": on_boss, "text": str(roundi(ev.amount)),
 				"value": roundi(ev.amount), "frac": float(ev.get("frac", 0.0)), "uid": uid, "life": float(juice.get("num_life_s", 0.55)),
 				"vel": Vector2(randf_range(-spread, spread), -float(juice.get("num_rise", 0.0))), "grav": float(juice.get("num_grav", 0.0)), "killed": false,
 				"crit": ev.get("crit", false), "gold": ev.get("gold", false)}
