@@ -8,9 +8,10 @@ extends RefCounted
 ## `band` (the headband) and `visor` (the visor's eyes), each falling back to
 ## red / cyan. Every shape turns smoothly through all directions.
 ##
-## Everything here is a textured quad from one small atlas (a disc + a soft
-## line), so the renderer merges a whole cell into a draw call or two: each
-## polygon, line or other texture would be its own (perf.yml caught +27).
+## Everything here is a textured quad from one small atlas (disc, soft line,
+## two rings), so the renderer merges a whole cell into a draw call or two:
+## each polygon, line or other texture would be its own (perf.yml caught +27).
+## Keep the quad count low: each is a GDScript call every frame.
 
 const INK := Color("#100a22")
 const WHITE := Color("#f4f1ff")
@@ -27,10 +28,13 @@ static var _atlas: Texture2D
 static var _qp := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 static var _qc := PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])
 
-const SOLID_UV := Vector2(0.25, 0.5)  # the middle of the disc: plain colour
-const UV_SOLID := [SOLID_UV, SOLID_UV, SOLID_UV, SOLID_UV]
-const UV_DISC := [Vector2(1.0 / 256.0, 1.0 / 128.0), Vector2(127.0 / 256.0, 1.0 / 128.0), Vector2(127.0 / 256.0, 127.0 / 128.0), Vector2(1.0 / 256.0, 127.0 / 128.0)]
-const UV_LINE := [Vector2(0.75, 0.0), Vector2(0.75, 0.0), Vector2(0.75, 1.0), Vector2(0.75, 1.0)]
+# The atlas corners each kind of quad samples (built once: turning an Array into
+# a PackedVector2Array per quad was most of the hero's CPU time).
+static var UV_SOLID := PackedVector2Array([Vector2(0.125, 0.5), Vector2(0.125, 0.5), Vector2(0.125, 0.5), Vector2(0.125, 0.5)])
+static var UV_DISC := _cell_uv(0)
+static var UV_RING := _cell_uv(2)  # thin: width 8.5% of its outer radius
+static var UV_RING_WIDE := _cell_uv(3)  # 20%
+static var UV_LINE := PackedVector2Array([Vector2(0.375, 0.0), Vector2(0.375, 0.0), Vector2(0.375, 1.0), Vector2(0.375, 1.0)])
 
 
 static func shape_of(look: Dictionary) -> String:
@@ -72,8 +76,8 @@ static func draw(ci: CanvasItem, p: Vector2, r: float, shape: String, skin: Dict
 	_colours(d)
 	_frame(d, 0.0)
 	if float(d.rim) > 0.0 and shape != "amoeba":  # (the amoeba outlines its own shape)
-		_arc(d, Vector2.ZERO, r * 1.22, 0, TAU, 32, Color(0.02, 0.02, 0.08, 0.45 * float(d.rim)), 8.0)
-		_arc(d, Vector2.ZERO, r * 1.22, 0, TAU, 32, Color(1, 1, 1, 0.55 * float(d.rim)), 3.0)
+		_ring(d, Vector2.ZERO, r * 1.22 + 4.0, Color(0.02, 0.02, 0.08, 0.45 * float(d.rim)), true)
+		_ring(d, Vector2.ZERO, r * 1.22 + 1.5, Color(1, 1, 1, 0.55 * float(d.rim)))
 	match shape:
 		"original":
 			_original(d)
@@ -120,26 +124,36 @@ static func _frame(d: Dictionary, rot: float) -> void:
 	(d.ci as CanvasItem).draw_set_transform(d.p, rot, d.scale)
 
 
-## The atlas: left half a soft-edged disc, right half a soft-edged line profile.
+## The atlas, four 128px cells: disc, soft line profile, thin ring, wide ring.
 static func _texture() -> Texture2D:
 	if _atlas == null:
-		var img := Image.create(256, 128, false, Image.FORMAT_RGBA8)
+		var img := Image.create(512, 128, false, Image.FORMAT_RGBA8)
 		for y in 128:
 			var line := clampf(minf(y + 0.5, 127.5 - y) / 24.0, 0.0, 1.0)
-			for x in 256:
-				var a := line if x >= 128 else clampf((62.0 - Vector2(x + 0.5 - 64.0, y + 0.5 - 64.0).length()) / 1.6 + 0.5, 0.0, 1.0)
-				img.set_pixel(x, y, Color(1, 1, 1, a))
+			for x in 128:
+				var dist := Vector2(x + 0.5 - 64.0, y + 0.5 - 64.0).length()
+				var disc := clampf((62.0 - dist) / 1.6 + 0.5, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1, 1, 1, disc))
+				img.set_pixel(x + 128, y, Color(1, 1, 1, line))
+				img.set_pixel(x + 256, y, Color(1, 1, 1, minf(disc, clampf((dist - 62.0 * 0.915) / 1.6 + 0.5, 0.0, 1.0))))
+				img.set_pixel(x + 384, y, Color(1, 1, 1, minf(disc, clampf((dist - 62.0 * 0.8) / 1.6 + 0.5, 0.0, 1.0))))
 		_atlas = ImageTexture.create_from_image(img)
 	return _atlas
 
 
-static func _quad(d: Dictionary, a: Vector2, b: Vector2, c: Vector2, e: Vector2, col: Color, uv: Array = UV_SOLID) -> void:
+static func _cell_uv(i: int) -> PackedVector2Array:
+	var x0 := (i * 128 + 1.0) / 512.0
+	var x1 := (i * 128 + 127.0) / 512.0
+	return PackedVector2Array([Vector2(x0, 1.0 / 128.0), Vector2(x1, 1.0 / 128.0), Vector2(x1, 127.0 / 128.0), Vector2(x0, 127.0 / 128.0)])
+
+
+static func _quad(d: Dictionary, a: Vector2, b: Vector2, c: Vector2, e: Vector2, col: Color, uv: PackedVector2Array = UV_SOLID) -> void:
 	_qp[0] = a
 	_qp[1] = b
 	_qp[2] = c
 	_qp[3] = e
 	_qc.fill(col)
-	(d.ci as CanvasItem).draw_primitive(_qp, _qc, PackedVector2Array(uv), d.tex)
+	(d.ci as CanvasItem).draw_primitive(_qp, _qc, uv, d.tex)
 
 
 ## A disc; `col` already carries the tint (ink and whites pass it in).
@@ -151,10 +165,10 @@ static func _c(d: Dictionary, c: Color) -> Color:
 	return c * (d.tint as Color)
 
 
-static func _oval(d: Dictionary, at: Vector2, rx: float, ry: float, col: Color) -> void:
+static func _oval(d: Dictionary, at: Vector2, rx: float, ry: float, col: Color, uv: PackedVector2Array = UV_DISC) -> void:
 	var x := rx * 63.0 / 62.0
 	var y := ry * 63.0 / 62.0
-	_quad(d, at + Vector2(-x, -y), at + Vector2(x, -y), at + Vector2(x, y), at + Vector2(-x, y), col, UV_DISC)
+	_quad(d, at + Vector2(-x, -y), at + Vector2(x, -y), at + Vector2(x, y), at + Vector2(-x, y), col, uv)
 
 
 ## Screen-space light (from the top left) in the current frame.
@@ -167,20 +181,25 @@ static func _line(d: Dictionary, a: Vector2, b: Vector2, col: Color, w: float) -
 	_quad(d, a + n, b + n, b - n, a - n, col, UV_LINE)
 
 
-## A polyline with mitred joints (no gaps or double-drawn corners).
+## A polyline with mitred joints (no notches, and no doubled corners on
+## see-through colours): one quad per segment, one normal per segment.
 static func _strip(d: Dictionary, pts: PackedVector2Array, col: Color, w: float, closed: bool = false) -> void:
 	var n := pts.size()
+	var segs := n if closed else n - 1
+	var normals := PackedVector2Array()
+	normals.resize(segs)
+	for i in segs:
+		var t := (pts[(i + 1) % n] - pts[i]).normalized()
+		normals[i] = Vector2(-t.y, t.x)
+	var half := w * 0.62
 	var side := PackedVector2Array()
 	side.resize(n)
 	for i in n:
-		var before := pts[(i - 1 + n) % n] if closed or i > 0 else pts[i]
-		var after := pts[(i + 1) % n] if closed or i < n - 1 else pts[i]
-		var t0 := (pts[i] - before).normalized()
-		var t1 := (after - pts[i]).normalized()
-		var normal := (t0 + t1).normalized().orthogonal()
-		var k := absf(normal.dot((t1 if t1 != Vector2.ZERO else t0).orthogonal()))
-		side[i] = normal * w * 0.62 / maxf(k, 0.5)
-	for i in n if closed else n - 1:
+		var n1 := normals[i] if i < segs else normals[segs - 1]
+		var n0 := normals[(i - 1 + segs) % segs] if closed or i > 0 else n1
+		var m := (n0 + n1).normalized()
+		side[i] = m * (half / maxf(m.dot(n1), 0.5))
+	for i in segs:
 		var j := (i + 1) % n
 		_quad(d, pts[i] + side[i], pts[j] + side[j], pts[j] - side[j], pts[i] - side[i], col, UV_LINE)
 
@@ -189,13 +208,16 @@ static func _loop(d: Dictionary, pts: PackedVector2Array, col: Color, w: float) 
 	_strip(d, pts, col, w, true)
 
 
+## A whole circle of outer radius `r`: one quad.
+static func _ring(d: Dictionary, c: Vector2, r: float, col: Color, wide: bool = false) -> void:
+	_oval(d, c, r, r, col, UV_RING_WIDE if wide else UV_RING)
+
+
 static func _arc(d: Dictionary, c: Vector2, r: float, a0: float, a1: float, points: int, col: Color, w: float) -> void:
-	var full := absf(a1 - a0 - TAU) < 0.001
-	var n := points if full else points - 1
 	var pts := PackedVector2Array()
 	for i in points:
-		pts.append(c + Vector2.from_angle(a0 + (a1 - a0) * i / n) * r)
-	_strip(d, pts, col, w, full)
+		pts.append(c + Vector2.from_angle(a0 + (a1 - a0) * i / (points - 1)) * r)
+	_strip(d, pts, col, w)
 
 
 ## A filled outline, as a fan around `c` (any shape that `c` can see all of).
@@ -213,9 +235,9 @@ static func _ball(d: Dictionary, at: Vector2 = Vector2.ZERO, rr: float = -1.0) -
 	if float(d.alpha) < 1.0 or d.dark:
 		_disc(d, at, r, d.shade)
 		_disc(d, at + _light(d) * r * 0.09, r * 0.88, d.body)
-		_arc(d, at, r + float(d.r) * 0.045, 0.0, TAU, 40, ink, float(d.r) * 0.09)
+		_ring(d, at, r + float(d.r) * 0.09, ink)
 		if d.dark:  # a dark body needs a light edge to stand off a dark floor
-			_arc(d, at, r - float(d.r) * 0.03, 0.0, TAU, 40, _c(d, Color(LIGHT_LINE, 0.7)), float(d.r) * 0.06)
+			_ring(d, at, r, _c(d, Color(LIGHT_LINE, 0.7)))
 		return
 	_disc(d, at, r + float(d.r) * 0.09, ink)
 	_disc(d, at, r, d.shade)
@@ -272,7 +294,7 @@ static func _pattern(d: Dictionary) -> void:
 				var br := r * (0.12 + 0.04 * float(k % 2))
 				var a := sin(ph * PI)
 				_disc(d, at, br, Color(pc, 0.25 * a))
-				_arc(d, at, br, 0, TAU, 14, Color(pc, 0.95 * a), r * 0.06)
+				_ring(d, at, br * 1.1, Color(pc, 0.95 * a), true)
 		"glitch":  # torn scan bars in the two ghost colours, jumping in bursts
 			var other := _c(d, CosmeticArt.nucleus_color(skin, CYAN))
 			var burst := 1.0 if fmod(t, 1.7) < 0.18 else 0.0
@@ -370,7 +392,7 @@ static func _face_eyes(d: Dictionary, c: Vector2, gap: float, er: float, brow: f
 ## A D-shaped grin: flat top, round bottom, a bar of teeth.
 static func _grin(d: Dictionary, c: Vector2, w: float, h: float, teeth: bool) -> void:
 	var pts := PackedVector2Array()
-	var n := 16
+	var n := 10
 	for i in n + 1:  # the bottom curve, right corner to left
 		var a := PI * i / n
 		pts.append(c + Vector2(cos(a) * w * 0.5, sin(a) * h))
@@ -407,9 +429,9 @@ static func _original(d: Dictionary) -> void:
 	_cilia(d, 12, true)
 	ci.draw_texture_rect(_cell_tex, Rect2(-q, -q, q * 2.0, q * 2.0), false, d.body)
 	if d.dark:
-		_arc(d, Vector2.ZERO, r * 0.97, 0.0, TAU, 40, _c(d, Color(LIGHT_LINE, 0.75)), r * 0.07)
+		_ring(d, Vector2.ZERO, r * 1.005, _c(d, Color(LIGHT_LINE, 0.75)))
 	elif float(d.alpha) < 1.0:
-		_arc(d, Vector2.ZERO, r, 0.0, TAU, 40, _c(d, Color(INK, 0.7)), r * 0.09)
+		_ring(d, Vector2.ZERO, r * 1.045, _c(d, Color(INK, 0.7)))
 	_frame(d, 0.0)  # patterns stay upright while the body turns under them
 	_pattern(d)
 	ci.draw_set_transform(d.p, 0.0, Vector2.ONE.lerp(sc, 0.5))
@@ -475,7 +497,7 @@ static func _bandana(d: Dictionary) -> void:
 	for side: float in [-1.0, 1.0]:  # tails, always behind the ball
 		var pts := PackedVector2Array()
 		var dir := back.rotated(side * (0.3 + 0.45 * up))
-		var n := 8
+		var n := 6
 		var length := r * (1.1 + 0.55 * float(d.speed)) * (1.0 - 0.25 * up)
 		for i in n + 1:
 			var f := float(i) / n
@@ -489,7 +511,7 @@ static func _bandana(d: Dictionary) -> void:
 	var y := (-0.49 + head.y * 0.07) * r
 	var band := PackedVector2Array()
 	var half := 0.19 * r
-	var n := 10
+	var n := 7
 	for i in n + 1:  # top edge, left to right
 		var x := lerpf(-1.0, 1.0, float(i) / n)
 		var yy := y - half
@@ -557,7 +579,7 @@ static func _amoeba(d: Dictionary) -> void:
 	var reach := 0.42 + 0.16 * float(d.speed) + 0.06 * sin(t * 7.0) * float(d.speed) + 0.2 * float(d.chomp)
 	var pts := PackedVector2Array()
 	var inner := PackedVector2Array()
-	var n := 56
+	var n := 40
 	var lit := _light(d) * r * 0.08
 	for i in n:
 		var a := TAU * i / n
@@ -570,8 +592,11 @@ static func _amoeba(d: Dictionary) -> void:
 		pts.append(v)
 		inner.append(v * 0.86 + lit)
 	if float(d.rim) > 0.0:
-		_loop(d, pts, Color(0.02, 0.02, 0.08, 0.45 * float(d.rim)), r * 0.4)
-		_loop(d, pts, Color(1, 1, 1, 0.55 * float(d.rim)), r * 0.22)
+		var coarse := PackedVector2Array()  # half the points: it's a soft halo
+		for i in range(0, n, 2):
+			coarse.append(pts[i])
+		_loop(d, coarse, Color(0.02, 0.02, 0.08, 0.45 * float(d.rim)), r * 0.4)
+		_loop(d, coarse, Color(1, 1, 1, 0.55 * float(d.rim)), r * 0.22)
 	_glitch_ghosts(d, pts)
 	if _own_cilia(d):
 		var skin: Dictionary = d.skin
