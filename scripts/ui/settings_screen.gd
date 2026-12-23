@@ -40,15 +40,17 @@ func _build() -> void:
 		Save.sfx_volume = v
 		Sfx.apply_settings()
 		Sfx.play("pickup", 0.0)))
-	add_child(_choice_row("Vibration", ["Off", "On"], 1 if Save.vibration else 0, func(i: int) -> void:
-		Save.vibration = i == 1
-		Sfx.vibrate(40)))
+	var mouse := UiKit.hover  # desktop: nothing to vibrate, no battery to save
+	if not mouse:
+		add_child(_choice_row("Vibration", ["Off", "On"], 1 if Save.vibration else 0, func(i: int) -> void:
+			Save.vibration = i == 1
+			Sfx.vibrate(40)))
 	var shakes := [0.0, 0.5, 1.0, 1.5]
 	add_child(_choice_row("Screen shake", ["Off", "Low", "Normal", "High"], maxi(shakes.find(Save.shake), 0), func(i: int) -> void:
 		Save.shake = shakes[i]))
 	var caps := [30, 60, 0]
 	var gfx_from := get_child_count()  # W3 desktop: from here to the note goes in the right column
-	add_child(_choice_row("Frame rate", ["Battery 30", "60", "Max"], maxi(caps.find(Save.fps_cap), 0), func(i: int) -> void:
+	add_child(_choice_row("Frame rate", ["30" if mouse else "Battery 30", "60", "Max"], maxi(caps.find(Save.fps_cap), 0), func(i: int) -> void:
 		Save.fps_cap = caps[i]))
 	add_child(_choice_row("Graphics", ["Sharp", "Fast"], Save.graphics, func(i: int) -> void:
 		Save.graphics = i))
@@ -57,7 +59,7 @@ func _build() -> void:
 	var fps_on := Save.show_fps == 1 or (Save.show_fps == -1 and debug_fps_default)
 	add_child(_choice_row("Show FPS", ["Off", "On"], 1 if fps_on else 0, func(i: int) -> void:
 		Save.show_fps = i))
-	add_child(UiKit.label("Max uses your screen's full refresh rate (smoothest). Battery 30 saves the most power. Fast graphics draws at a lower resolution: smoother on slower phones and browsers. Auto quality trims effects when the game can't keep up.", 19, Color(pal.text, 0.55)))
+	add_child(UiKit.label("Choose Fast graphics if the game stutters. Auto quality trims effects when it can't keep up." if mouse else "Max uses your screen's full refresh rate (smoothest). Battery 30 saves the most power. Fast graphics draws at a lower resolution: smoother on slower phones and browsers. Auto quality trims effects when the game can't keep up.", 19, Color(pal.text, 0.55)))
 	for i in range(gfx_from, get_child_count()):
 		get_child(i).set_meta("right", true)
 	var tips := UiKit.button("Show tips again", func() -> void: pass, 70)

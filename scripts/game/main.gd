@@ -62,6 +62,8 @@ var _summary := {}
 var _menu_bg: MenuBackground
 var _new_achievements: Array = []
 var _new_cosmetics: Array = []  # cosmetic items this run unlocked (results screen)
+var _daily_page: DailiesScreen
+var _chest_pop: Variant
 var _missions_done: Array = []  # daily missions this run completed ({id, text, reward}; results screen)
 var _pop_sound := {}  # the equipped pop style's look (kill sound + pitch)
 var _menu_toast_node: Control = null
@@ -461,6 +463,8 @@ func _menu_back() -> void:
 		_mode_pick[0].visible = false
 	elif _start_pop != null and is_instance_valid(_start_pop[0]) and _start_pop[0].visible:
 		_start_pop[0].visible = false
+	elif _chest_pop != null and is_instance_valid(_chest_pop[0]) and _chest_pop[0].visible:
+		_chest_pop[0].visible = false
 	elif _menu_page == "abilities":
 		_show_lab()
 	elif _menu_page == "arsenal" and _arsenal_holding():
@@ -1071,8 +1075,8 @@ func _handle_events(events: Array) -> void:
 				_evo_moments.append(ev)  # played when the chest closes
 				_moments.append([world.time, "evolution"])
 			"evolution_ready":
-				if campaign and world.boss_index >= 0:  # her phases drop the chests: no toast over her fight
-					hud.pop("EVOLUTION READY", pal.ui_accent, 1.6)
+				if campaign and world.boss_index >= 0:  # her phases drop the chests: a short card, up top
+					hud.toast("EVOLUTION READY", pal.ui_accent, 1.4)
 				else:
 					hud.toast("EVOLUTION READY", pal.ui_accent, 2.4)
 					var boss_near := campaign and (world.boss_arrive_t > 0.0 or (world.boss_due_t() > 0.0 and world.boss_due_t() - world.time < 10.0))
@@ -1606,10 +1610,17 @@ func _fit_overlays() -> void:
 		all.append(_mode_pick)
 	if _start_pop != null and is_instance_valid(_start_pop[0]):
 		all.append(_start_pop)
+	if _chest_pop != null and is_instance_valid(_chest_pop[0]):
+		all.append(_chest_pop)
 	if _menu_hero != null and is_instance_valid(_menu_hero) and _menu_bg.size.x > 0.0:
 		var hc := _menu_hero.get_global_rect().get_center()  # the hero follows its slot (also in the two-column menu)
 		_menu_bg.hero_x = hc.x / _menu_bg.size.x
 		_menu_bg.hero_y = hc.y / _menu_bg.size.y
+	var quiet := Rect2()
+	if _menu_left != null and is_instance_valid(_menu_left) and _menu_left.is_visible_in_tree() and _menu_bg.size.x > 0.0:
+		var lr := _menu_left.get_global_rect().grow(36.0)
+		quiet = Rect2(lr.position / _menu_bg.size, lr.size / _menu_bg.size)
+	_menu_bg.quiet = quiet
 	for o in all:
 		var center: Control = o[1].get_parent()
 		var s := 1.0
@@ -1727,6 +1738,8 @@ func _show_menu() -> void:
 		_mode_pick[0].visible = false
 	if _start_pop != null and is_instance_valid(_start_pop[0]):
 		_start_pop[0].visible = false
+	if _chest_pop != null and is_instance_valid(_chest_pop[0]):
+		_chest_pop[0].visible = false
 	_hide_all()
 	_set_screen("menu")
 	_merge_cloud()  # a CrazyGames cloud save waiting to be merged (Portal)
@@ -1885,6 +1898,8 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		col.add_child(body)
 		left.custom_minimum_size.x = 470
 		left.alignment = BoxContainer.ALIGNMENT_CENTER
+		_menu_left = left
+		right.custom_minimum_size.x = 750  # the Relapse map is narrower: the columns must not slide about
 		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		right.alignment = BoxContainer.ALIGNMENT_CENTER
 		body.add_child(left)
@@ -1898,7 +1913,8 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	title.centred = not wide
 	title.gold = pal.ui_accent
 	left.add_child(title)
-	var tight := not wide and _stages_cleared() >= _base_stage_count() and _stage_count() > _base_stage_count()  # the Relapse row needs the room
+	var two_rows := _stages_cleared() >= _base_stage_count() and _stage_count() > _base_stage_count()
+	var tight := not wide and two_rows  # the Relapse row needs the room
 	if tight:
 		col.add_theme_constant_override("separation", 4)
 		right.add_theme_constant_override("separation", 6)
@@ -1909,10 +1925,10 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		left.add_child(tag)
 	# The hero (its weapons orbiting), then the map and the card.
 	var hero := Control.new()
-	hero.custom_minimum_size.y = 250 if wide else (28 if tight else 150)
+	hero.custom_minimum_size.y = (190 if two_rows else 250) if wide else (28 if tight else 150)
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_menu_hero = hero
-	_menu_bg.hero_scale = 1.45 if wide else (0.0 if tight else 0.95)
+	_menu_bg.hero_scale = (1.0 if two_rows else 1.45) if wide else (0.0 if tight else 0.95)  # two map rows: a smaller hero
 	(right if wide else left).add_child(hero)
 	var cols := []
 	for wid in GameData.stage_weapons(data, _stages_cleared(), Save.profile.weapons.keys()).slice(0, 4):
@@ -1976,10 +1992,12 @@ func _next_opening() -> String:
 			at = st
 			names = []
 		if st == at:
-			names.append("SIDE MODES" if str(f.id) == "infection" else str(f.get("name", f.id)))
+			var nm := "SIDE MODES" if str(f.id) == "infection" else str(f.get("name", f.id))
+			names.append(nm.replace(" ", "\u00a0"))  # a wrap never splits a name
 	return "" if names.is_empty() else "Clear Stage %d to open %s" % [at, " + ".join(names)]
 
 
+var _menu_left: Control  # the desktop hub's title column
 var _start_pop = null  # the starting-weapon picker (a UiKit.overlay), built on demand
 
 
@@ -2296,7 +2314,7 @@ func _boss_portrait(st: Dictionary, open: bool, sz: float) -> Control:
 	root.size = Vector2(sz, sz)
 	if tex == null:
 		return root
-	var cell := tex.get_height() / 2
+	var cell := tex.get_width() / 16
 	for row in (2 if open else 1):
 		var at := AtlasTexture.new()
 		at.atlas = tex
@@ -3467,11 +3485,15 @@ func _show_dailies() -> void:
 	var cfg := _missions_cfg()
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
+	_load_weapon_names()  # the chest names the weapon its style dresses
+	StyleScreen.darkfield = overhaul and str(bal.overhaul.get("art", "")) == "darkfield"
 	var page := DailiesScreen.new()
 	page.on_back = _show_menu
 	page.on_claim = _claim_daily
 	page.on_reroll = _reroll_daily
 	page.show_genes = _feature_open("lab")
+	page.wallet = _gold_pill(Save.gold)
+	_daily_page = page
 	page.build(cfg, _missions_today(), data.cosmetics, pal)
 	col.add_child(page)
 	UiKit.screen_in(page, "missions")
@@ -3493,6 +3515,8 @@ func _claim_daily(id: String) -> void:
 	var cfg := _missions_cfg()
 	var st := _missions_today()
 	var ctx := _missions_ctx()
+	var gold_before := Save.gold
+	var from := _daily_page.claim_from if is_instance_valid(_daily_page) else Vector2.ZERO
 	var got := []
 	if id == "":
 		got = Missions.claim_all(Save.profile, cfg, st, Save.now(), ctx)
@@ -3510,14 +3534,124 @@ func _claim_daily(id: String) -> void:
 	for e in got:
 		Analytics.event("mission_claim", {"id": str(e.id).get_slice(":", 0), "reward": int(e.reward)})
 	var paid := Missions.paid(got)
-	var msg := "+%d gold" % int(paid[0]) + ("  +%d Genes" % int(paid[1]) if int(paid[1]) > 0 else "")
-	for e in got:
-		if str(e.get("cosmetic", "")) != "":
-			msg += "  +" + str(Cosmetics.find(data.cosmetics, str(e.cosmetic)).get("name", "style"))
-	if got.any(func(e: Dictionary) -> bool: return bool(e.get("week", false))):
-		msg = "WEEK COMPLETE!  " + msg
+	var genes := int(paid[1]) if _feature_open("lab") else 0
+	var week := got.any(func(e: Dictionary) -> bool: return bool(e.get("week", false)))
+	if not Missions.is_v2(cfg) or not (stages_build and cfg.has("week")):
+		var msg := "+%d gold" % int(paid[0]) + ("  +%d Genes" % genes if genes > 0 else "")
+		_show_missions()
+		_menu_toast(msg, 1.6, Color("#7cff9b"))
+		return
 	_show_dailies()
-	_menu_toast(msg, 1.6, Color("#7cff9b"))
+	var chest: Array = got.filter(func(e: Dictionary) -> bool: return str(e.id) == "all")
+	if chest.is_empty():
+		_gold_to_wallet(from, gold_before, int(paid[0]), genes)
+	else:
+		_open_daily_chest(chest[0], int(paid[0]), genes, week, gold_before)
+
+
+func _load_weapon_names() -> void:
+	for u in Arsenal.weapons(data.upgrades):
+		StyleScreen.weapon_names[str(u.id)] = GameData.text(bal, str(u.name))
+
+
+## Claimed gold flies from the button to the wallet, which counts up.
+func _gold_to_wallet(from: Vector2, before: int, gold: int, genes: int) -> void:
+	if not is_instance_valid(_daily_page) or gold <= 0:
+		return
+	var wallet := _daily_page.wallet
+	var label: Label = wallet.find_children("*", "Label", true, false)[0]
+	label.text = str(before)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(wallet):
+		return
+	var root: Control = _menu[0]
+	var origin := root.get_global_rect().position
+	var dst := wallet.get_global_rect().get_center() - origin
+	var n := clampi(gold / 25, 6, 16)
+	for k in n:
+		var coin := UpgradeIcon.make("gold", pal.ui_accent, 40)
+		coin.position = from - origin - Vector2(20, 20) + Vector2(randf_range(-50, 50), randf_range(-16, 16))
+		coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(coin)
+		var tw := coin.create_tween()
+		tw.tween_interval(0.035 * k)
+		tw.tween_property(coin, "position", dst - Vector2(20, 20), 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tw.tween_callback(func() -> void:
+			Sfx.play("pickup", 0.0, 1.0 + 0.5 * k / float(n))
+			coin.queue_free())
+	var t := label.create_tween()
+	t.tween_interval(0.5)
+	t.tween_method(func(q: float) -> void: label.text = str(before + roundi(gold * q)), 0.0, 1.0, 0.035 * n)
+	var gain := UiKit.display(UiKit.label("+%d%s" % [gold, "  +%d Genes" % genes if genes > 0 else ""], 34, Color("#7cff9b")), 8)
+	gain.autowrap_mode = TextServer.AUTOWRAP_OFF
+	gain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gain.position = dst + Vector2(-90, 34)
+	root.add_child(gain)
+	var g := gain.create_tween()
+	g.tween_property(gain, "position:y", gain.position.y + 30.0, 1.4)
+	g.parallel().tween_property(gain, "modulate:a", 0.0, 0.5).set_delay(0.9)
+	g.tween_callback(gain.queue_free)
+
+
+## The chest's own moment: it opens and shows what was inside.
+func _open_daily_chest(e: Dictionary, gold: int, genes: int, week: bool, gold_before: int) -> void:
+	if _chest_pop == null or not is_instance_valid(_chest_pop[0]):
+		_chest_pop = UiKit.overlay(ui_root, 0.85)
+	var col: VBoxContainer = _chest_pop[1]
+	UiKit.clear(col)
+	var body := UiKit.modal(col, "WEEK COMPLETE!" if week else "DAILY CHEST", pal.ui_accent, 620)
+	var art := DailiesScreen.ChestOpen.new()
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	body.add_child(art)
+	var loot := HBoxContainer.new()
+	loot.alignment = BoxContainer.ALIGNMENT_CENTER
+	loot.add_theme_constant_override("separation", 28)
+	loot.add_child(UiKit.amount("gold", "+%d" % gold, pal.ui_accent, 44))
+	if genes > 0:
+		loot.add_child(UiKit.amount("gene", "+%d" % genes, DailiesScreen.GENE, 44))
+	body.add_child(loot)
+	var cos := str(e.get("cosmetic", ""))
+	var it: Dictionary = Cosmetics.find(data.cosmetics, cos) if cos != "" and bool(e.get("paid", true)) and Cosmetics.earned(Cosmetics.find(data.cosmetics, cos), Save.profile) else {}
+	var shown: Array = [loot]
+	var close := func() -> void:
+		_chest_pop[0].visible = false
+		_gold_to_wallet(get_viewport().get_visible_rect().size / 2.0, gold_before, gold, 0)
+	if not it.is_empty():
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 16)
+		var pic := StyleScreen.Swatch.new()
+		pic.item = it
+		pic.pal = pal
+		pic.weapon = str(it.get("weapon", "bolt"))
+		pic.custom_minimum_size = Vector2(200, 110)
+		pic.clip_contents = true
+		row.add_child(pic)
+		var nm := UiKit.display(UiKit.label("NEW STYLE\n" + DailiesScreen.style_name(it).to_upper(), 24, DailiesScreen.STYLE_PINK), 6)
+		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+		row.add_child(nm)
+		body.add_child(row)
+		shown.append(row)
+		var eq := UiKit.button("EQUIP", func() -> void: pass, 80, "secondary")
+		eq.pressed.connect(func() -> void:
+			if Cosmetics.equip(data.cosmetics, Save.profile, cos, str(it.get("weapon", ""))):
+				Save.write()
+				Sfx.play("upgrade", 0.0)
+				eq.text = "EQUIPPED"
+				eq.disabled = true)
+		body.add_child(eq)
+		shown.append(eq)
+	var ok := KeyNav.first(UiKit.button("NICE!", close, 96, "primary"))
+	body.add_child(ok)
+	shown.append(ok)
+	UiKit.reveal(_chest_pop)
+	for k in shown.size():  # the loot comes out after the lid does
+		var c: Control = shown[k]
+		c.modulate.a = 0.0
+		var tw := c.create_tween()
+		tw.tween_interval(0.8 + 0.2 * k)
+		tw.tween_property(c, "modulate:a", 1.0, 0.2)
 
 
 ## Square-ish button with an icon over a label (menu bottom row).
@@ -3612,8 +3746,7 @@ func _show_style() -> void:
 	StyleScreen.darkfield = overhaul and str(bal.overhaul.get("art", "")) == "darkfield"
 	StyleScreen.enemy_defs = data.enemies  # overhaul germ colours
 	StyleScreen.weapons = Cosmetics.ALL_WEAPONS if overhaul else Cosmetics.WEAPONS  # WD D3: a tab per weapon
-	for u in Arsenal.weapons(data.upgrades):
-		StyleScreen.weapon_names[str(u.id)] = GameData.text(bal, str(u.name))
+	_load_weapon_names()
 	scr.setup(data.cosmetics, pal, _show_menu)
 	col.add_child(scr)
 	UiKit.screen_in(scr, "style")
@@ -4728,15 +4861,21 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	col.add_child(bv)
 	if campaign and stage_k >= 0 and won and overhaul:  # critic round 6: the boss you beat, stamped CURED
 		var holder := Control.new()
-		holder.custom_minimum_size = Vector2(0, 150)
-		var face := _boss_portrait(GameData.stage_def(data, stage_k), true, 290.0)
+		holder.custom_minimum_size = Vector2(0, 176)
+		var face := _boss_portrait(GameData.stage_def(data, stage_k), true, 280.0)
 		holder.add_child(face)
-		holder.resized.connect(func() -> void: face.position = Vector2(holder.size.x / 2.0 - 145.0, -70.0))
-		var stamp := UiKit.display(UiKit.label("CURED", 44, Color("#7cff9b")), 6)
-		stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
+		holder.resized.connect(func() -> void: face.position = Vector2(holder.size.x / 2.0 - 140.0, -44.0))  # clear of the title above
+		var stamp := PanelContainer.new()  # a rubber stamp slapped across her corner
+		var ink := UiKit._box(Color(0.03, 0.14, 0.07, 0.94), 12, 12)
+		ink.set_border_width_all(5)
+		ink.border_color = Color("#7cff9b")
+		stamp.add_theme_stylebox_override("panel", ink)
+		var word := UiKit.display(UiKit.label("CURED", 40, Color("#7cff9b")), 4)
+		word.autowrap_mode = TextServer.AUTOWRAP_OFF
+		stamp.add_child(word)
 		holder.add_child(stamp)
 		stamp.rotation = -0.22
-		holder.resized.connect(func() -> void: stamp.position = Vector2(holder.size.x / 2.0 + 62.0, 6.0))  # beside her, not across her eyes
+		holder.resized.connect(func() -> void: stamp.position = Vector2(holder.size.x / 2.0 + 36.0, 108.0))  # below her eyes
 		if animate:
 			stamp.modulate.a = 0.0
 			var stw := stamp.create_tween()
@@ -4874,7 +5013,8 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			if str(it.get("cat", "")) == "shape":
 				rv.add_child(_cell_card(it))
 		for f in Campaign.features_at(data, _virulence_cleared):  # content this clear brings back
-			rv.add_child(_feature_card(f))
+			if str(f.kind) != "menu":
+				rv.add_child(_feature_card(f))
 	elif _virulence_cleared > 0 and not campaign:
 		var txt := "V%d CLEARED!" % _virulence_cleared
 		if _virulence_cleared < Profile.MAX_VIRULENCE:
@@ -4882,8 +5022,21 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		extra.add_child(UiKit.chip(txt, Color("#ff5a7a"), Color(0.1, 0.04, 0.08), 22))
 	if extra.get_child_count() > 0:
 		rv.add_child(extra)
-	# New achievements wrap inside the rewards card (they used to take a row each).
-	if not _new_achievements.is_empty():
+	# Campaign: the small stuff (new menu pages, achievements) is one line, not a card each.
+	if campaign:
+		var also: Array = []
+		if _virulence_cleared > 0:
+			for f in Campaign.features_at(data, _virulence_cleared):
+				if str(f.kind) == "menu":
+					also.append(str(f.name).capitalize())
+		if _new_achievements.size() == 1:
+			also.append("Achievement: %s" % _new_achievements[0].name)
+		elif _new_achievements.size() > 1:
+			also.append("%d achievements" % _new_achievements.size())
+		if not also.is_empty():
+			var al := UiKit.label("Also unlocked: " + " · ".join(also), 19, Color(pal.text, 0.75))
+			rv.add_child(al)
+	elif not _new_achievements.is_empty():
 		var flow := HFlowContainer.new()
 		flow.alignment = FlowContainer.ALIGNMENT_CENTER
 		flow.add_theme_constant_override("h_separation", 8)

@@ -410,7 +410,7 @@ def _periodic_noise(size: int, rng, lo: float, hi: float) -> np.ndarray:
 # highlight). Both layers live in one atlas (body rows, then detail rows) so
 # the view draws them interleaved from one texture: one draw call, and each
 # germ's eyes stay on its own body.
-def _vivid_frames(kind: str, ang: float, n: int):
+def _vivid_frames(kind: str, ang: float, n: int, rage: bool = False):
     B = DF_BODY
     c = (np.arange(n) + 0.5) / n * 2 - 1
     px, py = np.meshgrid(c, c)
@@ -447,6 +447,8 @@ def _vivid_frames(kind: str, ang: float, n: int):
     v_body = np.where(inside > 0, v * inside / np.maximum(a_body, 1e-6), 0.0)
     fade = np.clip((1.0 - np.hypot(px, py)) / 0.08, 0, 1)
     body_f = np.dstack([v_body, v_body, v_body, a_body * fade])
+    if kind.startswith("boss"):
+        return body_f, _boss_face(kind, ang, px, py, body, fade, aa, rage)
     dv = np.zeros_like(px)
     da = np.zeros_like(px)
 
@@ -463,28 +465,11 @@ def _vivid_frames(kind: str, ang: float, n: int):
         er, ex, eys = 0.24 * B, 0.3 * B, 0.3 * B
     elif kind == "charger":
         er, ex, eys = 0.2 * B, 0.55 * B, 0.26 * B
-    elif kind in ("boss", "boss_clot", "boss_spore"):
-        er, ex, eys = 0.2 * B, 0.44 * B, 0.36 * B
-    elif kind == "boss_gut":
-        er, ex, eys = 0.15 * B, 0.5 * B, 0.46 * B
-    if kind == "boss_mind":  # folds (dark grooves) and one big eye
-        for k in range(7):
-            a = 2 * np.pi * k / 7
-            g = np.abs(np.hypot(px - 0.55 * B * np.cos(a), py - 0.55 * B * np.sin(a)) - 0.32 * B)
-            over(0.12, np.clip(1 - g / (0.035 * B), 0, 1) * body * 0.5)
-    if kind == "boss_gut":  # a wide mouth toward you
-        md = np.hypot((lx - 0.62 * B) / 0.16, ly / 0.5) - B
-        over(0.05, _aa_mask(md * 0.16, aa) * body)
-        for t in (-0.25, 0.0, 0.25):  # teeth
-            over(0.95, _aa_mask(_circ(lx, ly, 0.66 * B, t * B, 0.06 * B), aa) * body)
-    elif kind == "brute":
+    if kind == "brute":
         er, ex = 0.19 * B, 0.42 * B
     elif kind == "splitter":
         ex = 0.3 * B
-    sides = (-1, 1)
-    if kind == "boss_mind":
-        sides, er, ex, eys = (0,), 0.36 * B, 0.12 * B, 0.0
-    for side in sides:
+    for side in (-1, 1):
         ey = side * eys
         ed = _circ(lx, ly, ex, ey, er)
         over(0.08, _aa_mask(ed - 0.07 * B, aa))  # dark eye rim
@@ -493,6 +478,110 @@ def _vivid_frames(kind: str, ang: float, n: int):
         over(1.0, _aa_mask(_circ(lx, ly, ex + 0.2 * er, ey - 0.3 * er, 0.2 * er), aa))  # glint
     det_f = np.dstack([dv, dv, dv, da * fade])
     return body_f, det_f
+
+
+def _seg(px, py, a, b, r):
+    """Distance to a capsule from a to b with radius r."""
+    pax, pay, bax, bay = px - a[0], py - a[1], b[0] - a[0], b[1] - a[1]
+    h = np.clip((pax * bax + pay * bay) / max(bax * bax + bay * bay, 1e-9), 0, 1)
+    return np.hypot(pax - bax * h, pay - bay * h) - r
+
+
+def _boss_face(kind: str, ang: float, px, py, body, fade, aa: float, rage: bool):
+    """A stage boss's face: upright on screen (so it reads as a face), pupils and
+    a small shift of the whole face toward you. rage = her later HP phases."""
+    B = DF_BODY
+    rgb = np.zeros(px.shape + (3,))
+    da = np.zeros_like(px)
+
+    def over(col, alpha):
+        nonlocal rgb, da
+        na = alpha + da * (1 - alpha)
+        mix = col * alpha[..., None] if isinstance(col, np.ndarray) else np.array(col) * alpha[..., None]
+        rgb = np.where(na[..., None] > 0, (mix + rgb * (da * (1 - alpha))[..., None]) / np.maximum(na, 1e-6)[..., None], 0)
+        da = na
+
+    ink = (0.07, 0.03, 0.08)
+    white = (1.0, 1.0, 1.0)
+    lx, ly = np.cos(ang), np.sin(ang)  # where she looks (screen space)
+    fx, fy = px - 0.09 * B * lx, py - 0.09 * B * ly
+    u = B
+    hd = np.hypot(px + 0.34 * B, (py + 0.5 * B) / 0.6)
+    over(white, np.clip(1 - hd / (0.22 * B), 0, 1) ** 1.2 * body * 0.5)  # gloss
+    if kind == "boss_mind":  # folds
+        for k in range(7):
+            a = 2 * np.pi * k / 7
+            g = np.abs(np.hypot(px - 0.62 * B * np.cos(a), py - 0.62 * B * np.sin(a)) - 0.3 * B)
+            over(ink, np.clip(1 - g / (0.035 * B), 0, 1) * body * 0.45)
+    if rage:  # hot cracks running out from the face
+        rng = np.random.default_rng(len(kind) * 31 + 5)
+        for k in range(6):
+            a = 2 * np.pi * k / 6 + 0.45
+            pts = [(0.5 * u * np.cos(a), 0.5 * u * np.sin(a))]
+            for step in (0.68, 0.84, 1.02):
+                j = a + rng.uniform(-0.22, 0.22)
+                pts.append((step * u * np.cos(j), step * u * np.sin(j)))
+            for s in range(3):
+                d = _seg(px, py, pts[s], pts[s + 1], (0.04 - 0.01 * s) * u)
+                over((0.45, 0.02, 0.06), _aa_mask(d - 0.022 * u, aa) * body)
+                over((1.0, 0.62, 0.2), _aa_mask(d, aa) * body)
+    # eyes
+    if kind == "boss_mind":
+        eyes, er, ey = [0.0], 0.29 * u, -0.16 * u
+    elif kind == "boss_gut":
+        eyes, er, ey = [-0.34 * u, 0.34 * u], 0.155 * u, -0.34 * u
+    else:
+        eyes, er, ey = [-0.31 * u, 0.31 * u], 0.2 * u, -0.17 * u
+    iris = (1.0, 0.86, 0.22) if rage else white
+    for ex in eyes:
+        ed = _circ(fx, fy, ex, ey, er)
+        over(ink, _aa_mask(ed - 0.065 * u, aa))
+        over(iris, _aa_mask(ed, aa))
+        cx, cy = ex + 0.34 * er * lx, ey + 0.34 * er * ly + 0.08 * er
+        if rage:  # slit pupils
+            over((0.5, 0.0, 0.05), _aa_mask(_seg(fx, fy, (cx, cy - 0.45 * er), (cx, cy + 0.45 * er), 0.17 * er), aa))
+        else:
+            over(ink, _aa_mask(_circ(fx, fy, cx, cy, 0.52 * er), aa))
+        over(white, _aa_mask(_circ(fx, fy, cx + 0.18 * er, cy - 0.24 * er, 0.17 * er), aa))
+    # brows: angry, low toward the middle (lower still when enraged)
+    drop = (0.3 if rage else 0.12) * er
+    if kind == "boss_mind":
+        brows = [((-1.25 * er, ey - 1.15 * er - 0.1 * er), (0.0, ey - 0.78 * er + drop)),
+                 ((0.0, ey - 0.78 * er + drop), (1.25 * er, ey - 1.25 * er))]
+    else:
+        brows = [((s * (abs(eyes[-1]) + 1.05 * er), ey - 1.6 * er), (s * (abs(eyes[-1]) - 0.85 * er), ey - 0.95 * er + drop))
+                 for s in (-1, 1)]
+    for a, b in brows:
+        over(ink, _aa_mask(_seg(fx, fy, a, b, 0.062 * u), aa))
+    # mouth: a wide grin with fangs; open and full of teeth when enraged
+    wide = {"boss_gut": 0.62, "boss_mind": 0.34}.get(kind, 0.45) * u
+    top = {"boss_gut": 0.04, "boss_mind": 0.28}.get(kind, 0.2) * u
+    deep = {"boss_gut": 0.4, "boss_mind": 0.24}.get(kind, 0.24) * u
+    if rage:
+        deep *= 1.55
+        wide *= 1.08
+    lip = top + 0.09 * u * (fx / wide) ** 2 * (-1)  # corners curl up
+    md = np.maximum((np.hypot(fx / wide, (fy - lip) / deep) - 1.0) * min(wide, deep), lip - fy)
+    over(ink, _aa_mask(md - 0.055 * u, aa))
+    over((0.36, 0.04, 0.12) if rage else (0.17, 0.02, 0.1), _aa_mask(md, aa))
+    over((0.92, 0.3, 0.36), _aa_mask(md, aa) * _aa_mask(_circ(fx, fy, 0.0, top + deep * 1.02, wide * 0.55), aa))  # tongue
+    inside = _aa_mask(md, aa)
+    teeth = (-0.66, -0.33, 0.0, 0.33, 0.66) if rage else (-0.56, 0.56)
+    for t in teeth:
+        tx = t * wide
+        h = (0.2 if abs(t) > 0.5 else 0.13) * u
+        base = top - 0.09 * u * t * t
+        hang = np.clip((fy - base) / h, 0, 1)
+        tooth = np.abs(fx - tx) - 0.075 * u * (1 - hang)
+        over(white, _aa_mask(np.maximum(tooth, np.maximum(base - 0.01 - fy, fy - base - h)), aa) * inside)
+    if rage:  # lower teeth
+        for t in (-0.42, 0.0, 0.42):
+            tx = t * wide
+            base = top + deep * np.sqrt(max(1 - t * t, 0)) * 0.96
+            rise = np.clip((base - fy) / (0.13 * u), 0, 1)
+            tooth = np.abs(fx - tx) - 0.065 * u * (1 - rise)
+            over(white, _aa_mask(np.maximum(tooth, np.maximum(fy - base, base - 0.13 * u - fy)), aa) * inside)
+    return np.dstack([rgb[..., 0], rgb[..., 1], rgb[..., 2], da * fade])
 
 
 def build_overhaul_germs() -> None:
@@ -514,15 +603,18 @@ def build_overhaul_germs() -> None:
 
 def build_overhaul_boss(n: int = 192) -> None:
     """boss_df.png: the Mother Cell at twice the germ frame size (she is drawn
-    ~260 px wide): row 0 body (tinted), row 1 detail (eyes + gloss), DF_DIRS facings.
+    ~260 px wide): row 0 body (tinted), row 1 face (untinted), row 2 the face once
+    her HP phases turn (enraged), DF_DIRS facings.
     boss_df_<sprite>.png: the campaign stage bosses (stages.json boss.sprite)."""
     for kind, out in [("boss", "boss_df.png"), ("boss_clot", "boss_df_clot.png"), ("boss_spore", "boss_df_spore.png"),
                       ("boss_gut", "boss_df_gut.png"), ("boss_mind", "boss_df_mind.png")]:
-        atlas = np.zeros((n * 2, n * DF_DIRS, 4))
+        atlas = np.zeros((n * 3, n * DF_DIRS, 4))
         for k in range(DF_DIRS):
-            b, d = _vivid_frames(kind, 2 * np.pi * k / DF_DIRS, n)
+            ang = 2 * np.pi * k / DF_DIRS
+            b, d = _vivid_frames(kind, ang, n)
             atlas[0:n, k * n:(k + 1) * n] = b
             atlas[n:2 * n, k * n:(k + 1) * n] = d
+            atlas[2 * n:3 * n, k * n:(k + 1) * n] = _vivid_frames(kind, ang, n, rage=True)[1]
         _save_rgba(atlas, ROOT / "assets" / "processed" / "overhaul" / out)
 
 
@@ -561,7 +653,7 @@ def build_overhaul_player(n: int = 128) -> None:
 STAGE_FLOORS = [
     ("wound", (58, 31, 31), (16, 7, 7), (24, 11, 10), [(184, 100, 88), (170, 78, 92), (150, 90, 66)], 25),  # warm flesh
     ("blood", (44, 10, 18), (12, 3, 5), (16, 4, 8), [(150, 30, 50), (120, 20, 60), (170, 60, 60)], 21),
-    ("lungs", (64, 40, 40), (14, 8, 8), (20, 12, 12), [(160, 112, 105), (142, 94, 90), (172, 131, 120)], 22),  # salmon tissue, 25% darker (critic round 5: pale floors hid small germs) (violet / mauve read like the Brain, slate like the Wound)
+    ("lungs", (44, 36, 46), (9, 7, 9), (7, 5, 7), [(130, 100, 112), (112, 88, 108), (140, 112, 118)], 22),  # cool dusty rose with a honeycomb of air sacs (it was a second Wound); kept dark so small germs show
     ("gut", (48, 30, 8), (10, 6, 2), (16, 10, 3), [(140, 98, 30), (128, 66, 30), (152, 112, 40)], 23),  # warm amber (the dull ochre read as mud; green hid the green germs)
     ("brain", (44, 14, 42), (11, 4, 11), (16, 6, 16), [(170, 60, 150), (120, 50, 160), (190, 90, 170)], 24),
 ]
@@ -570,7 +662,7 @@ STAGE_FLOORS = [
 def build_stage_floors() -> None:
     for (name, base, blot, net, cols, seed) in STAGE_FLOORS:
         build_overhaul_background(512, base=base, blot=blot, net=net, cols=cols, seed=seed,
-                                  out=f"bg_{name}.png")
+                                  out=f"bg_{name}.png", alveoli=name == "lungs")
 
 
 def build_wound_cut() -> None:
@@ -606,7 +698,7 @@ def build_wound_cut() -> None:
 
 
 def build_overhaul_background(size: int = 512, base=(16, 34, 52), blot=(4, 8, 10), net=(3, 8, 9),
-                              cols=None, seed: int = 7, out: str = "bg_df.png") -> None:
+                              cols=None, seed: int = 7, out: str = "bg_df.png", alveoli: bool = False) -> None:
     """bg_df.png: a living agar plate: deep teal-blue with big soft blotches,
     a faint cell-wall network, out-of-focus cells and specks. Seamless (FFT
     noise and wrapped distances). The campaign's organ floors reuse it with
@@ -636,6 +728,20 @@ def build_overhaul_background(size: int = 512, base=(16, 34, 52), blot=(4, 8, 10
         cx, cy = rng.uniform(0, size), rng.uniform(0, size)
         dd = wrap_d(cx, cy)
         img += (np.exp(-(dd / rng.uniform(0.7, 1.6)) ** 2) * rng.uniform(14, 34))[..., None] * np.array([0.6, 0.9, 1.0])
+    if alveoli:  # the lungs: a seamless honeycomb of air sacs (walls where two centres tie)
+        step = size / 5.0
+        ux = xx + _periodic_noise(size, rng, 3, 6) * 13.0  # bent coordinates: round, uneven sacs, not a tile grid
+        uy = yy + _periodic_noise(size, rng, 3, 6) * 13.0
+        ds = []
+        for i in range(5):
+            for j in range(5):
+                dx = np.abs(ux - (i + 0.5 * (j % 2)) * step - rng.uniform(-24, 24)) % size
+                dy = np.abs(uy - (j + 0.5) * step - rng.uniform(-24, 24)) % size
+                ds.append(np.hypot(np.minimum(dx, size - dx), np.minimum(dy, size - dy)))
+        d = np.sort(np.stack(ds), axis=0)
+        wall = np.exp(-((d[1] - d[0]) / 13.0) ** 2)
+        sac = np.clip(1 - d[0] / (step * 0.55), 0, 1)
+        img += wall[..., None] * np.array([24.0, 13.0, 16.0]) - sac[..., None] * np.array([8.0, 6.0, 5.0])
     img += rng.normal(0, 1.0, (size, size, 1))
     Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGB").save(ROOT / "assets" / "processed" / "overhaul" / out, optimize=True)
     print(f"wrote assets/processed/overhaul/{out}")

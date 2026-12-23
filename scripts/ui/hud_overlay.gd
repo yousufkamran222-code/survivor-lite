@@ -879,6 +879,7 @@ func _draw_bars(ci: CanvasItem) -> void:
 		var bname := str(world.bal.rift.boss.name) if world.rift_state == World.RIFT_ACTIVE else str(world.enemy_defs[world.e_type[world.boss_index]].name)
 		if lean and size.x > size.y:  # campaign desktop: in the top strip beside the panel, out of the fight (critic round 2)
 			r = Rect2(TOP_PANEL.end.x + 40.0, 58.0, w - TOP_PANEL.end.x - 40.0 - 150.0, 20.0)
+			_rrect(ci, Rect2(r.position.x - 16.0, 16.0, r.size.x + 32.0, 76.0), 20.0, Color(0.06, 0.03, 0.13, 0.86))  # damage numbers ran through her name
 			_text(ci, Vector2(r.position.x, 46.0), bname.to_upper(), r.size.x, 24, GameData.color(str(world.boss_def.get("color", "#ffffff"))).lightened(0.3), 6, HORIZONTAL_ALIGNMENT_CENTER)
 			_bar(ci, r, f, pal.hp_bar)
 			for ph in world.boss_def.get("phase_at", []):  # her phase marks
@@ -1151,11 +1152,14 @@ func _draw_upgrade_button() -> void:
 		var tw := font.get_string_size(_notice_text, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
 		var right := c.x - UPGRADE_R - 12.0
 		var pr := Rect2(right - tw - 28.0, c.y - 18.0, tw + 28.0, 38.0)  # a pill: loose text read as debris
+		if lean:  # under the weapon strip, where the weapons it talks about are
+			var br := build_rect()
+			pr.position = Vector2(br.position.x, br.end.y + 10.0)
 		var sb := UiKit._box(Color(0.07, 0.04, 0.13, 0.8 * na), 19, 0)
 		sb.set_border_width_all(2)
 		sb.border_color = Color(accent, 0.6 * na)
 		draw_style_box(sb, pr)
-		draw_string(font, Vector2(pr.position.x, c.y + 8.0), _notice_text, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, nfs, Color(accent, na))
+		draw_string(font, Vector2(pr.position.x, pr.position.y + 26.0), _notice_text, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, nfs, Color(accent, na))
 	if not on:
 		return  # nothing banked: no button (it swallowed drags and dash taps)
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)

@@ -157,9 +157,18 @@ static func _tip_show(c: Control) -> void:
 	var w := 0.0
 	for line in text.split("\n"):
 		w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-	w = minf(ceilf(w) + 2.0, TIP_MAX_W)
-	_tip_label.custom_minimum_size.x = w
-	_tip_label.size = Vector2(w, 0)  # or the first show wraps at width 0 and comes out as a tall slab
+	# Wrap only what is too long to sit on its own lines: a wrapping label
+	# that was never laid out reports the height of one word per line, so the
+	# first tip of a session came out as a tall empty slab.
+	var fits := ceilf(w) + 2.0 <= TIP_MAX_W
+	_tip_label.autowrap_mode = TextServer.AUTOWRAP_OFF if fits else TextServer.AUTOWRAP_WORD_SMART
+	_tip_label.custom_minimum_size = Vector2(ceilf(w) + 2.0 if fits else TIP_MAX_W, 0.0)
+	if not fits:
+		_tip_label.size = Vector2(TIP_MAX_W, 0.0)
+		var lines := 0
+		for line in text.split("\n"):
+			lines += maxi(1, ceili(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / (TIP_MAX_W - 30.0)))
+		_tip_label.custom_minimum_size.y = lines * font.get_height(fs)
 	_tip.size = Vector2.ZERO
 	_tip.reset_size()
 	var ts := _tip.get_combined_minimum_size()

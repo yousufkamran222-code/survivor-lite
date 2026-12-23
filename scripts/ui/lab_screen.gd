@@ -714,7 +714,7 @@ func _respec(b: Button) -> void:
 		return
 	if not _respec_armed:
 		_respec_armed = true
-		b.text = "Tap again to reset"
+		b.text = "%s again to reset" % _tap()
 		Sfx.play("click", 0.0)
 		return
 	_respec_armed = false
@@ -752,9 +752,9 @@ func _genes_pill() -> Control:
 ## W7: says exactly where the next Genes come from (an empty balance says how to fill it).
 func _genes_hint() -> String:
 	if stage_genes:
-		return "Genes: clear a new stage, kill bosses, win side modes. Tap a node."
+		return "Genes: clear a new stage, kill bosses, win side modes. %s a node." % _tap()
 	if not UiKit.motion:
-		return "Win Virulence levels to earn Genes. Tap a node."
+		return "Win Virulence levels to earn Genes. %s a node." % _tap()
 	var g: Dictionary = cfg.get("genes", {})
 	var fc: Array = g.get("first_clear", [])
 	var nv := clampi(int(Save.profile.flat().get("best_virulence", 0)) + 1, 1, maxi(fc.size(), 1))
@@ -762,7 +762,7 @@ func _genes_hint() -> String:
 	how += ", win again (+%d), or on a loss from Virulence %d, +%d per minute survived." % [int(g.get("repeat_win", 0)), int(g.get("per_minute_from_v", 0)), int(g.get("per_minute", 0))]
 	if int(g.get("boss_kill", 0)) > 0:  # W9 overhaul Lab
 		how += " Mother Cell kill: +%d." % int(g.boss_kill)
-	return how + (" Then tap a node." if Save.profile.genes <= 0 else " Tap a node.")
+	return how + ((" Then %s a node." % _tap().to_lower()) if Save.profile.genes <= 0 else (" %s a node." % _tap()))
 
 
 func _set_genes_text(v: int) -> void:
@@ -855,3 +855,7 @@ class NodeIcon:
 		IconArt.draw(self, key, c, r * 2.0, col if state >= 1 else Color(col, 0.85))
 		if state == 0:
 			draw_circle(c, r, Color(0.05, 0.03, 0.1, 0.22))
+
+
+static func _tap() -> String:
+	return "Click" if UiKit.hover else "Tap"

@@ -244,7 +244,7 @@ func setup(game_data: Dictionary) -> void:
 			if str(game_data.enemies[k].get("behavior", "")) == "boss":
 				_boss_type = k
 		if _boss_type >= 0 and ResourceLoader.exists("res://assets/processed/overhaul/boss_df.png"):
-			_boss_batch = _batch(load("res://assets/processed/overhaul/boss_df.png"), 16, ENEMY_DIRS, 2)
+			_boss_batch = _batch(load("res://assets/processed/overhaul/boss_df.png"), 16, ENEMY_DIRS, 3)
 		_germ_scale = float(bal.get("overhaul", {}).get("germ_draw_scale", 1.0))
 		var ts: Dictionary = bal.get("overhaul", {}).get("germ_type_scale", {})
 		_type_scale.clear()
@@ -772,7 +772,7 @@ func _draw_weapon_auras_back(ci: CanvasItem, p: Vector2, r: float) -> void:
 func _draw_weapon_auras_front(ci: CanvasItem, p: Vector2, r: float, nc: Vector2, nr: float) -> void:
 	var bolt := _wcharge("bolt")
 	if bolt >= 0.0:
-		var c := _wcolor("bolt", pal.bolt)
+		var c := _wcolor("bolt", _bolt_base())
 		var fire := clampf(1.0 - bolt * 6.0, 0.0, 1.0)  # just fired: flash
 		var cr := nr * (0.25 + 0.3 * bolt + 0.35 * fire)
 		var cp := p + nc
@@ -1005,6 +1005,12 @@ func add_zoom_punch(amount: float) -> void:
 
 
 ## Weapon colour, switched to its evolution colour once evolved.
+## The unstyled bolt's colour: near-white read as a pill on the dark slide.
+func _bolt_base() -> Color:
+	var bfx: Dictionary = _wfx.get("bolt", {})
+	return GameData.color(str(bfx.color)) if bfx.has("color") else pal.bolt
+
+
 func _wcolor(weapon: String, base: Color) -> Color:
 	var evolved := world != null and world.evolved.has(weapon)
 	return CosmeticArt.weapon_color(_wstyle, weapon, base, evolved, evo_colors.get(weapon))
@@ -1052,7 +1058,7 @@ func _evo_kill(ev: Dictionary, max_fx: int) -> void:
 				_add_fx({"kind": "dot", "pos": p, "vel": Vector2(cos(a), sin(a)) * randf_range(300, 560), "drag": 7.0,
 					"color": Color.WHITE if k % 2 else cc.lightened(0.4), "r": 2.5, "life": 0.2}, max_fx + 20)
 		"bolt":
-			var bc := _wcolor("bolt", pal.bolt)
+			var bc := _wcolor("bolt", _bolt_base())
 			for k in n:
 				var a := randf() * TAU
 				_add_fx({"kind": "dot", "pos": p, "vel": Vector2(cos(a), sin(a)) * randf_range(220, 420), "drag": 4.0,
@@ -1909,8 +1915,11 @@ func _fill_enemies(view: Rect2) -> void:
 		var face := (pp - p).angle()
 		var sz := r * _blob_scale * pulse * _germ_scale * (_type_scale[t] if t < _type_scale.size() else 1.0)
 		if t == _boss_type and _boss_batch != null:
+			var rage := world.boss_phase >= 2 and i == world.boss_index  # her face turns with her HP phases
+			if rage and world.boss_phase >= 3:
+				c = c.lerp(Color(1.0, 0.22, 0.2, c.a), 0.22 + 0.14 * sin(world.time * 9.0))
 			_boss_batch.add(p, sz, c, face, asp, 0)
-			_boss_batch.add(p, sz, Color(1, 1, 1, c.a), face, asp, 1)
+			_boss_batch.add(p, sz, Color(1, 1, 1, c.a), face, asp, 2 if rage else 1)
 			continue
 		_enemies.add(p, sz, c, face, asp, t if _darkfield else 0)
 		if _detail_row0 > 0:
@@ -1931,7 +1940,7 @@ func _fill_bullets() -> void:
 	_streaks.begin()
 	_bolt_core.begin()
 	_bolt_heads.begin()
-	var bc: Color = _wcolor("bolt", pal.bolt)
+	var bc: Color = _wcolor("bolt", _bolt_base())
 	var trail := Color(bc, 0.35)
 	var evo := _evo("bolt")
 	var glow := Color(bc, 0.1 if _darkfield else 0.22)  # additive on the dark slide: far less needed
@@ -1977,7 +1986,7 @@ func _fill_bolts_df(fx_cfg: Dictionary, bc: Color, evo: bool) -> void:
 	var tail_a := float(fx_cfg.get("tail_alpha_evo" if evo else "tail_alpha", 0.45)) if fx_cfg.has("tail_alpha_evo") else float(fx_cfg.get("tail_alpha", 0.45))
 	var sw := float(fx_cfg.get("streak_w_evo" if evo else "streak_w", 0.95)) if fx_cfg.has("streak_w_evo") else 0.95  # streak width / head width
 	var core := Color(1, 1, 1, float(fx_cfg.get("core_alpha_evo" if evo else "core_alpha", 0.7)))
-	var glow := Color(bc, float(fx_cfg.get("glow_alpha", 0.12)))
+	var glow := Color(bc, float(fx_cfg.get("glow_alpha", 0.12) if evo else fx_cfg.get("glow_base", 0.0)))
 	var white := Color(1, 1, 1, 0.9)
 	var b_pos := world.b_pos
 	var b_rad := world.b_rad
@@ -1990,7 +1999,7 @@ func _fill_bolts_df(fx_cfg: Dictionary, bc: Color, evo: bool) -> void:
 	var bw: Dictionary = world.wstats.get("bolt", {})
 	var life0 := float(bw.get("range", 0.0)) / maxf(float(bw.get("speed", 1.0)), 1.0) + 0.15 if not bw.is_empty() else -1.0
 	var fade_s := float(fx_cfg.get("fade_in_s", 0.0))
-	var glow_k := float(fx_cfg.get("glow_r_evo", 3.2))
+	var glow_k := float(fx_cfg.get("glow_r_evo", 3.2) if evo else fx_cfg.get("glow_r_base", 3.0))
 	var streak_k := float(fx_cfg.get("streak_alpha_k", 1.8))  # the old overlapping discs added up brighter than one disc
 	var core_out := _bake_bolt_core(bc, evo, glow_k, glow.a, core.a)
 	for i in b_pos.size():
@@ -2029,7 +2038,8 @@ func _fill_bolts_df(fx_cfg: Dictionary, bc: Color, evo: bool) -> void:
 ## into one texture, rebuilt only when the colour or evolution changes.
 ## Returns the texture's outer radius in head radii (the quad's size factor).
 func _bake_bolt_core(bc: Color, evo: bool, glow_k: float, glow_a: float, core_a: float) -> float:
-	var out := maxf(glow_k * 0.5, 1.0) if evo else 1.0
+	var halo := evo or glow_a > 0.0
+	var out := maxf(glow_k * 0.5, 1.0) if halo else 1.0
 	var key := "%s|%s|%.3f|%.3f|%.3f" % [bc.to_html(), evo, glow_k, glow_a, core_a]
 	if key == _bolt_core_key:
 		return out
@@ -2044,7 +2054,7 @@ func _bake_bolt_core(bc: Color, evo: bool, glow_k: float, glow_a: float, core_a:
 			var d := Vector2(x + 0.5 - h, y + 0.5 - h).length() / edge  # in head radii
 			var head := clampf((1.0 - d) * edge + 0.5, 0.0, 1.0)  # ~1 px soft edges
 			var cw := core_a * clampf((core_r - d) * edge + 0.5, 0.0, 1.0)
-			var gw := glow_a * clampf((glow_k * 0.5 - d) * edge + 0.5, 0.0, 1.0) if evo else 0.0
+			var gw := glow_a * clampf(1.0 - d / (glow_k * 0.5), 0.0, 1.0) * (1.6 if not evo else 1.0) if halo else 0.0
 			var k := head + gw
 			img.set_pixel(x, y, Color(minf(bc.r * k + cw, 1.0), minf(bc.g * k + cw, 1.0), minf(bc.b * k + cw, 1.0), 1.0))
 	_bolt_core.setup(ImageTexture.create_from_image(img), int(bal.perf.max_projectiles))
@@ -2868,7 +2878,7 @@ const NUMBER_SPOTS: Array[Vector2] = [Vector2.ZERO, Vector2(0, -30), Vector2(52,
 func _free_number_spot(at: Vector2) -> Vector2:
 	for off in NUMBER_SPOTS:
 		var p := at + off
-		var clear := true
+		var clear: bool = world == null or p.distance_to(world.p_pos) > world.p_radius + 22.0  # not on your face
 		for f in _last_nums:
 			if f.t < f.life * 0.75 and absf(f.pos.x - p.x) < 42.0 and absf(f.pos.y - p.y) < 26.0:
 				clear = false

@@ -12,6 +12,8 @@ var on_back: Callable
 var on_claim: Callable  # (id) - "all" = the chest
 var on_reroll: Callable  # (id)
 var show_genes := true  # off until the Lab exists: an unexplained currency reads as noise
+var wallet: Control  # the gold pill claims fly into (Main builds it)
+var claim_from := Vector2.ZERO  # where the last CLAIM / OPEN was pressed (screen)
 
 const CHEST_TEX := "res://assets/processed/overhaul/chest.png"
 
@@ -31,8 +33,18 @@ func build(p_cfg: Dictionary, p_st: Dictionary, cosmetics: Dictionary, p_pal: Di
 	custom_minimum_size.x = 1400 if UiKit.wide else 660
 	var now := Time.get_datetime_dict_from_system()
 	var left_s := 86400 - (int(now.hour) * 3600 + int(now.minute) * 60 + int(now.second))
-	add_child(UiKit.header("DAILY MISSIONS", pal.ui_accent, on_back,
-		[UiKit.pill("NEW IN %dh %02dm" % [left_s / 3600, (left_s % 3600) / 60], Color("#5ce1e6"), 22)], 46 if UiKit.wide else 38))
+	var right: Array = []
+	if Missions.unclaimed(st).size() >= 2:  # one press for the lot
+		var all := UiKit.button("CLAIM ALL", func() -> void: pass, 60, "positive")
+		all.custom_minimum_size.x = 210 if UiKit.wide else 180
+		all.set_meta("nav_id", "claim_all")
+		all.pressed.connect(func() -> void: _claim(all, ""))
+		right.append(all)
+	if UiKit.wide:
+		right.append(UiKit.pill("NEW IN %dh %02dm" % [left_s / 3600, (left_s % 3600) / 60], Color("#5ce1e6"), 22))
+	if wallet != null:
+		right.append(wallet)
+	add_child(UiKit.header("DAILY MISSIONS", pal.ui_accent, on_back, right, 46 if UiKit.wide else 32))
 	var cards: BoxContainer = HBoxContainer.new() if UiKit.wide else VBoxContainer.new()
 	cards.add_theme_constant_override("separation", 18 if UiKit.wide else 14)
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -91,7 +103,10 @@ func _card(id: String) -> Control:
 		UiKit.tip(sw, "Swap this mission for another (once a day)")
 		top.add_child(sw)
 	elif claimed:
-		top.add_child(UiKit.amount("check", "DONE", DONE, 20))
+		var stamp := UiKit.display(UiKit.label("CLAIMED", 26, DONE), 6)
+		stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
+		stamp.rotation = -0.14
+		top.add_child(stamp)
 	v.add_child(top)
 	# Icon and goal: stacked on desktop cards, side by side on phones.
 	var mid: BoxContainer = VBoxContainer.new() if wide else HBoxContainer.new()
@@ -129,7 +144,8 @@ func _card(id: String) -> Control:
 	if int(m.get("genes", 0)) > 0 and show_genes:
 		rw.add_child(UiKit.amount("gene", "+%d" % int(m.genes), GENE, 28))
 	if done and not claimed:
-		var cb := UiKit.button("CLAIM", func() -> void: on_claim.call(id), 72, "positive")
+		var cb := UiKit.button("CLAIM", func() -> void: pass, 72, "positive")
+		cb.pressed.connect(func() -> void: _claim(cb, id))
 		cb.add_theme_font_size_override("font_size", UiKit.fs(30))
 		cb.mouse_filter = Control.MOUSE_FILTER_PASS
 		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -201,13 +217,14 @@ func _chest_panel() -> Control:
 		tile.add_theme_stylebox_override("panel", UiKit._box(Color(0.09, 0.05, 0.17, 0.9), 16, 4))
 		tile.add_child(pic)
 		rw.add_child(tile)
-		var nm := UiKit.display(UiKit.label("NEW STYLE: %s" % str(it.get("name", cos)).to_upper(), 24, STYLE_PINK), 6)
+		var nm := UiKit.display(UiKit.label("NEW STYLE: %s" % style_name(it).to_upper(), 24, STYLE_PINK), 6)
 		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
 		nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		rw.add_child(nm)
 	info.add_child(rw)
 	if ready:
-		var open := UiKit.button("OPEN", func() -> void: on_claim.call("all"), 96, "primary")
+		var open := UiKit.button("OPEN", func() -> void: pass, 96, "primary")
+		open.pressed.connect(func() -> void: _claim(open, "all"))
 		open.custom_minimum_size.x = 220
 		open.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		open.add_theme_font_size_override("font_size", UiKit.fs(36))
@@ -268,6 +285,24 @@ func _week_track() -> Control:
 	return v
 
 
+func _claim(from: Control, id: String) -> void:
+	claim_from = from.get_global_rect().get_center()
+	on_claim.call(id)
+
+
+## A style's name with what it dresses: "Abyss Antibodies".
+static func style_name(it: Dictionary) -> String:
+	var n := str(it.get("name", it.get("id", "")))
+	var w := str(it.get("weapon", ""))
+	if w != "":
+		n += " " + str(StyleScreen.weapon_names.get(w, w.capitalize()))
+	elif str(it.get("cat", "")) == "pop":
+		n += " pops"
+	elif str(it.get("cat", "")) == "trail":
+		n += " trail"
+	return n
+
+
 ## The treasure chest itself (the one dropped in the stages).
 func _chest_pic(px: float) -> TextureRect:
 	var at := AtlasTexture.new()
@@ -326,7 +361,7 @@ class MissionIcon extends Control:
 			var side := r * 1.7
 			var at := Rect2(c - Vector2(side, side) / 2.0, Vector2(side, side))
 			draw_texture_rect_region(tex, at, Rect2(4 * n, 0, n, n), accent.lightened(0.2))
-			draw_texture_rect_region(tex, at, Rect2(4 * n, tex.get_height() / 2.0, n, n))
+			draw_texture_rect_region(tex, at, Rect2(4 * n, n, n, n))
 		elif key == "skull":  # the thing you're killing
 			var tex := _tex("res://assets/processed/overhaul/germs_df.png")
 			var n := tex.get_width() / 16.0
@@ -349,3 +384,46 @@ func _pulse(c: Control) -> void:
 		start.call()
 	else:
 		c.tree_entered.connect(start, CONNECT_ONE_SHOT)
+
+
+## The Daily Chest opening: it rattles, the lid flies off over turning rays.
+class ChestOpen extends Control:
+	var t := 0.0
+	var _chest: Texture2D
+	var _rays: Texture2D
+	var _cracked := false
+
+	func _ready() -> void:
+		_chest = load(DailiesScreen.CHEST_TEX)
+		_rays = load("res://assets/processed/overhaul/chest_rays.png")
+		custom_minimum_size = Vector2(320, 300)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		t += delta
+		if not _cracked and t > 0.55:
+			_cracked = true
+			Sfx.play("mega", 0.0)
+			Sfx.vibrate(60)
+		queue_redraw()
+
+	func _draw() -> void:
+		var c := size / 2.0 + Vector2(0, 30)
+		var w := 240.0
+		var open := clampf((t - 0.55) / 0.35, 0.0, 1.0)
+		if open <= 0.0:
+			var shake := sin(t * 60.0) * 0.09 * (t / 0.55)
+			draw_set_transform(c, shake, Vector2.ONE * (1.0 + 0.08 * t))
+			draw_texture_rect_region(_chest, Rect2(-w / 2.0, -w / 2.0, w, w), Rect2(0, 0, 256, 256))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			return
+		draw_set_transform(c + Vector2(0, -30), t * 0.5, Vector2.ONE)
+		var rr := 200.0 * open
+		draw_texture_rect(_rays, Rect2(-rr, -rr, rr * 2.0, rr * 2.0), false, Color(1.0, 0.86, 0.45, 0.6))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var pop := 1.0 + 0.18 * sin(PI * open)
+		draw_texture_rect_region(_chest, Rect2(c - Vector2(w, w) * pop / 2.0, Vector2(w, w) * pop), Rect2(256, 0, 256, 256))
+		var up := 1.0 - (1.0 - open) * (1.0 - open)
+		draw_set_transform(c + Vector2(-46.0 * up, -112.0 * up), -0.45 * up, Vector2.ONE)
+		draw_texture_rect_region(_chest, Rect2(-w / 2.0, -w / 2.0, w, w), Rect2(0, 256, 256, 256))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -11,7 +11,7 @@ const META_KEYS := {
 	"regen": "regen", "move": "swift", "magnet": "magnet", "xp_gain": "growth",
 	"gold_gain": "gold", "amount": "multishot", "dash_cd": "adrenaline",
 	"dash_charges": "flagella2", "dash_damage": "lunge", "dash_decoy": "afterimage",
-	"convert": "viral",
+	"convert": "viral", "outbreak_tier": "outbreak",
 	"evo_bolt": "bolt", "evo_orbit": "orbit", "evo_nova": "nova", "evo_chain": "chain",
 	"evo_lash": "lash", "evo_mines": "mines", "evo_tcells": "tcells", "evo_ray": "ray",
 }

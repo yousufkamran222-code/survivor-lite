@@ -25,6 +25,7 @@ var _df_floor: Texture2D
 var _df_germs: Texture2D
 var _germ_rows := 1
 var show_hero := true
+var quiet := Rect2()  # where the desktop menu's title and buttons are (fractions): germs fade out there
 var deck_colors: Array = []  # W2 desktop hub: one orbiting disc per equipped weapon, in its colour (empty = 3 antibodies)
 var look := {}  # equipped cosmetics (Cosmetics.look): the hero wears your skin colours and weapon style
 
@@ -105,6 +106,8 @@ func _draw() -> void:
 		var p := Vector2(g.p.x * s.x, g.p.y * s.y)
 		# Faint over the middle, where the menu is: they sat on the stage nodes and titles.
 		var edge := lerpf(0.28, 1.0, clampf(absf(g.p.x - 0.5) * 4.0 - 1.0, 0.0, 1.0))
+		if quiet.has_area() and quiet.has_point(Vector2(g.p.x, g.p.y)):
+			edge *= 0.15  # one drifted over the tagline
 		var wob := 1.0 + 0.06 * sin(_t * 2.0 + g.phase)
 		var c: Color = g.c
 		var r: float = g.r * wob

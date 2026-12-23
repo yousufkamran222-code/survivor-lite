@@ -129,7 +129,7 @@ func _tile(m: Dictionary) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 246 if UiKit.wide else 282)  # W3 desktop: 3 rows of 7 fit without scrolling
 	if sections:
-		b.custom_minimum_size.y = 322 if UiKit.wide else 336  # (the legibility floor: every line is at least 22) room for the total line: the price sat on the border (critic round 3)
+		b.custom_minimum_size.y = 288 if UiKit.wide else 336  # (the legibility floor: every line is at least 22) room for the total line: the price sat on the border (critic round 3)
 		if not can_buy and not maxed:
 			b.modulate = Color(1, 1, 1, 0.62)  # what you can't afford yet steps back
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -154,17 +154,17 @@ func _tile(m: Dictionary) -> Button:
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.offset_left = 10
 	v.offset_right = -10
-	v.offset_top = 14
-	v.offset_bottom = -12
+	v.offset_top = 8 if UiKit.wide else 14
+	v.offset_bottom = -8 if UiKit.wide else -12
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 3 if UiKit.wide else 6)
 	b.add_child(v)
-	var ic := UpgradeIcon.make(_icon_key(m), col, 68 if UiKit.wide else 84, str(m.stat).begins_with("evo_"))
+	var ic := UpgradeIcon.make(_icon_key(m), col, 54 if UiKit.wide else 84, str(m.stat).begins_with("evo_"))
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
 	var name := UiKit.item_name(UiKit.label(m.name, 21, Color.WHITE))
 	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	name.custom_minimum_size = Vector2(0, 42 if UiKit.wide else 50)
+	name.custom_minimum_size = Vector2(0, 32 if UiKit.wide else 50)
 	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	v.add_child(name)
 	# What one level gives, so tiles read without opening the popup.
