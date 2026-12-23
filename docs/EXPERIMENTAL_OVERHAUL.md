@@ -13,6 +13,13 @@ His brief: fix everything in the sweep, with special focus on making the HUD and
 - **Wording:** no "dish"/"Virulence"/"Mother Cell" for other bosses in the campaign ("Difficulty" for side-mode levels, stage-worded unlocks and achievements, `GameData.apply_campaign_wording`).
 - **Balance:** Relapse keeps the first pass's cushion (`stages.relapse.overrides`), starts at the Brain's germ strength and its bosses last at least 35 s; Gut and Brain eased, Lungs gives more XP. Casual bot, ~30% of the shop, 24 runs: S4 63%, S5 63%, S6 75%, S8 29%, S9 25%, S10 21% (before: S5 8%, S6 8%, S8 0%, S10 0%). Full shop + Lab still wins almost always (accepted: the end game is the reward).
 
+### Critic rounds (three, the agreed maximum)
+Each was a fresh agent told to judge it as a CrazyGames reviewer. Round 1: broken popups and tooltips, placeholder art (pickups, gut villi, style tiles, Handbook germs, side mode cards, chest), HUD clutter. Round 2 (verdict "borderline"): claiming a daily felt like a debug message, Upgrades clipped at 720p, combat text piled up, bosses looked like big germs, the Lungs looked like the Wound. Round 3 verdict **"yes, submit"** after small fixes, all made. What came out of them:
+- Dailies: claimed gold flies into a wallet pill, CLAIM ALL, the chest opens in its own popup with the loot and EQUIP, style rewards name their weapon.
+- Bosses: upright faces (`tools/build_assets.py _boss_face`), an enraged third atlas row from HP phase 2, hit numbers on the rim.
+- Lungs floor is a honeycomb of air sacs; Gut floor is dark terracotta; the base Pulse Bolt is cyan (`weapon_fx.bolt.color`).
+- Pause: gold RESUME, two-press QUIT RUN, build names wrap. Results pay the gold into the wallet by themselves.
+
 ## Part 6 (2026-12-22): Immune Frenzy, the list from the launch-readiness review
 
 A review of the whole game (with fresh eyes) said CrazyGames would not take it; this pass works through every point.
