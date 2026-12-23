@@ -741,7 +741,7 @@ def build_overhaul_background(size: int = 512, base=(16, 34, 52), blot=(4, 8, 10
         d = np.sort(np.stack(ds), axis=0)
         wall = np.exp(-((d[1] - d[0]) / 13.0) ** 2)
         sac = np.clip(1 - d[0] / (step * 0.55), 0, 1)
-        img += wall[..., None] * np.array([24.0, 13.0, 16.0]) - sac[..., None] * np.array([8.0, 6.0, 5.0])
+        img += wall[..., None] * np.array([16.0, 9.0, 11.0]) - sac[..., None] * np.array([8.0, 6.0, 5.0])
     img += rng.normal(0, 1.0, (size, size, 1))
     Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), "RGB").save(ROOT / "assets" / "processed" / "overhaul" / out, optimize=True)
     print(f"wrote assets/processed/overhaul/{out}")
