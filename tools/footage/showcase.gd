@@ -7,9 +7,10 @@ extends SceneTree
 ##     --resolution 1920x1080 --fixed-fps 60 -s res://tools/footage/showcase.gd -- \
 ##     --shot horde --out /tmp/shots/horde [--crazygames] [--seed 11] [--every 1]
 ##
-## Landscape footage (16:9) uses --crazygames (the desktop layout); portrait
-## (2:3, e.g. 1080x1620) leaves it out. --every N keeps every Nth frame (quick
-## previews). Prints "SHOT <name> frames N" when done. Visual only: nothing
+## CrazyGames footage always uses --crazygames, in both orientations (without it
+## you record the old pre-campaign build): landscape 16:9 gets the desktop
+## layout, portrait 2:3 (1080x1620) the phone layout. --every N keeps every Nth
+## frame (quick previews). Prints "SHOT <name> frames N" when done. Visual only: nothing
 ## here changes the game, and the save it touches is the sandbox's.
 
 const FPS := 60.0

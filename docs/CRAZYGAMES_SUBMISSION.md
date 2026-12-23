@@ -58,7 +58,7 @@ Action, Survival, Roguelite, Upgrade, Arcade, Casual (category: Action)
 2. In the portal upload it as **a new version of the same game** if their reply allows, change the title to Chompocyte, replace the 3 covers and both trailers, and say in the notes what changed: new name, a stage campaign, dash-to-swallow, a gentler first stage, new art and desktop layout, readable at small sizes.
 
 ## How the footage is made (to redo it after changes)
-- `tools/footage/showcase.gd`: plays a scripted shot of the real game (bot or scripted path, invincible) at a fixed 60 fps and saves PNG frames. Campaign shots (need `--crazygames`): c_devour, c_blood, c_gut, c_evolution, c_boss1, c_boss3. Landscape = `--crazygames` at 1920x1080; portrait = 1080x1620.
+- `tools/footage/showcase.gd`: plays a scripted shot of the real game (bot or scripted path, invincible) at a fixed 60 fps and saves PNG frames. Campaign shots (need `--crazygames`): c_devour, c_blood, c_gut, c_evolution, c_boss1, c_boss3. Both orientations use `--crazygames` (without it you record the old build): landscape 1920x1080, portrait 1080x1620.
 - `tools/footage/edit.py`: `encode` turns frames into a clip; `trailer SPEC.json` cuts clips into a trailer that opens on the cover, with short crossfades.
 - `tools/footage/cover_art.py`: paints the cover art (the Bandana cell chomping into a horde under fire); `python3 tools/footage/cover_art.py art.png W H`.
 - `tools/footage/cover.py`: puts the title (Lilita One, gold with a dark outline) on a rendered frame.
