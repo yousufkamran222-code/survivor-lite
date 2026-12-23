@@ -173,6 +173,8 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 	var near_n := 0
 	var hp_at_boss := -1.0
 	var levels_2min := -1
+	var hp_lost := 0.0  # health taken off you over the run, in full health bars
+	var low_hp := 1.0  # the lowest the bar got
 	while w.state in ["playing", "levelup", "chest", "defense_won"] and w.time < 1800.0:
 		if w.state == "defense_won":
 			if free:
@@ -188,7 +190,10 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 		if w.state == "chest":
 			w.close_chest()
 			continue
+		var was := w.p_hp
 		w.step(DT, bot.move_as(w))
+		hp_lost += maxf(was - w.p_hp, 0.0) / w.p_max_hp
+		low_hp = minf(low_hp, w.p_hp / w.p_max_hp)
 		peak_enemies = maxi(peak_enemies, w.enemy_count())
 		if fmod(w.time, 0.5) < DT and w.time >= 15.0:  # on-screen density: hostiles within 650 of the cell (about a desktop view)
 			var near := 0
@@ -205,7 +210,7 @@ func _play(d: Dictionary, seed_value: int, meta: Dictionary) -> Dictionary:
 	return {
 		"seed": seed_value, "time": w.time, "won": w.state == "won", "level": w.level,
 		"kills": w.kills, "cause": w.death_cause, "owned": w.owned.duplicate(),
-		"peak_enemies": peak_enemies, "near_mean": near_sum / maxf(near_n, 1.0), "boss_killed": w.boss_killed,
+		"hp_lost": hp_lost, "low_hp": low_hp, "peak_enemies": peak_enemies, "near_mean": near_sum / maxf(near_n, 1.0), "boss_killed": w.boss_killed,
 		"evolutions": w.evolved.size(), "chests": w.chests_opened, "elites": w.elites_killed,
 		"net_saves": w.net_saves, "big_hits": w.big_hits, "max_hit_frac": w.max_hit_frac, "burst_deaths": w.burst_deaths,
 		"infected": w.terr.infected_fraction() if w.terr != null else 0.0,
@@ -258,7 +263,11 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 	var bursts := 0
 	var hit_fracs := []
 	var near_total := 0.0
+	var lost := []
+	var lows := []
 	for r in results:
+		lost.append(r.hp_lost)
+		lows.append(r.low_hp)
 		net_saves += r.net_saves
 		bursts += r.burst_deaths
 		big_hits += r.big_hits
@@ -321,6 +330,8 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 		var b := "%d-%ds" % [int(t / 30) * 30, int(t / 30) * 30 + 30]
 		buckets[b] = int(buckets.get(b, 0)) + 1
 	hit_fracs.sort()
+	lost.sort()
+	lows.sort()
 	return {
 		"time_p10": snappedf(_pct(times, 0.1), 0.1),
 		"time_p50": snappedf(_pct(times, 0.5), 0.1),
@@ -329,6 +340,8 @@ func _report(results: Array, d: Dictionary) -> Dictionary:
 		"dead_under_60s": snappedf(float(early) / maxf(results.size(), 1), 0.01),
 		"boss_kill_rate": snappedf(float(bosses) / maxf(results.size(), 1), 0.01),
 		"level_p50": _pct(levels, 0.5),
+		"hp_lost_p50": snappedf(_pct(lost, 0.5), 0.01),  # health bars' worth of damage taken per run
+		"low_hp_p50": snappedf(_pct(lows, 0.5), 0.01),  # lowest health fraction reached
 		"mean_kills": snappedf(float(kills) / maxf(results.size(), 1), 0.1),
 		"mean_gold": snappedf(float(gold) / maxf(results.size(), 1), 0.1),
 		"mean_infected": snappedf(infected / maxf(results.size(), 1), 0.001),

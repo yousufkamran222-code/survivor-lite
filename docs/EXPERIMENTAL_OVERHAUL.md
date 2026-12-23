@@ -247,3 +247,37 @@ A later colour or shape change: render every shape x colour on the floors again 
 - Phone Settings uses the same two cards as desktop.
 - Side modes: the pause rules are a two-column list, results no longer push MENU off screen, no stray "GERM" label.
 - The name "Chompocyte" was rejected; no new cover art or trailers until a name is chosen.
+
+## Part 9: the name, harder stages, rebalanced gold (2026-12-23)
+
+**Name:** "One Cell Army". Menu logo (two lines, the cell beside ARMY), title, loading screen, app label. Covers and trailers still show the old name.
+
+**His notes:** we take too little damage (stages 3 up should not be that easy); stages pay far too much gold and the other modes far too little.
+
+| Number | Before | Now |
+|---|---|---|
+| Damage let through, first pass (`first_overrides`, before the ramp): Blood | 0.45 | 0.55 |
+| Lungs, Gut, Brain | 0.45 | 1.0 |
+| Relapse (`relapse.overrides`) | 0.45 | 1.0 |
+| Regen, stages 3+ and Relapse | 0.6 | 0.3 |
+| Low-health cushion (`low_hp_mult`), stages 3+ and Relapse | 0.6 / 0.7 | 0.8 |
+| Stage base gold (`stages.overrides.economy.mode_gold_mult`) | 1.5 | 1.1 |
+| Relapse gold | x2 | x1.5 |
+| Side modes (`overhaul.mode_overrides`): Disinfection / Swarm / Nucleus | 1.0 / 1.0 / 1.8 | 2.0 / 2.5 / 4.0 |
+
+Stage 1 is unchanged.
+
+**Sims** (bot, seed 700; 32 runs now, 32 before; `shop` = share of each upgrade's tiers). "Lost" = health bars of damage taken per run, p50 (new stat `hp_lost_p50`; `low_hp_p50` = lowest health reached).
+
+| Stage, shop | win before → now | gold/run before → now | lost now |
+|---|---|---|---|
+| 1, 0% (unchanged damage) | 91% → 91% | 954 → ~700 | n/a |
+| 2, 0% / 20% | 88 / 100% → 81 / 97% | 1319 → 944 | 0.87 / 0.41 |
+| 3, 0% / 20% | 84 / 97% → 47 / 88% | 1327 → 740-1050 | 1.43 / 0.65 |
+| 4, 0% / 20% | 81 / 94% → 47 / 72% | 1513 → 852-1111 | 1.62 / 1.06 |
+| 5, 0% / 20% | 75 / 91% → 22 / 81% | 1648 → 725-1295 | 1.83 / 1.11 |
+| 6 / 8 / 10, 60% | 100% → 84 / 94 / 91% | 3688-5899 → 1879-3092 | 0.70 / 0.73 / 0.19 |
+
+Side modes, 20% shop: Disinfection 327 → 654, Swarm 269 → 674, Nucleus 263 → 584.
+
+**Watch:** a heavily upgraded account (45% of the shop) still takes very little (lost 0.05-0.25, 94-100% wins). Cheaper gold slows how soon that happens; if it still feels easy when upgraded, the next lever is enemy HP (`ramp`) or the shop's armor/HP/regen.

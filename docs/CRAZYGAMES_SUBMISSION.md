@@ -16,7 +16,7 @@ Germs are pouring in through a fresh cut, and you are the only white blood cell 
 Your weapons fire on their own. You move, and you DASH: straight through the small germs, swallowing them whole. Level up, pick 1 of 3 upgrades, and max a weapon so a chest can evolve it into something far nastier. Every organ ends with a boss that fights in its own way.
 
 - A 5-organ campaign: Wound, Bloodstream, Lungs, Gut and Brain, each with its own germs, arena hazard and boss
-- Relapse: every organ again, harder, for double gold
+- Relapse: every organ again, harder, for extra gold
 - 8 weapons, each with an evolution (win stages to unlock more)
 - Permanent upgrades bought with the gold you earn, even from a loss
 - Unlockable extras: side modes, a skill tree, abilities, daily missions, cell shapes and colours
