@@ -145,6 +145,7 @@ func _end_run() -> void:
 	main.world.p_iframes = 0.0
 	main.world.stats["evolution"] = 0.0
 	main.world.stats["second_wind"] = 0.0
+	main.world.p_hp = 1.0  # the safety net saves a healthy bar from any one hit
 	main.world._hurt(1e9, "qa")
 	await _secs(0.5)
 	if main.screen == "dead":

@@ -86,26 +86,14 @@ func _card(id: String) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12 if wide else 8)
 	card.add_child(v)
-	# Top row: difficulty chip, then the swap button.
+	# Top row: difficulty chip, then the stamp once claimed.
 	var top := HBoxContainer.new()
 	var chip := UiKit.chip(str(g.get("name", "DAILY")), accent, Color("#140a24"), 20)
 	top.add_child(chip)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(sp)
-	if Missions.can_reroll(st, id):
-		var sw := Button.new()
-		sw.text = "SWAP"
-		sw.custom_minimum_size = Vector2(150, 40)
-		_quiet(sw)
-		sw.set_meta("nav_id", "swap_%s" % str(g.get("id", "")))
-		sw.mouse_filter = Control.MOUSE_FILTER_PASS
-		sw.pressed.connect(func() -> void:
-			Sfx.play("click", 0.0)
-			on_reroll.call(id))
-		UiKit.tip(sw, "Swap this mission for another")
-		top.add_child(sw)
-	elif claimed:
+	if claimed:
 		var stamp := UiKit.display(UiKit.label("CLAIMED", 26, DONE), 6)
 		stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
 		stamp.rotation = -0.14
@@ -157,6 +145,22 @@ func _card(id: String) -> Control:
 		_pulse(cb)
 		v.add_child(rw)
 		v.add_child(cb)
+	elif Missions.can_reroll(st, id):  # in CLAIM's place, so the arrow keys reach it along the row
+		var sw := Button.new()
+		sw.text = "SWAP"
+		sw.custom_minimum_size = Vector2(190, 52 if wide else 44)
+		_quiet(sw)
+		sw.set_meta("nav_id", "swap_%s" % str(g.get("id", "")))
+		sw.mouse_filter = Control.MOUSE_FILTER_PASS
+		sw.pressed.connect(func() -> void:
+			Sfx.play("click", 0.0)
+			on_reroll.call(id))
+		UiKit.tip(sw, "Swap this mission for another")
+		var slot := CenterContainer.new()
+		slot.custom_minimum_size.y = 72 if wide else 44
+		slot.add_child(sw)
+		v.add_child(rw)
+		v.add_child(slot)
 	else:
 		if claimed:
 			rw.modulate = Color(1, 1, 1, 0.55)

@@ -264,6 +264,7 @@ func _drive() -> void:
 	if w.time > 1500.0 and _phase == "run":
 		_fail("S2 NO END: %s still running at %d s" % [main._current_mode().id, int(w.time)])
 		w.p_iframes = 0.0
+		w.p_hp = 1.0  # past the safety net
 		w._hurt(1e9, "qa")
 		if w.def_on:
 			w._hurt_core(1e9)

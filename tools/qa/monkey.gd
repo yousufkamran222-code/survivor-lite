@@ -164,6 +164,7 @@ func _end_run() -> void:
 	else:
 		w.p_iframes = 0.0
 		w.stats["evasion"] = 0.0
+		w.p_hp = 1.0  # past the safety net
 		w._hurt(1e9, "qa")
 		_log("end: death")
 
