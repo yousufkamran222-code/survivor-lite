@@ -127,8 +127,8 @@ Win rate by stage, "casual" bot:
 
 - 543 unit tests, 0 failures.
 - Edge cases (double presses, focus loss, back button, resizes, save mid-run), both builds.
-- Monkey tests (random input): the three CrazyGames-build runs passed (1,500 steps each); the two plain-build runs are still going.
-- Soak test: still running; result to be added.
+- Monkey tests (random input): 5 of 5 runs passed (3 CrazyGames, 2 plain; 1,500 steps each).
+- Soak test (long automated runs): 64 runs, 0 problems, node and object counts level. 4 of the 68 planned configurations were not played (the test driver skipped past them).
 - Browser check on the real CrazyGames build: loads, pauses on focus loss, survives resizes, no memory growth over 3 minutes.
 - CI (tests and performance guard) green on `f3e7817`.
 - Stages 1-3 are winnable and well paced for bots with a few upgrades.
