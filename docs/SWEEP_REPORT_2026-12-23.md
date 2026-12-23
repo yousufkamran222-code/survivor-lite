@@ -2,6 +2,32 @@
 
 Branch `experimental-overhaul`, commit `f3e7817`, the CrazyGames build. Nothing was changed: this is a list of problems only.
 
+## Status after the fixes (2026-12-23)
+
+The game is now called **Chompocyte**. The report below is kept as written; this table says where each item stands.
+
+| Items | Status |
+|---|---|
+| B1 Relapse wall | Fixed. Casual bot with 30% of the shop: stages 4-6 win 63-75%, 8-10 win 21-29% |
+| B2 full shop + Lab is trivial | Left as is: a reward for finishing the shop |
+| B3 stages 4-5 for a new account, B4 side-mode difficulty | Open: needs a human playtest |
+| H1-H8 in-run clutter | Fixed (one message at a time, damage numbers take free spots, boss bar panel) |
+| H9 world labels into the HUD, H10 four streak names | Open, minor |
+| G1-G12 menus and popups | Fixed |
+| G13 small text at 800x450 | Open, minor (no S1/S2 in the layout checker) |
+| T1-T6 campaign wording | Fixed |
+| T7 | Fine: the campaign has its own description |
+| T8 "Patient Zero" | Open, minor |
+| U1, U2 records and Handbook gaps | Fixed |
+| U3, U5 code and builds that are not the campaign | Open (kept on purpose) |
+| U4 unused functions, P4 test script error | Fixed |
+| A1 music | Your call |
+| P1, P3, P5, P6, P7 | Open |
+| P2 zip size | Check at each upload |
+| D1, D2 old name | Fixed (`project.godot` `config/name` stays, so saves do not move) |
+| D3, D4 stale docs | Fixed |
+| D5 docs sprawl | Open |
+
 **Severity**
 - **S1**: breaks something, or likely to cost players or a CrazyGames approval.
 - **S2**: a clear flaw that most players will see.
