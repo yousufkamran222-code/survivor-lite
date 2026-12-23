@@ -105,6 +105,7 @@ var _hint_queue: Array = []
 # TEMPORARY playtest cheats (balance.crazygames.cheats on the CrazyGames build; CheatMenu, Cheats)
 var cheats_on := false
 var _cheat_btn: Button
+var _hero_btn: Button  # TEMPORARY (balance.hero_test): flips through the player cell designs
 var _cheat_menu: CheatMenu = null
 var _cheat_from := ""  # the screen the cheat menu was opened from
 var nav: KeyNav  # keyboard menus (arrows/WASD, Enter/Space, Backspace): every build, shows only after a key
@@ -194,6 +195,13 @@ func _ready() -> void:
 	pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	pause_btn.position = Vector2(-90, 28)
 	ui_root.add_child(pause_btn)
+	if bool(bal.get("hero_test", false)):
+		_hero_btn = UiKit.button("", _cycle_hero.bind(1), 26)
+		_hero_btn.autowrap_mode = TextServer.AUTOWRAP_OFF  # (wrapping made it one letter wide)
+		_hero_btn.focus_mode = Control.FOCUS_NONE
+		_hero_btn.set_meta("nav_skip", true)  # C / X do it from the keyboard
+		ui_root.add_child(_hero_btn)
+		_update_hero_btn()
 	if crazygames:
 		# Desktop hover on every button made from now on (a real mouse only: a
 		# tap would leave a phone's button stuck "hovered"). Not
@@ -292,6 +300,50 @@ func _bench_arg() -> String:
 	return "-"
 
 
+# ------------------------------------------------------------------ player cell test (TEMPORARY)
+
+func _hero_ids() -> Array:
+	var out := ["white"]
+	for it in Cosmetics.items(data.cosmetics, "skin"):
+		if it.get("test", false):
+			out.append(str(it.id))
+	return out
+
+
+func _cycle_hero(step: int) -> void:
+	var ids := _hero_ids()
+	var i := ids.find(Cosmetics.equipped(data.cosmetics, Save.profile, "skin"))
+	Cosmetics.equip(data.cosmetics, Save.profile, ids[posmod(maxi(i, 0) + step, ids.size())])
+	Save.write()
+	var look := Cosmetics.look(data.cosmetics, Save.profile)
+	view.set_look(look)
+	if _menu_bg != null:
+		_menu_bg.look = look
+	_update_hero_btn()
+
+
+## Bottom centre in a run; bottom left on the menu's home page (the stage card
+## sits bottom right); hidden on sub-pages, whose Back button lives down there.
+func _place_hero_btn() -> void:
+	var menu := screen == "menu"
+	_hero_btn.visible = screen in ["playing", "paused"] or (menu and _menu_page == "home")
+	var at := Control.PRESET_BOTTOM_LEFT if menu else Control.PRESET_CENTER_BOTTOM
+	if int(_hero_btn.get_meta("at", -1)) == at:
+		return
+	_hero_btn.set_meta("at", at)
+	_hero_btn.set_anchors_and_offsets_preset(at, Control.PRESET_MODE_MINSIZE, 8)
+	_hero_btn.grow_horizontal = Control.GROW_DIRECTION_END if menu else Control.GROW_DIRECTION_BOTH
+	_hero_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+func _update_hero_btn() -> void:
+	var ids := _hero_ids()
+	var id := Cosmetics.equipped(data.cosmetics, Save.profile, "skin")
+	var i := ids.find(id)
+	var item := Cosmetics.find(data.cosmetics, id)
+	_hero_btn.text = "CELL %s: %s   (C)" % [("%d/%d" % [i + 1, ids.size()]) if i >= 0 else "-", "Cover" if id == "white" else str(item.get("name", id))]
+
+
 # ------------------------------------------------------------------ input
 
 func _input(event: InputEvent) -> void:
@@ -307,6 +359,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_cheats()
 		return
 	if _cheat_menu != null:
+		return
+	if _hero_btn != null and screen in ["menu", "playing", "paused"] and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_C, KEY_X]:
+		_cycle_hero(1 if event.physical_keycode == KEY_C else -1)
 		return
 	if screen == "menu" and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F9:
 		start_benchmark("classic" if event.shift_pressed else "")  # Shift+F9: the late-game fight (W1)
@@ -542,6 +597,8 @@ func _notification(what: int) -> void:
 ## can't keep up, the game slows slightly instead of running extra catch-up
 ## steps (which made slow frames slower: the "spiral").
 func _process(delta: float) -> void:
+	if _hero_btn != null:
+		_place_hero_btn()
 	_fit_overlays()  # every build: a long results screen on a phone must still show its buttons
 	if crazygames:
 		Portal.set_playing(screen == "playing" and world != null)  # CrazyGames SDK: gameplayStart / Stop on changes only
@@ -1456,6 +1513,9 @@ func _set_screen(s: String) -> void:
 	if s != "playing":
 		hud.coach = {}  # the coach line must not show through an overlay (it comes back next frame in play)
 	pause_btn.visible = s == "playing"
+	if _hero_btn != null:
+		ui_root.move_child(_hero_btn, -1)  # over the menu and the pause card
+		_place_hero_btn()
 	if _cheat_btn != null:
 		_cheat_btn.visible = s in ["menu", "paused"]  # overhaul: never over gameplay (F2 still opens it)
 	_update_skip_btn()

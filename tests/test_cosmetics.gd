@@ -13,7 +13,7 @@ func test_data_is_valid_and_v1_sized() -> void:
 	var c := cfg()
 	check_eq(c.categories.size(), 4)
 	for cat in ["skin", "weapon", "pop", "trail"]:
-		var n := Cosmetics.items(c, cat).size()
+		var n := Cosmetics.items(c, cat).filter(func(it: Dictionary) -> bool: return not it.get("test", false)).size()
 		if cat == "weapon":  # WD D3: counted per weapon tab
 			for w in Cosmetics.ALL_WEAPONS:
 				n = Cosmetics.weapon_items(c, w).size()
@@ -23,6 +23,28 @@ func test_data_is_valid_and_v1_sized() -> void:
 		check_eq(Cosmetics.unlock_type(Cosmetics.find(c, str(c.defaults[cat]))), "free")
 	for it in c.items:
 		check(not it.has("stats") and not it.get("look", {}).has("damage"), "cosmetics never carry stats")
+
+
+# TEMPORARY while he picks a player cell (balance.hero_test): the test skins
+# are free, equip like any skin, and every one has a design to draw.
+func test_hero_test_skins() -> void:
+	var tests := Cosmetics.items(cfg(), "skin").filter(func(it: Dictionary) -> bool: return it.get("test", false))
+	check_eq(tests.size(), 6 if bool(data().balance.get("hero_test", false)) else 0)
+	var p := Profile.new()
+	for it in tests:
+		check_eq(Cosmetics.unlock_type(it), "free")
+		check(Cosmetics.equip(cfg(), p, str(it.id)), str(it.id))
+		check_eq(Cosmetics.equipped(cfg(), p, "skin"), str(it.id))
+
+
+# Only the White Cell wears the cover's face: every other skin must look like
+# itself in a run (the look carries no id, so this went wrong once).
+func test_only_the_white_cell_wears_the_cover_face() -> void:
+	var p := Profile.new()
+	p.settings["dev_all_cosmetics"] = true
+	for it in Cosmetics.items(cfg(), "skin"):
+		var skin: Dictionary = Cosmetics.look(cfg(), p, {"skin": it.id}).skin
+		check_eq(CosmeticArt.has_hero_face(skin), str(it.id) == "white", str(it.id))
 
 
 func test_validation_catches_bad_items() -> void:

@@ -197,3 +197,13 @@ ms total 3.26 → 3.18, draw calls 126.6 → 123.8, sprites +5%, **fill +14%** (
 4. Anything that looks out of place next to the new art (chest/pickup icons, tower pads, effects)?
 5. Disinfection V5+: still too punishing early?
 6. The new covers: use them for the resubmission?
+
+## Picking the player cell (2026-12-23, open)
+
+He was unsure about the hero, so the playtest build has a switch (CELL button bottom of the screen, or C / X) across 7 looks: Cover (the store-art face, now turning further with two trailing bumps), Original (the pre-Part-6 googly eyes, unchanged, for comparison), Visor, Bandana, Chomper, Brawler (cover face with fists) and Amoeba. All turn smoothly through every direction.
+
+Design notes: at this size the outline and one strong direction cue matter more than facial detail; the hero must not read as another googly-eyed germ. Two critic rounds cut Cyclops (reads as a virus), Neutrophil (germ colours), Comet (reads as a backwards arrow), Antibody (looks like the weapon), Arrow (looks like UI) and Grabber (same as Brawler). The critic ranks Brawler, Chomper, Bandana.
+
+Also fixed on the way: damage numbers show on every hit again; since the layered face, every skin (bought ones too) had been drawn with the White Cell's face; the find-me ring is fainter and starts later.
+
+To finish once he picks: see the note in CLAUDE.md. Code: `scripts/game/hero_test.gd`, `balance.hero_test`, `_cycle_hero`/`_place_hero_btn` in `main.gd`.

@@ -152,7 +152,12 @@ func _draw_hero() -> void:
 	var orb := CosmeticArt.weapon_color(look.get("weapon", {}), "orbit", pal.orbit, false)
 	draw_texture_rect(_glow, Rect2(hc - Vector2(sl, sl), Vector2(sl, sl) * 2.0), false, Color(halo, 0.16))
 	_disc_at(hc, hr + 22.0 * hk, Color(halo, 0.08))
-	if darkfield and CosmeticArt.has_hero_face(skin):  # the in-game hero, glancing around
+	var test := HeroTest.id_of(skin) != ""  # TEMPORARY playtest designs
+	if test:
+		var a := -0.1 + 1.1 * sin(_t * 0.5) + 0.5 * sin(_t * 1.3)
+		var h := Vector2.from_angle(a)
+		HeroTest.draw(self, hc + Vector2(0, sin(_t * 1.7) * 4.0 * hk), hr * 1.12, skin, {"head": h, "ang": a, "look": h, "speed": 0.5, "t": _t, "chomp": sin(clampf((fmod(_t, 4.0) - 3.5) / 0.4, 0.0, 1.0) * PI)})
+	elif darkfield and CosmeticArt.has_hero_face(skin):  # the in-game hero, glancing around
 		var ang := -0.1 + 1.1 * sin(_t * 0.5) + 0.5 * sin(_t * 1.3)
 		var head := Vector2.from_angle(ang)
 		var bob := Vector2(0, sin(_t * 1.7) * 4.0 * hk)
@@ -165,7 +170,7 @@ func _draw_hero() -> void:
 	else:
 		_disc_at(hc, hr + 6.0 * hk, Color(body, 0.25 * body.a))
 		_disc_at(hc, hr, body)
-	if darkfield and CosmeticArt.has_hero_face(skin):
+	if test or (darkfield and CosmeticArt.has_hero_face(skin)):
 		pass
 	elif darkfield:  # overhaul: nucleus back, googly eyes front (the in-game hero)
 		var face := Vector2.from_angle(-0.35 + 0.25 * sin(_t * 0.6))

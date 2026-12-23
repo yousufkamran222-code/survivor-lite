@@ -12,6 +12,8 @@ static func load_all(dir: String = "res://data") -> Dictionary:
 	var out := {}
 	for f in FILES:
 		out[f] = load_json("%s/%s.json" % [dir, f])
+	if not bool(out.balance.get("hero_test", false)):  # TEMPORARY test skins (hero_test.gd)
+		out.cosmetics["items"] = out.cosmetics.get("items", []).filter(func(it: Dictionary) -> bool: return not it.get("test", false))
 	return out
 
 
