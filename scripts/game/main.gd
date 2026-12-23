@@ -123,6 +123,8 @@ func _ready() -> void:
 	GameData.apply_overhaul(data, overhaul)
 	campaign = GameData.campaign_on(data)
 	stages_build = campaign
+	if stages_build:
+		GameData.apply_campaign_achievements(data)
 	GameData.apply_web_build(data, OS.has_feature("web"))
 	Sfx.configure(data.balance.get("sfx", {}))  # W8: the web starts fewer frequent sounds (balance.web.sfx)
 	# The Lab was reshaped (2026-11-05): refund Genes for removed/repriced nodes.
@@ -462,7 +464,7 @@ func _menu_back() -> void:
 	elif _menu_page != "home":
 		Save.write()
 		_show_menu()
-	else:
+	elif not OS.has_feature("web"):  # a browser tab has nothing to quit to (portals frame the game)
 		_ask_quit()
 
 
@@ -497,13 +499,13 @@ func _ask_quit() -> void:
 		_quit_pop = UiKit.overlay(ui_root, 0.8)
 	var col: VBoxContainer = _quit_pop[1]
 	UiKit.clear(col)
-	col.add_theme_constant_override("separation", 20)
-	col.add_child(UiKit.display(UiKit.label("QUIT?", 56, pal.ui_accent), 10))
-	col.add_child(UiKit.label("Your progress is saved.", 24, Color(pal.text, 0.75)))
-	col.add_child(KeyNav.first(UiKit.button("KEEP PLAYING", func() -> void: _quit_pop[0].visible = false, 110, "primary")))
-	col.add_child(_text_button("Quit", func() -> void:
+	var body := UiKit.modal(col, "QUIT?", pal.ui_accent, 520)
+	body.add_child(UiKit.label("Your progress is saved.", 24, Color(pal.text, 0.75)))
+	body.add_child(KeyNav.first(UiKit.button("KEEP PLAYING", func() -> void: _quit_pop[0].visible = false, 110, "primary")))
+	var quit := UiKit.button("QUIT", func() -> void:
 		Save.write()
-		get_tree().quit()))
+		get_tree().quit(), 76)
+	body.add_child(quit)
 	UiKit.reveal(_quit_pop)
 
 
@@ -1857,10 +1859,14 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if _feature_open("handbook"):
-		var hb := _icon_button("handbook", HANDBOOK_COL, _show_handbook)
+		var hb := _corner_button("handbook", HANDBOOK_COL, "GUIDE" if wide else "", _show_handbook)
 		hb.set_meta("nav_id", "handbook")
 		_handbook_badge(hb)
 		top.add_child(hb)
+	if int(Save.profile.stats.get("runs", 0)) > 0:  # records and achievements, once there's something in them
+		var pb := _corner_button("trophy", pal.ui_accent, "RECORDS" if wide else "", _show_profile)
+		pb.set_meta("nav_id", "records")
+		top.add_child(pb)
 	top.add_child(gap)
 	top.add_child(_gold_pill())
 	col.add_child(top)
@@ -1918,7 +1924,7 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		left.add_child(_shop_nudge(_hub_button("gold", pal.ui_accent, "UPGRADES", _show_shop), "shop"))
 		var pair := HBoxContainer.new()
 		pair.add_theme_constant_override("separation", 10)
-		for f in [["lab", "lab", LabScreen.GENE, "LAB", _show_lab], ["dailies", "gold", Color("#ffd166"), "DAILY", _show_missions]]:
+		for f in [["lab", "lab", LabScreen.GENE, "LAB", _show_lab], ["dailies", "chest", Color("#ffd166"), "DAILY", _show_missions]]:
 			if _feature_open(f[0]):  # locked ones are a line under the buttons, not padlocked buttons
 				var b := _feature_button(f[0], f[1], f[2], f[3], f[4], true)
 				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1934,7 +1940,7 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		row.add_child(_shop_nudge(_tile_button("gold", pal.ui_accent, "UPGRADES", _show_shop), "shop"))
-		for f in [["lab", "lab", LabScreen.GENE, "LAB", _show_lab], ["dailies", "gold", Color("#ffd166"), "DAILY", _show_missions], ["infection", "mode_swarm", Color("#7cff9b"), "MODES", _show_side_modes]]:
+		for f in [["lab", "lab", LabScreen.GENE, "LAB", _show_lab], ["dailies", "chest", Color("#ffd166"), "DAILY", _show_missions], ["infection", "mode_swarm", Color("#7cff9b"), "MODES", _show_side_modes]]:
 			if _feature_open(f[0]):
 				row.add_child(_feature_button(f[0], f[1], f[2], f[3], f[4]))
 		row.add_child(_tile_button("style", Color("#ff7ac8"), "STYLE", _show_style))
@@ -2011,52 +2017,61 @@ func _start_button(pool: Array) -> Button:
 
 func _open_start_picker() -> void:
 	if _start_pop == null or not is_instance_valid(_start_pop[0]):
-		_start_pop = UiKit.overlay(ui_root, 0.96)
+		_start_pop = UiKit.overlay(ui_root, 0.86)
 	var col: VBoxContainer = _start_pop[1]
 	UiKit.clear(col)
-	col.add_theme_constant_override("separation", 18)
-	col.add_child(UiKit.display(UiKit.label("START WITH", 52, pal.ui_accent), 10))
+	var wide := UiKit.wide
+	var body := UiKit.modal(col, "STARTING WEAPON", pal.ui_accent, 1140 if wide else 660)
+	body.add_child(UiKit.label("The weapon your cell begins each stage with.", 20, Color(pal.text, 0.7)))
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 4 if wide else 2
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	col.add_child(grid)
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	body.add_child(grid)
 	var pool := _campaign_pool()
 	var ids := pool.duplicate()
 	ids.sort_custom(func(a: String, b: String) -> bool:  # the same places whatever is picked
 		return _weapon_order(a) < _weapon_order(b))
 	for wid in ids:
 		var wd := Arsenal.def_of(data.upgrades, str(wid))
+		var sel: bool = wid == pool[0]
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(164, 160)
-		UiKit.style_button(b, "primary" if wid == pool[0] else "secondary")
+		b.custom_minimum_size = Vector2(260, 250) if wide else Vector2(300, 196)
+		UiKit.style_button(b, "primary" if sel else "secondary")
 		b.set_meta("nav_id", "start_%s" % str(wid))
 		var v := VBoxContainer.new()
 		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		v.offset_bottom = -6.0
+		v.offset_left = 10.0
+		v.offset_right = -10.0
+		v.offset_bottom = -8.0
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", 6)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(v)
-		var ic := UpgradeIcon.make(str(wid), IconArt.color_for(wd), 76)
+		var ic := UpgradeIcon.make(str(wid), IconArt.color_for(wd), 84 if wide else 62)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(ic)
-		var nm := UiKit.label(str(wd.get("name", wid)), 19, Color("#2a1a00") if wid == pool[0] else Color.WHITE)
-		nm.custom_minimum_size.x = 156
+		var nm := UiKit.display(UiKit.label(GameData.text(bal, str(wd.get("name", wid))), 26, Color("#2a1a00") if sel else Color.WHITE), 0 if sel else 5)
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(nm)
+		var desc: Variant = wd.get("desc", [""])
+		var d := UiKit.label(GameData.text(bal, str(desc[0] if desc is Array else desc)), 17, Color("#3a2600") if sel else Color(pal.text, 0.85))
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size.x = 232 if wide else 270
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(d)
 		b.pressed.connect(func() -> void:
 			Sfx.play("click", 0.0)
 			Save.profile.settings["start_weapon"] = str(wid)
 			Save.write()
 			_start_pop[0].visible = false
 			_refresh_stage_card())
-		grid.add_child(KeyNav.first(b) if wid == pool[0] else b)
-	var close := UiKit.button("CLOSE", func() -> void: _start_pop[0].visible = false, 80)
+		grid.add_child(KeyNav.first(b) if sel else b)
+	var close := UiKit.button("CLOSE", func() -> void: _start_pop[0].visible = false, 76)
 	close.custom_minimum_size.x = 320
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	col.add_child(close)
+	body.add_child(close)
 	UiKit.reveal(_start_pop)
 
 
@@ -3020,6 +3035,28 @@ func _icon_button(icon_key: String, accent: Color, on_press: Callable) -> Button
 	return b
 
 
+## A corner button with its name beside the icon (desktop).
+func _corner_button(icon_key: String, accent: Color, text: String, on_press: Callable) -> Button:
+	var b := _icon_button(icon_key, accent, on_press)
+	if text == "":
+		return b
+	b.custom_minimum_size = Vector2(76 + 24 + text.length() * 17, 70)
+	var cc: CenterContainer = b.get_child(b.get_child_count() - 1)
+	var ic: Control = cc.get_child(0)
+	cc.remove_child(ic)
+	ic.custom_minimum_size = Vector2(40, 40)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cc.add_child(h)
+	h.add_child(ic)
+	var l := UiKit.display(UiKit.label(text, 24, Color.WHITE), 6)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(l)
+	return b
+
+
 ## New unlocks (Onboarding.pending_announcements): no popup, just a banner
 ## over the hero area ("NEW MODE: Infection") that fades by itself, and a
 ## NEW badge on the card or tile until it's opened.
@@ -3403,146 +3440,31 @@ func _show_missions() -> void:
 	UiKit.screen_in(page, "missions")
 
 
-## WD D2: the grouped dailies (~10): a section per group, each card with its
-## rewards (gold, Genes, the day's style shown in advance) and progress.
+## WD D2: the grouped dailies; the campaign's three-a-day (with tiers) has its
+## own screen (DailiesScreen).
 func _show_dailies() -> void:
 	_menu_page = "missions"
 	_menu_bg.show_hero = false
 	var cfg := _missions_cfg()
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
-	var page := VBoxContainer.new()
-	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.add_theme_constant_override("separation", 12)
-	page.add_child(UiKit.display(UiKit.label("DAILY MISSIONS", 52, pal.ui_accent)))
-	var st := _missions_today()
-	var now := Time.get_datetime_dict_from_system()
-	var left_s := 86400 - (int(now.hour) * 3600 + int(now.minute) * 60 + int(now.second))
-	var b: Dictionary = cfg.get("all_bonus", {})
-	var bonus := "+%d gold" % int(b.get("gold", 0)) + ("  +%d Genes" % int(b.genes) if int(b.get("genes", 0)) > 0 else "")
-	var n_done := Missions.done_count(st)
-	var sub := "%d / %d done  ·  new ones in %dh %02dm" % [n_done, st.ids.size(), left_s / 3600, (left_s % 3600) / 60]
-	page.add_child(UiKit.label(sub, 20, Color(pal.text, 0.65)))
-	if Missions.first_day(Save.profile, cfg, str(st.day)):  # WF: a short first day
-		var total := 0
-		for g in cfg.get("groups", []):
-			total += int(g.get("count", 1))
-		page.add_child(UiKit.display(UiKit.label("%d new dailies tomorrow, with Genes and styles!" % total, 24, Color("#7cff9b")), 4))
-	var waiting := Missions.unclaimed(st)
-	var bar_row := HBoxContainer.new()
-	bar_row.add_theme_constant_override("separation", 12)
-	if Missions.bonus_ready(st):
-		var bb := UiKit.button("CLAIM BONUS  " + bonus, func() -> void: _claim_daily("all"), 64, "positive")
-		bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bar_row.add_child(bb)
-	else:
-		var bc := UiKit.chip(("ALL DONE: bonus collected " if bool(st.get("bonus", false)) else "Finish all for ") + bonus,
-			Color("#7cff9b") if bool(st.get("bonus", false)) else Color(pal.ui_accent, 0.9), Color(0.06, 0.04, 0.1), 20)
-		bc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		bar_row.add_child(bc)
-	if waiting.size() > 1:
-		var ca := UiKit.button("CLAIM ALL (%d)" % waiting.size(), func() -> void: _claim_daily(""), 64, "positive")
-		ca.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bar_row.add_child(ca)
-	page.add_child(bar_row)
-	var scroll := DragScroll.new()
-	scroll.custom_minimum_size = Vector2(1240, 560) if UiKit.wide else Vector2(640, UiKit.tall(820))
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var cols := HBoxContainer.new()  # desktop: the groups in two columns
-	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cols.add_theme_constant_override("separation", 16)
-	scroll.add_child(cols)
-	var lists := []
-	for k in (2 if UiKit.wide else 1):
-		var list := VBoxContainer.new()
-		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		list.add_theme_constant_override("separation", 10)
-		cols.add_child(list)
-		lists.append(list)
-	var placed := 0
-	for g in cfg.groups:
-		var ids: Array = st.ids.filter(func(id: Variant) -> bool: return str(Missions.find(cfg, str(id)).get("group", "")) == str(g.id))
-		if ids.is_empty():
-			continue
-		var list: VBoxContainer = lists[mini(placed * lists.size() / maxi(st.ids.size(), 1), lists.size() - 1)]
-		placed += ids.size()
-		var head := UiKit.display(UiKit.label(str(g.name).to_upper(), 26, Color(str(g.color))), 4)
-		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		list.add_child(head)
-		for id in ids:
-			list.add_child(_daily_card(cfg, st, str(id), Color(str(g.color))))
-	page.add_child(scroll)
-	page.add_child(UiKit.button("BACK", _show_menu, 96))
+	var page := DailiesScreen.new()
+	page.on_back = _show_menu
+	page.on_claim = _claim_daily
+	page.on_reroll = _reroll_daily
+	page.build(cfg, _missions_today(), data.cosmetics, pal)
 	col.add_child(page)
 	UiKit.screen_in(page, "missions")
 
 
-func _daily_card(cfg: Dictionary, st: Dictionary, id: String, accent: Color) -> Control:
-	var mdef := Missions.find(cfg, id)
-	var done := Missions.is_done(st, id)
-	var card := UiKit.panel(Color("#2a1f52") if not done else Color("#1d3a2c"), Color(Color("#7cff9b") if done else accent, 0.5), 18, 14)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
-	var top := HBoxContainer.new()
-	var name := UiKit.label(Missions.title(st, cfg, id), 24, Color.WHITE)
-	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(name)
-	var hint := "%d / %d" % [Missions.progress(st, mdef), int(mdef.n)]
-	if str(mdef.stat) == "time":
-		hint = "%s / %s" % [UiKit.fmt_time(Missions.progress(st, mdef)), UiKit.fmt_time(int(mdef.n))]
-	if str(mdef.get("agg", "sum")) == "best":
-		hint = "best %s" % hint
-	var hl := UiKit.label(hint, 18, Color(pal.text, 0.6))
-	hl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	top.add_child(hl)
-	v.add_child(top)
-	var claimed := Missions.is_claimed(st, id)
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation", 6)
-	row.add_theme_constant_override("v_separation", 6)
-	if done and claimed:
-		row.add_child(UiKit.chip("CLAIMED", Color("#7cff9b"), Color(0.08, 0.05, 0.12), 18))
-	row.add_child(UiKit.chip("+%d gold" % int(mdef.get("reward", 0)), pal.ui_accent, Color(0.08, 0.05, 0.12), 18))
-	if int(mdef.get("genes", 0)) > 0:
-		row.add_child(UiKit.chip("+%d Genes" % int(mdef.genes), LabScreen.GENE, Color(0.08, 0.05, 0.12), 18))
-	var cos := str(st.get("cosmetics", {}).get(id, ""))
-	if cos != "":
-		var it := Cosmetics.find(data.cosmetics, cos)
-		var cat := ""
-		for c in data.cosmetics.categories:
-			if str(c.id) == str(it.get("cat", "")):
-				cat = str(c.name)
-		var owned := Cosmetics.earned(it, Save.profile) and not claimed
-		var ctext := ("STYLE: %s (%s)" % [str(it.get("name", cos)), cat]) if not owned else "+%d gold (style owned)" % Cosmetics.cost(it)
-		row.add_child(UiKit.chip(ctext, Color("#ff9ef0"), Color(0.08, 0.05, 0.12), 18))
-	v.add_child(row)
-	if done and not claimed:  # WD: claimed by hand
-		var cb := UiKit.button("CLAIM", func() -> void: _claim_daily(id), 60, "positive")
-		cb.mouse_filter = Control.MOUSE_FILTER_PASS  # drags still scroll the list
-		v.add_child(cb)
-		return _finish_daily_card(card, v)
-	var bar := ProgressBar.new()
-	bar.max_value = float(mdef.n)
-	bar.value = float(Missions.progress(st, mdef))
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 14)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("#7cff9b") if done else accent
-	fill.set_corner_radius_all(7)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.35)
-	bg.set_corner_radius_all(7)
-	bar.add_theme_stylebox_override("fill", fill)
-	bar.add_theme_stylebox_override("background", bg)
-	v.add_child(bar)
-	return _finish_daily_card(card, v)
-
-
-func _finish_daily_card(card: PanelContainer, v: VBoxContainer) -> Control:
-	card.add_child(v)
-	return card
+## A free swap of one unfinished daily (a few a day).
+func _reroll_daily(id: String) -> void:
+	if Missions.reroll(Save.profile, _missions_cfg(), _missions_today(), id, _mission_modes(), _missions_ctx()):
+		Save.write()
+		Analytics.event("mission_swap", {"id": id.get_slice(":", 0)})
+		_show_dailies()
+	else:
+		Sfx.play("deny", 0.0)
 
 
 ## Claims one daily ("all" = the bonus, "" = everything waiting) and
@@ -3555,7 +3477,7 @@ func _claim_daily(id: String) -> void:
 	if id == "":
 		got = Missions.claim_all(Save.profile, cfg, st, Save.now(), ctx)
 	elif id == "all":
-		got = [Missions.claim_bonus(Save.profile, cfg, st, Save.now())]
+		got = [Missions.claim_bonus(Save.profile, cfg, st, Save.now(), ctx)]
 	else:
 		got = [Missions.claim(Save.profile, cfg, st, id, Save.now(), ctx)]
 	got = got.filter(func(e: Dictionary) -> bool: return not e.is_empty())
@@ -3572,6 +3494,8 @@ func _claim_daily(id: String) -> void:
 	for e in got:
 		if str(e.get("cosmetic", "")) != "":
 			msg += "  +" + str(Cosmetics.find(data.cosmetics, str(e.cosmetic)).get("name", "style"))
+	if got.any(func(e: Dictionary) -> bool: return bool(e.get("week", false))):
+		msg = "WEEK COMPLETE!  " + msg
 	_show_dailies()
 	_menu_toast(msg, 1.6, Color("#7cff9b"))
 
@@ -6182,7 +6106,7 @@ func _show_side_modes() -> void:
 	UiKit.clear(col)
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 14)
-	page.add_child(UiKit.display(UiKit.label("SIDE MODES", 56, pal.ui_accent)))
+	page.add_child(UiKit.header("SIDE MODES", pal.ui_accent, _show_menu))
 	page.add_child(UiKit.label("Different rules, same cell. They pay gold and Genes.", 22, Color(pal.text, 0.75)))
 	var holder: BoxContainer = HBoxContainer.new() if landscape else VBoxContainer.new()
 	holder.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -6211,7 +6135,7 @@ func _show_side_modes() -> void:
 		v.add_child(UiKit.display(UiKit.label(str(f.name), 36, accent if open else Color(accent, 0.5)), 6))
 		var d := UiKit.label(str(f.desc), 19, Color(pal.text, 0.85 if open else 0.5))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size = Vector2(340, 56)
+		d.custom_minimum_size = Vector2(340, 90 if landscape else 56)  # cards line up
 		v.add_child(d)
 		if not open:
 			v.add_child(UiKit.chip("CLEAR STAGE %d TO OPEN" % int(f.stage), Color("#3a2f66"), Color.WHITE, 20))
@@ -6236,7 +6160,7 @@ func _show_side_modes() -> void:
 					_show_side_modes())
 				step.add_child(b)
 				if dir < 0:
-					var ll := UiKit.display(UiKit.label("%s %d" % [str(data.difficulty.name).to_upper(), lv], 28, Color.WHITE), 4)
+					var ll := UiKit.display(UiKit.label("%s %d" % ["DIFFICULTY" if stages_build else str(data.difficulty.name).to_upper(), lv], 28, Color.WHITE), 4)
 					ll.custom_minimum_size.x = 180
 					ll.autowrap_mode = TextServer.AUTOWRAP_OFF
 					step.add_child(ll)
@@ -6247,8 +6171,6 @@ func _show_side_modes() -> void:
 			if first == null:
 				first = play
 		holder.add_child(card)
-	var back := UiKit.button("BACK", _show_menu, 92)
-	page.add_child(back)
 	col.add_child(page)
 	if first != null:
 		KeyNav.first(first)

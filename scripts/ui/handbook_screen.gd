@@ -38,15 +38,11 @@ func setup(game_data: Dictionary, palette: Dictionary, back: Callable, overhaul_
 	var wide := UiKit.wide
 	custom_minimum_size = Vector2(1240 if wide else 640, 0)
 	add_theme_constant_override("separation", 12)
-	var top := HBoxContainer.new()
-	var title := UiKit.label("HANDBOOK", 50, pal.ui_accent)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-	_found = UiKit.label("", 22, Color(pal.text, 0.7))
-	_found.autowrap_mode = TextServer.AUTOWRAP_OFF
-	top.add_child(_found)
-	add_child(top)
+	var pill := UiKit.pill("", Color(1, 1, 1, 0.2), 20)
+	_found = pill.get_child(0)
+	add_child(UiKit.header("HANDBOOK", pal.ui_accent, func() -> void:
+		Save.write()
+		on_back.call(), [pill]))
 	var body: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
 	body.add_theme_constant_override("separation", 18 if wide else 12)
 	add_child(body)
@@ -63,14 +59,14 @@ func setup(game_data: Dictionary, palette: Dictionary, back: Callable, overhaul_
 		_cats_box = g
 	body.add_child(_cats_box)
 	_scroll = DragScroll.new()
-	_scroll.custom_minimum_size = Vector2(390, 640) if wide else Vector2(640, UiKit.tall(380, 0.3))
+	_scroll.custom_minimum_size = Vector2(390, 720) if wide else Vector2(640, UiKit.tall(380, 0.3))
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 8)
 	_scroll.add_child(_list)
 	body.add_child(_scroll)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(560, 640) if wide else Vector2(640, 360)
+	panel.custom_minimum_size = Vector2(560, 720) if wide else Vector2(640, 380)
 	var sb := UiKit._box(MetaShop.PANEL_BG, 26, 22)
 	sb.set_border_width_all(2)
 	sb.border_color = Color(1, 1, 1, 0.12)
@@ -79,9 +75,6 @@ func setup(game_data: Dictionary, palette: Dictionary, back: Callable, overhaul_
 	_page.add_theme_constant_override("separation", 12)
 	panel.add_child(_page)
 	body.add_child(panel)
-	add_child(UiKit.button("BACK", func() -> void:
-		Save.write()
-		on_back.call(), 84))
 	# Start on the first category with something new, else the first one.
 	for i in cats.size():
 		if _cat_new(i) > 0:
@@ -129,7 +122,7 @@ func _build_cats() -> void:
 		var col := Color(c.color)
 		var on := i == _cat
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 66) if UiKit.wide else Vector2(154, 64)
+		b.custom_minimum_size = Vector2(0, 66) if UiKit.wide else Vector2(154, 92)
 		b.set_meta("nav_id", "hb_cat_" + str(c.id))
 		var s := UiKit.card(Color("#33265c") if on else ROW_BG, col if on else Color(col, 0.25), 18, 8)
 		s.set_border_width_all(4 if on else 2)
@@ -150,18 +143,21 @@ func _build_cats() -> void:
 			_build_list()
 			_build_page()
 			_scroll.scroll_vertical = 0)
-		var h := HBoxContainer.new()
+		# Phones: icon over the name, so long names don't break mid-word.
+		var h: BoxContainer = HBoxContainer.new() if UiKit.wide else VBoxContainer.new()
 		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		h.offset_left = 12.0
-		h.offset_right = -8.0
-		h.add_theme_constant_override("separation", 10)
+		h.offset_left = 12.0 if UiKit.wide else 4.0
+		h.offset_right = -8.0 if UiKit.wide else -4.0
+		h.alignment = BoxContainer.ALIGNMENT_BEGIN if UiKit.wide else BoxContainer.ALIGNMENT_CENTER
+		h.add_theme_constant_override("separation", 10 if UiKit.wide else 2)
 		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var ic := UpgradeIcon.make(str(c.icon), col, 40 if UiKit.wide else 34)
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ic.size_flags_horizontal = Control.SIZE_FILL if UiKit.wide else Control.SIZE_SHRINK_CENTER
 		h.add_child(ic)
-		var l := UiKit.label(str(c.name).to_upper(), 22 if UiKit.wide else 16, Color.WHITE if on else Color(1, 1, 1, 0.75))
+		var l := UiKit.label(str(c.name).to_upper(), 22 if UiKit.wide else 14, Color.WHITE if on else Color(1, 1, 1, 0.75))
 		l.add_theme_font_override("font", UiKit.display_font())
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if UiKit.wide else HORIZONTAL_ALIGNMENT_CENTER
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF if UiKit.wide else TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE

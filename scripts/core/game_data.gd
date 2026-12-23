@@ -49,6 +49,20 @@ static func campaign_on(d: Dictionary) -> bool:
 	return bool(d.balance.get("overhaul_on", false)) and bool(d.get("stages", {}).get("enabled", false)) and not stage_list(d).is_empty()
 
 
+## The campaign's achievement list: ones it can't reach ("campaign": false)
+## are dropped, and stage-worded names replace the mode-ladder ones.
+static func apply_campaign_achievements(d: Dictionary) -> void:
+	var out := []
+	for a in d.online.achievements:
+		if not bool(a.get("campaign", true)):
+			continue
+		var c: Dictionary = a.duplicate()
+		c["name"] = a.get("campaign_name", a.name)
+		c["desc"] = a.get("campaign_desc", a.desc)
+		out.append(c)
+	d.online.achievements = out
+
+
 static func stage_list(d: Dictionary) -> Array:
 	var base: Array = d.get("stages", {}).get("stages", [])
 	var rl: Dictionary = d.get("stages", {}).get("relapse", {})
@@ -1035,11 +1049,12 @@ static func _validate_daily(cfg: Dictionary, mode_ids: Array, errors: Array) -> 
 		if seen.has(m.get("id", "")) or str(m.get("id", "")).contains(":"):
 			errors.append("%s: duplicate id or ':' in it" % where)
 		seen[m.get("id", "")] = true
-		var g := str(m.get("group", ""))
-		if not groups.has(g):
-			errors.append("%s: unknown group '%s'" % [where, g])
+		var mine: Array = cfg.get("groups", []).filter(func(gr: Dictionary) -> bool: return Missions._in_group(m, gr))
+		if mine.is_empty() and not bool(m.get("first_day_only", false)):
+			errors.append("%s: in no group" % where)
 		elif not m.has("requires") and not m.has("virulence_min"):
-			groups[g] += 1
+			for gr in mine:
+				groups[str(gr.get("id", ""))] += 1
 		var st := str(m.get("stat", ""))
 		if not MISSION_STATS.has(st) and not Missions.V2_STATS.has(st):
 			errors.append("%s: unknown stat '%s'" % [where, st])
@@ -1057,6 +1072,9 @@ static func _validate_daily(cfg: Dictionary, mode_ids: Array, errors: Array) -> 
 	for g in cfg.get("groups", []):
 		if int(groups.get(str(g.get("id", "")), 0)) < int(g.get("count", 0)):
 			errors.append("daily group %s: fewer always-open missions than its count" % g.get("id", "?"))
+	for id in cfg.get("first_day_ids", []):
+		if Missions.find(cfg, str(id)).is_empty():
+			errors.append("daily first_day_ids: unknown '%s'" % id)
 
 
 ## The Handbook (data/guide.json): unique entry ids with a title and body,

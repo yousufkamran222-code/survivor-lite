@@ -109,8 +109,11 @@ func test_campaign_dailies_only_ask_for_reachable_things() -> void:
 	for day in ["2026-12-01", "2026-12-02", "2026-12-03"]:
 		for id in Missions.roll(p, cfg, day, [], ctx).ids:
 			check(not str(id).begins_with("m_"), "no side-mode goal before a side mode opens: %s" % id)
-	var side := Missions.roll(p, cfg, "2026-12-01", ["infection"], ctx)
-	check(side.ids.any(func(i: Variant) -> bool: return str(i).ends_with(":infection")), "a side-mode goal once one is open")
+	var side := false
+	for k in 14:
+		var st := Missions.roll(p, cfg, "2026-12-%02d" % (k + 1), ["infection"], ctx)
+		side = side or st.ids.any(func(i: Variant) -> bool: return str(i).ends_with(":infection"))
+	check(side, "side-mode goals turn up once one is open")
 	var clear := Missions.find(cfg, "c_clear_1")
 	check_eq(Missions.mission_value({"won": true, "mode": "classic"}, clear), 1, "a stage win counts")
 	check_eq(Missions.mission_value({"won": true, "mode": "swarm"}, clear), 0, "a side-mode win is not a stage clear")
@@ -121,3 +124,46 @@ func test_the_lab_stays_open_for_a_save_that_owns_nodes() -> void:
 	var p := Profile.new()
 	p.lab["tox_burst"] = 1
 	check(Campaign.feature_open(d, p, "lab", 0), "owned nodes are never locked away")
+
+
+# 2026-12-23: the redesign: three a day (easy / medium / hard), a swap, and a
+# chest that stamps the weekly track.
+func test_campaign_dailies_three_tiers_swap_and_chest() -> void:
+	var d := GameData.load_all()
+	var cfg: Dictionary = d.missions.daily_campaign
+	var ctx := {"weapons": ["bolt", "orbit"], "weapon_names": {}, "mode_names": {}, "virulence": 1, "cosmetics": d.cosmetics}
+	var p := Profile.new()
+	p.settings["missions_first"] = ""  # not a new player
+	var st := Missions.today(p, cfg, "2026-12-23", [], ctx)
+	check_eq(st.ids.size(), 3, "three a day")
+	check_eq(st.ids.map(func(i: Variant) -> int: return int(Missions.find(cfg, str(i)).tier)), [1, 2, 3], "easy, medium, hard")
+	check(st.cosmetics.has("all"), "the style waits in the chest")
+	var old := str(st.ids[0])
+	check(Missions.reroll(p, cfg, st, old, [], ctx), "one free swap")
+	check(str(st.ids[0]) != old and int(Missions.find(cfg, str(st.ids[0])).tier) == 1, "another easy one")
+	check(not Missions.reroll(p, cfg, st, str(st.ids[1]), [], ctx), "only one swap a day")
+	st.done = st.ids.duplicate()
+	for id in st.ids:
+		st.claimed.append(id)
+	var gold := p.gold
+	var e := Missions.claim_bonus(p, cfg, st, 1, ctx)
+	check_eq(Missions.chests(p), 1, "a stamp")
+	check_eq(p.gold - gold, int(cfg.all_bonus.gold), "chest gold")
+	check(p.cosmetics.has(str(st.cosmetics.all)), "and the style")
+	check(not e.has("week"))
+	p.settings["daily_chests"] = 6
+	var q := Missions.today(p, cfg, "2026-12-24", [], ctx)
+	q.done = q.ids.duplicate()
+	var g2 := p.gold
+	var w := Missions.claim_bonus(p, cfg, q, 1, ctx)
+	check(bool(w.get("week", false)), "the 7th chest")
+	check(p.gold - g2 >= int(cfg.all_bonus.gold) + int(cfg.week.gold), "pays the week prize")
+
+
+func test_campaign_first_day_of_dailies_is_easy() -> void:
+	var d := GameData.load_all()
+	var cfg: Dictionary = d.missions.daily_campaign
+	var p := Profile.new()
+	var ctx := {"weapons": ["bolt"], "virulence": 1, "cosmetics": d.cosmetics, "new_player": true}
+	var st := Missions.today(p, cfg, "2026-12-23", [], ctx)
+	check_eq(st.ids, cfg.first_day_ids, "three easy ones")

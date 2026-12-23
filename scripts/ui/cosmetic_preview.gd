@@ -367,8 +367,14 @@ func _draw_focus(cp: Vector2, r: float, face: float) -> void:
 					var dir := Vector2.from_angle(face + deg_to_rad(16.0) * (j - (1 if evo else 0)))
 					draw_line(cp, cp + dir * size.x, Color(col, 0.85 * (1.0 - k)), 9.0 * (1.0 - 0.5 * k))
 					draw_line(cp, cp + dir * size.x, Color(1, 1, 1, 0.7 * (1.0 - k)), 3.0)
-	var tag := "EVOLVED" if evo else "NORMAL"
-	draw_string(ThemeDB.fallback_font, Vector2(14, size.y - 14), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(20), Color(1, 1, 1, 0.85) if evo else Color(1, 1, 1, 0.45))
+	# Which form is showing, as a pill in the corner.
+	var tag := "EVOLVED FORM" if evo else "BASE FORM"
+	var fs := UiKit.fs(18)
+	var font := UiKit.display_font()
+	var w_px := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var pr := Rect2(14, size.y - 52, w_px + 28.0, 38)
+	draw_style_box(UiKit._box(Color("#ffd166") if evo else Color(0.1, 0.07, 0.2, 0.9), 19, 0), pr)
+	draw_string(font, pr.position + Vector2(14, 26), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#2a1a00") if evo else Color(1, 1, 1, 0.75))
 
 
 func _shape(sh: String, c: Vector2, rr: float, col: Color) -> void:

@@ -39,22 +39,36 @@ func setup(cosmetics_cfg: Dictionary, palette: Dictionary, back: Callable) -> vo
 	cfg = cosmetics_cfg
 	pal = palette
 	on_back = back
-	custom_minimum_size = Vector2(1080 if UiKit.wide else 640, 0)
+	var wide := UiKit.wide
+	custom_minimum_size = Vector2(1460 if wide else 660, 0)
 	add_theme_constant_override("separation", 12)
-	var head := HBoxContainer.new()
-	var title := UiKit.display(UiKit.label("STYLE", 50, PINK))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	head.add_child(_gold_pill())
-	add_child(head)
+	add_child(UiKit.header("STYLE", PINK, func() -> void:
+		Save.write()
+		on_back.call(), [_gold_pill()]))
 	if Onboarding.free_pick(Save.profile):
 		var fp := UiKit.label("Pick any item up to %s gold for FREE!" % Cosmetics._thousands(_free_cap()), 22, Color("#7cff9b"))
-		fp.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		add_child(fp)
+	# Desktop: the preview and what it is on the left, the shelves on the right.
+	var cols: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
+	cols.add_theme_constant_override("separation", 20 if wide else 12)
+	add_child(cols)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 12)
+	cols.add_child(left)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 10)
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(right)
+	var frame := PanelContainer.new()
+	var fsb := UiKit._box(Color(0.06, 0.09, 0.16, 0.95), 28, 6)
+	fsb.set_border_width_all(3)
+	fsb.border_color = Color(PINK, 0.55)
+	frame.add_theme_stylebox_override("panel", fsb)
+	left.add_child(frame)
 	_preview = CosmeticPreview.new()
 	_preview.pal = pal
 	_preview.darkfield = darkfield
+	_preview.clip_contents = true
 	var defs: Array = enemy_defs if not enemy_defs.is_empty() else GameData.load_json("res://data/enemies.json")
 	_preview.germ_row_count = defs.size()
 	for i in defs.size():
@@ -62,32 +76,36 @@ func setup(cosmetics_cfg: Dictionary, palette: Dictionary, back: Callable) -> vo
 		if str(e.get("id", "")) != "boss":
 			_preview.germ_colors.append(GameData.color(e.color))
 			_preview.germ_rows.append(i)
-	_preview.custom_minimum_size = Vector2(1080 if UiKit.wide else 640, UiKit.tall(260, 0.3))
-	add_child(_preview)
+	_preview.custom_minimum_size = Vector2(560, 430) if wide else Vector2(648, UiKit.tall(250, 0.3))
+	frame.add_child(_preview)
+	var info_card := PanelContainer.new()
+	info_card.add_theme_stylebox_override("panel", UiKit.card(Color(0.14, 0.1, 0.27, 0.95), Color(1, 1, 1, 0.1), 24, 18))
+	left.add_child(info_card)
 	_info = VBoxContainer.new()
-	_info.add_theme_constant_override("separation", 6)
-	_info.custom_minimum_size = Vector2(1080 if UiKit.wide else 640, 168)
-	add_child(_info)
+	_info.add_theme_constant_override("separation", 8)
+	_info.custom_minimum_size = Vector2(540 if wide else 620, 180 if wide else 160)
+	info_card.add_child(_info)
 	_tabs = HBoxContainer.new()
-	_tabs.add_theme_constant_override("separation", 10)
-	add_child(_tabs)
+	_tabs.add_theme_constant_override("separation", 8)
+	right.add_child(_tabs)
 	_wtabs = HBoxContainer.new()
 	_wtabs.add_theme_constant_override("separation", 6)
-	add_child(_wtabs)
+	right.add_child(_wtabs)
 	_scroll = DragScroll.new()
-	_scroll.custom_minimum_size = Vector2(1080 if UiKit.wide else 640, UiKit.tall(380, 0.3))
+	_scroll.custom_minimum_size = Vector2(860 if wide else 660, _scroll_h())
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_grid = GridContainer.new()
-	_grid.columns = 5 if UiKit.wide else COLUMNS  # desktop layout (R3): a wider grid
+	_grid.columns = 4 if wide else COLUMNS
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 10)
 	_grid.add_theme_constant_override("v_separation", 10)
 	_scroll.add_child(_grid)
-	add_child(_scroll)
-	add_child(UiKit.button("BACK", func() -> void:
-		Save.write()
-		on_back.call(), 90))
+	right.add_child(_scroll)
 	_select_cat("shape" if darkfield else "skin", true)
+
+
+func _scroll_h() -> float:
+	return 680.0 if UiKit.wide else UiKit.tall(560, 0.3)
 
 
 func _prof() -> Profile:
@@ -98,7 +116,7 @@ func _select_cat(cat: String, animate: bool = false) -> void:
 	_cat = cat
 	_sel = Cosmetics.equipped_weapon(cfg, _prof(), _wsel) if cat == "weapon" else Cosmetics.equipped(cfg, _prof(), cat)
 	_preview.focus = _wsel if cat == "weapon" else ""
-	_scroll.custom_minimum_size.y = UiKit.tall(380, 0.3) - (62 if cat == "weapon" else 0)  # room for the weapon tab row
+	_scroll.custom_minimum_size.y = _scroll_h() - (64 if cat == "weapon" else 0)  # room for the weapon tab row
 	_flat = _prof().flat()
 	_build_tabs()
 	_build_grid(animate)
@@ -186,13 +204,16 @@ func _tile(it: Dictionary) -> Button:
 	var equipped := _equipped_id() == id
 	var selected := id == _sel
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(200, 180)
+	b.custom_minimum_size = Vector2(204, 186)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_filter = Control.MOUSE_FILTER_PASS  # drags on a tile scroll the list
 	var sb := UiKit._box(MetaShop.TILE_BG if unlocked else Color("#1f1738"), 20, 8)
 	sb.set_border_width_all(4 if selected else 2)
 	sb.border_color = Color.WHITE if selected else (PINK if equipped else Color(1, 1, 1, 0.12))
+	if equipped:
+		sb.shadow_color = Color(PINK, 0.4)
+		sb.shadow_size = 10
 	for st in ["normal", "hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(st, sb)
 	_tile_sb[id] = [sb, equipped]
@@ -245,7 +266,8 @@ func _tile(it: Dictionary) -> Button:
 		status = "STAGE %d" % int(it.unlock.goal)
 		sc = Color("#ff9a9a")
 	else:
-		status = "%d%%" % roundi(Cosmetics.progress(it, _prof(), _flat) * 100.0)
+		var pr := roundi(Cosmetics.progress(it, _prof(), _flat) * 100.0)
+		status = "%d%%" % pr if pr > 0 else "LOCKED"
 		sc = Color("#ff9a9a") if Cosmetics.unlock_type(it) == "challenge" else Color("#ff5a7a")
 	var sl := UiKit.label(status, 17, sc)
 	sl.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -293,9 +315,10 @@ func _show_selected() -> void:
 	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_info.add_child(desc)
 	if equipped:
-		var b := UiKit.button("EQUIPPED", func() -> void: pass, 72, "secondary")
-		b.disabled = true
-		_info.add_child(b)
+		var on := UiKit.amount("check", "EQUIPPED", Color("#7cff9b"), 28)
+		on.custom_minimum_size.y = 72
+		on.alignment = BoxContainer.ALIGNMENT_CENTER
+		_info.add_child(on)
 	elif unlocked:
 		_info.add_child(UiKit.button("EQUIP", _equip, 72, "primary"))
 	elif kind == "gold" and Onboarding.free_pick(_prof()) and Cosmetics.cost(it) <= _free_cap():

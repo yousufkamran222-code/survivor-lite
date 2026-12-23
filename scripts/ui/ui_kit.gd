@@ -709,3 +709,119 @@ class GlowIcon:
 		draw_circle(c, r, Color(color, 0.10))
 		draw_circle(c, r * 0.82, Color(color, 0.14))
 		IconArt.draw(self, key, c, r * 1.3, color, evolved)
+
+
+# ------------------------------------------------- screen frame (2026-12-23)
+
+## A menu screen's top bar: a compact BACK button, the title, and optional
+## controls on the right (currency pills, a timer).
+static func header(title: String, accent: Color, on_back: Callable, right: Array = [], title_size: int = 46) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 16)
+	var back := button("BACK", on_back, 68)
+	back.name = "HeaderBack"
+	back.custom_minimum_size.x = 128
+	back.add_theme_font_size_override("font_size", fs(24))
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(back)
+	var t := display(label(title, title_size, accent), 10)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	t.autowrap_mode = TextServer.AUTOWRAP_OFF
+	t.clip_text = true
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(t)
+	for c: Control in right:
+		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(c)
+	return h
+
+
+## A dark rounded pill for the header's right side (a timer, a count).
+static func pill(text: String, border: Color, size: int = 22) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := _box(Color(0.08, 0.05, 0.14, 0.85), 24, 16)
+	sb.set_border_width_all(2)
+	sb.border_color = Color(border, 0.7)
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := display(label(text, size, Color.WHITE), 4)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(l)
+	return p
+
+
+## An icon and an amount ("+150" beside a coin), for rewards and prices.
+static func amount(icon_key: String, text: String, color: Color, size: int = 24, icon_px: float = 0.0) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 5)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var px := icon_px if icon_px > 0.0 else float(fs(size)) * 1.3
+	var ic := UpgradeIcon.make(icon_key, color, px)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ic)
+	var l := display(label(text, size, color), 5)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(l)
+	return h
+
+
+## A chunky progress bar with its numbers inside.
+static func bar(value: float, max_v: float, color: Color, height: float = 30.0, text: String = "") -> Bar:
+	var b := Bar.new()
+	b.frac = clampf(value / maxf(max_v, 1.0), 0.0, 1.0)
+	b.color = color
+	b.text = text
+	b.custom_minimum_size = Vector2(0, height)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
+class Bar:
+	extends Control
+	var frac := 0.0
+	var color := Color.WHITE
+	var text := ""
+
+	func _draw() -> void:
+		var r := size.y / 2.0
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = Color(0.05, 0.03, 0.1, 0.85)
+		bg.set_corner_radius_all(int(r))
+		bg.set_border_width_all(3)
+		bg.border_color = Color("#140a24")
+		draw_style_box(bg, Rect2(Vector2.ZERO, size))
+		var w := (size.x - 6.0) * frac
+		if w > 1.0:
+			var fill := StyleBoxFlat.new()
+			fill.bg_color = color
+			fill.set_corner_radius_all(int(r - 3.0))
+			draw_style_box(fill, Rect2(3, 3, maxf(w, size.y - 6.0), size.y - 6.0))
+			draw_rect(Rect2(r, 5, maxf(w - size.y + 3.0, 0.0), (size.y - 6.0) * 0.3), Color(1, 1, 1, 0.28))
+		if text != "":
+			var f := UiKit.display_font()
+			var sz := UiKit.fs(int(size.y * 0.66))
+			var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+			var at := Vector2((size.x - tw) / 2.0, size.y / 2.0 + sz * 0.34)
+			draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, 7, Color("#140a24"))
+			draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color.WHITE)
+
+
+## A popup's body: a bordered panel with a title, added to an overlay column.
+## Returns the panel's content column.
+static func modal(col: VBoxContainer, title: String, accent: Color, width: float = 560.0) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	var sb := card(Color("#1f1740", 0.98), Color(accent, 0.8), 30, 30)
+	sb.shadow_size = 24
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.custom_minimum_size.x = width
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	panel.add_child(v)
+	v.add_child(display(label(title, 46, accent), 10))
+	col.add_child(panel)
+	return v

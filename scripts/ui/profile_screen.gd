@@ -13,24 +13,30 @@ var data: Dictionary
 func setup(palette: Dictionary, game_data: Dictionary, back: Callable) -> void:
 	pal = palette
 	data = game_data
-	custom_minimum_size = Vector2(640, 0)
+	var wide := UiKit.wide
+	custom_minimum_size = Vector2(1400 if wide else 660, 0)
 	add_theme_constant_override("separation", 12)
-	add_child(UiKit.label("PROFILE", 50, pal.ui_accent))
 	var who := "Local profile" if not Online.is_signed_in() else Online.player_name()
 	# Where the save lives (no promise of features that aren't built: Play Games comes with M3 step 4).
-	var sync := "  -  saved in this browser" if OS.has_feature("web") or GameData.is_crazygames() else "  -  saved on this device"
-	add_child(UiKit.label(who + sync, 18, Color(pal.text, 0.5)))
-	var scroll := DragScroll.new()
-	scroll.custom_minimum_size = Vector2(640, UiKit.tall(920, 0.7))
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 14)
-	scroll.add_child(list)
-	add_child(scroll)
-	_lifetime(list)
-	_best_runs(list)
-	_achievements(list)
-	add_child(UiKit.button("BACK", back, 90))
+	var sync := "saved in this browser" if OS.has_feature("web") or GameData.is_crazygames() else "saved on this device"
+	add_child(UiKit.header("RECORDS", pal.ui_accent, back, [UiKit.pill("%s  ·  %s" % [who, sync], Color(1, 1, 1, 0.2), 18)] if wide else []))
+	# Desktop: numbers and best runs on the left, achievements on the right.
+	var lists: Array[VBoxContainer] = []
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	add_child(row)
+	for i in (2 if wide else 1):
+		var scroll := DragScroll.new()
+		scroll.custom_minimum_size = Vector2(690, 730) if wide else Vector2(660, UiKit.tall(1000, 0.7))
+		var list := VBoxContainer.new()
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_theme_constant_override("separation", 12)
+		scroll.add_child(list)
+		row.add_child(scroll)
+		lists.append(list)
+	_lifetime(lists[0])
+	_best_runs(lists[0])
+	_achievements(lists[-1])
 
 
 func _section(text: String) -> Label:
@@ -56,7 +62,7 @@ func _lifetime(list: VBoxContainer) -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	var tiles := [
 		["Runs", str(st.runs)], ["Wins", str(st.wins)], ["Germs killed", str(st.kills)],
-		["Time played", UiKit.fmt_time(float(st.time_played))], ["Elites", str(st.elites)], ["Mother Cells", str(st.bosses)],
+		["Time played", UiKit.fmt_time(float(st.time_played))], ["Elites", str(st.elites)], ["Bosses", str(st.bosses)],
 		["Evolutions", "%d / %d" % [st.evolved_ids.size(), data.evolutions.size()]], ["Converted", str(st.conversions)], ["Dashes", str(st.dashes)],
 		["Gold earned", str(st.gold_earned)], ["Best level", str(st.best_level)], ["Best streak", "x%d" % int(st.get("best_streak", 0))],
 	]
@@ -74,8 +80,11 @@ func _lifetime(list: VBoxContainer) -> void:
 
 func _best_runs(list: VBoxContainer) -> void:
 	list.add_child(_section("BEST RUNS"))
+	var campaign := GameData.campaign_on(data)
 	for m in data.modes:
 		var r := Save.profile.record(m.id)
+		if campaign and m.id != "classic" and int(r.get("runs", 0)) == 0:
+			continue  # side modes show once played
 		var accent := GameData.color(m.get("color", "#ffd166"))
 		var played := int(r.get("runs", 0)) > 0
 		var p := UiKit.panel(TILE_BG, Color(accent, 0.6 if played else 0.2), 18, 12)
@@ -87,7 +96,7 @@ func _best_runs(list: VBoxContainer) -> void:
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_theme_constant_override("separation", 2)
-		v.add_child(_fixed(str(m.name).to_upper(), 24, pal.text))
+		v.add_child(_fixed("CAMPAIGN" if campaign and m.id == "classic" else str(m.name).to_upper(), 24, pal.text))
 		if played:
 			var line := "Score %d  ·  %d kills  ·  %d %s" % [int(r.get("best_score", 0)), int(r.get("best_kills", 0)), int(r.runs), "run" if int(r.runs) == 1 else "runs"]
 			if int(r.get(m.get("special", ""), 0)) > 0 and m.special != "best_kills":
@@ -108,7 +117,7 @@ func _best_runs(list: VBoxContainer) -> void:
 
 func _achievements(list: VBoxContainer) -> void:
 	var achs: Array = data.online.achievements
-	var done_n := Save.profile.achievements.size()
+	var done_n := achs.filter(func(a: Dictionary) -> bool: return Save.profile.achievements.has(a.id)).size()
 	list.add_child(_section("ACHIEVEMENTS  %d / %d" % [done_n, achs.size()]))
 	var total := Bar.new()
 	total.value = float(done_n) / maxf(achs.size(), 1)

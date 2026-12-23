@@ -30,7 +30,9 @@ func setup(palette: Dictionary, changed: Callable, back: Callable, fps_default: 
 
 func _build() -> void:
 	UiKit.clear(self)
-	add_child(UiKit.label("SETTINGS", 52, pal.ui_accent))
+	add_child(UiKit.header("SETTINGS", pal.ui_accent, func() -> void:
+		Save.write()
+		on_back.call()))
 	add_child(_slider_row("Music", Save.music_volume, func(v: float) -> void:
 		Save.music_volume = v
 		Sfx.apply_settings()))
@@ -82,27 +84,34 @@ func _build() -> void:
 			_dev_lock()
 		for i in range(dev_from, get_child_count()):
 			get_child(i).set_meta("right", true)
-	add_child(UiKit.button("BACK", func() -> void:
-		Save.write()
-		on_back.call(), 90))
 	if UiKit.wide:
 		_two_columns()
 
 
-## W3 desktop: the rows side by side (sound and feel left; graphics and the
-## developer tools right), title above and BACK below, so it fits the screen.
+## W3 desktop: the rows side by side in two cards (sound and feel left;
+## graphics and the developer tools right) under the header.
 func _two_columns() -> void:
 	custom_minimum_size.x = 1240
 	var kids := get_children()
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 48)
+	row.add_theme_constant_override("separation", 24)
 	var l := VBoxContainer.new()
 	var r := VBoxContainer.new()
 	for c: VBoxContainer in [l, r]:
 		c.add_theme_constant_override("separation", 16)
-		c.custom_minimum_size.x = 596
-		row.add_child(c)
-	for i in range(1, kids.size() - 1):
+		c.custom_minimum_size.x = 560
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiKit.card(Color(0.13, 0.09, 0.26, 0.95), Color(1, 1, 1, 0.1), 26, 26))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 14)
+		card.add_child(v)
+		var head := UiKit.display(UiKit.label("SOUND & FEEL" if c == l else "DISPLAY", 24, pal.ui_accent), 5)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		v.add_child(head)
+		v.add_child(c)
+		row.add_child(card)
+	for i in range(1, kids.size()):
 		remove_child(kids[i])
 		(r if kids[i].has_meta("right") else l).add_child(kids[i])
 	add_child(row)

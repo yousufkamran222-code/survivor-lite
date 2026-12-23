@@ -43,19 +43,15 @@ func setup(meta_defs: Array, palette: Dictionary, layer: Control, back: Callable
 	_shown_gold = Save.gold
 	custom_minimum_size = Vector2(1440 if UiKit.wide else 640, 0)  # W3 desktop: 7 columns, almost no scrolling
 	add_theme_constant_override("separation", 14)
-	var head := HBoxContainer.new()
-	var title := UiKit.label("UPGRADES", 50, pal.ui_accent)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	head.add_child(_gold_pill())
-	add_child(head)
+	add_child(UiKit.header("UPGRADES", pal.ui_accent, func() -> void:
+		_close_popup()
+		on_back.call(), [_gold_pill()]))
 	var hint := UiKit.label("Permanent boosts for every run. Tap one to upgrade it.", 21, Color(pal.text, 0.6))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if not UiKit.wide:  # desktop: the room goes to the third row
 		add_child(hint)
 	_scroll = DragScroll.new()
-	_scroll.custom_minimum_size = Vector2(1440, minf(3 * 246 + 2 * 12 + 4, 1280.0 - UiKit.trim - 244.0)) if UiKit.wide else Vector2(640, UiKit.tall(870))
+	_scroll.custom_minimum_size = Vector2(1440, minf(3 * 246 + 2 * 12 + 4, 1280.0 - UiKit.trim - 160.0)) if UiKit.wide else Vector2(640, UiKit.tall(940))
 	_grid = GridContainer.new()
 	_grid.columns = 7 if UiKit.wide else COLUMNS  # desktop layout (R3, W3): a wider grid
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -63,15 +59,11 @@ func setup(meta_defs: Array, palette: Dictionary, layer: Control, back: Callable
 	_grid.add_theme_constant_override("v_separation", 12)
 	_scroll.add_child(_grid)
 	add_child(_scroll)
-	add_child(UiKit.button("BACK", func() -> void:
-		_close_popup()
-		on_back.call(), 90))
 	_build_tiles(true)
 	if sections:  # a cue that the list goes on (the Evolutions section sat below the fold)
 		var more := UiKit.label("Scroll for more", 17, Color(pal.text, 0.45))
 		more.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(more)
-		move_child(more, get_child_count() - 2)
 		_scroll.get_v_scroll_bar().changed.connect(func() -> void:
 			if is_instance_valid(more):
 				more.visible = _scroll.get_v_scroll_bar().max_value > _scroll.size.y + 4.0)

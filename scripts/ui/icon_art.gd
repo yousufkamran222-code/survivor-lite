@@ -36,9 +36,13 @@ static func color_for(def: Dictionary) -> Color:
 
 static func draw(ci: CanvasItem, key: String, c: Vector2, size: float, col: Color, evolved: bool = false) -> void:
 	var r := size * 0.5
-	ci.draw_circle(c, r, Color(0.08, 0.05, 0.14, 0.92))
-	ci.draw_arc(c, r - 2.0, 0, TAU, 32, col, maxf(2.0, size * 0.06))
-	var k := r * 0.55
+	var bare := key.begins_with("bare_")  # no dark disc behind it (stamps, ticks)
+	if bare:
+		key = key.substr(5)
+	else:
+		ci.draw_circle(c, r, Color(0.08, 0.05, 0.14, 0.92))
+		ci.draw_arc(c, r - 2.0, 0, TAU, 32, col, maxf(2.0, size * 0.06))
+	var k := r * (0.8 if bare else 0.55)
 	var w := Color(1, 1, 1, 0.95)
 	var lw := maxf(2.0, size * 0.07)
 	match key:
@@ -297,6 +301,56 @@ static func draw(ci: CanvasItem, key: String, c: Vector2, size: float, col: Colo
 			else:
 				ci.draw_line(c + Vector2(k * 0.35, -k * 0.4), c + Vector2(k * 0.95, k * 0.4), Color("#ff5d73"), lw)
 				ci.draw_line(c + Vector2(k * 0.35, k * 0.4), c + Vector2(k * 0.95, -k * 0.4), Color("#ff5d73"), lw)
+		"chest":
+			# A treasure chest: rounded lid, body, a gold band and lock.
+			var lid := PackedVector2Array([c + Vector2(-k * 0.85, -k * 0.15)])
+			for t in 9:
+				var a := PI + PI * t / 8.0
+				lid.append(c + Vector2(cos(a) * k * 0.85, -k * 0.15 + sin(a) * k * 0.55))
+			lid.append(c + Vector2(k * 0.85, -k * 0.15))
+			ci.draw_colored_polygon(lid, col.lightened(0.15))
+			ci.draw_rect(Rect2(c + Vector2(-k * 0.85, -k * 0.1), Vector2(k * 1.7, k * 0.85)), col.darkened(0.15))
+			ci.draw_line(c + Vector2(-k * 0.85, -k * 0.12), c + Vector2(k * 0.85, -k * 0.12), Color("#ffd166"), lw * 1.3)
+			ci.draw_rect(Rect2(c + Vector2(-k * 0.2, -k * 0.3), Vector2(k * 0.4, k * 0.5)), Color("#ffd166"))
+			ci.draw_circle(c + Vector2(0, -k * 0.1), k * 0.09, Color(0.2, 0.1, 0.05))
+		"skull":
+			# A popped germ: a spiky blob with crossed-out eyes.
+			for t in 10:
+				var a := TAU * t / 10.0
+				ci.draw_circle(c + Vector2(cos(a), sin(a)) * k * 0.7, k * 0.17, col)
+			ci.draw_circle(c, k * 0.68, col)
+			for sx in [-1.0, 1.0]:
+				var e := c + Vector2(sx * k * 0.28, -k * 0.08)
+				ci.draw_line(e - Vector2(k, k) * 0.15, e + Vector2(k, k) * 0.15, Color(0.1, 0.05, 0.15), lw)
+				ci.draw_line(e - Vector2(k, -k) * 0.15, e + Vector2(k, -k) * 0.15, Color(0.1, 0.05, 0.15), lw)
+			ci.draw_line(c + Vector2(-k * 0.25, k * 0.32), c + Vector2(k * 0.25, k * 0.32), Color(0.1, 0.05, 0.15), lw)
+		"play":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 0.5, -k * 0.75), c + Vector2(k * 0.8, 0), c + Vector2(-k * 0.5, k * 0.75)]), col)
+		"crown":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 0.85, -k * 0.55), c + Vector2(-k * 0.4, -k * 0.05), c + Vector2(0, -k * 0.75), c + Vector2(k * 0.4, -k * 0.05), c + Vector2(k * 0.85, -k * 0.55), c + Vector2(k * 0.7, k * 0.45), c + Vector2(-k * 0.7, k * 0.45)]), col)
+			ci.draw_rect(Rect2(c + Vector2(-k * 0.7, k * 0.55), Vector2(k * 1.4, k * 0.2)), w)
+		"levelup":
+			for i in 2:
+				var y := -k * 0.45 + i * k * 0.6
+				ci.draw_polyline(PackedVector2Array([c + Vector2(-k * 0.65, y + k * 0.35), c + Vector2(0, y - k * 0.3), c + Vector2(k * 0.65, y + k * 0.35)]), col if i == 0 else w, lw * 1.8)
+		"flame":
+			var fl := PackedVector2Array([c + Vector2(k * 0.05, -k * 0.95), c + Vector2(k * 0.35, -k * 0.35), c + Vector2(k * 0.6, -k * 0.5), c + Vector2(k * 0.72, k * 0.15), c + Vector2(k * 0.45, k * 0.7), c + Vector2(0, k * 0.88), c + Vector2(-k * 0.45, k * 0.7), c + Vector2(-k * 0.68, k * 0.15), c + Vector2(-k * 0.4, -k * 0.35), c + Vector2(-k * 0.2, -k * 0.1)])
+			ci.draw_colored_polygon(fl, col)
+			ci.draw_circle(c + Vector2(0, k * 0.4), k * 0.28, Color("#fff3b0"))
+		"dodge":
+			# A dash: three speed lines and a cell.
+			for i in 3:
+				var y := (i - 1) * k * 0.4
+				ci.draw_line(c + Vector2(-k * 0.95, y), c + Vector2(-k * 0.15 - absf(i - 1) * k * 0.15, y), col, lw * 1.2)
+			ci.draw_circle(c + Vector2(k * 0.35, 0), k * 0.45, w)
+			ci.draw_circle(c + Vector2(k * 0.5, -k * 0.1), k * 0.1, Color(0.1, 0.05, 0.15))
+		"check":
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-k * 0.65, 0), c + Vector2(-k * 0.15, k * 0.5), c + Vector2(k * 0.7, -k * 0.5)]), col, lw * 2.0)
+		"swap":
+			ci.draw_arc(c, k * 0.6, -PI * 0.15, PI * 0.95, 14, col, lw * 1.4)
+			ci.draw_arc(c, k * 0.6, PI * 0.85, PI * 1.95, 14, col, lw * 1.4)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(k * 0.3, -k * 0.35), c + Vector2(k * 0.95, -k * 0.25), c + Vector2(k * 0.6, k * 0.15)]), w)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 0.3, k * 0.35), c + Vector2(-k * 0.95, k * 0.25), c + Vector2(-k * 0.6, -k * 0.15)]), w)
 		_:
 			ci.draw_circle(c, k * 0.5, col)
 	if evolved:

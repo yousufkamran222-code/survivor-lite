@@ -19,6 +19,12 @@ extends RefCounted
 ## "done", "bonus", "cosmetics" {id: cosmetic id}}. `ctx` (see Main):
 ## weapons (owned ids), weapon_names, mode_names, virulence (highest level
 ## unlocked anywhere), cosmetics (data/cosmetics.json).
+##
+## The campaign (2026-12-23): groups with "tiers" make three a day (easy,
+## medium, hard; no stat twice), one free reroll (`reroll`), and a Daily Chest:
+## the all-bonus, carrying the day's style (cosmetic_in_bonus). Every chest
+## stamps the weekly track (settings.daily_chests); the week.stamps-th pays the
+## week reward on top. Stamps never reset on a missed day.
 
 const V2_STATS := ["weapon_kills", "weapon_evolved", "weapon_won"]
 
@@ -102,11 +108,17 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 	# WF: a new player's first day of dailies rolls only `first_day_groups`.
 	# The day is fixed at the first roll (settings.missions_first; "" for
 	# anyone who wasn't new then, so veterans never get a short day).
-	if cfg.has("first_day_groups") and not p.settings.has("missions_first"):
+	if (cfg.has("first_day_groups") or cfg.has("first_day_ids")) and not p.settings.has("missions_first"):
 		p.settings["missions_first"] = day if bool(ctx.get("new_player", false)) else ""
-	var only: Array = cfg.get("first_day_groups", []) if first_day(p, cfg, day) else []
+	var day_one := first_day(p, cfg, day)
+	var only: Array = cfg.get("first_day_groups", []) if day_one else []
+	var fixed: Array = cfg.get("first_day_ids", []) if day_one else []
+	for id in fixed:  # the campaign's first day: three set, easy goals
+		ids.append(str(id))
+		labels[str(id)] = label(find(cfg, str(id)), ctx)
+	var stats_today := {}  # tier groups never ask the same thing twice
 	for g in cfg.groups:
-		if not only.is_empty() and not only.has(str(g.id)):
+		if not fixed.is_empty() or (not only.is_empty() and not only.has(str(g.id))):
 			continue
 		var cands := []
 		for m in cfg.pool:
@@ -114,9 +126,11 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 				continue  # WF: a first day of easy ones
 			if only.is_empty() and bool(m.get("first_day_only", false)):
 				continue
-			if str(m.get("group", "")) == str(g.id) and _possible(m, open_modes, modes, weapons, int(ctx.get("virulence", 1))):
+			if _in_group(m, g) and _possible(m, open_modes, modes, weapons, int(ctx.get("virulence", 1))):
 				cands.append(m)
 		_shuffle(cands, rng)
+		if g.has("tiers"):
+			cands = cands.filter(func(m: Dictionary) -> bool: return not stats_today.has(str(m.stat)))
 		var n := int(g.get("count", 1))
 		var chosen := []
 		for m in cands:  # at most one hard (tier 3) mission per group...
@@ -126,12 +140,8 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 			if chosen.size() < n and not chosen.has(m):
 				chosen.append(m)
 		for m in chosen:
-			var id := str(m.id)
-			if str(m.get("weapon", "")) == "*":
-				id += ":" + _spread(weapons, used, rng)
-			elif str(m.get("mode", "")) == "*":
-				var ok := modes.filter(func(x: Variant) -> bool: return not m.get("not_modes", []).has(x))
-				id += ":" + _spread(ok, used, rng)
+			stats_today[str(m.stat)] = true
+			var id := _param_id(m, modes, weapons, used, rng)
 			ids.append(id)
 			labels[id] = label(find(cfg, id), ctx)
 	# Cosmetic rewards: random gold items you don't own, on the hardest missions.
@@ -143,16 +153,83 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 	items.sort()
 	var order := ids.duplicate()
 	order.sort_custom(func(a: String, b: String) -> bool: return int(find(cfg, a).get("tier", 1)) > int(find(cfg, b).get("tier", 1)))
+	if bool(cfg.get("cosmetic_in_bonus", false)):
+		order = ["all"] if int(cfg.get("cosmetic_per_day", 0)) > 0 and not day_one else []
 	for k in mini(int(cfg.get("cosmetic_per_day", 0)), mini(items.size(), order.size())):
 		var pick_i := rng.randi_range(0, items.size() - 1)
 		cos[order[k]] = items[pick_i]
 		items.remove_at(pick_i)
-	return {"v": 2, "day": day, "ids": ids, "labels": labels, "progress": {}, "done": [], "claimed": [], "bonus": false, "cosmetics": cos}
+	return {"v": 2, "day": day, "ids": ids, "labels": labels, "progress": {}, "done": [], "claimed": [], "bonus": false, "cosmetics": cos,
+		"rerolls": int(cfg.get("free_rerolls", 0))}
+
+
+static func _in_group(m: Dictionary, g: Dictionary) -> bool:
+	if g.has("tiers"):
+		return g.tiers.any(func(t: Variant) -> bool: return int(t) == int(m.get("tier", 1)))
+	return str(m.get("group", "")) == str(g.id)
+
+
+## A template's id with its weapon or mode picked ("w_kills_1500:lash").
+static func _param_id(m: Dictionary, modes: Array, weapons: Array, used: Dictionary, rng: RandomNumberGenerator) -> String:
+	var id := str(m.id)
+	if str(m.get("weapon", "")) == "*":
+		id += ":" + _spread(weapons, used, rng)
+	elif str(m.get("mode", "")) == "*":
+		var ok := modes.filter(func(x: Variant) -> bool: return not m.get("not_modes", []).has(x))
+		id += ":" + _spread(ok, used, rng)
+	return id
+
+
+## The group a day's mission belongs to (the card's difficulty).
+static func group_of(cfg: Dictionary, id: String) -> Dictionary:
+	var m := find(cfg, id)
+	for g in cfg.get("groups", []):
+		if _in_group(m, g):
+			return g
+	return {}
+
+
+## Whether `id` can be swapped for another mission today.
+static func can_reroll(st: Dictionary, id: String) -> bool:
+	return int(st.get("rerolls", 0)) > 0 and st.get("ids", []).has(id) and not is_done(st, id)
+
+
+## Swaps one unfinished mission for another of the same difficulty.
+static func reroll(p: Profile, cfg: Dictionary, st: Dictionary, id: String, open_modes: Array, ctx: Dictionary) -> bool:
+	if not can_reroll(st, id):
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("reroll:%s:%s" % [str(st.day), id])
+	var g := group_of(cfg, id)
+	var modes := open_modes.filter(func(m: Variant) -> bool: return str(m) != "prologue")
+	var weapons: Array = ctx.get("weapons", [])
+	var taken := {}
+	for other in st.ids:
+		taken[str(find(cfg, str(other)).get("stat", ""))] = true
+	var cands: Array = cfg.pool.filter(func(m: Dictionary) -> bool: return (not bool(m.get("first_day_only", false)) and _in_group(m, g)
+		and not taken.has(str(m.stat)) and _possible(m, open_modes, modes, weapons, int(ctx.get("virulence", 1)))))
+	if cands.is_empty():
+		return false
+	var nid := _param_id(cands[rng.randi_range(0, cands.size() - 1)], modes, weapons, {}, rng)
+	var at: int = st.ids.find(id)
+	st.ids[at] = nid
+	if not st.has("labels"):
+		st["labels"] = {}
+	st.labels[nid] = label(find(cfg, nid), ctx)
+	st.progress.erase(id)
+	st.rerolls = int(st.rerolls) - 1
+	return true
+
+
+## Daily Chests opened, ever (the weekly track).
+static func chests(p: Profile) -> int:
+	var v: Variant = p.settings.get("daily_chests", 0)
+	return int(v) if v is int or v is float else 0
 
 
 ## WF: whether `day` is a new player's short first day of dailies.
 static func first_day(p: Profile, cfg: Dictionary, day: String) -> bool:
-	return not cfg.get("first_day_groups", []).is_empty() and str(p.settings.get("missions_first", "")) == day
+	return not (cfg.get("first_day_groups", []).is_empty() and cfg.get("first_day_ids", []).is_empty()) and str(p.settings.get("missions_first", "")) == day
 
 
 static func _possible(m: Dictionary, open_modes: Array, modes: Array, weapons: Array, vir: int) -> bool:
@@ -323,11 +400,11 @@ static func _record_v2(p: Profile, cfg: Dictionary, s: Dictionary, day: String, 
 			out.append(claim(p, cfg, st, str(id), now, ctx))
 	if not bool(st.get("bonus", false)) and done.size() >= st.ids.size() and not st.ids.is_empty():
 		if bool(cfg.get("claim_by_hand", false)):
-			var e := bonus_of(cfg)
+			var e := bonus_of(cfg, st)
 			e["paid"] = false
 			out.append(e)
 		else:
-			out.append(claim_bonus(p, cfg, st, now))
+			out.append(claim_bonus(p, cfg, st, now, ctx))
 	return out
 
 
@@ -338,9 +415,10 @@ static func reward_of(st: Dictionary, cfg: Dictionary, id: String) -> Dictionary
 		"cosmetic": str(st.get("cosmetics", {}).get(id, ""))}
 
 
-static func bonus_of(cfg: Dictionary) -> Dictionary:
+static func bonus_of(cfg: Dictionary, st: Dictionary = {}) -> Dictionary:
 	var b: Dictionary = cfg.get("all_bonus", {})
-	return {"id": "all", "text": "All daily missions", "reward": int(b.get("gold", 0)), "genes": int(b.get("genes", 0)), "cosmetic": ""}
+	return {"id": "all", "text": "Daily Chest", "reward": int(b.get("gold", 0)), "genes": int(b.get("genes", 0)),
+		"cosmetic": str(st.get("cosmetics", {}).get("all", ""))}
 
 
 static func is_claimed(st: Dictionary, id: String) -> bool:
@@ -368,14 +446,7 @@ static func claim(p: Profile, cfg: Dictionary, st: Dictionary, id: String, now: 
 	if not st.get("done", []).has(id) or is_claimed(st, id):
 		return {}
 	var e := reward_of(st, cfg, id)
-	var cos := str(e.cosmetic)
-	if cos != "":
-		var cit := Cosmetics.find(ctx.get("cosmetics", {}), cos)
-		if p.cosmetics.has(cos) or (not cit.is_empty() and Cosmetics.earned(cit, p)):  # bought meanwhile: its price in gold instead
-			e.reward = int(e.reward) + Cosmetics.cost(cit)
-			e.cosmetic = ""
-		else:
-			p.cosmetics[cos] = now
+	_grant_cosmetic(p, e, ctx, now)
 	_pay(p, int(e.reward), int(e.genes), now)
 	if not st.has("claimed"):
 		st["claimed"] = []
@@ -384,11 +455,33 @@ static func claim(p: Profile, cfg: Dictionary, st: Dictionary, id: String, now: 
 	return e
 
 
-static func claim_bonus(p: Profile, cfg: Dictionary, st: Dictionary, now: int) -> Dictionary:
+## A rolled style is added (or, if owned by now, paid as its gold price).
+static func _grant_cosmetic(p: Profile, e: Dictionary, ctx: Dictionary, now: int) -> void:
+	var cos := str(e.get("cosmetic", ""))
+	if cos == "":
+		return
+	var cit := Cosmetics.find(ctx.get("cosmetics", {}), cos)
+	if p.cosmetics.has(cos) or (not cit.is_empty() and Cosmetics.earned(cit, p)):
+		e.reward = int(e.reward) + Cosmetics.cost(cit)
+		e.cosmetic = ""
+	else:
+		p.cosmetics[cos] = now
+
+
+static func claim_bonus(p: Profile, cfg: Dictionary, st: Dictionary, now: int, ctx: Dictionary = {}) -> Dictionary:
 	if not bonus_ready(st):
 		return {}
 	st.bonus = true
-	var e := bonus_of(cfg)
+	var e := bonus_of(cfg, st)
+	_grant_cosmetic(p, e, ctx, now)
+	var week: Dictionary = cfg.get("week", {})
+	if not week.is_empty():
+		var n := chests(p) + 1
+		p.settings["daily_chests"] = n
+		if n % maxi(int(week.get("stamps", 7)), 1) == 0:
+			e.reward = int(e.reward) + int(week.get("gold", 0))
+			e.genes = int(e.genes) + int(week.get("genes", 0))
+			e["week"] = true
 	_pay(p, int(e.reward), int(e.genes), now)
 	e["paid"] = true
 	return e
@@ -401,7 +494,7 @@ static func claim_all(p: Profile, cfg: Dictionary, st: Dictionary, now: int, ctx
 		var e := claim(p, cfg, st, str(id), now, ctx)
 		if not e.is_empty():
 			out.append(e)
-	var b := claim_bonus(p, cfg, st, now)
+	var b := claim_bonus(p, cfg, st, now, ctx)
 	if not b.is_empty():
 		out.append(b)
 	return out

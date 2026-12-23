@@ -1,4 +1,4 @@
-# Petri Panic (working title)
+# Chompocyte
 
 A survivor-lite roguelite for Android: one thumb, 5-minute runs, swarms of germs, pick 1 of 3 upgrades per level. Built with Godot 4.7 (Compatibility renderer).
 

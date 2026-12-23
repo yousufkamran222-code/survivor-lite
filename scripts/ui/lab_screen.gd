@@ -1,25 +1,26 @@
 class_name LabScreen
 extends VBoxContainer
-## The Lab (data/lab.json): four branch columns of nodes joined by lines.
-## Tiers run top to bottom; tier 4 is a fork (two nodes side by side, the
-## one not taken greys out) and tier 5 the keystone (gold frame). Tapping a
-## node opens a shop-style popup (now -> next, cost in Genes, big button).
-## A Genes counter at the top, RESPEC (paid in gold) at the bottom.
+## The Lab (data/lab.json). Redesigned 2026-12-23: every node is a card
+## (icon, name, pips, cost). Desktop: one row per branch, tiers left to right,
+## the whole tree on screen. Phones: a tab per branch and a list of wide cards.
+## Tier 5 is a fork (two cards; the one not taken greys out), tier 6 the
+## keystone (gold), tier 7 the ability. Tapping a card opens a shop-style popup
+## (now -> next, cost in Genes, big button). RESPEC is paid in gold.
 ## Buying goes through Profile.buy_lab(); main.gd only creates this node.
 
 const GENE := Color("#5cf0a8")
 const GENE_DARK := Color("#239a63")
-const COL_W := 152.0
-const ROW_Y := [44.0, 190.0, 336.0, 482.0, 636.0, 798.0, 964.0]  # node centres per tier (below the 50 px header)
-const SIZES := [76.0, 76.0, 76.0, 76.0, 60.0, 96.0, 84.0]  # icon size per tier (5 = fork, 6 = keystone, 7 = ability)
+const GOLD := Color("#ffd166")
+const TIER_NAMES := ["TIER 1", "TIER 2", "TIER 3", "TIER 4", "FORK", "KEYSTONE", "ABILITY"]
 
 static var stage_genes := false  # the campaign says where Genes come from in its own words
+static var tab := 0  # the branch a phone is looking at
 var cfg: Dictionary
 var pal: Dictionary
 var popup_layer: Control
 var on_back: Callable
 
-var _cols: HBoxContainer
+var _tree: VBoxContainer
 var _scroll: DragScroll
 var _genes_labels: Array[Label] = []
 var _popup: Control
@@ -27,13 +28,10 @@ var _popup_body: VBoxContainer
 var _node: Dictionary
 var _burst: MetaShop.Burst
 var _respec_armed := false
+var _first: Control
 
 
 var on_abilities: Callable
-## Desktop (UiKit.wide, W3): rows and icons squeezed so the whole tree fits
-## the screen without scrolling. Tapping a node still opens the popup.
-var _k_row := 1.0
-var _k_size := 1.0
 
 
 func setup(lab_cfg: Dictionary, palette: Dictionary, layer: Control, back: Callable, abilities: Callable = Callable()) -> void:
@@ -42,175 +40,394 @@ func setup(lab_cfg: Dictionary, palette: Dictionary, layer: Control, back: Calla
 	pal = palette
 	popup_layer = layer
 	on_back = back
-	custom_minimum_size = Vector2(640, 0)
+	var wide := UiKit.wide
+	custom_minimum_size = Vector2(1500 if wide else 660, 0)
 	add_theme_constant_override("separation", 12)
-	var head := HBoxContainer.new()
-	var title := UiKit.label("THE LAB", 50, GENE)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	var hint := UiKit.label(_genes_hint(), 20, Color(pal.text, 0.6))
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	if UiKit.wide and UiKit.motion and Save.profile.genes <= 0:  # W7 desktop, no Genes yet: say how, beside the title (the tree keeps its room)
-		var g: Dictionary = cfg.get("genes", {})
-		hint.text = "Earn Genes: first win of a Virulence level, +%d per repeat win, +%d per minute on a loss from V%d." % [int(g.get("repeat_win", 0)), int(g.get("per_minute", 0)), int(g.get("per_minute_from_v", 0))]
-		if int(g.get("boss_kill", 0)) > 0:  # W9 overhaul Lab (short, so it stays on two lines)
-			hint.text = "Earn Genes: first Virulence wins, +%d repeat win, +%d/min on a V%d+ loss, +%d per Mother Cell kill." % [int(g.get("repeat_win", 0)), int(g.get("per_minute", 0)), int(g.get("per_minute_from_v", 0)), int(g.boss_kill)]
-		hint.add_theme_font_size_override("font_size", UiKit.fs(15))
+	add_child(UiKit.header("THE LAB", GENE, func() -> void:
+		_close_popup()
+		on_back.call(), [_genes_pill()]))
+	_tree = VBoxContainer.new()
+	_tree.add_theme_constant_override("separation", 10)
+	if wide:
+		add_child(_tree)
+	else:
+		_scroll = DragScroll.new()
+		_scroll.custom_minimum_size = Vector2(660, UiKit.tall(940))
+		_tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_scroll.add_child(_tree)
+		add_child(_scroll)
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 14)
+	var hint := UiKit.label(_genes_hint(), 18, Color(pal.text, 0.65))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if wide:  # beside the buttons; phones have it above them
+		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		hint.custom_minimum_size.x = 400
-		head.add_child(hint)
-	head.add_child(_genes_pill())
-	add_child(head)
-	if not UiKit.wide:  # desktop: the room goes to the tree
+		hint.custom_minimum_size.x = 260
+		bottom.add_child(hint)
+	else:
+		hint.custom_minimum_size.x = 640
 		add_child(hint)
-	var scroll := DragScroll.new()
-	_scroll = scroll
-	scroll.custom_minimum_size = Vector2(640, UiKit.tall(720 if UiKit.wide else 830))
-	if UiKit.wide:
-		_k_row = 0.66
-		_k_size = 0.7
-		scroll.custom_minimum_size.y = _ry(ROW_Y.size() - 1) + 50.0 + _sz(SIZES.size() - 1) / 2.0 + 60.0
-	_cols = HBoxContainer.new()
-	_cols.add_theme_constant_override("separation", 10)
-	_cols.alignment = BoxContainer.ALIGNMENT_CENTER
-	var pad := MarginContainer.new()  # room under the last row, so it clears the bottom buttons
-	pad.mouse_filter = Control.MOUSE_FILTER_PASS
-	pad.add_theme_constant_override("margin_bottom", 36)
-	pad.add_child(_cols)
-	scroll.add_child(pad)
-	add_child(scroll)
-	var bottom := HBoxContainer.new()
-	bottom.add_theme_constant_override("separation", 12)
-	var respec := UiKit.button(_respec_text(), func() -> void: pass, 90)
+		bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	var respec := UiKit.button(_respec_text(), func() -> void: pass, 70)
 	respec.add_theme_font_size_override("font_size", UiKit.fs(20))
-	respec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	respec.custom_minimum_size.x = 260 if wide else 190
 	respec.pressed.connect(_respec.bind(respec))
 	bottom.add_child(respec)
 	if on_abilities.is_valid():
 		var abl := UiKit.button("ABILITIES", func() -> void:
 			_close_popup()
-			on_abilities.call(), 90)
+			on_abilities.call(), 70, "primary")
 		abl.add_theme_font_size_override("font_size", UiKit.fs(24))
-		abl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		abl.custom_minimum_size.x = 240 if wide else 180
 		bottom.add_child(abl)
-	var back_b := UiKit.button("BACK", func() -> void:
-		_close_popup()
-		on_back.call(), 90)
-	back_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(back_b)
 	add_child(bottom)
 	_build(true)
 
 
-func _ry(i: int) -> float:
-	return ROW_Y[mini(i, ROW_Y.size() - 1)] * _k_row
-
-
-func _sz(i: int) -> float:
-	return SIZES[mini(i, SIZES.size() - 1)] * _k_size
-
-
-# ---------------------------------------------------------------- columns
+# ------------------------------------------------------------------ tree
 
 func _build(animate: bool) -> void:
-	UiKit.clear(_cols)
-	var k := 0
-	for b in cfg.branches:
-		var col := _column(b)
-		_cols.add_child(col)
+	UiKit.clear(_tree)
+	_first = null
+	if UiKit.wide:
+		_tree.add_child(_tier_head())
+		var k := 0
+		for b in cfg.branches:
+			var row := _branch_row(b)
+			_tree.add_child(row)
+			if animate:
+				UiKit.fade_in(row, 0.05 * k)
+			k += 1
+	else:
+		_tree.add_child(_tabs())
+		var b: Dictionary = cfg.branches[clampi(tab, 0, cfg.branches.size() - 1)]
+		var list := _branch_list(b)
+		_tree.add_child(list)
 		if animate:
-			UiKit.fade_in(col, 0.05 * k)
-		k += 1
+			UiKit.fade_in(list)
+	if _first != null:
+		KeyNav.first(_first)
 
 
-func _column(b: Dictionary) -> Control:
-	var owned: Dictionary = Save.profile.lab
-	var col := Column.new()
-	col.mouse_filter = Control.MOUSE_FILTER_PASS  # a STOP column swallowed drags: the Lab only scrolled in the gaps
-	col.color = GameData.color(b.color)
-	col.custom_minimum_size = Vector2(COL_W, _ry(ROW_Y.size() - 1) + 50.0 + _sz(SIZES.size() - 1) / 2.0 + 56.0)
-	var name := UiKit.label(str(b.name).to_upper(), 24, col.color)
-	name.position = Vector2(0, -6)
-	name.size = Vector2(COL_W, 30)
-	col.add_child(name)
-	var role := UiKit.label(str(b.role), 16, Color(pal.text, 0.5))
-	role.position = Vector2(0, 20)
-	role.size = Vector2(COL_W, 20)
-	col.add_child(role)
-	# Group nodes by tier; a tier with two nodes is drawn side by side.
+func _nodes_by_tier(b: Dictionary) -> Dictionary:
 	var tiers := {}
 	for n in b.nodes:
 		if not tiers.has(int(n.tier)):
 			tiers[int(n.tier)] = []
 		tiers[int(n.tier)].append(n)
-	for t in tiers:
-		var row: Array = tiers[t]
-		var y: float = _ry(t - 1) + 50.0
-		var px: float = _sz(t - 1)
-		var xs := []
-		for i in row.size():
-			xs.append(COL_W * (0.5 if row.size() == 1 else (0.25 + 0.5 * i)))
-		col.tier_points.append([xs, y, px * 0.5, Lab.tier_open(cfg, row[0], owned), px * 0.5 + (62.0 if row.size() > 1 else 48.0)])
-		for i in row.size():
-			col.add_child(_node_button(row[i], b, Vector2(xs[i], y), px))
-	return col
+	return tiers
 
 
-func _node_button(n: Dictionary, b: Dictionary, at: Vector2, px: float) -> Button:
+func _tier_head() -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	var sp := Control.new()
+	sp.custom_minimum_size.x = 180
+	h.add_child(sp)
+	for t in TIER_NAMES.size():
+		var l := UiKit.display(UiKit.label(TIER_NAMES[t], 16, GOLD if t == 5 else Color(pal.text, 0.55)), 3)
+		l.custom_minimum_size.x = 174
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+	return h
+
+
+func _branch_row(b: Dictionary) -> Control:
+	var color := GameData.color(b.color)
+	var row := Rail.new()
+	row.color = color
+	row.add_theme_constant_override("separation", 14)
+	var head := PanelContainer.new()
+	var sb := UiKit._box(Color(color.darkened(0.7), 0.92), 18, 12)
+	sb.border_width_left = 8
+	sb.border_color = color
+	head.add_theme_stylebox_override("panel", sb)
+	head.custom_minimum_size = Vector2(180, 150)
+	var hv := VBoxContainer.new()
+	hv.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_child(hv)
+	var name := UiKit.display(UiKit.label(str(b.name).to_upper(), 26, color.lightened(0.15)), 6)
+	hv.add_child(name)
+	hv.add_child(UiKit.label(str(b.role), 17, Color(pal.text, 0.7)))
+	var owned_n := 0
+	for n in b.nodes:
+		owned_n += 1 if Lab.level(Save.profile.lab, n.id) > 0 else 0
+	hv.add_child(UiKit.label("%d / %d" % [owned_n, b.nodes.size() - 1], 16, Color(pal.text, 0.5)))  # one of the fork
+	row.add_child(head)
+	row.lit.append(true)
+	var tiers := _nodes_by_tier(b)
+	for t in range(1, TIER_NAMES.size() + 1):
+		var nodes: Array = tiers.get(t, [])
+		var cell := VBoxContainer.new()
+		cell.custom_minimum_size.x = 174
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_constant_override("separation", 6)
+		for n in nodes:
+			cell.add_child(_card_wide(n, b, nodes.size() > 1))
+		row.add_child(cell)
+		row.lit.append(not nodes.is_empty() and Lab.tier_open(cfg, nodes[0], Save.profile.lab))
+	return row
+
+
+func _tabs() -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	for i in cfg.branches.size():
+		var b: Dictionary = cfg.branches[i]
+		var color := GameData.color(b.color)
+		var sel: bool = i == clampi(tab, 0, cfg.branches.size() - 1)
+		var btn := Button.new()
+		btn.text = str(b.name).to_upper()
+		btn.custom_minimum_size = Vector2(0, 72)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.add_theme_font_override("font", UiKit.display_font())
+		btn.add_theme_font_size_override("font_size", UiKit.fs(22))
+		var sb := UiKit._box(color if sel else Color(0.09, 0.06, 0.16, 0.95), 18, 6)
+		sb.set_border_width_all(3)
+		sb.border_color = color
+		for st in ["normal", "hover", "pressed", "focus"]:
+			btn.add_theme_stylebox_override(st, sb)
+		for st in ["font_color", "font_hover_color", "font_pressed_color"]:
+			btn.add_theme_color_override(st, Color("#140a24") if sel else color)
+		if sel:
+			btn.add_theme_constant_override("outline_size", 0)
+		btn.set_meta("nav_id", "labtab_%s" % str(b.id))
+		btn.pressed.connect(func() -> void:
+			Sfx.play("click", 0.0)
+			LabScreen.tab = i
+			_build(true))
+		UiKit.press_feedback(btn)
+		h.add_child(btn)
+	return h
+
+
+func _branch_list(b: Dictionary) -> Control:
+	var color := GameData.color(b.color)
+	var list := Rail.new()
+	list.vertical = true
+	list.color = color
+	list.add_theme_constant_override("separation", 12)
+	var tiers := _nodes_by_tier(b)
+	for t in range(1, TIER_NAMES.size() + 1):
+		var nodes: Array = tiers.get(t, [])
+		if nodes.is_empty():
+			continue
+		if nodes.size() > 1:
+			var pair := HBoxContainer.new()
+			pair.add_theme_constant_override("separation", 12)
+			for n in nodes:
+				var c := _card_tall(n, b)
+				c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				pair.add_child(c)
+			list.add_child(pair)
+		else:
+			list.add_child(_card_list(nodes[0], b, t))
+		list.lit.append(Lab.tier_open(cfg, nodes[0], Save.profile.lab))
+	return list
+
+
+# ------------------------------------------------------------------ cards
+
+## Everything a card shows about a node.
+func _state_of(n: Dictionary) -> Dictionary:
 	var owned: Dictionary = Save.profile.lab
 	var lv := Lab.level(owned, n.id)
+	var total := Lab.max_level(n)
 	var open := Lab.tier_open(cfg, n, owned)
 	var blocked := Lab.fork_blocked(cfg, n, owned)
-	var maxed := lv >= Lab.max_level(n)
-	var can := Lab.can_buy(cfg, n, owned, Save.profile.genes)
-	var accent: Color = pal.ui_accent if n.get("keystone", false) else GameData.color(b.color)
-	var fork := n.has("fork")
-	var w := COL_W * 0.5 if fork else COL_W
+	return {"lv": lv, "total": total, "open": open, "blocked": blocked, "maxed": lv >= total,
+		"cost": Lab.next_cost(n, owned), "can": Lab.can_buy(cfg, n, owned, Save.profile.genes)}
+
+
+## The card button: frame by state, tap opens the popup.
+func _card_button(n: Dictionary, b: Dictionary, s: Dictionary, h: float) -> Button:
+	var keystone := bool(n.get("keystone", false))
+	var color: Color = GOLD if keystone else GameData.color(b.color)
 	var btn := Button.new()
-	btn.flat = true
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_filter = Control.MOUSE_FILTER_PASS
-	btn.position = at - Vector2(w / 2.0, px / 2.0 + 4.0)
-	# Desktop rows are squeezed (_k_row): the button ends under its level text,
-	# so it doesn't reach into the next node (a click on "0/3" opened the node below; QA Q1).
-	btn.size = Vector2(w, px + (66.0 if _k_row >= 1.0 else (56.0 if fork else 46.0)))
-	var empty := StyleBoxEmpty.new()
-	for s in ["normal", "hover", "pressed", "focus"]:
-		btn.add_theme_stylebox_override(s, empty)
-	UiKit.tip(btn, "%s: %s" % [str(n.name), str(n.get("label", ""))] + ("" if open else "\nLocked: own something in every lower tier of this branch first."))
+	btn.custom_minimum_size = Vector2(0, h)
+	var bg := Color(0.1, 0.07, 0.19, 0.94)
+	var border := Color(1, 1, 1, 0.1)
+	if int(s.lv) > 0:
+		bg = Color(color.darkened(0.62), 0.97)
+		border = color
+	elif bool(s.open) and not bool(s.blocked):
+		bg = Color(0.15, 0.11, 0.28, 0.97)
+		border = Color(GENE if bool(s.can) else color, 0.95 if bool(s.can) else 0.5)
+	elif keystone:
+		border = Color(GOLD, 0.35)
+	var sb := UiKit.card(bg, border, 18, 6)
+	if keystone or bool(s.maxed):
+		sb.set_border_width_all(4)
+	var hov: StyleBoxFlat = sb.duplicate()
+	hov.bg_color = bg.lightened(0.08)
+	hov.border_color = Color(border, 1.0).lightened(0.25)
+	btn.add_theme_stylebox_override("normal", sb)
+	btn.add_theme_stylebox_override("pressed", sb)
+	btn.add_theme_stylebox_override("focus", sb)
+	btn.add_theme_stylebox_override("hover", hov)
+	btn.set_meta("nav_id", "lab_%s" % str(n.id))
+	UiKit.tip(btn, "%s: %s" % [str(n.name), str(n.get("label", n.get("desc", "")))] + ("" if bool(s.open) else "\nLocked: own something in every lower tier of this branch first."))
 	btn.pressed.connect(func() -> void:
-		if _scroll.was_dragged():
+		if _scroll != null and _scroll.was_dragged():
 			return  # it was a scroll, not a tap
 		Sfx.play("click", 0.0)
 		_open(n, b))
+	UiKit.press_feedback(btn)
+	if _first == null and bool(s.can):
+		_first = btn
+	return btn
+
+
+func _node_icon(n: Dictionary, b: Dictionary, s: Dictionary, px: float) -> NodeIcon:
+	var keystone := bool(n.get("keystone", false))
 	var ic := NodeIcon.new()
 	ic.key = _icon_key(n, b)
-	ic.color = accent
-	ic.state = 3 if maxed else (2 if lv > 0 else (1 if open and not blocked else 0))
-	ic.keystone = bool(n.get("keystone", false))
-	ic.can_buy = can
-	ic.position = Vector2((w - px) / 2.0, 4.0)
-	ic.size = Vector2(px, px)
+	ic.color = GOLD if keystone else GameData.color(b.color)
+	ic.state = 3 if bool(s.maxed) else (2 if int(s.lv) > 0 else (1 if bool(s.open) and not bool(s.blocked) else 0))
+	ic.custom_minimum_size = Vector2(px, px)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(ic)
-	var name := UiKit.item_name(UiKit.label(str(n.name).replace(" ", "\n") if fork else str(n.name), 14 if fork else 17, Color.WHITE if (open and not blocked) else Color(1, 1, 1, 0.4)))
-	name.autowrap_mode = TextServer.AUTOWRAP_OFF
-	name.add_theme_constant_override("line_spacing", -4)
-	name.position = Vector2(0, px + 6.0)
-	name.size = Vector2(w, 20)
-	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(name)
-	var sub := "%d/%d" % [lv, Lab.max_level(n)] if Lab.max_level(n) > 1 else ("TAKEN" if lv > 0 else ("-" if blocked else "%d" % Lab.next_cost(n, owned)))
-	if Lab.max_level(n) > 1 and maxed:
-		sub = "MAX"
-	var subl := UiKit.label(sub, 15, GENE if can else Color(1, 1, 1, 0.5))
-	subl.position = Vector2(0, px + (40.0 if fork else 28.0))
-	subl.size = Vector2(w, 18)
-	subl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(subl)
+	return ic
+
+
+func _name_label(n: Dictionary, s: Dictionary, size_px: int) -> Label:
+	var dim := not (bool(s.open) or int(s.lv) > 0) or bool(s.blocked)
+	var l := UiKit.display(UiKit.label(str(n.name), size_px, Color(1, 1, 1, 0.45) if dim else Color.WHITE), 4)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_constant_override("line_spacing", -4)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## Level pips and what it costs next (or MAX / locked).
+func _status_row(s: Dictionary, size_px: int) -> Control:
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if int(s.total) > 1:
+		var pips := Pips.new()
+		pips.have = int(s.lv)
+		pips.total = int(s.total)
+		pips.custom_minimum_size = Vector2(int(s.total) * (size_px * 0.85), size_px * 0.6)
+		pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(pips)
+	if bool(s.blocked):
+		h.add_child(_fixed_label("OTHER PICKED", size_px - 3, Color(1, 1, 1, 0.35)))
+	elif bool(s.maxed):
+		h.add_child(UiKit.amount("check", "MAX" if int(s.total) > 1 else "OWNED", GOLD, size_px))
+	elif not bool(s.open):
+		h.add_child(UiKit.amount("lock", str(int(s.cost)), Color(1, 1, 1, 0.35), size_px))
+	else:
+		h.add_child(UiKit.amount("gene", str(int(s.cost)), GENE if bool(s.can) else Color(1, 1, 1, 0.5), size_px))
+	return h
+
+
+func _fill(btn: Button, box: BoxContainer) -> void:
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 8.0
+	box.offset_right = -8.0
+	box.offset_top = 4.0
+	box.offset_bottom = -4.0
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(box)
+	# A Button doesn't grow with its children: follow the content (wrapped text).
+	var base := btn.custom_minimum_size.y
+	box.minimum_size_changed.connect(func() -> void:
+		var want := maxf(base, box.get_combined_minimum_size().y + 14.0)
+		if not is_equal_approx(want, btn.custom_minimum_size.y):
+			btn.custom_minimum_size.y = want)
+
+
+## Desktop card: stacked (a fork's two halves: side by side, smaller).
+func _card_wide(n: Dictionary, b: Dictionary, half: bool) -> Button:
+	var s := _state_of(n)
+	var btn := _card_button(n, b, s, 72.0 if half else 150.0)
+	if half:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 3)
+		_fill(btn, h)
+		h.offset_left = 6.0
+		h.offset_right = -4.0
+		h.add_child(_node_icon(n, b, s, 32.0))
+		var v := VBoxContainer.new()
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", 0)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(v)
+		var nl := _name_label(n, s, 15)
+		nl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		v.add_child(nl)
+		v.add_child(_status_row(s, 16))
+	else:
+		var v := VBoxContainer.new()
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", 4)
+		_fill(btn, v)
+		v.add_child(_node_icon(n, b, s, 62.0))
+		v.add_child(_name_label(n, s, 18))
+		v.add_child(_status_row(s, 17))
+	return btn
+
+
+## Phone: one wide card per tier with what the next level does.
+func _card_list(n: Dictionary, b: Dictionary, tier: int) -> Button:
+	var s := _state_of(n)
+	var btn := _card_button(n, b, s, 96.0)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	_fill(btn, h)
+	h.add_child(_node_icon(n, b, s, 62.0))
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var name := _name_label(n, s, 22)
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.add_child(name)
+	var lv := int(s.lv)
+	var effect := _fx_text(n, lv if bool(s.maxed) else lv + 1)
+	if n.has("ability"):
+		effect = str(cfg.abilities[n.ability].name) + " ability. " + effect
+	elif tier == 6:
+		effect = "Keystone. " + effect
+	var e := UiKit.label(effect, 16, Color(pal.text, 0.75 if (bool(s.open) or lv > 0) else 0.4))
+	e.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	e.custom_minimum_size.x = 370
+	e.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(e)
+	var st := _status_row(s, 20)
+	st.custom_minimum_size.x = 120
+	h.add_child(st)
+	return btn
+
+
+## Phone fork: two cards side by side.
+func _card_tall(n: Dictionary, b: Dictionary) -> Button:
+	var s := _state_of(n)
+	var btn := _card_button(n, b, s, 186.0)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 4)
+	_fill(btn, v)
+	v.add_child(_node_icon(n, b, s, 48.0))
+	v.add_child(_name_label(n, s, 21))
+	var e := UiKit.label(_fx_text(n, maxi(int(s.lv), 1)), 16, Color(pal.text, 0.75 if bool(s.open) and not bool(s.blocked) else 0.4))
+	e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	e.custom_minimum_size.x = 290
+	e.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(e)
+	v.add_child(_status_row(s, 20))
 	return btn
 
 
@@ -587,23 +804,39 @@ func _fixed_label(text: String, px: int, col: Color) -> Label:
 
 # ---------------------------------------------------------------- widgets
 
-## A branch column: draws the lines between tiers (lit once the next tier
-## is open); the node buttons are its children.
-class Column:
-	extends Control
+## The links between a branch's tiers, drawn behind the cards (lit once the
+## next tier is open).
+class Rail:
+	extends BoxContainer
 	var color := Color.WHITE
-	var tier_points: Array = []  # [xs, y, radius, open, label bottom below the centre]
+	var lit: Array = []
+
+	func _init() -> void:
+		sort_children.connect(queue_redraw)
 
 	func _draw() -> void:
-		for t in range(1, tier_points.size()):
-			var a: Array = tier_points[t - 1]
-			var b: Array = tier_points[t]
-			var lit: bool = b[3]
-			for xa in a[0]:
-				for xb in b[0]:
-					var p0 := Vector2(xa, a[1] + a[4])
-					var p1 := Vector2(xb, b[1] - b[2] - 6.0)
-					draw_line(p0, p1, Color(color, 0.85) if lit else Color(1, 1, 1, 0.12), 4.0 if lit else 3.0)
+		for i in range(1, get_child_count()):
+			var a := (get_child(i - 1) as Control).get_rect()
+			var b := (get_child(i) as Control).get_rect()
+			var on: bool = i < lit.size() and lit[i]
+			var c := Color(color, 0.9) if on else Color(1, 1, 1, 0.14)
+			if vertical:
+				draw_line(Vector2(size.x / 2.0, a.end.y), Vector2(size.x / 2.0, b.position.y), c, 6.0)
+			else:
+				draw_line(Vector2(a.end.x, size.y / 2.0), Vector2(b.position.x, size.y / 2.0), c, 6.0)
+
+
+## Level pips: filled = owned.
+class Pips:
+	extends Control
+	var have := 0
+	var total := 3
+
+	func _draw() -> void:
+		var w := size.x / total
+		for i in total:
+			var r := Rect2(i * w + 1.0, 0, w - 4.0, size.y)
+			draw_style_box(UiKit._box(GENE if i < have else Color(1, 1, 1, 0.16), int(size.y / 2.0), 0), r)
 
 
 ## A node: icon disc with a state ring. state 0 locked, 1 open, 2 owned, 3 maxed.
@@ -612,25 +845,13 @@ class NodeIcon:
 	var key := ""
 	var color := Color.WHITE
 	var state := 0
-	var keystone := false
-	var can_buy := false
-	var _t := 0.0
-
-	func _process(delta: float) -> void:
-		if can_buy:
-			_t += delta
-			queue_redraw()
 
 	func _draw() -> void:
 		var c := size / 2.0
-		var r := minf(size.x, size.y) / 2.0
-		if can_buy:
-			draw_circle(c, r + 6.0 + sin(_t * 4.0) * 2.0, Color(LabScreen.GENE, 0.25))
-		var col := color if state >= 1 else Color(0.45, 0.42, 0.55)
-		IconArt.draw(self, key, c, r * 2.0, col if state >= 2 else Color(col, 0.55))
+		var r := minf(size.x, size.y) / 2.0 - 2.0
+		var col := color if state >= 1 else Color(0.5, 0.47, 0.6)
+		if state >= 2:
+			draw_circle(c, r + 2.0, Color(col, 0.3))
+		IconArt.draw(self, key, c, r * 2.0, col if state >= 2 else Color(col, 0.75))
 		if state == 0:
-			draw_circle(c, r, Color(0.05, 0.03, 0.1, 0.55))
-		if keystone:
-			draw_arc(c, r + 3.0, 0, TAU, 40, Color("#ffd166") if state >= 2 else Color("#ffd166", 0.45), 5.0)
-		elif state >= 2:
-			draw_arc(c, r + 2.0, 0, TAU, 32, Color.WHITE, 3.0)
+			draw_circle(c, r, Color(0.05, 0.03, 0.1, 0.5))

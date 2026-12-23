@@ -9,7 +9,7 @@ static var free: Dictionary = {}
 var cfg: Dictionary
 var pal: Dictionary
 var on_back: Callable
-var _list: VBoxContainer
+var _list: GridContainer
 var _scroll: DragScroll
 
 
@@ -17,23 +17,21 @@ func setup(lab_cfg: Dictionary, palette: Dictionary, back: Callable) -> void:
 	cfg = lab_cfg
 	pal = palette
 	on_back = back
-	custom_minimum_size = Vector2(640, 0)
-	add_theme_constant_override("separation", 12)
-	var title := UiKit.label("ABILITIES", 50, LabScreen.GENE)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	add_child(title)
-	var hint := UiKit.label("Equip one. It sits left of DASH and recharges as you kill germs.", 20, Color(pal.text, 0.6))
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	add_child(hint)
+	var wide := UiKit.wide
+	custom_minimum_size = Vector2(1300 if wide else 660, 0)
+	add_theme_constant_override("separation", 14)
+	add_child(UiKit.header("ABILITIES", LabScreen.GENE, func() -> void: on_back.call()))
+	add_child(UiKit.label("Equip one. It sits left of DASH and recharges as you kill germs.", 20, Color(pal.text, 0.7)))
 	var scroll := DragScroll.new()
 	_scroll = scroll
-	scroll.custom_minimum_size = Vector2(640, UiKit.tall(840 if UiKit.wide else 880))
-	_list = VBoxContainer.new()
+	scroll.custom_minimum_size = Vector2(1300 if wide else 660, 740.0 if wide else UiKit.tall(940))
+	_list = GridContainer.new()
+	_list.columns = 2 if wide else 1
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 14)
+	_list.add_theme_constant_override("h_separation", 14)
+	_list.add_theme_constant_override("v_separation", 14)
 	scroll.add_child(_list)
 	add_child(scroll)
-	add_child(UiKit.button("BACK", func() -> void: on_back.call(), 90))
 	_build(true)
 
 
@@ -59,6 +57,8 @@ func _card(id: String) -> Control:
 	sb.set_border_width_all(4 if equipped else 2)
 	sb.border_color = col if equipped else Color(col, 0.35 if lv > 0 else 0.15)
 	p.add_theme_stylebox_override("panel", sb)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.custom_minimum_size = Vector2(640, 0)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
 	p.add_child(h)

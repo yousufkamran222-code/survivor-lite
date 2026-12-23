@@ -610,6 +610,9 @@ static func merge(a: Profile, b: Profile, lab_cfg: Dictionary = {}) -> Profile:
 			dst[id] = true
 		if not dst.is_empty():
 			m.onboarding[k] = dst
+	var chests := maxi(Missions.chests(m), Missions.chests(older))  # the Daily Chest track never goes backwards
+	if chests > 0:
+		m.settings["daily_chests"] = chests
 	for id in older.weapons:  # bought weapons are never lost
 		if not m.weapons.has(id):
 			m.weapons[id] = older.weapons[id]
