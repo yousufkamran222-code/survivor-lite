@@ -190,16 +190,6 @@ def hero(im, x, y, r, face, gape=True, halo=True):
         d.line([(ex + side * er * 1.15, ey - er * 1.7), (ex - side * er * 1.0, ey - er * 0.98)], fill=INK, width=int(r * 0.09))  # lowered toward the middle: hungry
 
 
-def mascot(out, size, gape):
-    """The cover's hero as a game sprite (facing right, transparent): body
-    radius = 0.38 of the texture, so cilia and outline fit."""
-    big = size * SS * 2
-    im = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    hero(im, big / 2, big / 2, big * 0.38, -0.12, gape=gape, halo=False)
-    im.resize((size, size), Image.LANCZOS).save(out)
-    print(out, size)
-
-
 def art(out, w, h):
     rng = random.Random(7)
     W, H = w * SS, h * SS
@@ -265,8 +255,4 @@ def art(out, w, h):
 
 
 if __name__ == "__main__":
-    if "--mascot" in sys.argv:  # the in-game / menu hero sprites
-        mascot("assets/processed/overhaul/mascot.png", 256, False)
-        mascot("assets/processed/overhaul/mascot_gape.png", 256, True)
-        raise SystemExit(0)
     art(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))

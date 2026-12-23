@@ -16,10 +16,12 @@ A review of the whole game (with fresh eyes) said CrazyGames would not take it; 
 
 **Two skeptical critic rounds followed** (fresh agents, game and web build only):
 - Round 1: P resumes pause, no orphan key badges, instant retry, shop tiers sold in bundles of 5 steps, a face on the cell, early weapon offers, boss card, wording.
-- Round 2: the cover's white cell is the default hero in the run and menu (`mascot*.png`, painted by `cover_art.py --mascot`); Stage 1 has a flesh floor and a gash (`bg_wound.png`, `cut.png`); **a player who has never pressed UPGRADE gets waiting level-ups opened** (first four after 1.5 / 5 s, later ones after 15 s); UPGRADES on the win screen; B/P close the Build screen; a first day of three easy dailies; boss art at 192 px; boss card takes the clearer lane; chest sparks behind the cards; min font 23; a third germ colour at 0:14; brighter Fever Pulse; covers with a horde under fire.
+- Round 2: Stage 1 has a flesh floor and a gash (`bg_wound.png`, `cut.png`); **a player who has never pressed UPGRADE gets waiting level-ups opened** (first four after 1.5 / 5 s, later ones after 15 s); UPGRADES on the win screen; B/P close the Build screen; a first day of three easy dailies; boss art at 192 px; boss card takes the clearer lane; chest sparks behind the cards; min font 23; a third germ colour at 0:14; brighter Fever Pulse; covers with a horde under fire.
 - Fixed on the way: `world_view.gd` had come to reference `UiKit`, so the benchmarks and perf guard measured nothing (and printed "PERF ok"). Perf baseline re-accepted: CPU time -4%, screen fill 2.2 -> 2.7 at 1280x720 (bigger germs and death splats; unchanged at the phone size).
 
 - Round 3 (verdict: it would pass; early deaths are the main risk): the boss label fits ("BOSS FIGHT!"), floating words no longer overlap, a boss card over the cell turns see-through, Space no longer presses results buttons, the P hint only shows with a mouse, the first health step costs 75 (was 126), dailies open after 2 runs. Tried and dropped: a later first elite (65 s or 50 s): the elite's chest is what keeps new players alive (casual S1 91% -> 81% / 75%; passive deaths inside a minute 13% -> 13% / 28%). Kept as they are: level-ups wait behind UPGRADE once it has been pressed (his call).
+
+**His playtest (2026-12-23):** feels good overall. The cover-style hero (mouth, brows, left/right only) was rejected and removed: the hero is the direction-facing cell again, at the new larger size. Covers still show the mouth.
 
 **Stage win rates** (casual bot, 32 runs; shop progress 0 / 15% for stage 2 and then 15 / 25 / 45 / 55%): S1 91%, S2 34% / 78%, S3 44%, S4 47%, S5 44%. Passive player on S1: 13% dead inside a minute. These are bot models, not people.
 

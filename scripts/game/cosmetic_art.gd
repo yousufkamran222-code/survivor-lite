@@ -163,43 +163,6 @@ static func draw_eyes(ci: CanvasItem, disc: Texture2D, c: Vector2, face: Vector2
 		_disc(ci, disc, pc + Vector2(-0.35, -0.4) * pr, pr * 0.36, Color.WHITE)
 
 
-## The cover's mascot (tools/footage/cover_art.py --mascot) stands in for the
-## default skin, in the run and on the menu. The body's radius is MASCOT_BODY
-## of the texture's width.
-const MASCOT := "res://assets/processed/overhaul/mascot.png"
-const MASCOT_GAPE := "res://assets/processed/overhaul/mascot_gape.png"
-const MASCOT_BODY := 0.38
-
-
-static func is_mascot(skin: Dictionary) -> bool:
-	return str(skin.get("id", "white")) == "white"
-
-
-## The hero's face, the one on the cover: an upright pair of eyes toward where
-## it heads, lowered "hungry" brows, and a mouth that opens wide when it
-## swallows (`chomp` 0..1).
-static func draw_face(ci: CanvasItem, disc: Texture2D, c: Vector2, face: Vector2, look: Vector2, r: float, chomp: float = 0.0) -> void:
-	var ink := Color("#123048")
-	var mc := c + Vector2(face.x * r * 0.28, face.y * r * 0.12 + r * 0.4)
-	if chomp > 0.0:
-		var mr := r * (0.2 + 0.36 * chomp)
-		_disc(ci, disc, mc, mr * 1.18, ink)
-		_disc(ci, disc, mc, mr, Color("#5c1642"))
-		_disc(ci, disc, mc + Vector2(0, mr * 0.45), mr * 0.55, Color("#ff7096"))
-	else:
-		ci.draw_line(mc + Vector2(-r * 0.2, -r * 0.02), mc + Vector2(r * 0.2, -r * 0.02), ink, maxf(2.0, r * 0.1))
-	for k: float in [-1.0, 1.0]:
-		var ec: Vector2 = c + Vector2(face.x * r * 0.3 + k * r * 0.3, face.y * r * 0.28 - r * 0.16)
-		var er := r * 0.25
-		_disc(ci, disc, ec, er * 1.22, ink)
-		_disc(ci, disc, ec, er, Color.WHITE)
-		var pc: Vector2 = ec + look * er * 0.38
-		var pr := er * 0.58
-		_disc(ci, disc, pc, pr, Color("#0b1622"))
-		_disc(ci, disc, pc + Vector2(-0.35, -0.4) * pr, pr * 0.36, Color.WHITE)
-		ci.draw_line(ec + Vector2(k * er * 1.3, -er * 1.75), ec + Vector2(-k * er * 1.05, -er * 1.05), ink, maxf(2.0, r * 0.12))
-
-
 ## A whole cell in one call (Style screen preview, menu hero, swatches):
 ## glow, cilia, body, pattern, nucleus. No weapons or HUD bits.
 static func draw_cell(ci: CanvasItem, p: Vector2, r: float, skin: Dictionary, t: float, pal: Dictionary, cell_tex: Texture2D, disc: Texture2D, glow_tex: Texture2D, face: float = 0.0, eyes: bool = false) -> void:
@@ -218,7 +181,7 @@ static func draw_cell(ci: CanvasItem, p: Vector2, r: float, skin: Dictionary, t:
 	_disc(ci, disc, nc, nr, nucleus_color(skin, pal.get("player_nucleus", Color.CYAN)))
 	_disc(ci, disc, nc + Vector2(-0.35, -0.35) * nr, nr * 0.3, Color(1, 1, 1, 0.55))
 	if eyes:
-		draw_face(ci, disc, p, Vector2.from_angle(face), Vector2.from_angle(face), r)
+		draw_eyes(ci, disc, p, Vector2.from_angle(face), Vector2.from_angle(face), r)
 
 
 # ---------------------------------------------------------------- weapons
