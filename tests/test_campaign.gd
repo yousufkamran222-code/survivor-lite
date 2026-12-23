@@ -167,3 +167,23 @@ func test_campaign_first_day_of_dailies_is_easy() -> void:
 	var ctx := {"weapons": ["bolt"], "virulence": 1, "cosmetics": d.cosmetics, "new_player": true}
 	var st := Missions.today(p, cfg, "2026-12-23", [], ctx)
 	check_eq(st.ids, cfg.first_day_ids, "three easy ones")
+
+
+# 2026-12-23: the Handbook covers every organ's germ and boss, has no Classic
+# mode page, and the campaign never says "Virulence" for unlocks.
+func test_campaign_handbook_and_wording() -> void:
+	var d := GameData.load_all()
+	GameData.apply_overhaul(d, true)
+	GameData.apply_campaign_wording(d)
+	var p := Profile.new()
+	var ids := {}
+	for c in Handbook.categories(d, p, true):
+		for e in c.entries:
+			ids[e.id] = e
+	for want in ["g_t_worm", "g_t_puffer", "g_b_brain", "g_b_blood"]:
+		check(ids.has(want), "handbook page %s" % want)
+	check(bool(ids.get("g_b_brain", {}).get("locked", false)), "a later organ's boss is locked at the start")
+	check(not ids.has("m_classic"), "no Classic page in the campaign")
+	check_eq(str(d.difficulty.name), "Difficulty")
+	for it in d.cosmetics.items:
+		check(not str(it.get("unlock", {}).get("text", "")).contains("Virulence"), "stage wording: %s" % it.id)

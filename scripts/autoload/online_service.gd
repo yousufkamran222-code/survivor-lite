@@ -19,10 +19,6 @@ func _ready() -> void:
 	print("Online backend: ", backend.get_backend_name())
 
 
-func backend_name() -> String:
-	return backend.get_backend_name()
-
-
 func is_signed_in() -> bool:
 	return backend.is_signed_in()
 

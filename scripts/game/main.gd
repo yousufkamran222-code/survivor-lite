@@ -124,7 +124,7 @@ func _ready() -> void:
 	campaign = GameData.campaign_on(data)
 	stages_build = campaign
 	if stages_build:
-		GameData.apply_campaign_achievements(data)
+		GameData.apply_campaign_wording(data)
 	GameData.apply_web_build(data, OS.has_feature("web"))
 	Sfx.configure(data.balance.get("sfx", {}))  # W8: the web starts fewer frequent sounds (balance.web.sfx)
 	# The Lab was reshaped (2026-11-05): refund Genes for removed/repriced nodes.
@@ -1057,7 +1057,7 @@ func _handle_events(events: Array) -> void:
 				hud.toast("THE CURRENT TURNS", Color("#ffb3c1"), 1.6)
 			"lull":
 				if not (campaign and world.boss_due_t() > 0.0 and world.boss_due_t() - world.time < 12.0):  # (her own warning follows: one line, critic round 6)
-					hud.toast("The dish goes quiet...", Color(pal.text, 0.8), 2.5)
+					hud.toast("It goes quiet...", Color(pal.text, 0.8), 2.5)
 			"surge":
 				Sfx.play("elite", 0.0, 0.8)
 				Sfx.vibrate(80)
@@ -1351,6 +1351,7 @@ func _start_run(prologue: bool = false) -> void:
 	view.set_look(Cosmetics.look(data.cosmetics, Save.profile))
 	_pop_sound = Cosmetics.look(data.cosmetics, Save.profile).get("pop", {})
 	hud.world = world
+	hud.level_word = str(data.difficulty.name).to_upper()
 	hud.lean = campaign or _side != ""
 	hitstop = 0.0
 	_slowmo = 0.0
@@ -3644,6 +3645,12 @@ func _guide_data() -> Dictionary:
 	var d := data.duplicate()
 	var g: Dictionary = data.guide.duplicate(true)
 	g["categories"] = g.categories.filter(func(c: Dictionary) -> bool: return str(c.get("id", "")) != "arsenal")
+	for c in g.categories:
+		if str(c.get("id", "")) == "virulence":  # the side modes' levels
+			c["name"] = str(data.difficulty.name)
+			for e in c.get("entries", []):
+				if str(e.id) == "virulence":
+					e["title"] = str(data.difficulty.name)
 	var over: Dictionary = data.stages.get("handbook", {})
 	for c in g.categories:
 		for e in c.get("entries", []):
@@ -3697,10 +3704,6 @@ func _build_label() -> String:
 	if info is Dictionary and info.has("sha"):
 		return "build %s  #%s" % [info.sha, str(info.get("run", "?"))]
 	return "dev build"
-
-
-func world_length() -> float:
-	return float(bal.run_length_s)
 
 
 # --------------------------------------------------------------- level-up
@@ -4705,7 +4708,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	if won:
 		title.add_theme_constant_override("outline_size", 0)
 	bv.add_child(title)
-	var sub_text := "%s  ·  VIRULENCE %d" % [str(_current_mode().name).to_upper(), vl]
+	var sub_text := "%s  ·  %s %d" % [str(_current_mode().name).to_upper(), str(data.difficulty.name).to_upper(), vl]
 	if campaign and stage_k >= 0:
 		sub_text = "STAGE %d  ·  %s" % [stage_k + 1, str(GameData.stage_def(data, stage_k).get("name", ""))]
 	var sub := UiKit.display(UiKit.label(sub_text, 20, Color("#5a3a00") if won else Color(1, 1, 1, 0.85)), 0 if won else 4)
@@ -5569,7 +5572,8 @@ func _build_pause() -> void:
 			lines.append("%s: %s" % [str(world.cb[id].name), str(world.cb[id].desc)])
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 4)
-		box.add_child(UiKit.label("%s %d RULES" % [str(data.difficulty.name).to_upper(), int(world.bal.get("virulence", 1))], 20, Color("#ff5a7a")))
+		var rules_head := "BOSS RULES" if world.bal.has("stage") else "%s %d RULES" % [str(data.difficulty.name).to_upper(), int(world.bal.get("virulence", 1))]
+		box.add_child(UiKit.label(rules_head, 20, Color("#ff5a7a")))
 		var rl := UiKit.label("\n".join(lines), 17, Color(pal.text, 0.85))
 		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		rl.custom_minimum_size = Vector2(500, 0)
@@ -5920,7 +5924,7 @@ func _boss_warning() -> void:
 		return
 	Sfx.play("boss", 0.0, 1.3)
 	Sfx.vibrate(60)
-	hud.toast("The dish trembles... something big is coming", pal.player_hurt, 3.0, 30.0)
+	hud.toast("The ground trembles... something big is coming", pal.player_hurt, 3.0, 30.0)
 
 
 ## Timed hints, and one hint on screen at a time (each shown once, ever).
@@ -6165,7 +6169,7 @@ func _show_side_modes() -> void:
 					_show_side_modes())
 				step.add_child(b)
 				if dir < 0:
-					var ll := UiKit.display(UiKit.label("%s %d" % ["DIFFICULTY" if stages_build else str(data.difficulty.name).to_upper(), lv], 28, Color.WHITE), 4)
+					var ll := UiKit.display(UiKit.label("%s %d" % [str(data.difficulty.name).to_upper(), lv], 28, Color.WHITE), 4)
 					ll.custom_minimum_size.x = 180
 					ll.autowrap_mode = TextServer.AUTOWRAP_OFF
 					step.add_child(ll)

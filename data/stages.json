@@ -60,6 +60,7 @@
     "evolve_fast": "",
     "missions": "",
     "dailies": "New dailies every day. A finished one waits on the Dailies page: press CLAIM to collect it. Finish them all for a bonus.",
+    "symptoms": "From difficulty 5, side modes have Symptoms: timed events with a 4 s warning, such as Fever (everything faster), Antibiotics (a sweeping beam that hurts germs and you), Swarm Burst and Nutrient Bloom (free XP).",
     "virulence": "Side modes have levels: win one to open the next. Each level adds a rule, makes germs tougher and pays more.",
     "gold": "Every run pays gold for time, kills and the result. Spend it in Upgrades on permanent boosts.",
     "genes": "Genes come from clearing a stage for the first time, boss kills and side-mode wins. Spend them in the Lab."

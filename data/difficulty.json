@@ -13,7 +13,7 @@
     "regrowth": {"name": "Regrowth", "desc": "Germs heal if you leave them alone for 3 s", "icon": "heart", "delay_s": 3.0, "rate": 0.08, "color": "#7dff9a"},
     "commander": {"name": "Commander", "desc": "Elites speed up and armour the germs near them", "icon": "crown", "radius": 230, "speed_mult": 1.2, "armor": 0.3, "color": "#ffb347"},
     "resistance": {"name": "Resistance", "desc": "Germs adapt to your strongest weapon (up to -25%)", "icon": "shield", "check_s": 4.0, "step": 0.05, "max": 0.25, "decay": 0.05},
-    "daughter": {"name": "Daughter Cell", "desc": "The Mother Cell splits off a daughter at half health", "icon": "skull", "at": 0.5, "enemy": "brute", "hp_share": 0.4, "radius_mult": 1.25, "affix": "volley"}
+    "daughter": {"name": "Daughter Cell", "desc": "The boss splits off a daughter at half health", "icon": "skull", "at": 0.5, "enemy": "brute", "hp_share": 0.4, "radius_mult": 1.25, "affix": "volley"}
   },
   "levels": [
     {"name": "Normal", "desc": "The standard game", "mods": {}},
@@ -23,7 +23,7 @@
     {"name": "Spitters", "desc": "More ranged germs, faster shots", "curveball": "shielded", "mods": {"ranged_weight_mult": 2.0, "shot_speed_mult": 1.3}},
     {"name": "Thin membrane", "desc": "Shorter invulnerability after a hit", "curveball": "twin", "mods": {"iframes_mult": 0.6}},
     {"name": "Early climax", "desc": "The final minute starts at 3:30 (shorter breathers in Nucleus)", "curveball": "regrowth", "curveball_dmg_mult": 0.95, "mods": {"final_minute_s": 210, "breather_mult": 0.6}},
-    {"name": "Mother's wrath", "desc": "The Mother Cell comes early with double bursts", "curveball": "commander", "curveball_dmg_mult": 0.92, "mods": {"boss_time_s": 180, "boss_burst_mult": 2.0}},
+    {"name": "Mother's wrath", "desc": "The boss comes early with double bursts", "curveball": "commander", "curveball_dmg_mult": 0.92, "mods": {"boss_time_s": 180, "boss_burst_mult": 2.0}},
     {"name": "Virulent", "desc": "Germs hit 25% harder", "curveball": "resistance", "curveball_dmg_mult": 0.92, "mods": {"damage_taken_mult": 1.25}},
     {"name": "Pandemic", "desc": "Germs are 25% tougher", "curveball": "daughter", "curveball_dmg_mult": 0.92, "mods": {"enemy_hp_mult": 1.25}}
   ]

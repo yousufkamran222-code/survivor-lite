@@ -49,9 +49,15 @@ static func campaign_on(d: Dictionary) -> bool:
 	return bool(d.balance.get("overhaul_on", false)) and bool(d.get("stages", {}).get("enabled", false)) and not stage_list(d).is_empty()
 
 
-## The campaign's achievement list: ones it can't reach ("campaign": false)
-## are dropped, and stage-worded names replace the mode-ladder ones.
-static func apply_campaign_achievements(d: Dictionary) -> void:
+## The campaign's wording: stage-worded unlock texts and achievements (ones it
+## can't reach, "campaign": false, are dropped), and "Difficulty" for the side
+## modes' levels.
+static func apply_campaign_wording(d: Dictionary) -> void:
+	d.difficulty.name = "Difficulty"  # the side modes' levels
+	for it in d.cosmetics.get("items", []):
+		var u: Dictionary = it.get("unlock", {})
+		if it.has("unlock") and u.has("campaign_text"):
+			u["text"] = u.campaign_text
 	var out := []
 	for a in d.online.achievements:
 		if not bool(a.get("campaign", true)):

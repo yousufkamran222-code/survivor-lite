@@ -6,7 +6,7 @@ extends Control
 
 const COLORS := {"evolution": Color("#ffd166"), "elite": Color("#ff9f43"), "outbreak": Color("#b06cff"),
 	"boss": Color("#ff5a7a"), "boss_down": Color("#7cff9b"), "end_win": Color("#7cff9b"), "end_loss": Color("#ff5a7a")}
-const LEGEND := [["evolution", "Evolution"], ["elite", "Elite"], ["outbreak", "Outbreak"], ["boss", "Mother Cell"]]
+const LEGEND := [["evolution", "Evolution"], ["elite", "Elite"], ["outbreak", "Outbreak"], ["boss", "Boss"]]
 
 var moments: Array = []  # [time, kind]
 var length := 300.0

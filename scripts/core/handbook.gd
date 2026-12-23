@@ -78,6 +78,8 @@ static func _auto(d: Dictionary, p: Profile, flat: Dictionary, kind: String, c: 
 				out.append({"id": "g_" + str(g.id), "title": str(g.name), "icon": "germ", "color": str(g.color),
 					"body": str(txt.get(g.id, "")) + ("\nDefeated: %d" % n if n > 0 else ""),
 					"locked": n <= 0, "locked_text": "Defeat one to learn about it.", "kind": "germ", "germ": str(g.id)})
+			if GameData.campaign_on(d):
+				out.append_array(_organ_germs(d, p))
 		"affixes":
 			var txt2: Dictionary = c.get("affix_text", {})
 			var affixes: Dictionary = d.waves.get("elites", {}).get("affixes", {})
@@ -87,6 +89,8 @@ static func _auto(d: Dictionary, p: Profile, flat: Dictionary, kind: String, c: 
 					"locked_text": "Defeat your first elite.", "kind": "affix"})
 		"modes":
 			for m in d.modes:
+				if str(m.id) == "classic" and GameData.campaign_on(d):
+					continue  # the campaign has no Classic mode
 				var open := Onboarding.unlocked(d, p, str(m.id))
 				var w := int(flat.get("wins_" + str(m.id), 0))
 				var r := int(flat.get("runs_" + str(m.id), 0))
@@ -126,6 +130,27 @@ static func _weapon_status(d: Dictionary, p: Profile, u: Dictionary) -> String:
 			var pr := Arsenal.progress(d.upgrades, p, str(u.id))
 			return "%s (%d/%d)" % [str(u.get("arsenal", {}).get("text", "Locked")), mini(pr[0], pr[1]), pr[1]]
 	return ""
+
+
+## Campaign: each organ's own germ and boss, opening as you reach the organ.
+static func _organ_germs(d: Dictionary, p: Profile) -> Array:
+	var out := []
+	var reached := p.virulence_unlocked("classic")  # 1-based: the furthest stage open
+	var stages: Array = d.get("stages", {}).get("stages", [])
+	for i in stages.size():
+		var st: Dictionary = stages[i]
+		var open := reached > i
+		var locked_text := "Reach %s to learn about it." % str(st.get("name", "the next organ"))
+		var color := str(st.get("boss", {}).get("color", "#ff2d55"))
+		var tr: Dictionary = st.get("trait", {})
+		if not tr.is_empty():
+			out.append({"id": "g_t_" + str(tr.id), "title": str(tr.name).capitalize(), "icon": "germ", "color": str(st.get("accent", color)),
+				"body": "%s. Lives in the %s." % [str(tr.get("desc", "")), str(st.get("name", ""))], "locked": not open, "locked_text": locked_text, "kind": "germ"})
+		if i > 0:  # stage 1's boss is the Mother Cell above
+			var boss: Dictionary = st.get("boss", {})
+			out.append({"id": "g_b_" + str(st.id), "title": str(boss.get("name", "Boss")).capitalize(), "icon": "germ", "color": color,
+				"body": "The boss of the %s: %s." % [str(st.get("name", "")), str(boss.get("intro", ""))], "locked": not open, "locked_text": locked_text, "kind": "germ"})
+	return out
 
 
 ## W7: the Handbook entry id that best fits how a run went (results screen).

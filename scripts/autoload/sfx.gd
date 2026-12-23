@@ -327,6 +327,8 @@ func play(name: String, pitch_jitter: float = 0.08, pitch: float = 1.0) -> void:
 	plays += 1
 	if count_names:
 		by_name[key] = int(by_name.get(key, 0)) + 1
+	if _players.is_empty():
+		return  # not in the tree yet (the test runner calls before _ready)
 	var tp := Prof.t()
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()

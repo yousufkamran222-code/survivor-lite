@@ -40,6 +40,7 @@ var _up_seen := 0
 var _xp_flash := 0.0
 var cpu_ms := 0.0  # CPU ms spent drawing the HUD since Main last read it
 var view_ms := 0.0  # set by Main (smoothed WorldView CPU ms)
+var level_word := "VIRULENCE"  # "DIFFICULTY" in the campaign (Main)
 var bench_text := ""  # "BENCHMARK 32" while the benchmark runs
 var _perf_text := ""  # line 1: fps, refresh rate, quality tier
 var _perf_text2 := ""  # line 2: CPU ms, draw calls, counts
@@ -839,7 +840,7 @@ func _draw_bars(ci: CanvasItem) -> void:
 		else:
 			_text(ci, Vector2(372, 98), "BOSS FIGHT!", 156.0, 16, bcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
 	elif vlev > 1:
-		_text(ci, Vector2(372, 98), "VIRULENCE %d" % vlev, 156.0, 16, Color("#ff5a7a"), 4, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(ci, Vector2(372, 98), "%s %d" % [level_word, vlev], 156.0, 16, Color("#ff5a7a"), 4, HORIZONTAL_ALIGNMENT_CENTER)
 	# Kills and run gold (gold brightens in a frenzy).
 	_text(ci, Vector2(530, 50), str(world.kills), 72.0, 24, Color.WHITE, 5, HORIZONTAL_ALIGNMENT_RIGHT)
 	_text(ci, Vector2(530, 66), "KILLS", 72.0, 13, Color(1, 1, 1, 0.6), 0, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -1308,8 +1309,8 @@ func _draw_defense_live(w: float) -> void:
 	if wd.wave_state == "breather" and wd.state == "playing":
 		if wd.next_wave_is_boss():
 			var a := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 150.0)
-			draw_string_outline(font, Vector2(0, 202), "MOTHER CELL INCOMING", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(34), 8, Color(0, 0, 0, 0.6 * a))
-			draw_string(font, Vector2(0, 202), "MOTHER CELL INCOMING", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(34), Color(pal.player_hurt, a))
+			draw_string_outline(font, Vector2(0, 202), "BOSS INCOMING", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(34), 8, Color(0, 0, 0, 0.6 * a))
+			draw_string(font, Vector2(0, 202), "BOSS INCOMING", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(34), Color(pal.player_hurt, a))
 		if wd.wave_t <= 3.0 and wd.wave_t > 0.0:
 			var frac := wd.wave_t - floorf(wd.wave_t)
 			var fs := 96.0 * (1.0 + 0.35 * frac)
