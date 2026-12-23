@@ -38,7 +38,7 @@ Action, Survival, Roguelite, Upgrade, Arcade, Casual (category: Action)
 ## Technical answers
 - Orientation on mobile: **portrait**. Desktop plays in landscape.
 - Engine: Godot 4.7 (web export, no threads, no special server headers).
-- Initial download: ~19 MB (the zip; check the size the portal reports, since the mobile homepage needs under 20 MB).
+- Initial download: 19.9 MB (the zip, 2026-12-23: only just under the 20 MB the mobile homepage needs; check the size the portal reports).
 - Progress save: local, plus the CrazyGames Data module (`Portal`).
 - Ads: none (Basic Launch). In-game purchases: none.
 - Multiplayer: no.
