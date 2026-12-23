@@ -207,3 +207,5 @@ Design notes: at this size the outline and one strong direction cue matter more 
 Also fixed on the way: damage numbers show on every hit again; since the layered face, every skin (bought ones too) had been drawn with the White Cell's face; the find-me ring is fainter and starts later.
 
 To finish once he picks: see the note in CLAUDE.md. Code: `scripts/game/hero_test.gd`, `balance.hero_test`, `_cycle_hero`/`_place_hero_btn` in `main.gd`.
+
+His playtest (2026-12-23): he disliked Brawler and Chomper (removed) and liked playing all the others (Cover, Original, Visor, Bandana, Amoeba). Open: which is the default, and how the rest live beside the colour skins.

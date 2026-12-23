@@ -23,7 +23,7 @@ static func id_of(skin: Dictionary) -> String:
 
 ## Draws one design at `p` with body radius `r`. `pose`: head (Vector2),
 ## ang (float), look (Vector2), speed (0..1), chomp (0..1), t (seconds),
-## tint (Color), scale (Vector2: squash along the movement), dash (bool),
+## tint (Color), scale (Vector2: squash along the movement),
 ## rim (0..1: the find-me outline on a busy screen).
 ## Leaves the canvas transform reset.
 static func draw(ci: CanvasItem, p: Vector2, r: float, skin: Dictionary, pose: Dictionary) -> void:
@@ -33,7 +33,7 @@ static func draw(ci: CanvasItem, p: Vector2, r: float, skin: Dictionary, pose: D
 		"look": pose.get("look", Vector2.RIGHT), "speed": float(pose.get("speed", 0.0)),
 		"chomp": float(pose.get("chomp", 0.0)), "t": float(pose.get("t", 0.0)),
 		"tint": pose.get("tint", Color.WHITE), "disc": ShapeTextures.disc_shared(256),
-		"rim": float(pose.get("rim", 0.0)), "dash": bool(pose.get("dash", false)),
+		"rim": float(pose.get("rim", 0.0)),
 		"scale": pose.get("scale", Vector2.ONE),
 	}
 	var id := id_of(skin)
@@ -46,10 +46,6 @@ static func draw(ci: CanvasItem, p: Vector2, r: float, skin: Dictionary, pose: D
 			_visor(d)
 		"bandana":
 			_bandana(d)
-		"chomper":
-			_chomper(d)
-		"mitts":
-			_mitts(d)
 		"amoeba":
 			_amoeba(d)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -161,12 +157,6 @@ static func _mouth(d: Dictionary, c: Vector2, w: float, h: float, top_teeth: int
 	(d.ci as CanvasItem).draw_polyline(loop, _c(d, INK), float(d.r) * 0.09, true)
 
 
-## Two bumps trailing behind, at the back of the ball (show the heading).
-static func _rear_bumps(d: Dictionary, rr: float) -> void:
-	for side: float in [-1.0, 1.0]:
-		_ball(d, Vector2.from_angle(float(d.ang) + side * 2.6) * float(d.r), float(d.r) * rr)
-
-
 # ----------------------------------------------------------------- designs
 
 ## Visor: an armoured cell; a dark wraparound visor with two angry glowing
@@ -229,58 +219,6 @@ static func _bandana(d: Dictionary) -> void:
 	_disc(d, Vector2(head.x * 0.5 * r, y + r * 0.07), r * 0.09, Color.WHITE)  # emblem
 	_face_eyes(d, Vector2(head.x * 0.34, 0.08 + head.y * 0.24) * r, 0.31, 0.25, 0.11)
 	_mouth(d, Vector2(head.x * 0.4, 0.47 + head.y * 0.18) * r, r * 0.8, r * (0.25 + 0.22 * float(d.chomp)), 1, 0)
-
-
-## Chomper: a big-mouthed eater. Eyes bulge over the top, a mouth full of
-## teeth leans where it heads and munches as it moves.
-static func _chomper(d: Dictionary) -> void:
-	var r: float = d.r
-	var head: Vector2 = d.head
-	_rear_bumps(d, 0.28)
-	var eyes := Vector2(head.x * 0.28, -0.74 + head.y * 0.2) * r
-	for side: float in [-1.0, 1.0]:
-		_disc(d, eyes + Vector2(side * 0.37, 0) * r, r * 0.4, INK)
-	_ball(d)
-	for side: float in [-1.0, 1.0]:
-		_disc(d, eyes + Vector2(side * 0.37, 0) * r, r * 0.33, WHITE)
-	_face_eyes(d, eyes, 0.37, 0.28, 0.15)
-	var munch := 0.5 + 0.18 * absf(sin(float(d.t) * (5.0 + 6.0 * float(d.speed)))) * float(d.speed)
-	var h := lerpf(munch, 0.9, float(d.chomp))
-	var w := 1.2 + 0.1 * float(d.chomp)
-	_mouth(d, Vector2(head.x * 0.36, 0.02 + head.y * 0.22 - 0.2 * float(d.chomp)) * r, r * w, r * h, 3, 2)
-
-
-## Two fists on thick pseudopod arms, out in front. `behind` picks which pass.
-static func _fists(d: Dictionary, behind: bool) -> void:
-	var r: float = d.r
-	var t: float = d.t
-	var spread := 0.72
-	if d.dash:
-		spread = 1.25
-	spread += 0.34 * maxf(0.0, sin(float(d.ang)))  # moving down: keep them off the face
-	spread = lerpf(spread, 0.24, float(d.chomp))  # clap on a swallow
-	for side: float in [-1.0, 1.0]:
-		var a := float(d.ang) + side * spread
-		var up := maxf(0.0, -sin(float(d.ang)))  # moving up: further out, so the arms show
-		var dist := 1.34 + 0.2 * up + 0.26 * sin(t * 12.0 + (0.0 if side < 0.0 else PI)) * float(d.speed)
-		var dir := Vector2.from_angle(a)
-		if (dir.y < -0.25) != behind:
-			continue
-		var at := dir * r * dist
-		_line(d, dir * r * 0.96, at, INK, r * 0.5)
-		_line(d, dir * r * 0.9, at, SHADE, r * 0.3)
-		_ball(d, at, r * 0.39)
-		_ball(d, at + dir.rotated(-side * 1.9) * r * 0.34, r * 0.15)  # a thumb, on the inside
-
-
-## Brawler: the cover's face with two fists out in front.
-static func _mitts(d: Dictionary) -> void:
-	_fists(d, true)
-	var r: float = d.r
-	var head: Vector2 = d.head
-	CosmeticArt.draw_hero_face(d.ci, load(CosmeticArt.HERO_FACE), d.p, r, d.scale, head, float(d.ang), d.look, float(d.chomp), d.tint)
-	_frame(d, 0.0)
-	_fists(d, false)
 
 
 ## Amoeba: the body itself reaches the way it goes (a long pseudopod leads,

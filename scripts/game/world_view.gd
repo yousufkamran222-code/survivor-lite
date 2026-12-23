@@ -2458,7 +2458,7 @@ func _draw_player(ci: CanvasItem) -> void:
 			"head": _head, "ang": _face, "look": world.p_vel.normalized() if moving else _head,
 			"speed": speed_k, "chomp": _chomp / CHOMP_S, "t": _cell_t,
 			"tint": pal.player_hurt if body == pal.player_hurt else Color(1, 1, 1, body.a),
-			"rim": busy, "dash": world.p_dash_t > 0.0, "scale": Vector2.ONE.lerp(Vector2(sx, sy), 0.6)})
+			"rim": busy, "scale": Vector2.ONE.lerp(Vector2(sx, sy), 0.6)})
 		ci.draw_set_transform(p, _move_ang, Vector2(sx, sy))
 	elif layered:
 		var look := _head if world.p_vel.length_squared() <= 1.0 else world.p_vel.normalized()

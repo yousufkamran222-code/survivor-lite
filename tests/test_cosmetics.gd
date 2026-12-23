@@ -29,7 +29,7 @@ func test_data_is_valid_and_v1_sized() -> void:
 # are free, equip like any skin, and every one has a design to draw.
 func test_hero_test_skins() -> void:
 	var tests := Cosmetics.items(cfg(), "skin").filter(func(it: Dictionary) -> bool: return it.get("test", false))
-	check_eq(tests.size(), 6 if bool(data().balance.get("hero_test", false)) else 0)
+	check_eq(tests.size(), 4 if bool(data().balance.get("hero_test", false)) else 0)
 	var p := Profile.new()
 	for it in tests:
 		check_eq(Cosmetics.unlock_type(it), "free")
