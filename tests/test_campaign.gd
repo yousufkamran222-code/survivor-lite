@@ -40,6 +40,15 @@ func test_stages_ramp_up() -> void:
 	check(GameData.validate(d).is_empty(), "stages validate: %s" % str(GameData.validate(d)))
 
 
+func test_every_hit_shows_a_number() -> void:
+	# His call (2026-12-22 and 12-23): damage numbers on every hit, not only crits.
+	var d := _ov()
+	for k in GameData.stage_list(d).size():
+		var j: Dictionary = GameData.apply_stage(d, k).balance.juice
+		check(not bool(j.get("num_only_big", false)), "stage %d numbers every hit" % (k + 1))
+		check(int(j.get("num_max", 999)) >= 28, "stage %d keeps a generous number cap" % (k + 1))
+
+
 func test_stage_weapons_unlock_by_clears() -> void:
 	var d := _ov()
 	var base: Array = d.stages.base_weapons

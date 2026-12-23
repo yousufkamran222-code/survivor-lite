@@ -13,7 +13,7 @@
     "free_rerolls": 1,
     "boss_entrance": {"warn_s": 1.3, "dist": 340, "clear_radius": 1000, "xp_mult": 0.15},
     "elite_cap": 2,
-    "juice": {"num_only_big": true, "num_max": 14}, "victory_purge": {"speed": 1400, "radius": 1800},
+    "victory_purge": {"speed": 1400, "radius": 1800},
     "xp": {"drift_after_s": 14, "base": 3, "linear": 3, "quad": 0.35}, "mutation_every": 3, "upgrades": {"weapon_offer_until": 8},
     "perf": {"max_enemy_radius": 96}
   },
