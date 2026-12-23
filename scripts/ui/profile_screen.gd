@@ -81,7 +81,10 @@ func _lifetime(list: VBoxContainer) -> void:
 func _best_runs(list: VBoxContainer) -> void:
 	list.add_child(_section("BEST RUNS"))
 	var campaign := GameData.campaign_on(data)
-	for m in data.modes:
+	var modes: Array = data.modes.duplicate()
+	if campaign:  # the campaign leads, side modes follow
+		modes = modes.filter(func(x: Dictionary) -> bool: return x.id == "classic") + modes.filter(func(x: Dictionary) -> bool: return x.id != "classic")
+	for m in modes:
 		var r := Save.profile.record(m.id)
 		if campaign and m.id != "classic" and int(r.get("runs", 0)) == 0:
 			continue  # side modes show once played

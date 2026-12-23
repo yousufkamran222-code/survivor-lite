@@ -562,7 +562,7 @@ STAGE_FLOORS = [
     ("wound", (58, 31, 31), (16, 7, 7), (24, 11, 10), [(184, 100, 88), (170, 78, 92), (150, 90, 66)], 25),  # warm flesh
     ("blood", (44, 10, 18), (12, 3, 5), (16, 4, 8), [(150, 30, 50), (120, 20, 60), (170, 60, 60)], 21),
     ("lungs", (64, 40, 40), (14, 8, 8), (20, 12, 12), [(160, 112, 105), (142, 94, 90), (172, 131, 120)], 22),  # salmon tissue, 25% darker (critic round 5: pale floors hid small germs) (violet / mauve read like the Brain, slate like the Wound)
-    ("gut", (36, 29, 15), (8, 7, 3), (11, 8, 4), [(89, 75, 42), (78, 66, 37), (100, 83, 48)], 23),  # ochre, 15% darker (25% read near-black, critic round 6) (green hid the green germs), soft swirls
+    ("gut", (48, 30, 8), (10, 6, 2), (16, 10, 3), [(140, 98, 30), (128, 66, 30), (152, 112, 40)], 23),  # warm amber (the dull ochre read as mud; green hid the green germs)
     ("brain", (44, 14, 42), (11, 4, 11), (16, 6, 16), [(170, 60, 150), (120, 50, 160), (190, 90, 170)], 24),
 ]
 
@@ -646,6 +646,7 @@ def build_overhaul_art() -> None:
     build_gem_art()
     build_organ_props()
     build_chest_art()
+    build_pickup_art()
     build_overhaul_germs()
     build_overhaul_boss()
     build_stage_floors()
@@ -813,6 +814,75 @@ def build_chest_sfx() -> None:
     write("chest_card", ding, 0.6)
 
 
+# ------------------------------------------------------------------ pickups
+
+def build_pickup_art() -> None:
+    """The rare pickups in the chest's chunky style: a 384x128 atlas of
+    heal (a heart), bomb and vacuum (a magnet)."""
+    k = 4
+    atlas = Image.new("RGBA", (128 * 3, 128), (0, 0, 0, 0))
+
+    def poly(pts):
+        def paint(d, fill, grow):
+            q = [(x * k, y * k) for x, y in pts]
+            d.polygon(q, fill=fill)
+            if grow:
+                d.line(q + q[:2], fill=fill, width=int(grow * 2), joint="curve")
+        return paint
+
+    def disc(cx, cy, r):
+        def paint(d, fill, grow):
+            d.ellipse([(cx - r) * k - grow, (cy - r) * k - grow, (cx + r) * k + grow, (cy + r) * k + grow], fill=fill)
+        return paint
+
+    def heart(d, fill, grow):
+        a = np.linspace(0, 2 * np.pi, 160)
+        x = 16 * np.sin(a) ** 3
+        y = 13 * np.cos(a) - 5 * np.cos(2 * a) - 2 * np.cos(3 * a) - np.cos(4 * a)
+        poly([(128 + float(px) * 6.4, 122 - float(py) * 6.4) for px, py in zip(x, y)])(d, fill, grow)
+
+    heal = _chest_part(k, heart, (255, 130, 150), (214, 36, 84), (46, 232))
+    for box in ((112, 90, 144, 180), (83, 119, 173, 151)):  # the white cross
+        heal.alpha_composite(_chest_part(k, _rrect(*box, 8, k), (255, 255, 255), (228, 226, 240), (box[1], box[3])))
+    ImageDraw.Draw(heal).ellipse([52 * k, 74 * k, 92 * k, 96 * k], fill=(255, 255, 255, 170))
+
+    bomb = Image.new("RGBA", (256 * k, 256 * k), (0, 0, 0, 0))
+    fuse = [(166, 74), (180, 46), (200, 40), (212, 52)]
+    bd = ImageDraw.Draw(bomb)
+    for w, col in ((22, CHEST_INK), (10, (230, 196, 140, 255))):
+        bd.line([(x * k, y * k) for x, y in fuse], fill=col, width=w * k, joint="curve")
+    bomb.alpha_composite(_chest_part(k, disc(118, 146, 82), (112, 120, 196), (36, 32, 82), (64, 228)))
+    bomb.alpha_composite(_chest_part(k, poly([(128, 58), (170, 58), (190, 92), (150, 112)]), CHEST_GOLD_HI, CHEST_GOLD_DARK, (58, 112)))
+    bd = ImageDraw.Draw(bomb)
+    bd.ellipse([62 * k, 96 * k, 108 * k, 128 * k], fill=(255, 255, 255, 190))
+    bd.ellipse([62 * k, 140 * k, 76 * k, 156 * k], fill=(255, 255, 255, 120))
+    for r, col in ((30, (255, 120, 40, 255)), (17, (255, 236, 130, 255))):  # the spark
+        pts = []
+        for i in range(16):
+            rr = r if i % 2 == 0 else r * 0.45
+            pts.append(((214 + rr * np.cos(i * np.pi / 8)) * k, (52 + rr * np.sin(i * np.pi / 8)) * k))
+        bd.polygon(pts, fill=col)
+
+    def horseshoe(d, fill, grow):
+        outer, inner = 92, 40
+        cx, cy = 128, 134
+        a = np.linspace(0, np.pi, 40)
+        pts = [(cx - outer, 40)] + [(cx - outer * np.cos(t), cy + outer * np.sin(t)) for t in a] + [(cx + outer, 40), (cx + inner, 40)]
+        pts += [(cx + inner * np.cos(t), cy + inner * np.sin(t)) for t in a] + [(cx - inner, 40)]
+        poly([(float(x), float(y)) for x, y in pts])(d, fill, grow)
+
+    magnet = _chest_part(k, horseshoe, (255, 110, 110), (196, 30, 66), (40, 226))
+    for x0 in (36, 168):
+        magnet.alpha_composite(_chest_part(k, _rrect(x0, 32, x0 + 52, 82, 6, k), (250, 250, 255), (160, 170, 206), (32, 82)))
+    ImageDraw.Draw(magnet).line([(52 * k, 96 * k), (52 * k, 150 * k)], fill=(255, 255, 255, 140), width=12 * k)
+
+    for i, img in enumerate((heal, bomb, magnet)):
+        atlas.paste(img.resize((128, 128), Image.LANCZOS), (128 * i, 0))
+    out = ROOT / "assets" / "processed" / "overhaul" / "pickups.png"
+    atlas.save(out, optimize=True)
+    print(f"wrote {out.relative_to(ROOT)}")
+
+
 # ------------------------------------------------- round 3: weapon, gem, scenery
 
 def _down(img: Image.Image, w: int, h: int) -> Image.Image:
@@ -912,10 +982,19 @@ def build_organ_props() -> None:
         ell(d, cx, cy, r, r, 255, 255, 4)
         ell(d, cx - r * 0.35, cy - r * 0.4, r * 0.2, r * 0.14, 255, 200)
     parts.append(img)
-    img, d = part()  # 3 villi
-    for x0, h in ((22, 72), (46, 96), (72, 84), (98, 100)):
-        line(d, [(x0, 122), (x0 + rng.uniform(-6, 6), 122 - h)], 215, 20)
-        line(d, [(x0 - 4, 118), (x0 - 4 + rng.uniform(-4, 4), 126 - h)], 255, 6, 180)
+    img, d = part()  # 3 villi: soft curled fingers growing from a mound
+    def finger(x0, y0, x1, y1, bend, r0, r1, v):
+        for i in range(25):
+            u = i / 24.0
+            cx = x0 + (x1 - x0) * u + bend * np.sin(u * np.pi)
+            cy = y0 + (y1 - y0) * u
+            ell(d, cx, cy, r0 + (r1 - r0) * u, r0 + (r1 - r0) * u, v)
+    ell(d, 64, 118, 56, 12, 170)
+    for args in ((30, 114, 14, 58, -9, 13, 7), (50, 116, 44, 24, 10, 14, 8), (78, 116, 88, 30, -11, 14, 8), (98, 114, 114, 62, 8, 13, 7)):
+        finger(*args, 195)
+        finger(args[0] - 3, args[1] - 6, args[2] - 2, args[3] + 3, args[4], 4, 2, 255)  # a wet highlight
+    for cx, cy, r in ((64, 76, 6), (22, 36, 4), (108, 40, 5)):
+        ell(d, cx, cy, r, r, 230, 200)
     parts.append(img)
     img, d = part()  # 4 neuron
     for a0 in np.linspace(0, 6.28, 6, endpoint=False):
@@ -1020,6 +1099,9 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if "--evo-sfx" in sys.argv:  # only the evolved-weapon sounds (fast)
         build_evolution_sfx()
+        raise SystemExit(0)
+    if "--pickups" in sys.argv:
+        build_pickup_art()
         raise SystemExit(0)
     if "--chest" in sys.argv:  # only the chest art and sounds (fast)
         build_chest_art()

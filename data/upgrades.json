@@ -1,5 +1,5 @@
 [
-  {"id": "bolt", "type": "weapon", "name": "Pulse Bolt", "weight": 1.0,
+  {"id": "bolt", "type": "weapon", "short": "Shoots the nearest germ.", "name": "Pulse Bolt", "weight": 1.0,
    "levels": [
      {"damage": 10, "cooldown": 0.55, "count": 1, "pierce": 0, "speed": 620, "size": 7, "range": 580, "knockback": 120},
      {"damage": 4},
@@ -9,7 +9,7 @@
    ],
    "desc": ["Fires at the nearest germ (elites first).", "+4 damage", "+1 bolt", "+4 damage, fires faster", "Pierces 2, +1 bolt"]},
 
-  {"id": "orbit", "type": "weapon", "name": "Antibodies", "weight": 1.0,
+  {"id": "orbit", "type": "weapon", "short": "Circles you, blocks shots.", "name": "Antibodies", "weight": 1.0,
    "levels": [
      {"damage": 8, "count": 2, "orbit_radius": 85, "size": 14, "spin": 3.2, "hit_interval": 0.5, "knockback": 160, "blocks_shots": 1},
      {"count": 1},
@@ -19,7 +19,7 @@
    ],
    "desc": ["Antibodies orbit you, hitting germs and destroying their shots.", "+1 antibody", "+5 damage", "+1 antibody, wider orbit", "+6 damage, spins faster"]},
 
-  {"id": "nova", "type": "weapon", "name": "Fever Pulse", "weight": 0.9,
+  {"id": "nova", "type": "weapon", "short": "A heat blast that shoves.", "name": "Fever Pulse", "weight": 0.9,
    "levels": [
      {"damage": 14, "cooldown": 3.0, "area": 140, "knockback": 340},
      {"area": 30},
@@ -29,7 +29,7 @@
    ],
    "desc": ["A heat pulse that damages and shoves everything near you.", "+30 radius", "+8 damage", "Pulses faster", "+10 damage, +40 radius"]},
 
-  {"id": "chain", "type": "weapon", "name": "Nerve Spark", "weight": 0.9,
+  {"id": "chain", "type": "weapon", "short": "Jumps from germ to germ.", "name": "Nerve Spark", "weight": 0.9,
    "levels": [
      {"damage": 12, "cooldown": 1.6, "jumps": 2, "range": 380, "jump_range": 180},
      {"jumps": 2},
@@ -39,7 +39,7 @@
    ],
    "desc": ["A spark that jumps between nearby germs.", "+2 jumps", "+6 damage", "Sparks faster", "+3 jumps, +6 damage"]},
 
-  {"id": "lash", "type": "weapon", "name": "Phago Lash", "weight": 0.9,
+  {"id": "lash", "type": "weapon", "short": "Close sweep, big shove.", "name": "Phago Lash", "weight": 0.9,
    "levels": [
      {"damage": 22, "cooldown": 0.9, "range": 135, "arc": 160, "knockback": 420},
      {"damage": 9},
@@ -50,7 +50,7 @@
    "desc": ["A phagocyte sweep in front of you: short reach, big shove.", "+9 damage", "Wider sweep, +4 damage", "Sweeps faster", "+12 damage, longer reach"],
    "arsenal": {"gold": 900, "stat": "bosses", "goal": 1, "text": "Defeat the Mother Cell once"}},
 
-  {"id": "mines", "type": "weapon", "name": "Interferon Mines", "weight": 0.9,
+  {"id": "mines", "type": "weapon", "short": "Traps left where you stand.", "name": "Interferon Mines", "weight": 0.9,
    "levels": [
      {"damage": 36, "cooldown": 0.9, "count": 5, "area": 115, "trigger": 60, "life": 9, "arm_s": 0.4, "knockback": 420, "slow": 0.45, "slow_s": 1.5},
      {"damage": 14},
@@ -61,7 +61,7 @@
    "desc": ["Drops a mine where you stand; germs that touch it burst and crawl.", "+14 damage", "+2 mines, drops faster", "Bigger bursts, +6 damage", "+18 damage, +2 mines"],
    "arsenal": {"gold": 200, "stat": "runs", "goal": 2, "text": "Play 2 runs"}},
 
-  {"id": "tcells", "type": "weapon", "name": "Killer T-Cells", "weight": 0.9,
+  {"id": "tcells", "type": "weapon", "short": "Helpers that hunt big germs.", "name": "Killer T-Cells", "weight": 0.9,
    "levels": [
      {"damage": 22, "cooldown": 0.9, "count": 2, "range": 420, "speed": 950, "size": 18, "knockback": 220},
      {"count": 1},
@@ -72,7 +72,7 @@
    "desc": ["Helper cells dart at the strongest germ near you.", "+1 T-cell", "+10 damage", "Dart more often", "+1 T-cell, +12 damage"],
    "arsenal": {"gold": 500, "stat": "evolutions", "goal": 1, "text": "Evolve a weapon"}},
 
-  {"id": "ray", "type": "weapon", "name": "Complement Ray", "weight": 0.9,
+  {"id": "ray", "type": "weapon", "short": "A beam through a whole line.", "name": "Complement Ray", "weight": 0.9,
    "levels": [
      {"damage": 40, "cooldown": 0.9, "charge_s": 0.25, "range": 620, "width": 42, "knockback": 340, "beams": 1},
      {"damage": 16},

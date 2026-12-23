@@ -309,7 +309,9 @@ static func draw(ci: CanvasItem, key: String, c: Vector2, size: float, col: Colo
 				lid.append(c + Vector2(cos(a) * k * 0.85, -k * 0.15 + sin(a) * k * 0.55))
 			lid.append(c + Vector2(k * 0.85, -k * 0.15))
 			ci.draw_colored_polygon(lid, col.lightened(0.15))
-			ci.draw_rect(Rect2(c + Vector2(-k * 0.85, -k * 0.1), Vector2(k * 1.7, k * 0.85)), col.darkened(0.15))
+			ci.draw_rect(Rect2(c + Vector2(-k * 0.85, -k * 0.1), Vector2(k * 1.7, k * 0.85)), col.darkened(0.3))
+			for x in [-0.56, 0.4]:  # straps, so it reads as a chest and not a dome
+				ci.draw_rect(Rect2(c + Vector2(k * x, -k * 0.55), Vector2(k * 0.16, k * 1.3)), Color("#ffd166"))
 			ci.draw_line(c + Vector2(-k * 0.85, -k * 0.12), c + Vector2(k * 0.85, -k * 0.12), Color("#ffd166"), lw * 1.3)
 			ci.draw_rect(Rect2(c + Vector2(-k * 0.2, -k * 0.3), Vector2(k * 0.4, k * 0.5)), Color("#ffd166"))
 			ci.draw_circle(c + Vector2(0, -k * 0.1), k * 0.09, Color(0.2, 0.1, 0.05))

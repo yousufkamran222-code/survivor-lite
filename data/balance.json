@@ -446,7 +446,7 @@
     "text_in": {"online": {"Pandemic": "Eradicator"}, "enemies": {"Spore": "Speck"}},
     "_presentation": "Merged into balance when the overhaul is on (GameData.apply_overhaul): juice + palette only (drawn bolt size, kill flash/burst, colours). Visual, never gameplay (a test checks only juice/palette are touched).",
     "presentation": {
-      "juice": {"num_cap": 40, "bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25, "splat_max": 90, "splat_s": 8.0, "splat_darken": -0.35, "splat_alpha": 0.14, "num_max": 28, "num_base_px": 21, "num_small_alpha": 0.75, "num_big_scale": 1.15, "num_kill_scale": 0.25, "num_crit_scale": 0.5, "num_rise": 290, "gem_scale": 1.15, "pop_ghost_s": 0.13, "flash_mix": 0.65, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5},
+      "juice": {"num_cap": 40, "bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25, "splat_max": 90, "splat_s": 8.0, "splat_darken": -0.35, "splat_alpha": 0.14, "num_max": 28, "num_base_px": 21, "num_small_alpha": 1.0, "num_small_scale": 0.8, "num_big_scale": 1.15, "num_kill_scale": 0.25, "num_crit_scale": 0.5, "num_rise": 290, "gem_scale": 1.15, "pop_ghost_s": 0.13, "flash_mix": 0.65, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5},
       "palette": {"background": "#10223a", "enemy_shot": "#ff3b6b"}
     },
     "_art": "R1 (2026-11-27): 'darkfield' = the dark-field microscope art (assets/processed/overhaul/, built by tools/build_assets.py --overhaul: rim-lit germ atlas with one row per enemy type, player cell, slide floor with a counting grid; bullets/particles/gems/shots drawn additive). '' = the old art. enemy_colors replace data/enemies.json colours (visual only).",
@@ -471,8 +471,8 @@
         "streak_w": 0.95, "streak_w_evo": 0.55, "tail_alpha_evo": 0.3,
         "fade_in_s": 0.1
       },
-      "orbit": {"track_w": 1.2, "track_alpha": 0.1, "halo": 1.9, "halo_alpha": 0.16},
-      "nova": {"alpha": 0.3, "alpha_evo": 0.36, "life_s": 0.3},
+      "orbit": {"track_w": 1.2, "track_alpha": 0.06, "halo": 1.9, "halo_alpha": 0.16},
+      "nova": {"alpha": 0.18, "alpha_evo": 0.24, "life_s": 0.3},
       "chain": {"width": 1.0, "evo_width": 1.6},
       "kill_flavor": {"n": 4, "per_frame": 6},
       "neural": {"life_s": 0.4, "stagger_s": 0.05, "kinks": 4, "jag": 0.16, "reshape_s": 0.045, "branch_p": 0.35,
@@ -697,6 +697,7 @@
     "num_crit_scale": 0.6,
     "num_base_px": 26,
     "num_small_alpha": 1.0,
+    "num_small_scale": 1.0,
     "num_max": 999,
     "num_cap": 12,
     "gem_scale": 1.0,

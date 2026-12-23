@@ -16,6 +16,7 @@ var _last_y := 0.0
 var _start_y := 0.0
 var _vel := 0.0  # px/s, positive = content moves down
 var _last_us := 0  # time of the last drag event (fling speed from real event timing)
+var _fade: Control
 
 
 func _init() -> void:
@@ -32,6 +33,32 @@ func _init() -> void:
 	bar.add_theme_stylebox_override("scroll", StyleBoxEmpty.new())
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_watch(self)
+	# While there is more below, the last rows melt away instead of being
+	# sliced mid-card (an internal child: the scroll container doesn't lay it out).
+	_fade = Fade.new()
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_fade, false, Node.INTERNAL_MODE_BACK)
+
+
+class Fade extends Control:
+	const H := 56.0
+
+	func _draw() -> void:
+		var bg := Color(0.05, 0.09, 0.15, 0.94)
+		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, H), Vector2(0, H)]),
+			PackedColorArray([Color(bg, 0.0), Color(bg, 0.0), bg, bg]))
+
+
+func _place_fade() -> void:
+	var bar := get_v_scroll_bar()
+	var more := bar.max_value - bar.page - bar.value > 8.0
+	_fade.visible = more
+	if more:
+		var at := Rect2(0, size.y - Fade.H, size.x - (bar.size.x if bar.visible else 0.0), Fade.H)
+		if _fade.position != at.position or _fade.size != at.size:
+			_fade.position = at.position
+			_fade.size = at.size
+			_fade.queue_redraw()
 
 
 ## Cards built from panels (PanelContainer, Panel, icons) stop presses by
@@ -94,6 +121,8 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_visible_in_tree():
+		_place_fade()
 	if _pressing or absf(_vel) < 20.0:
 		return
 	_scroll_by(-_vel * delta)

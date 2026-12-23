@@ -77,7 +77,8 @@ static func _auto(d: Dictionary, p: Profile, flat: Dictionary, kind: String, c: 
 					n = maxi(n, int(flat.get("bosses", 0)))
 				out.append({"id": "g_" + str(g.id), "title": str(g.name), "icon": "germ", "color": str(g.color),
 					"body": str(txt.get(g.id, "")) + ("\nDefeated: %d" % n if n > 0 else ""),
-					"locked": n <= 0, "locked_text": "Defeat one to learn about it.", "kind": "germ", "germ": str(g.id)})
+					"locked": n <= 0, "locked_text": "Defeat one to learn about it.", "kind": "germ", "germ": str(g.id),
+					"art": {"boss": ""} if str(g.id) == "boss" else {"row": _enemy_row(d, str(g.id))}})
 			if GameData.campaign_on(d):
 				out.append_array(_organ_germs(d, p))
 		"affixes":
@@ -145,12 +146,22 @@ static func _organ_germs(d: Dictionary, p: Profile) -> Array:
 		var tr: Dictionary = st.get("trait", {})
 		if not tr.is_empty():
 			out.append({"id": "g_t_" + str(tr.id), "title": str(tr.name).capitalize(), "icon": "germ", "color": str(st.get("accent", color)),
-				"body": "%s. Lives in the %s." % [str(tr.get("desc", "")), str(st.get("name", ""))], "locked": not open, "locked_text": locked_text, "kind": "germ"})
+				"body": "%s. Lives in the %s." % [str(tr.get("desc", "")), str(st.get("name", ""))], "locked": not open, "locked_text": locked_text, "kind": "germ",
+				"art": {"row": _enemy_row(d, str(tr.get("enemy", {"clot": "swarm", "puffer": "brute"}.get(str(tr.id), "grunt"))))}})
 		if i > 0:  # stage 1's boss is the Mother Cell above
 			var boss: Dictionary = st.get("boss", {})
 			out.append({"id": "g_b_" + str(st.id), "title": str(boss.get("name", "Boss")).capitalize(), "icon": "germ", "color": color,
-				"body": "The boss of the %s: %s." % [str(st.get("name", "")), str(boss.get("intro", ""))], "locked": not open, "locked_text": locked_text, "kind": "germ"})
+				"body": "The boss of the %s: %s." % [str(st.get("name", "")), str(boss.get("intro", ""))], "locked": not open, "locked_text": locked_text, "kind": "germ",
+				"art": {"boss": str(boss.get("sprite", ""))}})
 	return out
+
+
+## The germ atlas row of an enemy (enemies.json order).
+static func _enemy_row(d: Dictionary, id: String) -> int:
+	for i in (d.enemies as Array).size():
+		if str(d.enemies[i].id) == id:
+			return i
+	return 0
 
 
 ## W7: the Handbook entry id that best fits how a run went (results screen).

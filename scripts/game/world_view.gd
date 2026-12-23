@@ -45,6 +45,7 @@ var _ab_tex: Texture2D  # the antibody (overhaul orbit orbs)
 var _type_scale := PackedFloat32Array()  # per germ type draw size (balance.overhaul.germ_type_scale)
 var _deaths: Array = []  # [time left, pos] queued bursts of a dying boss
 var _chest_tex: Texture2D  # the overhaul chest (CHEST_ATLAS)
+var _pickup_tex: Texture2D  # the overhaul pickups: heal, bomb, vacuum
 var _rays_tex: Texture2D
 const CHEST_ATLAS := "res://assets/processed/overhaul/chest.png"
 var _bullet_scale := 1.0  # juice.bullet_scale: bolts drawn bigger than their hit radius
@@ -267,6 +268,7 @@ func setup(game_data: Dictionary) -> void:
 	_blob_scale = 2.0 / (DF_BODY if _darkfield else ShapeTextures.BLOB_BODY)  # body radius -> quad width
 	_cell_tex = load("res://assets/processed/overhaul/player_df.png") if _darkfield else ShapeTextures.player_cell()
 	_chest_tex = load(CHEST_ATLAS) if _darkfield else null
+	_pickup_tex = load("res://assets/processed/overhaul/pickups.png") if _darkfield else null
 	_props_tex = load("res://assets/processed/overhaul/props.png") if _darkfield else null
 	_ab_tex = load("res://assets/processed/overhaul/antibody.png") if _darkfield else null
 	_rays_tex = load("res://assets/processed/overhaul/chest_rays.png") if _darkfield else null
@@ -451,14 +453,14 @@ func consume(events: Array) -> void:
 				if _wfx.has("fever") and _evo("nova") and ev.get("weapon", false) and not ev.get("tower", false):
 					_fever_pulse(ev, max_fx)
 					continue
-				_add_fx({"kind": "ring", "pos": ev.pos, "r": ev.radius, "life": 0.3, "color": _wcolor("nova", pal.nova), "w": 10.0 if _evo("nova") and not ev.get("tower", false) else 8.0}, max_fx + 4)
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": ev.radius, "life": 0.3, "color": _wcolor("nova", pal.nova), "w": 8.0 if _evo("nova") and not ev.get("tower", false) else 6.0, "a": 0.55}, max_fx + 4)
 				var nfx: Dictionary = _wfx.get("nova", {})
 				if not nfx.is_empty() and not ev.get("tower", false):  # R5: an additive shock fill
 					var ne := _evo("nova")
 					_add_fx({"kind": "nfill", "pos": ev.pos, "r": float(ev.radius), "life": float(nfx.get("life_s", 0.24)),
 						"color": _wcolor("nova", pal.nova), "a": float(nfx.get("alpha_evo" if ne else "alpha", 0.16))}, max_fx + 4)
 				if _evo("nova") and not ev.get("tower", false):
-					_add_fx({"kind": "ring", "pos": ev.pos, "r": ev.radius * 0.72, "life": 0.36, "color": Color.WHITE, "w": 3.0}, max_fx + 4)
+					_add_fx({"kind": "ring", "pos": ev.pos, "r": ev.radius * 0.72, "life": 0.3, "color": Color.WHITE, "w": 3.0, "a": 0.4}, max_fx + 4)
 				_nova_flash = 1.0
 				if not ev.get("tower", false):
 					add_shake(float(juice.shake_nova))
@@ -473,8 +475,8 @@ func consume(events: Array) -> void:
 				var mc := _wcolor("mines", IconArt.COLORS.mines)
 				var me: bool = ev.get("evolved", false)
 				_add_fx({"kind": "pop", "pos": ev.pos, "color": Color.WHITE if me else mc, "r": float(ev.radius) * 0.55, "life": 0.16}, max_fx + 4)
-				_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius), "life": 0.3, "color": mc, "w": 8.0 if me else 6.0}, max_fx + 4)
-				_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius) * 0.6, "life": 0.22, "color": Color.WHITE, "w": 3.0}, max_fx + 4)
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius), "life": 0.3, "color": mc, "w": 8.0 if me else 6.0, "a": 0.6}, max_fx + 4)
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius) * 0.6, "life": 0.22, "color": Color.WHITE, "w": 3.0, "a": 0.45}, max_fx + 4)
 				add_shake(3.0 if me else 1.5)
 			"lash":  # crazygamesv2 V4: the sweep draws itself across, then fades
 				var lc := _wcolor("lash", IconArt.COLORS.lash)
@@ -764,7 +766,7 @@ func _draw_weapon_auras_back(ci: CanvasItem, p: Vector2, r: float) -> void:
 		var w := 3.0 if _evo("orbit") else 2.0
 		for k in 3:
 			var s := a0 + TAU * k / 3.0
-			Strokes.arc(ci, p, rr, s, s + 0.9, 8, Color(c, 0.45), w)
+			Strokes.arc(ci, p, rr, s, s + 0.9, 8, Color(c, 0.3), w)
 
 
 func _draw_weapon_auras_front(ci: CanvasItem, p: Vector2, r: float, nc: Vector2, nr: float) -> void:
@@ -2230,7 +2232,7 @@ func _draw_top_layer() -> void:
 				# of fill rate, which showed up as frame-time spikes.
 				if f.r < 160.0:
 					_dot(ci, f.pos, f.r * (0.4 + 0.6 * k), Color(c, 0.18 * (1.0 - k)))
-				Strokes.arc(ci, f.pos, f.r * (0.4 + 0.6 * k), 0, TAU, 40, Color(c, 0.9 * (1.0 - k)), float(f.get("w", 5.0)))
+				Strokes.arc(ci, f.pos, f.r * (0.4 + 0.6 * k), 0, TAU, 40, Color(c, 0.9 * (1.0 - k) * float(f.get("a", 1.0))), float(f.get("w", 5.0)))
 			"zap":  # S4 Neural Storm: a lingering, crackling, jagged bolt
 				var zt: float = f.t - float(f.delay)
 				if zt < 0.0:
@@ -2377,20 +2379,22 @@ func _draw_top_layer() -> void:
 				var h := base_px * (1.0 + big_k * big) * (1.0 + punch)
 				if f.killed:
 					h *= 1.0 + kill_k
-				h *= 1.0 - 0.6 * maxf(0.0, (k - 0.7) / 0.3)  # shrink away at the end
+				h *= 1.0 - 0.6 * maxf(0.0, (k - 0.75) / 0.25)  # shrink away at the end
+				if big < 0.2 and not f.killed and not f.crit:
+					h *= float(juice.get("num_small_scale", 1.0))  # chip hits: smaller, never fainter
 				var col := _num_color(big, f.killed)
 				if f.crit:  # Lab crit: a big gold number
 					h *= 1.0 + crit_k
 					col = gold
 				elif f.get("gold", false):
 					col = gold
-				col.a = 1.0 - maxf(0.0, (k - 0.6) / 0.4)
+				col.a = 1.0 - maxf(0.0, (k - 0.75) / 0.25)
 				if big < 0.2 and not f.killed and not f.crit:
 					col.a *= small_a
 				digits.draw_number(ci, int(f.value), f.pos, h, col)
 	Prof.add("view.fx_draw", tp)
 	var bi := world.boss_index
-	if bi >= 0 and bi < world.e_pos.size():
+	if bi >= 0 and bi < world.e_pos.size() and not _darkfield:  # (the overhaul shows her health on the HUD only)
 		var p := world.e_pos[bi]
 		var r := world.enemy_radius(bi)
 		var f := world.e_hp[bi] / world.e_maxhp[bi]
@@ -2717,6 +2721,14 @@ func _draw_loot(ci: CanvasItem, now: float) -> void:
 	for k in world.i_pos.size():
 		var p := world.i_pos[k] + Vector2(0, -4.0 * sin(now * 5.0 + k))
 		var kind: String = World.PICKUP_KINDS[world.i_kind[k]]
+		if _pickup_tex != null:
+			var cell: int = {"heal": 0, "bomb": 1, "vacuum": 2}[kind]
+			var tint: Color = [Color("#ff6b8f"), Color("#ff9a3c"), Color("#7fe3ff")][cell]
+			var w := 58.0 * (1.0 + 0.06 * sin(now * 6.0 + k))
+			_dot(ci, p, 34.0, Color(tint, 0.2))
+			_dot(ci, world.i_pos[k] + Vector2(0, 22), 17.0, Color(0, 0, 0, 0.28))
+			ci.draw_texture_rect_region(_pickup_tex, Rect2(p - Vector2(w, w) / 2.0, Vector2(w, w)), Rect2(cell * 128, 0, 128, 128))
+			continue
 		match kind:
 			"vacuum":
 				var c: Color = pal.gem_small
@@ -2814,14 +2826,14 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 			# Numbers hop out sideways and fall back under gravity (instead of
 			# a straight rise), so a burst of hits sprays instead of stacking.
 			var spread := float(juice.get("num_spread", 0.0))
-			var f := {"kind": "num", "pos": ev.pos + Vector2(randf_range(-18, 18), randf_range(-24, -8)), "text": str(roundi(ev.amount)),
+			var f := {"kind": "num", "pos": _free_number_spot(ev.pos + Vector2(randf_range(-10, 10), randf_range(-24, -8))), "text": str(roundi(ev.amount)),
 				"value": roundi(ev.amount), "frac": float(ev.get("frac", 0.0)), "uid": uid, "life": float(juice.get("num_life_s", 0.55)),
 				"vel": Vector2(randf_range(-spread, spread), -float(juice.get("num_rise", 0.0))), "grav": float(juice.get("num_grav", 0.0)), "killed": false,
 				"crit": ev.get("crit", false), "gold": ev.get("gold", false)}
 			_add_fx(f, max_fx)
 			_num_by_uid[uid] = f
 			_last_nums.append(f)
-			if _last_nums.size() > 8:
+			if _last_nums.size() > 14:
 				_last_nums.pop_front()
 	if ev.get("crit", false):  # Lab: Toxic Burst big hit
 		for n in 3:
@@ -2846,6 +2858,24 @@ func _number_near(at: Vector2) -> Variant:
 		if f.t < 0.12 and not f.killed and f.t < f.life and absf(f.pos.x - at.x) < 34.0 and absf(f.pos.y - at.y) < 26.0:
 			return f
 	return null
+
+
+## The first spot near `at` where a new number doesn't cover a live one:
+## here, above, to either side, then further up.
+const NUMBER_SPOTS: Array[Vector2] = [Vector2.ZERO, Vector2(0, -30), Vector2(52, -8), Vector2(-52, -8), Vector2(40, -40), Vector2(-40, -40), Vector2(0, -60)]
+
+
+func _free_number_spot(at: Vector2) -> Vector2:
+	for off in NUMBER_SPOTS:
+		var p := at + off
+		var clear := true
+		for f in _last_nums:
+			if f.t < f.life * 0.75 and absf(f.pos.x - p.x) < 42.0 and absf(f.pos.y - p.y) < 26.0:
+				clear = false
+				break
+		if clear:
+			return p
+	return at + Vector2(0, -88)
 
 
 ## Damage number colour by how big the hit was (share of the germ's max HP):

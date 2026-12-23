@@ -157,7 +157,9 @@ static func _tip_show(c: Control) -> void:
 	var w := 0.0
 	for line in text.split("\n"):
 		w = maxf(w, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-	_tip_label.custom_minimum_size.x = minf(ceilf(w) + 2.0, TIP_MAX_W)
+	w = minf(ceilf(w) + 2.0, TIP_MAX_W)
+	_tip_label.custom_minimum_size.x = w
+	_tip_label.size = Vector2(w, 0)  # or the first show wraps at width 0 and comes out as a tall slab
 	_tip.size = Vector2.ZERO
 	_tip.reset_size()
 	var ts := _tip.get_combined_minimum_size()

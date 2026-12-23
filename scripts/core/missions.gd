@@ -130,7 +130,7 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 				cands.append(m)
 		_shuffle(cands, rng)
 		if g.has("tiers"):
-			cands = cands.filter(func(m: Dictionary) -> bool: return not stats_today.has(str(m.stat)))
+			cands = cands.filter(func(m: Dictionary) -> bool: return not stats_today.has(family(m)))
 		var n := int(g.get("count", 1))
 		var chosen := []
 		for m in cands:  # at most one hard (tier 3) mission per group...
@@ -140,7 +140,7 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 			if chosen.size() < n and not chosen.has(m):
 				chosen.append(m)
 		for m in chosen:
-			stats_today[str(m.stat)] = true
+			stats_today[family(m) if g.has("tiers") else str(m.stat)] = true
 			var id := _param_id(m, modes, weapons, used, rng)
 			ids.append(id)
 			labels[id] = label(find(cfg, id), ctx)
@@ -161,6 +161,14 @@ static func roll(p: Profile, cfg: Dictionary, day: String, open_modes: Array, ct
 		items.remove_at(pick_i)
 	return {"v": 2, "day": day, "ids": ids, "labels": labels, "progress": {}, "done": [], "claimed": [], "bonus": false, "cosmetics": cos,
 		"rerolls": int(cfg.get("free_rerolls", 0))}
+
+
+## What a mission really asks: "kill germs" and "kill germs with Pulse Bolt"
+## are one goal, and so are winning and killing the boss (the boss ends a
+## stage). Tiered days never ask a family twice.
+static func family(m: Dictionary) -> String:
+	var s := str(m.get("stat", ""))
+	return {"weapon_kills": "kills", "boss_killed": "won", "weapon_won": "won"}.get(s, s)
 
 
 static func _in_group(m: Dictionary, g: Dictionary) -> bool:
@@ -205,9 +213,10 @@ static func reroll(p: Profile, cfg: Dictionary, st: Dictionary, id: String, open
 	var weapons: Array = ctx.get("weapons", [])
 	var taken := {}
 	for other in st.ids:
-		taken[str(find(cfg, str(other)).get("stat", ""))] = true
+		var om := find(cfg, str(other))
+		taken[family(om) if g.has("tiers") else str(om.get("stat", ""))] = true
 	var cands: Array = cfg.pool.filter(func(m: Dictionary) -> bool: return (not bool(m.get("first_day_only", false)) and _in_group(m, g)
-		and not taken.has(str(m.stat)) and _possible(m, open_modes, modes, weapons, int(ctx.get("virulence", 1)))))
+		and not taken.has(family(m) if g.has("tiers") else str(m.stat)) and _possible(m, open_modes, modes, weapons, int(ctx.get("virulence", 1)))))
 	if cands.is_empty():
 		return false
 	var nid := _param_id(cands[rng.randi_range(0, cands.size() - 1)], modes, weapons, {}, rng)
@@ -525,7 +534,9 @@ static func paid(entries: Array) -> Array:
 ## "Kill 300 germs" (the goal number goes into %d).
 static func text(m: Dictionary) -> String:
 	var t := str(m.get("text", m.id))
-	return t % int(m.n) if t.contains("%d") else t
+	if not t.contains("%d"):
+		return t
+	return t.replace("%d", Cosmetics._thousands(int(m.n))).replace("%%", "%")
 
 
 ## Missions done today / per day.

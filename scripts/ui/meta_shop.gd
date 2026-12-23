@@ -144,7 +144,7 @@ func _tile(m: Dictionary) -> Button:
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", sb)
 	b.add_theme_stylebox_override("pressed", sbp)
-	UiKit.tip(b, "%s: %s" % [str(m.name), str(m.get("desc", ""))])
+	UiKit.tip(b, "%s: %s" % [str(m.name), str(m.get("tile", Progression.meta_effect_text(m, Progression.meta_step(m))))])  # the same step the tile and popup show
 	b.pressed.connect(func() -> void:
 		if _scroll.was_dragged():
 			return

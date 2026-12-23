@@ -162,10 +162,10 @@ func _draw_hero() -> void:
 		_disc_at(hc + Vector2(cos(_t * 0.7), sin(_t * 0.9)) * 6.0 * hk, hr * 0.42, nuc)
 	if not deck_colors.is_empty():  # your deck, each weapon on its own ring
 		var n := deck_colors.size()
-		for k in n:
+		for k in n:  # one tight ring: wider ones crossed the stage map
 			var c: Color = deck_colors[k]
-			var a := _t * (1.1 + 0.25 * k) * (1.0 if k % 2 == 0 else -1.0) + TAU * k / float(n)
-			var op := hc + Vector2(cos(a), sin(a) * 0.92) * (hr + (40.0 + 26.0 * k) * hk)
+			var a := _t * 1.2 + TAU * k / float(n)
+			var op := hc + Vector2(cos(a), sin(a) * 0.82) * (hr + 36.0 * hk)
 			draw_texture_rect(_glow, Rect2(op - Vector2(26, 26) * hk, Vector2(52, 52) * hk), false, Color(c, 0.35))
 			_disc_at(op, 12.0 * hk, Color(c, 0.45))
 			_disc_at(op, 8.5 * hk, c)

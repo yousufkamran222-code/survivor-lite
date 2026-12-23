@@ -1346,7 +1346,7 @@ func _start_run(prologue: bool = false) -> void:
 		hud.title_t = 0.0
 		hud.title_text = str(st.get("name", ""))
 		var rule := str(st.get("rule", ""))
-		hud.title_sub = "STAGE %d  ·  %s" % [_stage_idx() + 1, ("NEW RULE  ·  " + rule) if rule != "" else str(st.get("desc", ""))]
+		hud.title_sub = "STAGE %d%s\n%s" % [_stage_idx() + 1, "  ·  NEW RULE" if rule != "" else "", rule if rule != "" else str(st.get("desc", ""))]
 	view.set_world(world)
 	view.set_look(Cosmetics.look(data.cosmetics, Save.profile))
 	_pop_sound = Cosmetics.look(data.cosmetics, Save.profile).get("pop", {})
@@ -1892,9 +1892,11 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	else:
 		col.add_child(left)
 		col.add_child(right)
-	var title := UiKit.display(UiKit.label(str(bal.title).to_upper(), 92 if wide else 78, pal.ui_accent), 14)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var title := Logo.new()
+	title.word = str(bal.title).to_upper()
+	title.fs = 80 if wide else 84
+	title.centred = not wide
+	title.gold = pal.ui_accent
 	left.add_child(title)
 	var tight := not wide and _stages_cleared() >= _base_stage_count() and _stage_count() > _base_stage_count()  # the Relapse row needs the room
 	if tight:
@@ -1903,7 +1905,7 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		left.add_theme_constant_override("separation", 4)
 	if not tight:
 		var tag := UiKit.label("Fight the infection organ by organ.", 24 if wide else 22, Color(pal.text, 0.7))
-		tag.horizontal_alignment = title.horizontal_alignment
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
 		left.add_child(tag)
 	# The hero (its weapons orbiting), then the map and the card.
 	var hero := Control.new()
@@ -2028,9 +2030,8 @@ func _open_start_picker() -> void:
 	var wide := UiKit.wide
 	var body := UiKit.modal(col, "STARTING WEAPON", pal.ui_accent, 1140 if wide else 660)
 	body.add_child(UiKit.label("The weapon your cell begins each stage with.", 20, Color(pal.text, 0.7)))
-	var grid := GridContainer.new()
-	grid.columns = 4 if wide else 2
-	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var grid := HFlowContainer.new()  # an unfinished last row sits in the middle
+	grid.alignment = FlowContainer.ALIGNMENT_CENTER
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	body.add_child(grid)
@@ -2042,7 +2043,7 @@ func _open_start_picker() -> void:
 		var wd := Arsenal.def_of(data.upgrades, str(wid))
 		var sel: bool = wid == pool[0]
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(260, 250) if wide else Vector2(300, 196)
+		b.custom_minimum_size = Vector2(252, 214) if wide else Vector2(300, 196)
 		UiKit.style_button(b, "primary" if sel else "secondary")
 		b.set_meta("nav_id", "start_%s" % str(wid))
 		var v := VBoxContainer.new()
@@ -2060,10 +2061,9 @@ func _open_start_picker() -> void:
 		var nm := UiKit.display(UiKit.label(GameData.text(bal, str(wd.get("name", wid))), 26, Color("#2a1a00") if sel else Color.WHITE), 0 if sel else 5)
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(nm)
-		var desc: Variant = wd.get("desc", [""])
-		var d := UiKit.label(GameData.text(bal, str(desc[0] if desc is Array else desc)), 17, Color("#3a2600") if sel else Color(pal.text, 0.85))
+		var d := UiKit.label(GameData.text(bal, str(wd.get("short", ""))), 17, Color("#3a2600") if sel else Color(pal.text, 0.85))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size.x = 232 if wide else 270
+		d.custom_minimum_size.x = 232 if wide else 280
 		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(d)
 		b.pressed.connect(func() -> void:
@@ -2334,6 +2334,9 @@ func _refresh_stage_card() -> void:
 	var head := UiKit.display(UiKit.label("STAGE %d  ·  %s" % [k + 1, str(st.get("name", ""))], 40, accent), 8)
 	v.add_child(head)
 	v.add_child(UiKit.label(str(st.get("desc", "")), 22, Color(pal.text, 0.85)))
+	if str(st.get("rule", "")) != "":  # a sentence, not a fifth chip
+		var rl := UiKit.label("Rule: %s" % str(st.rule), 20, accent.lightened(0.25))
+		v.add_child(rl)
 	var chips := HFlowContainer.new()
 	chips.alignment = FlowContainer.ALIGNMENT_CENTER
 	chips.add_theme_constant_override("h_separation", 8)
@@ -2341,8 +2344,6 @@ func _refresh_stage_card() -> void:
 	var boss: Dictionary = st.get("boss", {})
 	var bcol := GameData.color(str(boss.get("color", "#ff2d55")))
 	chips.add_child(UiKit.chip("BOSS: %s" % str(boss.get("name", "MOTHER CELL")), bcol, Color(0.1, 0.06, 0.15) if bcol.get_luminance() > 0.55 else Color.WHITE, 18))  # dark text on a light chip
-	if str(st.get("rule", "")) != "":
-		chips.add_child(UiKit.chip(str(st.rule), Color("#3a2f66"), Color.WHITE, 18))
 	if st.get("trait") is Dictionary:
 		chips.add_child(UiKit.chip(str(st.trait.get("chip", st.trait.get("name", ""))), Color("#6b2f55"), Color.WHITE, 18))
 	var uw := str(st.get("unlock_weapon", ""))
@@ -2366,11 +2367,11 @@ func _refresh_stage_card() -> void:
 		var goals := Campaign.goals(data)
 		var gl := HBoxContainer.new()
 		gl.add_theme_constant_override("separation", 8)
-		var next_text := ""
+		var next_at := -1
 		for gi in goals.size():
 			var got: bool = gi < have.size() and have[gi]
-			if not got and next_text == "":
-				next_text = str(goals[gi].text)
+			if not got and next_at < 0:
+				next_at = gi
 			var cell := PanelContainer.new()
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			var cb := StyleBoxFlat.new()
@@ -2383,15 +2384,18 @@ func _refresh_stage_card() -> void:
 			var sr := StarRow.make([got], 34.0)
 			sr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			cv.add_child(sr)
-			var sl := UiKit.display(UiKit.label(str(goals[gi].get("short", goals[gi].text)), 20, Color("#ffd166") if got else Color.WHITE), 4)
+			var short := str(goals[gi].get("short", goals[gi].text))
+			if gi == next_at:  # what the next star pays, on the star itself
+				short += "  +%d" % Campaign.star_gold(data, k)
+				cb.set_border_width_all(2)
+				cb.border_color = Color(1, 0.82, 0.4, 0.7)
+			var sl := UiKit.display(UiKit.label(short, 20, Color("#ffd166") if got or gi == next_at else Color.WHITE), 4)
 			sl.autowrap_mode = TextServer.AUTOWRAP_OFF
 			cv.add_child(sl)
 			cell.add_child(cv)
 			UiKit.tip(cell, str(goals[gi].text))
 			gl.add_child(cell)
 		v.add_child(gl)
-		if next_text != "":
-			v.add_child(UiKit.label("Next star: %s  (+%d gold)" % [next_text, Campaign.star_gold(data, k)], 19, Color(pal.text, 0.75)))
 	if k < _stages_cleared():
 		var done := UiKit.label("CLEARED  ·  replay it for gold", 20, Color("#7cff9b"))
 		v.add_child(done)
@@ -3128,7 +3132,17 @@ func _merge_cloud() -> void:
 
 ## A pulsing chip on a menu tile's top-right corner (NEW, BUY).
 func _badge(t: Control, text: String) -> void:
-	var badge := UiKit.chip(text, Color("#ff5a7a"), Color.WHITE, 15)
+	var badge: Control
+	if text == "NEW" and stages_build:  # a red dot: three "NEW" words shouted over the labels
+		var dot := PanelContainer.new()
+		var sb := UiKit._box(Color("#ff4d6d"), 11, 0)
+		sb.set_border_width_all(3)
+		sb.border_color = Color("#140a24")
+		dot.add_theme_stylebox_override("panel", sb)
+		dot.custom_minimum_size = Vector2(22, 22)
+		badge = dot
+	else:
+		badge = UiKit.chip(text, Color("#ff5a7a"), Color.WHITE, 15)
 	badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN  # grows leftward from the button's corner (critic rounds 5-6: it ran off a phone's edge)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3136,9 +3150,9 @@ func _badge(t: Control, text: String) -> void:
 	badge.offset_right = -6.0
 	badge.offset_left = -6.0
 	badge.offset_top = -10.0
-	var tw := badge.create_tween().set_loops()
-	tw.tween_property(badge, "modulate:a", 0.55, 0.5)
-	tw.tween_property(badge, "modulate:a", 1.0, 0.5)
+	var tw := badge.create_tween().set_loops()  # brighter and back (a fade read as disabled)
+	tw.tween_property(badge, "modulate", Color(1.3, 1.3, 1.3), 0.5)
+	tw.tween_property(badge, "modulate", Color.WHITE, 0.5)
 
 
 func _menu_toast(text: String, life: float = 1.8, border: Color = Color(0, 0, 0, 0)) -> void:
@@ -3457,6 +3471,7 @@ func _show_dailies() -> void:
 	page.on_back = _show_menu
 	page.on_claim = _claim_daily
 	page.on_reroll = _reroll_daily
+	page.show_genes = _feature_open("lab")
 	page.build(cfg, _missions_today(), data.cosmetics, pal)
 	col.add_child(page)
 	UiKit.screen_in(page, "missions")
@@ -3523,7 +3538,7 @@ func _tile_button(icon_key: String, accent: Color, text: String, on_press: Calla
 	var ic := UpgradeIcon.make(icon_key, accent, 52)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
-	var l := UiKit.label(text, 20, Color.WHITE)
+	var l := UiKit.label(text, 17 if text.length() >= 8 else 20, Color.WHITE)
 	l.add_theme_font_override("font", UiKit.display_font())
 	l.add_theme_constant_override("outline_size", 6)
 	l.add_theme_color_override("font_outline_color", UiKit.OUTLINE)
@@ -4700,21 +4715,17 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	var stage_k := int(world.bal.get("stage", -1))
 	if campaign and stage_k >= 0:
 		head = ("FINAL STAGE CLEARED!" if _is_final_stage(stage_k) else "STAGE CLEARED!") if won else "RUN OVER"
-	var banner := PanelContainer.new()
-	banner.add_theme_stylebox_override("panel", UiKit.gloss(pal.ui_accent if won else Color("#b8324f")))
+	# A title, not a box: a filled banner read as one more button (critic).
 	var bv := VBoxContainer.new()
-	bv.add_theme_constant_override("separation", 0)
-	var title := UiKit.label(head, 52, Color("#3a2200") if won else Color.WHITE)
-	if won:
-		title.add_theme_constant_override("outline_size", 0)
+	bv.add_theme_constant_override("separation", -4)
+	var title := UiKit.display(UiKit.label(head, 62, pal.ui_accent if won else Color("#ff5a7a")), 14)
 	bv.add_child(title)
 	var sub_text := "%s  ·  %s %d" % [str(_current_mode().name).to_upper(), str(data.difficulty.name).to_upper(), vl]
 	if campaign and stage_k >= 0:
 		sub_text = "STAGE %d  ·  %s" % [stage_k + 1, str(GameData.stage_def(data, stage_k).get("name", ""))]
-	var sub := UiKit.display(UiKit.label(sub_text, 20, Color("#5a3a00") if won else Color(1, 1, 1, 0.85)), 0 if won else 4)
+	var sub := UiKit.display(UiKit.label(sub_text, 20, Color(1, 1, 1, 0.75)), 4)
 	bv.add_child(sub)
-	banner.add_child(bv)
-	col.add_child(banner)
+	col.add_child(bv)
 	if campaign and stage_k >= 0 and won and overhaul:  # critic round 6: the boss you beat, stamped CURED
 		var holder := Control.new()
 		holder.custom_minimum_size = Vector2(0, 150)
@@ -4725,7 +4736,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		stamp.autowrap_mode = TextServer.AUTOWRAP_OFF
 		holder.add_child(stamp)
 		stamp.rotation = -0.22
-		holder.resized.connect(func() -> void: stamp.position = Vector2(holder.size.x / 2.0 - 10.0, 70.0))
+		holder.resized.connect(func() -> void: stamp.position = Vector2(holder.size.x / 2.0 + 62.0, 6.0))  # beside her, not across her eyes
 		if animate:
 			stamp.modulate.a = 0.0
 			var stw := stamp.create_tween()
@@ -4788,6 +4799,9 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	var hl := _highlights_card(animate)
 	if hl != null:
 		col.add_child(hl)
+	var daily_bars := _dailies_open() and Missions.is_v2(_missions_cfg())
+	if daily_bars and won:  # a win's right column is full of unlocks: the bars sit on the left
+		col.add_child(_daily_progress_card())
 	if overhaul and not campaign:
 		col.add_child(_story_card(won, animate))
 	# Score (counts up), NEW BEST stamp.
@@ -4853,7 +4867,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		# What this clear gave you, one matching row each.
 		if uw != "":  # a real row for the new toy (critic round 1: a small chip was easy to miss)
 			var wd := Arsenal.def_of(data.upgrades, uw)
-			var wdesc: Variant = wd.get("desc", "")
+			var wdesc: Variant = wd.get("short", wd.get("desc", ""))
 			rv.add_child(_unlock_row(UiKit.glow_icon(str(wd.get("icon", uw)), IconArt.color_for(wd), 52), "NEW WEAPON",
 				str(wd.get("name", uw)), str(wdesc[0] if wdesc is Array and not wdesc.is_empty() else wdesc), Color("#7cff9b")))
 		for it in _new_cosmetics:  # a new cell is a headline reward, shown as itself
@@ -4861,8 +4875,6 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 				rv.add_child(_cell_card(it))
 		for f in Campaign.features_at(data, _virulence_cleared):  # content this clear brings back
 			rv.add_child(_feature_card(f))
-		if _virulence_cleared < _stage_count():
-			extra.add_child(UiKit.chip("%s OPEN" % str(GameData.stage_def(data, _virulence_cleared).get("name", "")), Color("#ff5a7a"), Color(0.1, 0.04, 0.08), 22))
 	elif _virulence_cleared > 0 and not campaign:
 		var txt := "V%d CLEARED!" % _virulence_cleared
 		if _virulence_cleared < Profile.MAX_VIRULENCE:
@@ -4899,7 +4911,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			ck += 1
 		rv.add_child(cflow)
 	# Daily missions this run finished (their gold is already in the wallet).
-	if not _missions_done.is_empty() and _dailies_open():
+	if not _missions_done.is_empty() and _dailies_open() and not daily_bars:
 		var mflow := HFlowContainer.new()
 		mflow.alignment = FlowContainer.ALIGNMENT_CENTER
 		mflow.add_theme_constant_override("h_separation", 8)
@@ -4920,8 +4932,11 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			mk += 1
 		rv.add_child(mflow)
 	rewards.add_child(rv)
+	var after_rewards: Control = _daily_progress_card() if daily_bars and not won else null
 	var split_at := col.get_child_count()  # desktop: rewards and what's next go in the right column
 	col.add_child(rewards)
+	if after_rewards != null:
+		col.add_child(after_rewards)
 	# "What next": one or two concrete goals, so PLAY AGAIN has a reason.
 	var goals := _next_goals(won) if not campaign else []
 	if not goals.is_empty():
@@ -5028,6 +5043,40 @@ func _passive_total(def: Dictionary, nl: int) -> String:
 	return "Total %s  »  %s" % [f.call(have), f.call(nxt)]
 
 
+## Results: where today's three missions stand after this run.
+func _daily_progress_card() -> Control:
+	var cfg := _missions_cfg()
+	var st := _missions_today()
+	var card := UiKit.panel(Color("#231a45"), Color(1, 1, 1, 0.1), 18, 14)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	card.add_child(v)
+	var cap := UiKit.display(UiKit.label("TODAY'S MISSIONS", 17, Color(pal.text, 0.6)), 0)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	v.add_child(cap)
+	for id in st.ids:
+		var m := Missions.find(cfg, str(id))
+		var done := Missions.is_done(st, str(id))
+		var col_g := Color("#7cff9b") if done else GameData.color(str(Missions.group_of(cfg, str(id)).get("color", "#5ce1e6")))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var name := UiKit.label(Missions.title(st, cfg, str(id)), 18, Color.WHITE)
+		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		name.autowrap_mode = TextServer.AUTOWRAP_OFF
+		name.clip_text = true
+		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name)
+		var say := ("CLAIMED" if Missions.is_claimed(st, str(id)) else "DONE: CLAIM IN DAILIES") if done else DailiesScreen.progress_text(st, m)
+		var num := UiKit.label(say, 18, col_g)
+		num.autowrap_mode = TextServer.AUTOWRAP_OFF
+		row.add_child(num)
+		v.add_child(row)
+		v.add_child(UiKit.bar(float(Missions.progress(st, m)), float(m.n), col_g, 14.0))
+	card.custom_minimum_size.x = 460
+	return card
+
+
 ## Campaign loss: a bar from 0:00 to the boss with where you fell, or her HP
 ## left if you reached her (critic round 1: show how close you got).
 func _stage_progress_card(k: int) -> Control:
@@ -5043,23 +5092,14 @@ func _stage_progress_card(k: int) -> Control:
 	var txt := "You fell %s before %s arrived" % [UiKit.fmt_time(maxf(boss_t - world.time, 0.0)), str(boss.get("name", "the boss")).capitalize()]
 	if world.boss_index >= 0 and world.boss_index < world.e_hp.size():
 		var hp := world.e_hp[world.boss_index] / maxf(world.e_maxhp[world.boss_index], 1.0)
-		f = 1.0
 		txt = "%s had %d%% HP left" % [str(boss.get("name", "The boss")).capitalize(), ceili(hp * 100.0)]
 	var l := UiKit.label(txt, 20, Color.WHITE)
 	v.add_child(l)
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(420, 16)
-	bar.max_value = 1.0
-	bar.value = f
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = bcol
-	fill.set_corner_radius_all(8)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.35)
-	bg.set_corner_radius_all(8)
-	bar.add_theme_stylebox_override("fill", fill)
-	bar.add_theme_stylebox_override("background", bg)
+	var fought := world.boss_index >= 0 and world.boss_index < world.e_hp.size()
+	var boss_hp := world.e_hp[world.boss_index] / maxf(world.e_maxhp[world.boss_index], 1.0) if fought else 0.0
+	var bar := UiKit.bar(boss_hp if fought else f, 1.0, bcol, 30.0,
+		("BOSS HP %d%%" % ceili(boss_hp * 100.0)) if fought else ("%d%% OF THE WAY TO THE BOSS" % floori(f * 100.0)))
+	bar.custom_minimum_size.x = 420
 	v.add_child(bar)
 	if world.death_cause != "":  # (critic round 4: a loss said nothing about why)
 		var kb := UiKit.label("Popped by: %s" % _cause_name(world.death_cause).capitalize(), 18, Color("#ff8fa3"))
@@ -6070,7 +6110,7 @@ func _unlock_row(icon: Control, kind: String, title: String, desc: String, accen
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.max_lines_visible = 2
-	d.custom_minimum_size.x = 400
+	d.custom_minimum_size.x = 440 if UiKit.wide else 400
 	v.add_child(d)
 	return card
 
@@ -6091,6 +6131,105 @@ class CellIcon extends Control:
 	func _draw() -> void:
 		HeroArt.draw(self, size * 0.5 + Vector2(size.x * 0.06, 0), minf(size.x, size.y) * 0.34, shape, skin,
 			{"head": Vector2.from_angle(-0.4), "ang": -0.4, "look": Vector2.from_angle(-0.4), "speed": 0.4})
+
+
+## A side mode's picture: its organ's floor, the germs that live there and
+## the mode's badge.
+class ModeArt extends Control:
+	var floor_key := ""
+	var icon := ""
+	var accent := Color.WHITE
+	var locked := false
+	var floor_tex: Texture2D  # held here: a texture loaded inside _draw is freed before it renders
+	var germs: Texture2D
+
+	func _ready() -> void:
+		var path := "res://assets/processed/overhaul/bg_%s.png" % floor_key
+		if ResourceLoader.exists(path):
+			floor_tex = load(path)
+		germs = load("res://assets/processed/overhaul/germs_df.png")
+
+	func _draw() -> void:
+		if floor_tex != null:
+			draw_texture_rect_region(floor_tex, Rect2(Vector2.ZERO, size), Rect2(60, 60, minf(size.x, 440.0), minf(size.y, 440.0)), Color(1.6, 1.6, 1.6))
+		var n := germs.get_width() / 16.0
+		var rows := int(germs.get_height() / n) / 2
+		for g in [[0, 0.16, 0.62, 92.0, 2], [1, 0.82, 0.3, 80.0, 5], [2, 0.86, 0.78, 66.0, 7], [6, 0.12, 0.22, 56.0, 3]]:
+			var side: float = g[3] * size.y / 160.0
+			var at := Rect2(Vector2(size.x * g[1], size.y * g[2]) - Vector2(side, side) / 2.0, Vector2(side, side))
+			draw_texture_rect_region(germs, at, Rect2(int(g[4]) * n, int(g[0]) * n, n, n), accent)
+			draw_texture_rect_region(germs, at, Rect2(int(g[4]) * n, (rows + int(g[0])) * n, n, n))
+		var c := size / 2.0
+		var r := size.y * 0.3
+		draw_circle(c, r + 5.0, Color(0.05, 0.03, 0.11, 0.85))
+		draw_arc(c, r + 5.0, 0, TAU, 40, accent, 4.0, true)
+		IconArt.draw(self, icon, c, r * 2.0, accent)
+		draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), Color(accent, 0.5), false, 2.0)
+		if locked:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.05, 0.14, 0.6))
+
+
+## The game's logo: deep letters with a side, and a hungry cell for the O.
+class Logo extends Control:
+	var word := ""
+	var fs := 84
+	var centred := false
+	var gold := Color("#ffd166")
+
+	func _get_minimum_size() -> Vector2:
+		return Vector2(0, fs * 1.28)
+
+	func _draw() -> void:
+		var font := UiKit.display_font()
+		var at := word.find("O")
+		var head := word.substr(0, at) if at >= 0 else word
+		var tail := word.substr(at + 1) if at >= 0 else ""
+		var z := fs
+		var cap := 0.0
+		var o_w := 0.0
+		var w_h := 0.0
+		var total := 0.0
+		while true:  # as big as asked, or as wide as fits
+			cap = z * 0.72  # Lilita's capital height
+			o_w = cap * 1.04 if at >= 0 else 0.0
+			w_h = font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
+			total = w_h + o_w + font.get_string_size(tail, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
+			if total <= size.x - 16.0 or z <= 40:
+				break
+			z -= 2
+		var x0 := (size.x - total) / 2.0 if centred else 8.0
+		var base := z * 0.98
+		var c := Vector2(x0 + w_h + o_w / 2.0, base - cap / 2.0)
+		var r := cap * 0.5
+		for pass_i in 3:  # outline, then the letters' side, then their face
+			for part in [[head, x0], [tail, x0 + w_h + o_w]]:
+				var p := Vector2(float(part[1]), base)
+				if pass_i == 0:
+					draw_string_outline(font, p + Vector2(0, z * 0.09), part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * 0.22), Color("#140a24"))
+					draw_string_outline(font, p, part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * 0.22), Color("#140a24"))
+				elif pass_i == 1:
+					for d in [0.09, 0.06, 0.03]:
+						draw_string(font, p + Vector2(0, z * d), part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color("#c9602a"))
+				else:
+					draw_string(font, p, part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z, gold.lightened(0.12))
+		if at < 0:
+			return
+		# The O: your cell, mouth open for the next germ.
+		draw_circle(c + Vector2(0, z * 0.07), r + z * 0.07, Color("#140a24"))
+		draw_circle(c, r + z * 0.07, Color("#140a24"))
+		draw_circle(c + Vector2(0, z * 0.05), r, Color("#aab4e6"))
+		draw_circle(c, r * 0.95, Color("#f4f6ff"))
+		draw_line(c + Vector2(-r * 0.86, -r * 0.42), c + Vector2(r * 0.86, -r * 0.42), Color("#ff3d5e"), r * 0.34)
+		for side in [-0.34, 0.34]:
+			var e := c + Vector2(r * side, -r * 0.02)
+			draw_circle(e, r * 0.23, Color("#140a24"))
+			draw_circle(e + Vector2(r * 0.07, -r * 0.07), r * 0.08, Color.WHITE)
+		var mouth := PackedVector2Array([c + Vector2(-r * 0.42, r * 0.3)])
+		for i in 9:
+			var a := PI - PI * i / 8.0
+			mouth.append(c + Vector2(cos(a) * r * 0.42, r * 0.3 + sin(a) * r * 0.45))
+		draw_colored_polygon(mouth, Color("#140a24"))
+		draw_circle(c + Vector2(0, r * 0.62), r * 0.14, Color("#ff6b8f"))
 
 
 ## Results: the card for a feature this clear opened.
@@ -6138,13 +6277,19 @@ func _show_side_modes() -> void:
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 8)
 		card.add_child(v)
-		var ic := UpgradeIcon.make(str(md.get("icon", "mode_classic")), accent if open else Color(accent, 0.35), 64 if landscape else 52)
-		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		v.add_child(ic)
+		var art := ModeArt.new()
+		art.floor_key = str(f.get("floor", ""))
+		art.icon = str(md.get("icon", "mode_classic"))
+		art.accent = accent
+		art.locked = not open
+		art.custom_minimum_size = Vector2(0, 160 if landscape else 120)
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		art.clip_contents = true
+		v.add_child(art)
 		v.add_child(UiKit.display(UiKit.label(str(f.name), 36, accent if open else Color(accent, 0.5)), 6))
 		var d := UiKit.label(str(f.desc), 19, Color(pal.text, 0.85 if open else 0.5))
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size = Vector2(340, 90 if landscape else 56)  # cards line up
+		d.custom_minimum_size = Vector2(340, 112 if landscape else 56)  # cards line up
 		v.add_child(d)
 		if not open:
 			v.add_child(UiKit.chip("CLEAR STAGE %d TO OPEN" % int(f.stage), Color("#3a2f66"), Color.WHITE, 20))

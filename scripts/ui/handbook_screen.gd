@@ -31,6 +31,10 @@ func setup(game_data: Dictionary, palette: Dictionary, back: Callable, overhaul_
 	overhaul = overhaul_on
 	cats = Handbook.categories(data, Save.profile, overhaul)
 	Handbook.open_book(Save.profile, cats)
+	for c in cats:  # what you've found comes first: a list must not open on rows of ???
+		var open_first: Array = c.entries.filter(func(e: Dictionary) -> bool: return not e.locked)
+		open_first.append_array(c.entries.filter(func(e: Dictionary) -> bool: return e.locked))
+		c.entries = open_first
 	_opts = {"tap": "Click" if UiKit.hover else "Tap", "dash": "Press SPACE" if UiKit.hover else "Tap DASH",
 		"outbreak": str(data.balance.get("overhaul", {}).get("text", {}).get("Outbreak", "Outbreak")) if overhaul else "Outbreak",
 		"move": "Use WASD or the arrow keys (or drag with the mouse)" if UiKit.hover else "Drag anywhere",
@@ -223,7 +227,7 @@ func _row(e: Dictionary, ccol: Color) -> Button:
 	h.offset_right = -10.0
 	h.add_theme_constant_override("separation", 12)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ic := UpgradeIcon.make("lock" if e.locked else str(e.icon), Color(0.55, 0.5, 0.7) if e.locked else col, 40)
+	var ic := _icon(e, col, 40)
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(ic)
 	var l := UiKit.label("???" if e.locked else str(e.title), 20, Color(1, 1, 1, 0.4) if e.locked else Color.WHITE)
@@ -241,6 +245,37 @@ func _row(e: Dictionary, ccol: Color) -> Button:
 		h.add_child(n)
 	b.add_child(h)
 	return b
+
+
+## An entry's picture: the germ itself where there is one, else its icon.
+func _icon(e: Dictionary, col: Color, px: float) -> Control:
+	if not e.locked and e.has("art") and overhaul:
+		var g := GermArt.new()
+		var art: Dictionary = e.art
+		var boss := art.has("boss")
+		var spr := str(art.get("boss", ""))
+		g.tex = load("res://assets/processed/overhaul/boss_df%s.png" % ("_" + spr if spr != "" else "")) if boss else load("res://assets/processed/overhaul/germs_df.png")
+		g.row = 0 if boss else int(art.row)
+		g.tint = col
+		g.custom_minimum_size = Vector2(px, px)
+		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return g
+	return UpgradeIcon.make("lock" if e.locked else str(e.icon), Color(0.55, 0.5, 0.7) if e.locked else col, px)
+
+
+## One germ from an atlas: its body tinted, then its eyes, facing you.
+class GermArt extends Control:
+	var tex: Texture2D
+	var row := 0
+	var tint := Color.WHITE
+
+	func _draw() -> void:
+		var n := tex.get_width() / 16.0
+		var rows := int(tex.get_height() / n) / 2  # body rows, then as many detail rows
+		var side := minf(size.x, size.y) * 1.25
+		var r := Rect2((size - Vector2(side, side)) / 2.0, Vector2(side, side))
+		draw_texture_rect_region(tex, r, Rect2(4 * n, row * n, n, n), tint)
+		draw_texture_rect_region(tex, r, Rect2(4 * n, (rows + row) * n, n, n))
 
 
 func _color(e: Dictionary, fallback: Color) -> Color:
@@ -268,7 +303,7 @@ func _build_page() -> void:
 	var col := _color(e, Color(cats[_cat].color))
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 16)
-	var ic := UpgradeIcon.make("lock" if e.locked else str(e.icon), Color(0.55, 0.5, 0.7) if e.locked else col, 84)
+	var ic := _icon(e, col, 120 if e.has("art") and not e.locked else 84)
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(ic)
 	var hv := VBoxContainer.new()

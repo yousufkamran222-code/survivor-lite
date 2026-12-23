@@ -11,6 +11,9 @@ var pal := {}
 var on_back: Callable
 var on_claim: Callable  # (id) - "all" = the chest
 var on_reroll: Callable  # (id)
+var show_genes := true  # off until the Lab exists: an unexplained currency reads as noise
+
+const CHEST_TEX := "res://assets/processed/overhaul/chest.png"
 
 const CARD_BG := Color("#231a45")
 const DONE_BG := Color("#1c3b2c")
@@ -77,9 +80,9 @@ func _card(id: String) -> Control:
 	top.add_child(sp)
 	if Missions.can_reroll(st, id):
 		var sw := Button.new()
-		sw.text = "SWAP"
-		sw.custom_minimum_size = Vector2(110, 48)
-		UiKit.style_button(sw, "secondary", 18)
+		sw.text = "SWAP · %d FREE" % int(st.get("rerolls", 0))
+		sw.custom_minimum_size = Vector2(150, 40)
+		_quiet(sw)
 		sw.set_meta("nav_id", "swap_%s" % str(g.get("id", "")))
 		sw.mouse_filter = Control.MOUSE_FILTER_PASS
 		sw.pressed.connect(func() -> void:
@@ -96,7 +99,11 @@ func _card(id: String) -> Control:
 	var icon_key := str(m.get("icon", "mode_classic"))
 	if icon_key == "weapon":
 		icon_key = str(m.get("param", "bolt"))
-	var ic := UiKit.glow_icon(icon_key, accent, 112 if wide else 84)
+	var ic := MissionIcon.new()
+	ic.key = icon_key
+	ic.accent = accent
+	ic.custom_minimum_size = Vector2(124, 124) if wide else Vector2(92, 92)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mid.add_child(ic)
@@ -113,13 +120,13 @@ func _card(id: String) -> Control:
 	mid.add_child(title)
 	v.add_child(mid)
 	v.add_child(UiKit.bar(float(Missions.progress(st, m)), float(m.n), DONE if done else accent, 34.0,
-		"COMPLETE!" if done else progress_text(st, m)))
+		"COMPLETE!" if done and not claimed else progress_text(st, m)))
 	# Rewards, and the claim button when it's ready.
 	var rw := HBoxContainer.new()
 	rw.alignment = BoxContainer.ALIGNMENT_CENTER
 	rw.add_theme_constant_override("separation", 18)
 	rw.add_child(UiKit.amount("gold", "+%d" % int(m.get("reward", 0)), pal.ui_accent, 28))
-	if int(m.get("genes", 0)) > 0:
+	if int(m.get("genes", 0)) > 0 and show_genes:
 		rw.add_child(UiKit.amount("gene", "+%d" % int(m.genes), GENE, 28))
 	if done and not claimed:
 		var cb := UiKit.button("CLAIM", func() -> void: on_claim.call(id), 72, "positive")
@@ -153,7 +160,7 @@ func _chest_panel() -> Control:
 	var row: BoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 22)
 	v.add_child(row)
-	var chest := UpgradeIcon.make("chest", pal.ui_accent, 120 if UiKit.wide else 96)
+	var chest := _chest_pic(140 if UiKit.wide else 108)
 	chest.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(chest)
 	if ready:
@@ -178,12 +185,26 @@ func _chest_panel() -> Control:
 	var rw := HFlowContainer.new()
 	rw.add_theme_constant_override("h_separation", 18)
 	rw.add_child(UiKit.amount("gold", "+%d" % int(b.get("gold", 0)), pal.ui_accent, 26))
-	if int(b.get("genes", 0)) > 0:
+	if int(b.get("genes", 0)) > 0 and show_genes:
 		rw.add_child(UiKit.amount("gene", "+%d" % int(b.genes), GENE, 26))
 	var cos := str(st.get("cosmetics", {}).get("all", ""))
 	if cos != "":
 		var it := Cosmetics.find(data_cos, cos)
-		rw.add_child(UiKit.amount("style", "STYLE: %s" % str(it.get("name", cos)).to_upper(), STYLE_PINK, 24))
+		var pic := StyleScreen.Swatch.new()
+		pic.item = it
+		pic.pal = pal
+		pic.weapon = str(it.get("weapon", "bolt"))
+		pic.custom_minimum_size = Vector2(180, 100)
+		pic.clip_contents = true
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tile := PanelContainer.new()
+		tile.add_theme_stylebox_override("panel", UiKit._box(Color(0.09, 0.05, 0.17, 0.9), 16, 4))
+		tile.add_child(pic)
+		rw.add_child(tile)
+		var nm := UiKit.display(UiKit.label("NEW STYLE: %s" % str(it.get("name", cos)).to_upper(), 24, STYLE_PINK), 6)
+		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+		nm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rw.add_child(nm)
 	info.add_child(rw)
 	if ready:
 		var open := UiKit.button("OPEN", func() -> void: on_claim.call("all"), 96, "primary")
@@ -208,32 +229,114 @@ func _week_track() -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 10 if UiKit.wide else 6)
+	line.add_theme_constant_override("separation", 0)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in n:
-		var cell := PanelContainer.new()
 		var last := i == n - 1
 		var got := i < filled
-		var sb := UiKit._box(Color("#ffd166") if got else Color(0.06, 0.04, 0.12, 0.7), 16, 6)
+		var d := (72.0 if last else 54.0) if UiKit.wide else (68.0 if last else 50.0)
+		var cell := PanelContainer.new()
+		var sb := UiKit._box(Color("#ffd166") if got else Color(0.06, 0.04, 0.12, 0.55), int(d / 2.0), 0)
 		sb.set_border_width_all(3)
-		sb.border_color = Color(pal.ui_accent, 0.9 if got or last else 0.3)
+		sb.border_color = Color(pal.ui_accent, 0.9 if got or last else 0.22)
 		cell.add_theme_stylebox_override("panel", sb)
-		cell.custom_minimum_size = Vector2((118 if last else 92) if UiKit.wide else (104 if last else 76), 64 if UiKit.wide else 60)
+		cell.custom_minimum_size = Vector2(d, d)
+		cell.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var inner := CenterContainer.new()
 		cell.add_child(inner)
 		if got:
-			inner.add_child(UpgradeIcon.make("bare_check", Color("#2a1f52"), 44))
+			inner.add_child(UpgradeIcon.make("bare_check", Color("#2a1f52"), d * 0.7))
 		elif last:
-			inner.add_child(UpgradeIcon.make("chest", pal.ui_accent, 46))
+			inner.add_child(_chest_pic(d * 0.8))
 		else:
-			var d := UiKit.display(UiKit.label(str(i + 1), 26, Color(pal.text, 0.5)), 4)
-			d.autowrap_mode = TextServer.AUTOWRAP_OFF
-			inner.add_child(d)
+			var num := UiKit.display(UiKit.label(str(i + 1), 24, Color(pal.text, 0.45)), 4)
+			num.autowrap_mode = TextServer.AUTOWRAP_OFF
+			inner.add_child(num)
+		if i > 0:  # the track between stamps
+			var rail := ColorRect.new()
+			rail.color = Color(pal.ui_accent, 0.7 if got else 0.18)
+			rail.custom_minimum_size = Vector2(26 if UiKit.wide else 14, 5)
+			rail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line.add_child(rail)
 		line.add_child(cell)
 	v.add_child(line)
-	var prize := "7th chest: +%s gold  +%d Genes" % [Cosmetics._thousands(int(week.get("gold", 0))), int(week.get("genes", 0))]
+	var prize := "7th chest: +%s gold" % Cosmetics._thousands(int(week.get("gold", 0)))
+	if show_genes:
+		prize += "  +%d Genes" % int(week.get("genes", 0))
 	v.add_child(UiKit.label(prize + "  ·  missed days don't reset it", 18, Color(pal.text, 0.6)))
 	return v
+
+
+## The treasure chest itself (the one dropped in the stages).
+func _chest_pic(px: float) -> TextureRect:
+	var at := AtlasTexture.new()
+	at.atlas = load(CHEST_TEX)
+	at.region = Rect2(8, 24, 240, 208)
+	var t := TextureRect.new()
+	t.texture = at
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(px, px)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+## A small outlined button: there when wanted, quiet next to CLAIM.
+func _quiet(b: Button) -> void:
+	b.add_theme_font_override("font", UiKit.display_font())
+	b.add_theme_font_size_override("font_size", UiKit.fs(17))
+	b.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	var sb := UiKit._box(Color(1, 1, 1, 0.04), 20, 8)
+	sb.set_border_width_all(2)
+	sb.border_color = Color(1, 1, 1, 0.25)
+	var hi := sb.duplicate()
+	hi.bg_color = Color(1, 1, 1, 0.12)
+	hi.border_color = Color(1, 1, 1, 0.6)
+	for k in ["normal", "disabled", "focus"]:
+		b.add_theme_stylebox_override(k, sb)
+	b.add_theme_stylebox_override("hover", hi)
+	b.add_theme_stylebox_override("pressed", hi)
+
+
+## A mission's badge: a solid disc in the tier's colour with a bold picture.
+class MissionIcon extends Control:
+	var key := ""
+	var accent := Color.WHITE
+	static var _cache := {}  # held: a texture loaded inside _draw is freed before it renders
+
+	static func _tex(path: String) -> Texture2D:
+		if not _cache.has(path):
+			_cache[path] = load(path)
+		return _cache[path]
+
+	func _draw() -> void:
+		var c := size / 2.0
+		var r := minf(size.x, size.y) / 2.0
+		draw_circle(c, r, Color(accent, 0.16))
+		draw_circle(c, r * 0.86, accent.darkened(0.55))
+		draw_arc(c, r * 0.86, 0, TAU, 48, accent, r * 0.07, true)
+		if key == "chest":
+			var side := r * 1.3
+			draw_texture_rect_region(_tex(DailiesScreen.CHEST_TEX), Rect2(c - Vector2(side, side) / 2.0, Vector2(side, side)), Rect2(0, 0, 256, 256))
+		elif key == "boss":
+			var tex := _tex("res://assets/processed/overhaul/boss_df.png")
+			var n := tex.get_width() / 16.0
+			var side := r * 1.7
+			var at := Rect2(c - Vector2(side, side) / 2.0, Vector2(side, side))
+			draw_texture_rect_region(tex, at, Rect2(4 * n, 0, n, n), accent.lightened(0.2))
+			draw_texture_rect_region(tex, at, Rect2(4 * n, tex.get_height() / 2.0, n, n))
+		elif key == "skull":  # the thing you're killing
+			var tex := _tex("res://assets/processed/overhaul/germs_df.png")
+			var n := tex.get_width() / 16.0
+			var rows := int(tex.get_height() / n) / 2
+			var side := r * 1.75
+			var at := Rect2(c - Vector2(side, side) / 2.0, Vector2(side, side))
+			draw_texture_rect_region(tex, at, Rect2(4 * n, 0, n, n), accent.lightened(0.2))
+			draw_texture_rect_region(tex, at, Rect2(4 * n, rows * n, n, n))
+		else:
+			IconArt.draw(self, "bare_" + key, c, r * 1.45, accent.lightened(0.45))
 
 
 func _pulse(c: Control) -> void:

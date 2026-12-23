@@ -249,18 +249,18 @@ func _card_button(n: Dictionary, b: Dictionary, s: Dictionary, h: float) -> Butt
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	btn.custom_minimum_size = Vector2(0, h)
-	var bg := Color(0.1, 0.07, 0.19, 0.94)
-	var border := Color(1, 1, 1, 0.1)
+	var bg := Color(color.darkened(0.82), 0.96)  # locked: dim, still its branch
+	var border := Color(color, 0.28)
 	if int(s.lv) > 0:
 		bg = Color(color.darkened(0.62), 0.97)
 		border = color
 	elif bool(s.open) and not bool(s.blocked):
-		bg = Color(0.15, 0.11, 0.28, 0.97)
-		border = Color(GENE if bool(s.can) else color, 0.95 if bool(s.can) else 0.5)
+		bg = Color(0.22, 0.17, 0.4, 0.98)
+		border = Color(GENE if bool(s.can) else color, 1.0 if bool(s.can) else 0.85)
 	elif keystone:
-		border = Color(GOLD, 0.35)
+		border = Color(GOLD, 0.55)
 	var sb := UiKit.card(bg, border, 18, 6)
-	if keystone or bool(s.maxed):
+	if keystone or bool(s.maxed) or (bool(s.open) and not bool(s.blocked)):
 		sb.set_border_width_all(4)
 	var hov: StyleBoxFlat = sb.duplicate()
 	hov.bg_color = bg.lightened(0.08)
@@ -297,7 +297,7 @@ func _node_icon(n: Dictionary, b: Dictionary, s: Dictionary, px: float) -> NodeI
 
 func _name_label(n: Dictionary, s: Dictionary, size_px: int) -> Label:
 	var dim := not (bool(s.open) or int(s.lv) > 0) or bool(s.blocked)
-	var l := UiKit.display(UiKit.label(str(n.name), size_px, Color(1, 1, 1, 0.45) if dim else Color.WHITE), 4)
+	var l := UiKit.display(UiKit.label(str(n.name), size_px, Color(1, 1, 1, 0.68) if dim else Color.WHITE), 4)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_constant_override("line_spacing", -4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -819,7 +819,7 @@ class Rail:
 			var a := (get_child(i - 1) as Control).get_rect()
 			var b := (get_child(i) as Control).get_rect()
 			var on: bool = i < lit.size() and lit[i]
-			var c := Color(color, 0.9) if on else Color(1, 1, 1, 0.14)
+			var c := Color(color, 0.95) if on else Color(color, 0.4)
 			if vertical:
 				draw_line(Vector2(size.x / 2.0, a.end.y), Vector2(size.x / 2.0, b.position.y), c, 6.0)
 			else:
@@ -849,9 +849,9 @@ class NodeIcon:
 	func _draw() -> void:
 		var c := size / 2.0
 		var r := minf(size.x, size.y) / 2.0 - 2.0
-		var col := color if state >= 1 else Color(0.5, 0.47, 0.6)
+		var col := color if state >= 1 else color.lerp(Color(0.55, 0.52, 0.66), 0.45)
 		if state >= 2:
 			draw_circle(c, r + 2.0, Color(col, 0.3))
-		IconArt.draw(self, key, c, r * 2.0, col if state >= 2 else Color(col, 0.75))
+		IconArt.draw(self, key, c, r * 2.0, col if state >= 1 else Color(col, 0.85))
 		if state == 0:
-			draw_circle(c, r, Color(0.05, 0.03, 0.1, 0.5))
+			draw_circle(c, r, Color(0.05, 0.03, 0.1, 0.22))

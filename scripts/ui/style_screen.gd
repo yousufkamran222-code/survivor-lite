@@ -437,15 +437,8 @@ class Swatch extends Control:
 		match str(item.get("cat", "")):
 			"shape", "skin":
 				CosmeticArt.draw_cell(self, c, 30.0, worn_skin, 0.8, pal, _cell, _disc, _glow, -0.4, _cell_df, worn_shape)
-			"weapon":  # WD D3: this weapon's shot in the style's colour and shape, its evolved colour beside it
-				var base: Color = pal.get(weapon, IconArt.COLORS.get(weapon, Color.WHITE))
-				var col: Color = GameData.color(str(lk.color)) if lk.has("color") else base
-				var ev: Color = GameData.color(str(lk.evo)) if lk.has("evo") else base.lightened(0.45)
-				var tx := CosmeticArt.tex(str(lk.get("shape", "disc")))
-				draw_texture_rect(_glow, Rect2(c + Vector2(-18, 0) - Vector2(34, 34), Vector2(68, 68)), false, Color(col, 0.35))
-				draw_texture_rect(tx, Rect2(c + Vector2(-18, 0) - Vector2(22, 22), Vector2(44, 44)), false, col)
-				draw_texture_rect(_glow, Rect2(c + Vector2(30, 8) - Vector2(22, 22), Vector2(44, 44)), false, Color(ev, 0.5))
-				draw_texture_rect(tx, Rect2(c + Vector2(30, 8) - Vector2(13, 13), Vector2(26, 26)), false, ev)
+			"weapon":  # WD D3: this weapon doing its thing in the style's colour and shape
+				_draw_weapon(c, lk)
 			"pop":
 				var tx := CosmeticArt.tex(str(lk.get("shape", "disc")))
 				var cols: Array = lk.get("colors", ["germ"])
@@ -477,3 +470,75 @@ class Swatch extends Control:
 			var p := c + Vector2(size.x * 0.32, size.y * 0.28)
 			draw_arc(p + Vector2(0, -6), 7.0, PI, TAU, 10, Color.WHITE, 3.0)
 			draw_rect(Rect2(p + Vector2(-10, -6), Vector2(20, 16)), Color.WHITE)
+
+
+	## A tiny scene: your cell using the swatch's weapon, the base colour on
+	## the effect and the evolved colour as its accent.
+	func _draw_weapon(c: Vector2, lk: Dictionary) -> void:
+		var base: Color = pal.get(weapon, IconArt.COLORS.get(weapon, Color.WHITE))
+		var col: Color = GameData.color(str(lk.color)) if lk.has("color") else base
+		var ev: Color = GameData.color(str(lk.evo)) if lk.has("evo") else base.lightened(0.45)
+		var sh := str(lk.get("shape", "disc"))
+		var tx := _disc if sh == "disc" else CosmeticArt.tex(sh)
+		var h := c + Vector2(0, -2)
+		var centred: bool = weapon in ["orbit", "nova", "mines", "tcells"]
+		var hero := h if centred else h + Vector2(-44, 0)
+		match weapon:
+			"nova":
+				for k in 3:
+					draw_arc(h, 22.0 + 10.0 * k, 0, TAU, 40, Color(col if k < 2 else ev, 0.95 - 0.28 * k), 4.5 - k)
+				for k in 6:
+					_bit(tx, h + Vector2.from_angle(TAU * k / 6.0 + 0.3) * 42.0, 6.0, ev)
+			"orbit":
+				draw_arc(h, 33.0, 0, TAU, 40, Color(col, 0.25), 2.0)
+				for k in 3:
+					var at := h + Vector2.from_angle(TAU * k / 3.0 - 0.5) * 33.0
+					_glowbit(at, 20.0, col)
+					_bit(tx, at, 11.0, col)
+			"mines":
+				for k in 3:
+					var at: Vector2 = h + [Vector2(-42, 14), Vector2(40, -16), Vector2(34, 22)][k]
+					_glowbit(at, 18.0, col if k < 2 else ev)
+					draw_arc(at, 11.0, 0, TAU, 20, col if k < 2 else ev, 3.0)
+					_bit(tx, at, 6.0, Color.WHITE.lerp(col, 0.35))
+			"tcells":
+				for k in 3:
+					var at: Vector2 = h + [Vector2(-38, -10), Vector2(34, -18), Vector2(38, 18)][k]
+					draw_line(at - (at - h).normalized() * 14.0, at, Color(col, 0.35), 5.0)
+					_glowbit(at, 17.0, col if k < 2 else ev)
+					_bit(tx, at, 9.0, col if k < 2 else ev)
+			"chain":
+				var pts := PackedVector2Array([hero + Vector2(14, 0), h + Vector2(-16, -12), h + Vector2(2, 8), h + Vector2(20, -10), h + Vector2(48, 4)])
+				draw_polyline(pts, Color(col, 0.35), 9.0)
+				draw_polyline(pts, col, 3.5)
+				for at in [h + Vector2(2, 8), h + Vector2(48, 4)]:
+					_glowbit(at, 17.0, ev)
+					_bit(tx, at, 8.0, ev)
+			"lash":
+				for k in 2:
+					draw_arc(hero, 34.0 + 17.0 * k, -0.9, 0.9, 20, Color(col if k == 0 else ev, 0.95 - 0.3 * k), 8.0 - 3.0 * k)
+				for a in [-0.6, 0.1, 0.7]:
+					_bit(tx, hero + Vector2.from_angle(a) * 72.0, 6.0, ev)
+			"ray":
+				var to := h + Vector2(62, -10)
+				var from := hero + Vector2(12, -2)
+				draw_line(from, to, Color(col, 0.35), 16.0)
+				draw_line(from, to, col, 8.0)
+				draw_line(from, to, Color(1, 1, 1, 0.85), 2.5)
+				_glowbit(to, 22.0, ev)
+				_bit(tx, to, 11.0, ev)
+			_:  # bolt
+				for k in 3:
+					var at := hero + Vector2(36.0 + 30.0 * k, -12.0 + 12.0 * k if k < 2 else -8.0)
+					var cc := col if k < 2 else ev
+					draw_line(at - Vector2(18, 0), at, Color(cc, 0.4), 6.0)
+					_glowbit(at, 17.0, cc)
+					_bit(tx, at, 9.0, cc)
+		CosmeticArt.draw_cell(self, hero, 14.0, worn_skin, 0.8, pal, _cell, _disc, _glow, 0.0, _cell_df, worn_shape)
+
+	func _bit(tx: Texture2D, at: Vector2, r: float, col: Color) -> void:
+		var h := r if tx == _disc else r * 1.4
+		draw_texture_rect(tx, Rect2(at - Vector2(h, h), Vector2(h, h) * 2.0), false, col)
+
+	func _glowbit(at: Vector2, r: float, col: Color) -> void:
+		draw_texture_rect(_glow, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col, 0.35))

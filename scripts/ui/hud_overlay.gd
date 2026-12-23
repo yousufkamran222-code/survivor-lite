@@ -202,11 +202,10 @@ func _draw_pops() -> void:
 		var pop_s := 1.0 + 0.3 * maxf(0.0, 1.0 - t.t * 8.0)
 		var a := clampf((1.0 - f) * 2.5, 0.0, 1.0)
 		var at := base + Vector2(0, y - 30.0 * f)
-		if lean:  # a dark plate: readable over a boss or a hazard (critic round 6: PERFECT! vanished on the Spore Mother)
-			var tw := _stext_w(t.text, 30.0) + 24.0
-			draw_rect(Rect2(at.x - tw / 2.0, at.y - 28.0, tw, 36.0), Color(0.02, 0.03, 0.08, 0.62 * a))
-		_stext(t.text, at, 1, 30.0 * pop_s, 7.0, Color(t.color, a), 0.6)
-		y -= 36.0
+		# Big and coloured with a heavy outline (a grey box read as a debug tag);
+		# the outline keeps it readable over a boss or a hazard.
+		_stext(t.text, at, 1, (40.0 if lean else 30.0) * pop_s, 14.0 if lean else 7.0, Color(t.color, a), 0.92 if lean else 0.6)
+		y -= 46.0 if lean else 36.0
 
 
 func dash_center() -> Vector2:
@@ -830,25 +829,19 @@ func _draw_bars(ci: CanvasItem) -> void:
 		if due > 0.0 and not world.boss_killed and world.boss_spawn_t < 0.0:
 			var soon := world.boss_arrive_t > 0.0 or due - world.time < 1.0  # (critic round 4: "BOSS IN 0:00" sat through her telegraph)
 			_text(ci, Vector2(372, 100), "INCOMING!" if soon else "BOSS IN %s" % UiKit.fmt_time(maxf(due - world.time, 0.0)), 156.0, 20, bcol, 5, HORIZONTAL_ALIGNMENT_CENTER)
-			# The road to the boss: a slim bar under XP, its skull at the end.
-			var bar := Rect2(XP_RECT.position.x, XP_RECT.end.y + 11.0, XP_RECT.size.x - 26.0, 7.0)
-			_rrect(ci, bar.grow(2.0), 5.0, Color(0, 0, 0, 0.55))
-			_rrect(ci, Rect2(bar.position, Vector2(maxf(bar.size.x * clampf(world.time / due, 0.0, 1.0), 7.0), bar.size.y)), 3.5, Color(bcol, 0.95))
-			IconArt.draw(ci, "skull", Vector2(XP_RECT.end.x - 11.0, bar.position.y + 3.5), 22.0, bcol)
 		elif world.boss_killed:
 			_text(ci, Vector2(372, 98), "CLEARED!", 156.0, 16, Color("#7cff9b"), 4, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			_text(ci, Vector2(372, 98), "BOSS FIGHT!", 156.0, 16, bcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
 	elif vlev > 1:
 		_text(ci, Vector2(372, 98), "%s %d" % [level_word, vlev], 156.0, 16, Color("#ff5a7a"), 4, HORIZONTAL_ALIGNMENT_CENTER)
-	# Kills and run gold (gold brightens in a frenzy).
-	_text(ci, Vector2(530, 50), str(world.kills), 72.0, 24, Color.WHITE, 5, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(ci, Vector2(530, 66), "KILLS", 72.0, 13, Color(1, 1, 1, 0.6), 0, HORIZONTAL_ALIGNMENT_RIGHT)
+	# Kills and run gold, two matching rows (gold brightens in a frenzy).
 	var gcol: Color = pal.ui_accent if world.outbreak_t <= 0.0 else Color(1, 0.95, 0.6)
-	var gtxt := str(world.run_gold_now())
-	var gw := font.get_string_size(gtxt, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(22)).x
-	IconArt.draw(ci, "gold", Vector2(602.0 - gw - 14.0, 87.0), 20.0, pal.ui_accent)
-	_text(ci, Vector2(530, 95), gtxt, 72.0, 22, gcol, 5, HORIZONTAL_ALIGNMENT_RIGHT)
+	var rows := [["skull", Color("#cfd2ff"), str(world.kills), Color.WHITE, 46.0], ["gold", pal.ui_accent, str(world.run_gold_now()), gcol, 84.0]]
+	for row in rows:
+		var tw := font.get_string_size(row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(24)).x
+		IconArt.draw(ci, "bare_" + str(row[0]) if row[0] == "skull" else str(row[0]), Vector2(600.0 - tw - 17.0, row[4]), 24.0, row[1])
+		_text(ci, Vector2(500, float(row[4]) + 9.0), row[2], 100.0, 24, row[3], 5, HORIZONTAL_ALIGNMENT_RIGHT)
 	# Second row, right: the mode's readout.
 	var readout := ""
 	if world.conv_on:
@@ -1003,9 +996,9 @@ func _key_chip(ci: CanvasItem, at: Vector2, key: String) -> void:
 	var fs := UiKit.fs(15)  # measured at the size it is drawn (the floor made "B BUILD" read "B BUIL")
 	var tw := font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var r := Rect2(at.x - tw / 2.0 - 8.0, at.y - 10.0, tw + 16.0, fs + 7.0)
-	_rrect(ci, r.grow(2.0), 8.0, UiKit.OUTLINE)
-	_rrect(ci, r, 7.0, Color(0.93, 0.92, 1.0))
-	ci.draw_string(font, Vector2(r.position.x, r.position.y + fs + 1.0), key, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color("#2a1f52"))
+	_rrect(ci, r.grow(2.0), 8.0, Color(1, 1, 1, 0.22))
+	_rrect(ci, r, 7.0, Color(0.09, 0.05, 0.17, 0.92))
+	ci.draw_string(font, Vector2(r.position.x, r.position.y + fs + 1.0), key, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, fs, Color(1, 1, 1, 0.78))
 
 
 ## True when the mouse is over one of the HUD's own buttons (pointer cursor).
@@ -1854,5 +1847,8 @@ func _draw_title(w: float) -> void:
 	var fs := 28  # a long stage line wraps (shrunk to one line it was unreadable on a phone)
 	var sw := minf(w - 40.0, 900.0)
 	var at := Vector2((w - sw) / 2.0, 300 + rise)
-	draw_multiline_string_outline(font, at, title_sub, HORIZONTAL_ALIGNMENT_CENTER, sw, fs, 3, 8, Color(UiKit.OUTLINE, a))
-	draw_multiline_string(font, at, title_sub, HORIZONTAL_ALIGNMENT_CENTER, sw, fs, 3, Color(1, 1, 1, a))
+	var box := font.get_multiline_string_size(title_sub, HORIZONTAL_ALIGNMENT_CENTER, sw, fs, 4)
+	var plate := UiKit._box(Color(0.05, 0.03, 0.11, 0.72 * a), 18, 0)
+	draw_style_box(plate, Rect2(w / 2.0 - box.x / 2.0 - 22.0, at.y - fs - 8.0, box.x + 44.0, box.y + 18.0))
+	draw_multiline_string_outline(font, at, title_sub, HORIZONTAL_ALIGNMENT_CENTER, sw, fs, 4, 8, Color(UiKit.OUTLINE, a))
+	draw_multiline_string(font, at, title_sub, HORIZONTAL_ALIGNMENT_CENTER, sw, fs, 4, Color(1, 1, 1, a))
