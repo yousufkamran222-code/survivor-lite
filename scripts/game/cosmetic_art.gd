@@ -39,7 +39,7 @@ static func _c(v: Variant, fallback: Color) -> Color:
 static func body_color(skin: Dictionary, fallback: Color, t: float = 0.0) -> Color:
 	var c := _c(skin.get("body"), fallback)
 	if skin.get("rainbow", false):
-		c = Color.from_hsv(fposmod(t * 0.12, 1.0), 0.42, 1.0)
+		c = Color.from_hsv(fposmod(t * 0.12, 1.0), 0.6, 1.0)
 	c.a = float(skin.get("alpha", 1.0))
 	return c
 
@@ -163,65 +163,19 @@ static func draw_eyes(ci: CanvasItem, disc: Texture2D, c: Vector2, face: Vector2
 		_disc(ci, disc, pc + Vector2(-0.35, -0.4) * pr, pr * 0.36, Color.WHITE)
 
 
-## The default hero is the cover's cell, drawn in layers so its face slides
-## toward wherever it heads (tools/footage/cover_art.py --parts).
-const HERO_FACE := "res://assets/processed/overhaul/hero_face.png"
-const HERO_FACE_R := 64.0  # the body's radius in the atlas
-
-
-static func has_hero_face(skin: Dictionary) -> bool:
-	return skin.is_empty() or str(skin.get("hero", "")) == "cover"
-
-
-## Where the nucleus sits for a head turned `dir` (length 0..1): behind the face.
-static func hero_nucleus(dir: Vector2, r: float) -> Vector2:
-	# (mid-turn, when the face looks at you, it drops below the mouth)
-	return Vector2(-dir.x * 0.55, 0.3 - dir.y * (0.95 if dir.y > 0.0 else 0.28) + 0.38 * maxf(0.0, 1.0 - dir.length())) * r
-
-
-## `head`: where the face is turned (length 0..1, eased, so a reversal sweeps
-## across the front); `ang`: the same as an angle, for the cilia; `look`: the
-## pupils; `chomp` 0..1 opens the mouth. Leaves the canvas transform at (p, scale).
-static func draw_hero_face(ci: CanvasItem, tex: Texture2D, p: Vector2, r: float, scale: Vector2, head: Vector2, ang: float, look: Vector2, chomp: float, tint: Color) -> void:
-	var k := r / HERO_FACE_R
-	var part := func(x: float, y: float, side: float, at: Vector2, s: float = 1.0, a: float = 1.0) -> void:
-		var half := side * k * s / 2.0
-		ci.draw_texture_rect_region(tex, Rect2(at.x - half, at.y - half, half * 2.0, half * 2.0), Rect2(x, y, side, side), Color(tint, tint.a * a))
-	ci.draw_set_transform(p, ang, scale)
-	part.call(176.0, 0.0, 176.0, Vector2.ZERO)  # cilia: the gap leads
-	ci.draw_set_transform(p, 0.0, scale)
-	for side: float in [-1.0, 1.0]:  # two bumps trail behind: the heading reads at a glance
-		part.call(0.0, 0.0, 176.0, Vector2.from_angle(ang + side * 2.6) * r, 0.24)
-	part.call(0.0, 0.0, 176.0, Vector2.ZERO)  # body
-	part.call(0.0, 256.0, 80.0, hero_nucleus(head, r), 0.8, 0.65)
-	var mouth := Vector2(head.x * 0.52, 0.22 + head.y * 0.27) * r
-	if chomp > 0.0:
-		part.call(160.0, 256.0, 80.0, mouth, 0.6 + 0.4 * chomp)
-	else:
-		part.call(80.0, 256.0, 80.0, mouth)
-	for side: float in [-1.0, 1.0]:
-		var eye := Vector2(head.x * 0.38 + side * 0.3, -0.34 + head.y * 0.31) * r
-		var far := 1.0 - 0.14 * maxf(0.0, side * head.x)  # the eye turning away
-		part.call(0.0, 176.0, 80.0, eye, far)
-		part.call(80.0, 176.0, 80.0, eye + look * r * 0.1 + Vector2(0, r * 0.025), far)
-		part.call(160.0 if side < 0.0 else 240.0, 176.0, 80.0, eye, far)
-
-
 ## A whole cell in one call (Style screen preview, menu hero, swatches):
 ## glow, cilia, body, pattern, nucleus. No weapons or HUD bits.
-static func draw_cell(ci: CanvasItem, p: Vector2, r: float, skin: Dictionary, t: float, pal: Dictionary, cell_tex: Texture2D, disc: Texture2D, glow_tex: Texture2D, face: float = 0.0, eyes: bool = false) -> void:
+## `eyes` = the overhaul: your `shape` (HeroArt) in this colour, heading
+## `face` (`chomp` 0..1 = swallowing).
+static func draw_cell(ci: CanvasItem, p: Vector2, r: float, skin: Dictionary, t: float, pal: Dictionary, cell_tex: Texture2D, disc: Texture2D, glow_tex: Texture2D, face: float = 0.0, eyes: bool = false, shape: String = "", chomp: float = 0.0) -> void:
 	var body := body_color(skin, pal.get("player", Color.WHITE), t)
 	var breathe := 0.03 * float(skin.get("breathe", 1.0)) * sin(t * 2.4)
 	var q := r / ShapeTextures.CELL_BODY
 	draw_glow(ci, glow_tex, p, r, skin, t)
-	if eyes and not skin.is_empty() and has_hero_face(skin):
-		var dir := Vector2.from_angle(face)
-		draw_hero_face(ci, load(HERO_FACE), p, r, Vector2(1.0 + breathe, 1.0 + breathe * 0.5), dir, face, dir, 0.0, Color.WHITE)
-		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
-	if HeroTest.id_of(skin) != "":
+	if eyes:
 		var head := Vector2.from_angle(face)
-		HeroTest.draw(ci, p, r, skin, {"head": head, "ang": face, "look": head, "speed": 0.4, "t": t, "scale": Vector2(1.0 + breathe, 1.0 + breathe * 0.5)})
+		HeroArt.draw(ci, p, r, shape if shape != "" else HeroArt.DEFAULT_SHAPE, skin,
+			{"head": head, "ang": face, "look": head, "speed": 0.4, "t": t, "chomp": chomp, "scale": Vector2(1.0 + breathe, 1.0 + breathe * 0.5)})
 		return
 	draw_glitch(ci, cell_tex, p, q, skin, t)
 	ci.draw_set_transform(p, 0.0, Vector2(1.0 + breathe, 1.0 + breathe * 0.5))
@@ -229,12 +183,10 @@ static func draw_cell(ci: CanvasItem, p: Vector2, r: float, skin: Dictionary, t:
 	ci.draw_texture_rect(cell_tex, Rect2(-q, -q, q * 2.0, q * 2.0), false, body)
 	draw_pattern(ci, disc, r, skin, t)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var nr := r * (0.36 if eyes else 0.44)
-	var nc := p + Vector2.from_angle(face) * r * (-0.22 if eyes else 0.28) + nucleus_jitter(skin, t, r)
+	var nr := r * 0.44
+	var nc := p + Vector2.from_angle(face) * r * 0.28 + nucleus_jitter(skin, t, r)
 	_disc(ci, disc, nc, nr, nucleus_color(skin, pal.get("player_nucleus", Color.CYAN)))
 	_disc(ci, disc, nc + Vector2(-0.35, -0.35) * nr, nr * 0.3, Color(1, 1, 1, 0.55))
-	if eyes:
-		draw_eyes(ci, disc, p, Vector2.from_angle(face), Vector2.from_angle(face), r)
 
 
 # ---------------------------------------------------------------- weapons

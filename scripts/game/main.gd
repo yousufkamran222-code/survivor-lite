@@ -105,7 +105,6 @@ var _hint_queue: Array = []
 # TEMPORARY playtest cheats (balance.crazygames.cheats on the CrazyGames build; CheatMenu, Cheats)
 var cheats_on := false
 var _cheat_btn: Button
-var _hero_btn: Button  # TEMPORARY (balance.hero_test): flips through the player cell designs
 var _cheat_menu: CheatMenu = null
 var _cheat_from := ""  # the screen the cheat menu was opened from
 var nav: KeyNav  # keyboard menus (arrows/WASD, Enter/Space, Backspace): every build, shows only after a key
@@ -195,13 +194,6 @@ func _ready() -> void:
 	pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	pause_btn.position = Vector2(-90, 28)
 	ui_root.add_child(pause_btn)
-	if bool(bal.get("hero_test", false)):
-		_hero_btn = UiKit.button("", _cycle_hero.bind(1), 26)
-		_hero_btn.autowrap_mode = TextServer.AUTOWRAP_OFF  # (wrapping made it one letter wide)
-		_hero_btn.focus_mode = Control.FOCUS_NONE
-		_hero_btn.set_meta("nav_skip", true)  # C / X do it from the keyboard
-		ui_root.add_child(_hero_btn)
-		_update_hero_btn()
 	if crazygames:
 		# Desktop hover on every button made from now on (a real mouse only: a
 		# tap would leave a phone's button stuck "hovered"). Not
@@ -300,50 +292,6 @@ func _bench_arg() -> String:
 	return "-"
 
 
-# ------------------------------------------------------------------ player cell test (TEMPORARY)
-
-func _hero_ids() -> Array:
-	var out := ["white"]
-	for it in Cosmetics.items(data.cosmetics, "skin"):
-		if it.get("test", false):
-			out.append(str(it.id))
-	return out
-
-
-func _cycle_hero(step: int) -> void:
-	var ids := _hero_ids()
-	var i := ids.find(Cosmetics.equipped(data.cosmetics, Save.profile, "skin"))
-	Cosmetics.equip(data.cosmetics, Save.profile, ids[posmod(maxi(i, 0) + step, ids.size())])
-	Save.write()
-	var look := Cosmetics.look(data.cosmetics, Save.profile)
-	view.set_look(look)
-	if _menu_bg != null:
-		_menu_bg.look = look
-	_update_hero_btn()
-
-
-## Bottom centre in a run; bottom left on the menu's home page (the stage card
-## sits bottom right); hidden on sub-pages, whose Back button lives down there.
-func _place_hero_btn() -> void:
-	var menu := screen == "menu"
-	_hero_btn.visible = screen in ["playing", "paused"] or (menu and _menu_page == "home")
-	var at := Control.PRESET_BOTTOM_LEFT if menu else Control.PRESET_CENTER_BOTTOM
-	if int(_hero_btn.get_meta("at", -1)) == at:
-		return
-	_hero_btn.set_meta("at", at)
-	_hero_btn.set_anchors_and_offsets_preset(at, Control.PRESET_MODE_MINSIZE, 8)
-	_hero_btn.grow_horizontal = Control.GROW_DIRECTION_END if menu else Control.GROW_DIRECTION_BOTH
-	_hero_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
-
-
-func _update_hero_btn() -> void:
-	var ids := _hero_ids()
-	var id := Cosmetics.equipped(data.cosmetics, Save.profile, "skin")
-	var i := ids.find(id)
-	var item := Cosmetics.find(data.cosmetics, id)
-	_hero_btn.text = "CELL %s: %s   (C)" % [("%d/%d" % [i + 1, ids.size()]) if i >= 0 else "-", "Cover" if id == "white" else str(item.get("name", id))]
-
-
 # ------------------------------------------------------------------ input
 
 func _input(event: InputEvent) -> void:
@@ -359,9 +307,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_cheats()
 		return
 	if _cheat_menu != null:
-		return
-	if _hero_btn != null and screen in ["menu", "playing", "paused"] and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode in [KEY_C, KEY_X]:
-		_cycle_hero(1 if event.physical_keycode == KEY_C else -1)
 		return
 	if screen == "menu" and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F9:
 		start_benchmark("classic" if event.shift_pressed else "")  # Shift+F9: the late-game fight (W1)
@@ -597,8 +542,6 @@ func _notification(what: int) -> void:
 ## can't keep up, the game slows slightly instead of running extra catch-up
 ## steps (which made slow frames slower: the "spiral").
 func _process(delta: float) -> void:
-	if _hero_btn != null:
-		_place_hero_btn()
 	_fit_overlays()  # every build: a long results screen on a phone must still show its buttons
 	if crazygames:
 		Portal.set_playing(screen == "playing" and world != null)  # CrazyGames SDK: gameplayStart / Stop on changes only
@@ -1513,9 +1456,6 @@ func _set_screen(s: String) -> void:
 	if s != "playing":
 		hud.coach = {}  # the coach line must not show through an overlay (it comes back next frame in play)
 	pause_btn.visible = s == "playing"
-	if _hero_btn != null:
-		ui_root.move_child(_hero_btn, -1)  # over the menu and the pause card
-		_place_hero_btn()
 	if _cheat_btn != null:
 		_cheat_btn.visible = s in ["menu", "paused"]  # overhaul: never over gameplay (F2 still opens it)
 	_update_skip_btn()
@@ -2392,6 +2332,9 @@ func _refresh_stage_card() -> void:
 		chips.add_child(UiKit.chip(("UNLOCKED: %s" if got else "CLEAR TO UNLOCK: %s") % str(u.get("name", uw)).to_upper(), Color("#7cff9b") if got else pal.ui_accent, Color(0.1, 0.06, 0.15), 18))
 	elif _is_final_stage(k):
 		chips.add_child(UiKit.chip("THE FINAL STAGE", pal.ui_accent, Color(0.1, 0.06, 0.15), 18))
+	var newshape := _stage_shape(k + 1)
+	if not newshape.is_empty() and not Cosmetics.is_unlocked(newshape, Save.profile):
+		chips.add_child(UiKit.chip("NEW CELL: %s" % str(newshape.name).to_upper(), Color("#ff7ac8"), Color(0.1, 0.04, 0.1), 18))
 	if bool(st.get("relapse", false)):
 		chips.add_child(UiKit.chip("x%s GOLD" % str(data.stages.get("relapse", {}).get("gold_mult", 2)).trim_suffix(".0"), pal.ui_accent, Color(0.1, 0.06, 0.15), 18))
 	v.add_child(chips)
@@ -4114,6 +4057,8 @@ func _style_chip_names() -> Array:
 	var order := []
 	var count := {}
 	for it in _new_cosmetics:
+		if str(it.get("cat", "")) == "shape":
+			continue  # its own card (stages); other builds have no cell shapes
 		var key := str(it.get("set", it.get("id", it.name)))
 		if not count.has(key):
 			order.append([key, str(it.name)])
@@ -4964,6 +4909,11 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	if campaign and _virulence_cleared > 0:  # a first clear: the next organ opens, and maybe a weapon
 		var cst := GameData.stage_def(data, _virulence_cleared - 1)
 		var uw := str(cst.get("unlock_weapon", ""))
+		var unlocks := HFlowContainer.new()  # side by side where there's room
+		unlocks.alignment = FlowContainer.ALIGNMENT_CENTER
+		unlocks.add_theme_constant_override("h_separation", 12)
+		unlocks.add_theme_constant_override("v_separation", 12)
+		rv.add_child(unlocks)
 		if uw != "":  # a real card for the new toy (critic round 1: a small chip was easy to miss)
 			var wd := Arsenal.def_of(data.upgrades, uw)
 			var wcard := UiKit.panel(Color("#163a2a"), Color("#7cff9b"), 18, 12)
@@ -4985,7 +4935,10 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			wdl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			wdl.custom_minimum_size.x = 320
 			wv.add_child(wdl)
-			rv.add_child(wcard)
+			unlocks.add_child(wcard)
+		for it in _new_cosmetics:  # a new cell is a headline reward, shown as itself
+			if str(it.get("cat", "")) == "shape":
+				unlocks.add_child(_cell_card(it))
 		for f in Campaign.features_at(data, _virulence_cleared):  # content this clear brings back
 			rv.add_child(_feature_card(f))
 		if _virulence_cleared < _stage_count():
@@ -6152,6 +6105,50 @@ func _feature_button(id: String, icon_key: String, accent: Color, text: String, 
 	elif not seen.has(id) or (id == "infection" and _side_modes_open().any(func(x: Variant) -> bool: return not seen.has("side_" + str(x)))):
 		_badge(b, "NEW")
 	return b
+
+
+## The cell shape that clearing stage `n` (1-based) opens, or {}.
+func _stage_shape(n: int) -> Dictionary:
+	for it in Cosmetics.items(data.cosmetics, "shape"):
+		var u: Dictionary = it.get("unlock", {})
+		if str(u.get("stat", "")) == "virulence_classic" and int(u.goal) == n:
+			return it
+	return {}
+
+
+## Results: a cell shape this clear opened, drawn in your colour.
+func _cell_card(it: Dictionary) -> Control:
+	var card := UiKit.panel(Color("#3a1a44"), Color("#ff7ac8"), 18, 12)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	card.add_child(row)
+	var icon := CellIcon.new()
+	icon.shape = str(it.look.get("shape", ""))
+	icon.skin = Cosmetics.look(data.cosmetics, Save.profile).get("skin", {})
+	icon.custom_minimum_size = Vector2(92, 92)
+	row.add_child(icon)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(v)
+	for line: Array in [["NEW CELL", 16, Color("#ff7ac8")], [str(it.name).to_upper(), 30, Color.WHITE], ["Put it on in STYLE.", 17, Color(pal.text, 0.85)]]:
+		var l := UiKit.label(str(line[0]), int(line[1]), line[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		if int(line[1]) == 30:
+			UiKit.item_name(l)
+		v.add_child(l)
+	return card
+
+
+## A still cell (shape + colour), for unlock cards.
+class CellIcon extends Control:
+	var shape := ""
+	var skin := {}
+
+	func _draw() -> void:
+		HeroArt.draw(self, size * 0.5 + Vector2(size.x * 0.06, 0), minf(size.x, size.y) * 0.34, shape, skin,
+			{"head": Vector2.from_angle(-0.4), "ang": -0.4, "look": Vector2.from_angle(-0.4), "speed": 0.4})
 
 
 ## Results: the card for a feature this clear opened.

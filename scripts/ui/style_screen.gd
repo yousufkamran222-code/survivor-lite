@@ -13,7 +13,7 @@ static var hidden_ids: Array = []
 var cfg: Dictionary
 var pal: Dictionary
 var on_back: Callable
-var _cat := "skin"
+var _cat := "shape"
 var _sel := ""  # selected (previewed) item id
 var _preview: CosmeticPreview
 var _tile_sb := {}  # item id -> [its tile stylebox, equipped] (keyboard preview restyles in place)
@@ -87,7 +87,7 @@ func setup(cosmetics_cfg: Dictionary, palette: Dictionary, back: Callable) -> vo
 	add_child(UiKit.button("BACK", func() -> void:
 		Save.write()
 		on_back.call(), 90))
-	_select_cat("skin", true)
+	_select_cat("shape" if darkfield else "skin", true)
 
 
 func _prof() -> Profile:
@@ -108,6 +108,8 @@ func _select_cat(cat: String, animate: bool = false) -> void:
 func _build_tabs() -> void:
 	UiKit.clear(_tabs)
 	for c in cfg.categories:
+		if str(c.id) == "shape" and not darkfield:
+			continue  # shapes are the overhaul's cell (HeroArt)
 		var b := Button.new()
 		b.text = str(c.name).to_upper()
 		b.custom_minimum_size = Vector2(0, 66)
@@ -213,6 +215,10 @@ func _tile(it: Dictionary) -> Button:
 	sw.item = it
 	sw.weapon = _wsel
 	sw.pal = pal
+	# A shape tile wears your colour, a colour tile your shape.
+	var worn := Cosmetics.look(cfg, _prof(), {_cat: id} if _cat in ["shape", "skin"] else {})
+	sw.worn_shape = HeroArt.shape_of(worn.get("shape", {}))
+	sw.worn_skin = worn.get("skin", {})
 	sw.locked = not unlocked
 	sw.custom_minimum_size = Vector2(0, 100)
 	sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -235,6 +241,9 @@ func _tile(it: Dictionary) -> Button:
 	elif Cosmetics.unlock_type(it) == "gold":
 		status = "%s gold" % Cosmetics._thousands(Cosmetics.cost(it))
 		sc = pal.ui_accent
+	elif str(it.get("unlock", {}).get("stat", "")) == "virulence_classic":
+		status = "STAGE %d" % int(it.unlock.goal)
+		sc = Color("#ff9a9a")
 	else:
 		status = "%d%%" % roundi(Cosmetics.progress(it, _prof(), _flat) * 100.0)
 		sc = Color("#ff9a9a") if Cosmetics.unlock_type(it) == "challenge" else Color("#ff5a7a")
@@ -384,6 +393,8 @@ func _gold_pill() -> Control:
 ## colours in the style's shape, or a burst of the pop's particles.
 class Swatch extends Control:
 	var item := {}
+	var worn_shape := HeroArt.DEFAULT_SHAPE
+	var worn_skin := {}
 	var weapon := "bolt"  # WD D3: the weapon tab this swatch sits in
 	var pal := {}
 	var locked := false
@@ -401,8 +412,8 @@ class Swatch extends Control:
 		var c := size / 2.0
 		var lk: Dictionary = item.get("look", {})
 		match str(item.get("cat", "")):
-			"skin":
-				CosmeticArt.draw_cell(self, c, 30.0, lk, 0.8, pal, _cell, _disc, _glow, -0.6, _cell_df)
+			"shape", "skin":
+				CosmeticArt.draw_cell(self, c, 30.0, worn_skin, 0.8, pal, _cell, _disc, _glow, -0.4, _cell_df, worn_shape)
 			"weapon":  # WD D3: this weapon's shot in the style's colour and shape, its evolved colour beside it
 				var base: Color = pal.get(weapon, IconArt.COLORS.get(weapon, Color.WHITE))
 				var col: Color = GameData.color(str(lk.color)) if lk.has("color") else base
@@ -437,7 +448,8 @@ class Swatch extends Control:
 						draw_texture_rect(tx, Rect2(at - Vector2(s, s) / 2.0, Vector2(s, s)), false, col)
 				draw_texture_rect(_disc, Rect2(head - Vector2(14, 14), Vector2(28, 28)), false, pal.get("player", Color.WHITE))
 		if locked:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.05, 0.14, 0.45))
+			# Cells stay bright: a locked one should still look worth getting.
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.05, 0.14, 0.18 if str(item.get("cat", "")) in ["shape", "skin"] else 0.45))
 			# Padlock.
 			var p := c + Vector2(size.x * 0.32, size.y * 0.28)
 			draw_arc(p + Vector2(0, -6), 7.0, PI, TAU, 10, Color.WHITE, 3.0)

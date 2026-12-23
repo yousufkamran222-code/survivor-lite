@@ -10,6 +10,8 @@ extends RefCounted
 ## settings.dev_all_cosmetics unlocks everything without changing the save;
 ## turning it off puts back whatever you really own.
 
+## The cell shapes HeroArt can draw (cosmetics.json "shape" items).
+const SHAPES := ["bandana", "original", "cover", "visor", "amoeba"]
 const WEAPONS := ["bolt", "orbit", "nova", "chain"]  # the four weapons the old global sets covered
 ## WD D3: every weapon with its own styles (items with "weapon": id).
 const ALL_WEAPONS := ["bolt", "orbit", "nova", "chain", "lash", "mines", "tcells", "ray"]
@@ -182,7 +184,7 @@ static func equipped_weapon(cfg: Dictionary, p: Profile, weapon: String) -> Stri
 	return str(cfg.get("defaults", {}).get("weapon", "standard"))
 
 
-## The look a run (or the preview) is drawn with: {skin, weapon, pop, trail},
+## The look a run (or the preview) is drawn with: {shape, skin, weapon, pop, trail},
 ## each the equipped item's `look` dictionary. `override` ({cat: id}, or
 ## {"weapon_<id>": id} for one weapon) previews an item without equipping it.
 ## The weapon look merges every weapon's own style into the shape

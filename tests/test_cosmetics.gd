@@ -11,9 +11,10 @@ func test_data_is_valid_and_v1_sized() -> void:
 	var errors := GameData.validate(data())
 	check(errors.is_empty(), str(errors))
 	var c := cfg()
-	check_eq(c.categories.size(), 4)
+	check_eq(c.categories.size(), 5)
+	check_eq(Cosmetics.unlock_type(Cosmetics.find(c, str(c.defaults.shape))), "free")
 	for cat in ["skin", "weapon", "pop", "trail"]:
-		var n := Cosmetics.items(c, cat).filter(func(it: Dictionary) -> bool: return not it.get("test", false)).size()
+		var n := Cosmetics.items(c, cat).size()
 		if cat == "weapon":  # WD D3: counted per weapon tab
 			for w in Cosmetics.ALL_WEAPONS:
 				n = Cosmetics.weapon_items(c, w).size()
@@ -25,26 +26,51 @@ func test_data_is_valid_and_v1_sized() -> void:
 		check(not it.has("stats") and not it.get("look", {}).has("damage"), "cosmetics never carry stats")
 
 
-# TEMPORARY while he picks a player cell (balance.hero_test): the test skins
-# are free, equip like any skin, and every one has a design to draw.
-func test_hero_test_skins() -> void:
-	var tests := Cosmetics.items(cfg(), "skin").filter(func(it: Dictionary) -> bool: return it.get("test", false))
-	check_eq(tests.size(), 4 if bool(data().balance.get("hero_test", false)) else 0)
+func test_shape_and_colour_are_separate_choices() -> void:
 	var p := Profile.new()
-	for it in tests:
-		check_eq(Cosmetics.unlock_type(it), "free")
-		check(Cosmetics.equip(cfg(), p, str(it.id)), str(it.id))
-		check_eq(Cosmetics.equipped(cfg(), p, "skin"), str(it.id))
+	check_eq(Cosmetics.equipped(cfg(), p, "shape"), "shape_bandana", "Bandana is the default")
+	check(Cosmetics.equip(cfg(), p, "shape_original"), "Original is free")
+	p.cosmetics["ember"] = 1
+	check(Cosmetics.equip(cfg(), p, "ember"))
+	check_eq(Cosmetics.equipped(cfg(), p, "shape"), "shape_original", "a colour keeps your shape")
+	var look := Cosmetics.look(cfg(), p)
+	check_eq(HeroArt.shape_of(look.shape), "original")
+	check_eq(str(look.skin.body), str(Cosmetics.find(cfg(), "ember").look.body))
 
 
-# Only the White Cell wears the cover's face: every other skin must look like
-# itself in a run (the look carries no id, so this went wrong once).
-func test_only_the_white_cell_wears_the_cover_face() -> void:
+func test_shapes_open_with_stage_clears() -> void:
 	var p := Profile.new()
-	p.settings["dev_all_cosmetics"] = true
+	for id in ["shape_cover", "shape_visor", "shape_amoeba"]:
+		check(not Cosmetics.equip(cfg(), p, id), "%s starts locked" % id)
+	var k := 0
+	for id in ["shape_cover", "shape_visor", "shape_amoeba"]:
+		k += 1
+		p._record("classic")["virulence"] = k  # stage k cleared
+		check(Cosmetics.is_unlocked(Cosmetics.find(cfg(), id), p), "%s opens at stage %d" % [id, k])
+		var next := ["shape_visor", "shape_amoeba", ""][k - 1] as String
+		if next != "":
+			check(not Cosmetics.is_unlocked(Cosmetics.find(cfg(), next), p))
+	var side := Profile.new()
+	side._record("swarm")["virulence"] = 5
+	check(not Cosmetics.is_unlocked(Cosmetics.find(cfg(), "shape_cover"), side), "only stage clears open shapes")
+
+
+func test_an_older_save_keeps_its_colour_and_gets_the_default_shape() -> void:
+	var p := Profile.from_dict({"version": Profile.VERSION, "cosmetics": {"ember": 1}, "settings": {"cosmetics": {"skin": "ember"}}})
+	check_eq(Cosmetics.equipped(cfg(), p, "skin"), "ember")
+	check_eq(Cosmetics.equipped(cfg(), p, "shape"), "shape_bandana")
+
+
+func test_every_shape_and_colour_has_what_it_is_drawn_with() -> void:
+	var shapes := Cosmetics.items(cfg(), "shape")
+	check_eq(shapes.size(), Cosmetics.SHAPES.size())
+	for it in shapes:
+		check_eq(HeroArt.shape_of(it.look), str(it.look.shape), str(it.id))
+		var at: Array = HeroArt.nucleus(str(it.look.shape), {"head": Vector2.LEFT, "ang": PI}, 20.0)
+		check((at[0] as Vector2).length() < 20.0 and float(at[1]) > 0.0, "%s keeps its nucleus inside" % it.id)
 	for it in Cosmetics.items(cfg(), "skin"):
-		var skin: Dictionary = Cosmetics.look(cfg(), p, {"skin": it.id}).skin
-		check_eq(CosmeticArt.has_hero_face(skin), str(it.id) == "white", str(it.id))
+		for key in ["body", "nucleus", "band", "visor"]:
+			check(Color.html_is_valid(str(it.look.get(key, ""))), "%s needs a %s colour" % [it.id, key])
 
 
 func test_validation_catches_bad_items() -> void:
@@ -174,9 +200,9 @@ func test_looks_use_known_sounds_and_shapes() -> void:
 		if it.cat == "pop":
 			var snd := str(lk.get("sound", "kill"))
 			check(snd == "kill" or sounds.has(snd), "%s: sound %s" % [it.id, snd])
-		if lk.has("shape"):
+		if lk.has("shape") and it.cat != "shape":  # particle shapes; cell shapes are checked above
 			check(shapes.has(str(lk.shape)), "%s: shape %s" % [it.id, lk.shape])
-		for k in ["body", "nucleus", "glow", "pattern_color", "cilia_color", "bolt", "orbit", "nova", "chain", "flash", "ring_color", "color", "evo"]:
+		for k in ["body", "nucleus", "glow", "pattern_color", "cilia_color", "band", "visor", "bolt", "orbit", "nova", "chain", "flash", "ring_color", "color", "evo"]:
 			if lk.has(k):
 				check(str(lk[k]).begins_with("#"), "%s.%s is a colour" % [it.id, k])
 

@@ -1,0 +1,498 @@
+class_name HeroArt
+extends RefCounted
+## The player's cell in the overhaul: a SHAPE (cosmetics.json "shape" items,
+## Cosmetics.SHAPES) in a COLOUR (the "skin" items). One drawing for the run,
+## the menu, the Style screen and the unlock cards. Visual only.
+##
+## A colour's look: body, nucleus, glow, cilia*, pattern, alpha, rainbow, plus
+## `band` (the headband) and `visor` (the visor's eyes), each falling back to
+## red / cyan. Every shape turns smoothly through all directions.
+
+const INK := Color("#100a22")
+const WHITE := Color("#f4f1ff")
+const CYAN := Color("#5ce1e6")
+const RED := Color("#ff3d5e")
+const MOUTH := Color("#4a1036")
+const TONGUE := Color("#ff6f96")
+const PANEL := Color("#22305c")
+const LIGHT_LINE := Color("#e4e2ff")  # features on a dark body
+const DEFAULT_SHAPE := "bandana"
+
+static var _cell_tex: Texture2D
+
+
+static func shape_of(look: Dictionary) -> String:
+	var s := str(look.get("shape", ""))
+	return s if s in Cosmetics.SHAPES else DEFAULT_SHAPE
+
+
+## Where the nucleus is (the bolt's charge glows there): [offset, radius].
+static func nucleus(shape: String, pose: Dictionary, r: float) -> Array:
+	var head: Vector2 = pose.get("head", Vector2.RIGHT)
+	match shape:
+		"original":
+			return [Vector2.from_angle(float(pose.get("ang", 0.0))) * r * -0.22, r * 0.36]
+		"cover":
+			return [_cover_nucleus(head, r), r * 0.2]
+		"amoeba":
+			return [Vector2(-0.38, 0).rotated(float(pose.get("ang", 0.0))) * r, r * 0.22]
+	return [head * r * -0.3, r * 0.24]
+
+
+## Draws `shape` in colour `skin` at `p` with body radius `r`. `pose` (all
+## optional): head (eased heading vector), ang (eased heading), move_ang,
+## look, speed (0..1), chomp (0..1: swallowing), t (seconds), tint (hurt /
+## cloak), scale (squash), rim (0..1: the find-me ring on a busy screen).
+## Leaves the canvas transform reset.
+static func draw(ci: CanvasItem, p: Vector2, r: float, shape: String, skin: Dictionary, pose: Dictionary) -> void:
+	var head: Vector2 = pose.get("head", Vector2.RIGHT)
+	var ang := float(pose.get("ang", 0.0))
+	var sc: Vector2 = pose.get("scale", Vector2.ONE)
+	var d := {
+		"ci": ci, "p": p, "r": r, "rot": 0.0, "skin": skin, "shape": shape,
+		"head": head, "ang": ang, "move_ang": float(pose.get("move_ang", ang)),
+		"look": pose.get("look", head), "speed": float(pose.get("speed", 0.0)),
+		"chomp": float(pose.get("chomp", 0.0)), "t": float(pose.get("t", 0.0)),
+		"tint": pose.get("tint", Color.WHITE), "disc": ShapeTextures.disc_shared(256),
+		"rim": float(pose.get("rim", 0.0)),
+		"scale": sc if shape == "original" else Vector2.ONE.lerp(sc, 0.6),
+	}
+	_colours(d)
+	_frame(d, 0.0)
+	if float(d.rim) > 0.0 and shape != "amoeba":  # (the amoeba outlines its own shape)
+		Strokes.arc(ci, Vector2.ZERO, r * 1.22, 0, TAU, 32, Color(0.02, 0.02, 0.08, 0.45 * float(d.rim)), 8.0)
+		Strokes.arc(ci, Vector2.ZERO, r * 1.22, 0, TAU, 32, Color(1, 1, 1, 0.55 * float(d.rim)), 3.0)
+	match shape:
+		"original":
+			_original(d)
+		"cover":
+			_cover(d)
+		"visor":
+			_visor(d)
+		"amoeba":
+			_amoeba(d)
+		_:
+			_bandana(d)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+static func _colours(d: Dictionary) -> void:
+	var skin: Dictionary = d.skin
+	var tint: Color = d.tint
+	var body := CosmeticArt.body_color(skin, WHITE, float(d.t))
+	d["alpha"] = body.a
+	d["body"] = body * tint
+	d["shade"] = Color(body.r * 0.80, body.g * 0.85, body.b * 0.94, body.a) * tint
+	d["dark"] = body.get_luminance() < 0.42
+	d["line"] = (LIGHT_LINE if d.dark else INK) * tint
+	d["nucleus"] = CosmeticArt.nucleus_color(skin, CYAN) * tint
+	d["band"] = CosmeticArt._c(skin.get("band"), RED) * tint
+	d["visor"] = CosmeticArt._c(skin.get("visor"), CYAN) * tint
+	if skin.get("rainbow", false):  # the accents cycle opposite the body
+		var hue := fposmod(float(d.t) * 0.12 + 0.5, 1.0)
+		d["band"] = Color.from_hsv(hue, 0.8, 0.95) * tint
+		d["visor"] = Color.from_hsv(hue, 0.55, 1.0) * tint
+
+
+## The colour's own cilia (long, thick or flaming), if it has any.
+static func _own_cilia(d: Dictionary) -> bool:
+	var skin: Dictionary = d.skin
+	return int(skin.get("cilia", -1)) != 0 and (skin.has("cilia_color") or skin.has("cilia"))
+
+
+# ----------------------------------------------------------------- helpers
+
+## The canvas frame at the cell, turned by `rot` (0 = upright).
+static func _frame(d: Dictionary, rot: float) -> void:
+	d.rot = rot
+	(d.ci as CanvasItem).draw_set_transform(d.p, rot, d.scale)
+
+
+## A disc; `col` already carries the tint (ink and whites pass it in).
+static func _disc(d: Dictionary, at: Vector2, rr: float, col: Color) -> void:
+	(d.ci as CanvasItem).draw_texture_rect(d.disc, Rect2(at - Vector2(rr, rr), Vector2(rr, rr) * 2.0), false, col)
+
+
+static func _c(d: Dictionary, c: Color) -> Color:
+	return c * (d.tint as Color)
+
+
+static func _oval(d: Dictionary, at: Vector2, rx: float, ry: float, col: Color) -> void:
+	(d.ci as CanvasItem).draw_texture_rect(d.disc, Rect2(at - Vector2(rx, ry), Vector2(rx, ry) * 2.0), false, col)
+
+
+## Screen-space light (from the top left) in the current frame.
+static func _light(d: Dictionary) -> Vector2:
+	return Vector2(-0.6, -0.8).rotated(-float(d.rot))
+
+
+static func _line(d: Dictionary, a: Vector2, b: Vector2, col: Color, w: float) -> void:
+	(d.ci as CanvasItem).draw_line(a, b, col, w, true)
+
+
+static func _loop(d: Dictionary, pts: PackedVector2Array, col: Color, w: float) -> void:
+	var loop := pts.duplicate()
+	loop.append(pts[0])
+	loop.append(pts[1])
+	(d.ci as CanvasItem).draw_polyline(loop, col, w, true)
+
+
+## The body ball: outline, shaded rim, lit face. A see-through colour gets
+## its outline as a ring, so the ink doesn't muddy the middle.
+static func _ball(d: Dictionary, at: Vector2 = Vector2.ZERO, rr: float = -1.0) -> void:
+	var r: float = d.r if rr < 0.0 else rr
+	var ink := _c(d, Color(INK, maxf(float(d.alpha), 0.85)))
+	if float(d.alpha) < 1.0 or d.dark:
+		_disc(d, at, r, d.shade)
+		_disc(d, at + _light(d) * r * 0.09, r * 0.88, d.body)
+		(d.ci as CanvasItem).draw_arc(at, r + float(d.r) * 0.045, 0.0, TAU, 40, ink, float(d.r) * 0.09, true)
+		if d.dark:  # a dark body needs a light edge to stand off a dark floor
+			(d.ci as CanvasItem).draw_arc(at, r - float(d.r) * 0.03, 0.0, TAU, 40, _c(d, Color(LIGHT_LINE, 0.7)), float(d.r) * 0.06, true)
+		return
+	_disc(d, at, r + float(d.r) * 0.09, ink)
+	_disc(d, at, r, d.shade)
+	_disc(d, at + _light(d) * r * 0.09, r * 0.88, d.body)
+
+
+## The colour's pattern, bold enough to read on the run-sized cell. (The
+## classic look keeps CosmeticArt.draw_pattern.)
+static func _pattern(d: Dictionary) -> void:
+	var ci: CanvasItem = d.ci
+	var skin: Dictionary = d.skin
+	var t: float = d.t
+	var r: float = d.r * (0.8 if d.shape == "amoeba" else 1.0)  # inside its pinched outline
+	var pc := _c(d, CosmeticArt._c(skin.get("pattern_color"), Color.WHITE))
+	if skin.get("rainbow", false):
+		for k in 7:
+			var a := TAU * k / 7.0 + t * 0.9
+			ci.draw_arc(Vector2.ZERO, r * 0.86, a, a + TAU / 7.0 + 0.04, 8, _c(d, Color.from_hsv(k / 7.0, 0.8, 1.0, 0.9)), r * 0.16)
+	match str(skin.get("pattern", "")):
+		"stars":
+			if d.dark:  # a soft nebula
+				_disc(d, Vector2(-0.3, -0.35) * r, r * 0.45, Color(d.nucleus, 0.35))
+			var pts := [Vector2(0.55, -0.35), Vector2(-0.5, -0.4), Vector2(-0.6, 0.3), Vector2(0.32, 0.6), Vector2(0.68, 0.15), Vector2(-0.12, -0.7), Vector2(-0.18, 0.68)]
+			for k in pts.size():
+				var tw := 0.5 + 0.5 * sin(t * 3.0 + k * 1.9)
+				if not d.dark and k % 2 == 0:  # on a pale body plain dots read as freckles
+					_twinkle(d, pts[k] * r, r * (0.16 + 0.07 * tw), Color(pc, 0.95))
+				else:
+					_disc(d, pts[k] * r, r * (0.07 + 0.06 * tw), Color(pc, 0.55 + 0.45 * tw))
+		"sparkle":
+			for k in 3:
+				var ph := fmod(t * 0.7 + k / 3.0, 1.0)
+				var at := Vector2.from_angle(PI + fposmod(k * 2.1 + floorf(t * 0.7 + k / 3.0) * 1.3, PI)) * r * 0.82  # upper half: never on the chin
+				_twinkle(d, at, r * 0.34 * sin(ph * PI), Color(pc, sin(ph * PI)))
+			if not skin.get("rainbow", false):  # gold reads as metal
+				ci.draw_arc(Vector2.ZERO, r * 0.68, 1.05 * PI, 1.45 * PI, 10, _c(d, Color(1, 1, 1, 0.85)), r * 0.11)
+		"stripes":  # claws in from both sides, leaving the face clear
+			for side: float in [0.0, PI]:
+				for k in [-1.0, 0.0, 1.0]:
+					var a: float = side + k * 0.55
+					ci.draw_colored_polygon(PackedVector2Array([Vector2.from_angle(a - 0.15) * r * 0.97, Vector2.from_angle(a) * r * 0.45,
+						Vector2.from_angle(a + 0.15) * r * 0.97]), Color(pc, 0.9))
+		"shine":  # metal: a dark horizon, its bright lip, a big highlight and a sweep
+			ci.draw_arc(Vector2.ZERO, r * 0.66, -0.1 * PI, 0.5 * PI, 14, _c(d, Color("#5b6b8a", 0.65)), r * 0.22)  # off centre: not a grin
+			ci.draw_arc(Vector2.ZERO, r * 0.51, 0.0, 0.4 * PI, 10, Color(pc, 0.95), r * 0.07)
+			_disc(d, Vector2(-0.42, -0.42) * r, r * 0.2, Color(pc, 0.95))
+			var a := fmod(t * 1.4, TAU)
+			ci.draw_arc(Vector2.ZERO, r * 0.82, a, a + 0.9, 10, Color(pc, 0.9), r * 0.11)
+		"bubbles":
+			_disc(d, Vector2(-0.44, -0.4) * r, r * 0.17, _c(d, Color(1, 1, 1, 0.8)))
+			ci.draw_arc(Vector2.ZERO, r * 0.72, 0.1 * PI, 0.4 * PI, 10, _c(d, Color(1, 1, 1, 0.7)), r * 0.1)  # wet gloss
+			for k in 4:
+				var ph := fmod(t * 0.35 + k * 0.25, 1.0)
+				var at := Vector2((-0.5 + 0.33 * k) * r, lerpf(0.6, -0.65, ph) * r)
+				var br := r * (0.12 + 0.04 * float(k % 2))
+				var a := sin(ph * PI)
+				_disc(d, at, br, Color(pc, 0.25 * a))
+				ci.draw_arc(at, br, 0, TAU, 14, Color(pc, 0.95 * a), r * 0.06)
+		"glitch":  # torn scan bars in the two ghost colours, jumping in bursts
+			var other := _c(d, CosmeticArt.nucleus_color(skin, CYAN))
+			var burst := 1.0 if fmod(t, 1.7) < 0.18 else 0.0
+			var ys := [-0.66, 0.02, 0.7]
+			for k in 3:
+				var y: float = ys[k] * r
+				var half := sqrt(maxf(r * r - y * y, 0.0))
+				var shift := r * (0.16 if k % 2 == 0 else -0.16) * (1.0 + burst * sin(t * 60.0 + k))
+				ci.draw_rect(Rect2(shift - half, y - r * 0.065, half * 2.0 * [1.0, 0.7, 0.55][k], r * 0.13), Color(pc if k % 2 == 0 else other, 0.85))
+		_:
+			CosmeticArt.draw_pattern(ci, d.disc, r, skin, t)
+
+
+## A tapered four-point star.
+static func _twinkle(d: Dictionary, at: Vector2, size: float, col: Color) -> void:
+	if size < 1.0:
+		return
+	var pts := PackedVector2Array()
+	for i in 8:
+		pts.append(at + Vector2.from_angle(TAU * i / 8.0) * (size if i % 2 == 0 else size * 0.24))
+	(d.ci as CanvasItem).draw_colored_polygon(pts, col)
+
+
+## Glitch colours: red and cyan ghosts of the silhouette, in bursts.
+static func _glitch_ghosts(d: Dictionary, pts: PackedVector2Array = PackedVector2Array()) -> void:
+	var skin: Dictionary = d.skin
+	if str(skin.get("pattern", "")) != "glitch":
+		return
+	var burst := 1.0 if fmod(float(d.t), 1.7) < 0.18 else 0.0
+	var o := Vector2(float(d.r) * (0.18 + 0.08 * burst), 0.0)
+	var red := Color(CosmeticArt._c(skin.get("pattern_color"), Color("#ff2e88")), 0.6 + 0.3 * burst)
+	var cyan := Color(CosmeticArt.nucleus_color(skin, CYAN), 0.6 + 0.3 * burst)
+	for side in [[-1.0, red], [1.0, cyan]]:
+		if pts.is_empty():
+			_disc(d, o * side[0], float(d.r) * 1.09, side[1])
+		else:
+			var moved := Transform2D(0.0, o * side[0]) * pts
+			(d.ci as CanvasItem).draw_colored_polygon(moved, side[1])
+
+
+static func _cilia(d: Dictionary) -> void:
+	if _own_cilia(d):
+		CosmeticArt.draw_cilia(d.ci, d.r, d.skin, d.body, float(d.t), float(d.speed), 24)
+
+
+static func _nucleus_dot(d: Dictionary, at: Vector2, rr: float, a: float = 1.0) -> void:
+	var col: Color = d.nucleus
+	_disc(d, at, rr, Color(col, col.a * a))
+	_disc(d, at + _light(d) * rr * 0.4, rr * 0.34, _c(d, Color(1, 1, 1, 0.75 * a)))
+
+
+static func _eye(d: Dictionary, at: Vector2, er: float) -> void:
+	_disc(d, at, er * 1.2, _c(d, INK))
+	_disc(d, at, er, _c(d, Color.WHITE))
+	var pc := at + (d.look as Vector2) * er * 0.38 + Vector2(0, er * 0.08)
+	_disc(d, pc, er * 0.56, _c(d, INK))
+	_disc(d, pc + _light(d) * er * 0.24, er * 0.19, _c(d, Color.WHITE))
+
+
+## Two eyes side by side, sliding with the heading; the one turning away gets
+## a little smaller. Brows lowered toward the middle.
+static func _face_eyes(d: Dictionary, c: Vector2, gap: float, er: float, brow: float) -> void:
+	var head: Vector2 = d.head
+	var r: float = d.r
+	for side: float in [-1.0, 1.0]:
+		var k := 1.0 - 0.14 * maxf(0.0, side * head.x)
+		var at := c + Vector2(side * gap, 0) * r
+		_eye(d, at, er * r * k)
+		if brow > 0.0:
+			_line(d, at + Vector2(side * er * 1.15, -er * 1.7) * r * k, at + Vector2(-side * er, -er * 0.98) * r * k, d.line, brow * r)
+
+
+## A D-shaped grin: flat top, round bottom, a bar of teeth.
+static func _grin(d: Dictionary, c: Vector2, w: float, h: float, teeth: bool) -> void:
+	var pts := PackedVector2Array()
+	var n := 16
+	for i in n + 1:  # the bottom curve, right corner to left
+		var a := PI * i / n
+		pts.append(c + Vector2(cos(a) * w * 0.5, sin(a) * h))
+	(d.ci as CanvasItem).draw_colored_polygon(pts, _c(d, MOUTH))
+	if h > w * 0.2:
+		_oval(d, c + Vector2(0, h * 0.68), w * 0.2, h * 0.28, _c(d, TONGUE))
+	if teeth:
+		(d.ci as CanvasItem).draw_rect(Rect2(c.x - w * 0.39, c.y, w * 0.78, minf(h * 0.36, float(d.r) * 0.2)), _c(d, Color.WHITE))
+	_loop(d, pts, d.line, float(d.r) * 0.08)
+
+
+## The swallow: a wide open mouth, `grow` 0..1.
+static func _gape(d: Dictionary, c: Vector2, rx: float, ry: float, grow: float) -> void:
+	var k := 0.6 + 0.4 * grow
+	_oval(d, c, rx * k * 1.12, ry * k * 1.12, d.line)
+	_oval(d, c, rx * k, ry * k, _c(d, MOUTH))
+	_oval(d, c + Vector2(0, ry * k * 0.5), rx * k * 0.62, ry * k * 0.42, _c(d, TONGUE))
+
+
+# ------------------------------------------------------------------ shapes
+
+## The first hero: a soft cell, its nucleus trailing and two googly eyes that
+## look where it goes. Stretches along the movement.
+static func _original(d: Dictionary) -> void:
+	var ci: CanvasItem = d.ci
+	var r: float = d.r
+	if _cell_tex == null:
+		_cell_tex = load("res://assets/processed/overhaul/player_df.png")
+	var sc: Vector2 = d.scale
+	var q := r / ShapeTextures.CELL_BODY
+	_glitch_ghosts(d)
+	ci.draw_set_transform(d.p, d.move_ang, sc)
+	CosmeticArt.draw_cilia(ci, r, d.skin, d.body, float(d.t), float(d.speed), 12)
+	ci.draw_texture_rect(_cell_tex, Rect2(-q, -q, q * 2.0, q * 2.0), false, d.body)
+	if d.dark:
+		ci.draw_arc(Vector2.ZERO, r * 0.97, 0.0, TAU, 40, _c(d, Color(LIGHT_LINE, 0.75)), r * 0.07, true)
+	elif float(d.alpha) < 1.0:
+		ci.draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, _c(d, Color(INK, 0.7)), r * 0.09, true)
+	_frame(d, 0.0)  # patterns stay upright while the body turns under them
+	_pattern(d)
+	ci.draw_set_transform(d.p, 0.0, Vector2.ONE.lerp(sc, 0.5))
+	var face := Vector2.from_angle(float(d.ang))
+	_nucleus_dot(d, face * r * -0.22 + CosmeticArt.nucleus_jitter(d.skin, float(d.t), r), r * 0.36)
+	CosmeticArt.draw_eyes(ci, d.disc, Vector2.ZERO, face, d.look, r)
+
+
+static func _cover_nucleus(head: Vector2, r: float) -> Vector2:
+	# (mid-turn, when the face looks at you, it drops below the mouth)
+	return Vector2(-head.x * 0.55, 0.3 - head.y * (0.95 if head.y > 0.0 else 0.28) + 0.38 * maxf(0.0, 1.0 - head.length())) * r
+
+
+## The store cover's face: brows, a grin that gapes to swallow, cilia parted
+## in front and two bumps trailing behind.
+static func _cover(d: Dictionary) -> void:
+	var r: float = d.r
+	var head: Vector2 = d.head
+	var ang: float = d.ang
+	var skin: Dictionary = d.skin
+	_glitch_ghosts(d)
+	if _own_cilia(d):
+		_cilia(d)
+	elif int(skin.get("cilia", -1)) != 0:
+		var cc := _c(d, Color(CosmeticArt._c(skin.get("cilia_color"), Color("#d6ecff")), float(d.alpha)))
+		for i in 30:
+			var a := TAU * i / 30
+			if absf(angle_difference(a, ang)) < 0.75:
+				continue
+			_line(d, Vector2.from_angle(a) * r, Vector2.from_angle(a - 0.12) * r * 1.2, cc, r * 0.055)
+	for side: float in [-1.0, 1.0]:
+		_ball(d, Vector2.from_angle(ang + side * 2.6) * r, r * 0.24)
+	_ball(d)
+	_pattern(d)
+	_nucleus_dot(d, _cover_nucleus(head, r) + CosmeticArt.nucleus_jitter(skin, float(d.t), r), r * 0.2, 0.7)
+	var mouth := Vector2(head.x * 0.52, 0.22 + head.y * 0.27) * r
+	if float(d.chomp) > 0.0:
+		_gape(d, mouth, r * 0.52, r * 0.48, float(d.chomp))
+	else:
+		_grin(d, mouth + Vector2(0, -0.06 * r), r * 0.86, r * 0.34, false)
+	_face_eyes(d, Vector2(head.x * 0.38, -0.34 + head.y * 0.31) * r, 0.3, 0.25, 0.09)
+
+
+## An action hero: a headband whose tails stream behind, and a wide grin that
+## gapes to swallow.
+static func _bandana(d: Dictionary) -> void:
+	var r: float = d.r
+	var head: Vector2 = d.head
+	var t: float = d.t
+	var band_col: Color = d.band
+	var back := -Vector2.from_angle(float(d.ang))  # (eased, so the tails never jump)
+	var up := maxf(0.0, -back.y)  # tails standing above the head: splay them, shorter (not rabbit ears)
+	var knot := (back * r * 0.85 + Vector2(0, -0.42 * r)).limit_length(r * 0.95)  # tied to the ball, never floating
+	_glitch_ghosts(d)
+	_cilia(d)
+	for side: float in [-1.0, 1.0]:  # tails, always behind the ball
+		var pts := PackedVector2Array()
+		var dir := back.rotated(side * (0.3 + 0.45 * up))
+		var n := 8
+		var length := r * (1.1 + 0.55 * float(d.speed)) * (1.0 - 0.25 * up)
+		for i in n + 1:
+			var f := float(i) / n
+			var wave := sin(t * (7.0 + 9.0 * float(d.speed)) - f * 5.0 + side) * r * 0.16 * f
+			pts.append(knot + dir * length * f + dir.orthogonal() * wave)
+		(d.ci as CanvasItem).draw_polyline(pts, _c(d, INK), r * 0.4, true)
+		(d.ci as CanvasItem).draw_polyline(pts, band_col, r * 0.24, true)
+	_ball(d)
+	_pattern(d)
+	# The band across the brow, following the round of the ball.
+	var y := (-0.49 + head.y * 0.07) * r
+	var band := PackedVector2Array()
+	var half := 0.19 * r
+	var n := 10
+	for i in n + 1:  # top edge, left to right
+		var x := lerpf(-1.0, 1.0, float(i) / n)
+		var yy := y - half
+		var w := sqrt(maxf(r * r - yy * yy, 0.0))
+		band.append(Vector2(x * w, yy + (1.0 - x * x) * r * 0.08))
+	for i in n + 1:  # bottom edge, right to left
+		var x := lerpf(1.0, -1.0, float(i) / n)
+		var yy := y + half
+		var w := sqrt(maxf(r * r - yy * yy, 0.0))
+		band.append(Vector2(x * w, yy + (1.0 - x * x) * r * 0.08))
+	(d.ci as CanvasItem).draw_colored_polygon(band, band_col)
+	_loop(d, band, _c(d, INK), r * 0.08)
+	_disc(d, Vector2(head.x * 0.5 * r, y + r * 0.07), r * 0.09, _c(d, Color.WHITE))  # emblem
+	var chomp: float = d.chomp
+	var lift := 0.1 * minf(1.0, chomp * 3.0)  # the eyes make room for the gulp
+	_face_eyes(d, Vector2(head.x * 0.34, 0.06 - lift + head.y * 0.17) * r, 0.31, 0.25, 0.11)
+	var mouth := Vector2(head.x * 0.4, 0.49 + head.y * 0.13) * r
+	if chomp > 0.0:
+		_gape(d, mouth + Vector2(0, 0.02 * r), r * 0.5, r * 0.4, chomp)
+	else:
+		_grin(d, mouth, r * 0.8, r * 0.25, true)
+
+
+static func _capsule(d: Dictionary, c: Vector2, half: float, rr: float, col: Color) -> void:
+	_disc(d, c - Vector2(half, 0), rr, col)
+	_disc(d, c + Vector2(half, 0), rr, col)
+	(d.ci as CanvasItem).draw_rect(Rect2(c - Vector2(half, rr * 0.985), Vector2(half * 2.0, rr * 1.97)), col)
+
+
+## A dark wraparound visor with two sharp glowing eyes.
+static func _visor(d: Dictionary) -> void:
+	var r: float = d.r
+	var head: Vector2 = d.head
+	var glow: Color = d.visor
+	_glitch_ghosts(d)
+	_cilia(d)
+	_ball(d)
+	_pattern(d)
+	var vc := Vector2(head.x * 0.24, -0.06 + head.y * 0.36) * r
+	var half := r * (0.38 - 0.05 * absf(head.x))
+	var h := r * 0.37
+	_capsule(d, vc, half, h * 1.28, d.line)
+	_capsule(d, vc, half, h, _c(d, Color("#0b0822") if d.dark else PANEL))
+	var slit := vc + Vector2(head.x * 0.1, head.y * 0.06) * r
+	var open := 1.0 + 0.6 * float(d.chomp)
+	var odd := str((d.skin as Dictionary).get("pattern", "")) == "glitch"
+	for side: float in [-1.0, 1.0]:
+		var at := slit + Vector2(side * 0.25, 0) * r
+		var lit := _c(d, CosmeticArt._c(d.skin.get("pattern_color"), RED)) if odd and side > 0.0 else glow
+		_disc(d, at, r * 0.25, Color(lit, lit.a * 0.18))
+		var eye := PackedVector2Array()
+		for v: Vector2 in [Vector2(0.14, -0.13), Vector2(-0.13, -0.01), Vector2(-0.11, 0.1), Vector2(0.11, 0.08)]:
+			eye.append(at + Vector2(v.x * side, v.y * open) * r * 1.45)
+		(d.ci as CanvasItem).draw_colored_polygon(eye, lit)
+
+
+## The body itself reaches the way it goes (a pseudopod leads, bumps trail);
+## the face stays upright.
+static func _amoeba(d: Dictionary) -> void:
+	var r: float = d.r
+	var t: float = d.t
+	var head: Vector2 = d.head
+	_frame(d, float(d.ang))
+	var reach := 0.42 + 0.16 * float(d.speed) + 0.06 * sin(t * 7.0) * float(d.speed) + 0.2 * float(d.chomp)
+	var pts := PackedVector2Array()
+	var inner := PackedVector2Array()
+	var n := 56
+	var lit := _light(d) * r * 0.08
+	for i in n:
+		var a := TAU * i / n
+		var k := 0.9 + reach * exp(-pow(angle_difference(0.0, a) / 0.46, 2.0))
+		k -= 0.17 * exp(-pow(angle_difference(PI, a) / 0.5, 2.0))  # pinched rear
+		k += 0.13 * exp(-pow(angle_difference(2.5, a) / 0.26, 2.0)) * (1.0 + 0.4 * sin(t * 5.0))
+		k += 0.13 * exp(-pow(angle_difference(-2.5, a) / 0.26, 2.0)) * (1.0 - 0.4 * sin(t * 5.0))
+		k += 0.03 * sin(3.0 * a + t * 3.0) + 0.02 * sin(5.0 * a - t * 4.0)
+		var v := Vector2.from_angle(a) * r * k
+		pts.append(v)
+		inner.append(v * 0.86 + lit)
+	if float(d.rim) > 0.0:
+		_loop(d, pts, Color(0.02, 0.02, 0.08, 0.45 * float(d.rim)), r * 0.4)
+		_loop(d, pts, Color(1, 1, 1, 0.55 * float(d.rim)), r * 0.22)
+	_glitch_ghosts(d, pts)
+	if _own_cilia(d):
+		var skin: Dictionary = d.skin
+		var cc := Color(CosmeticArt._c(skin.get("cilia_color"), d.body), 0.85) * (d.tint as Color)
+		var length := float(skin.get("cilia_len", 1.32))
+		for i in range(0, n, 2):
+			var wave := sin(t * (6.0 + 10.0 * float(d.speed)) + i * 1.7) * 0.12
+			_line(d, pts[i], pts[i] * (length * 0.96) + pts[i].orthogonal() * wave, cc, float(skin.get("cilia_w", 2.0)))
+	(d.ci as CanvasItem).draw_colored_polygon(pts, d.shade)
+	(d.ci as CanvasItem).draw_colored_polygon(inner, d.body)
+	_loop(d, pts, _c(d, Color(INK, maxf(float(d.alpha), 0.85))), r * 0.14)
+	if d.dark:
+		_loop(d, Transform2D(0.0, Vector2(0.92, 0.92), 0.0, Vector2.ZERO) * pts, _c(d, Color(LIGHT_LINE, 0.7)), r * 0.06)
+	_frame(d, 0.0)
+	_pattern(d)
+	_nucleus_dot(d, Vector2(-0.38, 0).rotated(float(d.ang)) * r, r * 0.22)
+	_face_eyes(d, head * r * 0.38 + Vector2(0, -0.16 * r), 0.3, 0.25, 0.1)
+	var mouth := head * r * 0.46 + Vector2(0, 0.24 * r)
+	if float(d.chomp) > 0.0:
+		_gape(d, mouth + Vector2(0, 0.05 * r), r * 0.34, r * 0.3, float(d.chomp))
+	else:
+		_grin(d, mouth, r * 0.46, r * 0.17, true)

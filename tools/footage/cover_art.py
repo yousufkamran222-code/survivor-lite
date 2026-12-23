@@ -190,74 +190,6 @@ def hero(im, x, y, r, face, gape=True, halo=True):
         d.line([(ex + side * er * 1.15, ey - er * 1.7), (ex - side * er * 1.0, ey - er * 0.98)], fill=INK, width=int(r * 0.09))  # lowered toward the middle: hungry
 
 
-def hero_parts(out):
-    """The cover's cell in layers, so the game can turn its face any way
-    (CosmeticArt.draw_hero_face draws them). Body radius R = 64 px; each part is
-    centred in its cell. Atlas 352x336: body 0,0 and cilia 176,0 (176 px);
-    y 176: eye, pupil, left brow, right brow; y 256: nucleus, grin, gape (80)."""
-    k = 4  # supersampling
-    R = 64 * k
-    atlas = Image.new("RGBA", (352 * k, 336 * k), (0, 0, 0, 0))
-
-    def cell(x, y, size):
-        return Image.new("RGBA", (size * k, size * k), (0, 0, 0, 0)), (x * k, y * k), size * k / 2.0
-
-    def put(im, at):
-        atlas.alpha_composite(im, at)
-
-    def disc(d, x, y, r, fill):
-        d.ellipse([x - r, y - r, x + r, y + r], fill=fill)
-
-    im, at, c = cell(0, 0, 176)  # body: ink outline, shade, lit face (light from the top left)
-    d = ImageDraw.Draw(im)
-    disc(d, c, c, R * 1.08, INK)
-    disc(d, c, c, R, (190, 208, 236))
-    d.ellipse([c - R * 0.93, c - R * 0.95, c + R * 0.86, c + R * 0.82], fill=(240, 246, 255))
-    put(im, at)
-    im, at, c = cell(176, 0, 176)  # cilia, with the gap toward +x (the game turns them)
-    d = ImageDraw.Draw(im)
-    for i in range(30):
-        a = math.tau * i / 30
-        if abs((a + math.pi) % math.tau - math.pi) < 0.75:
-            continue
-        a2 = a - 0.12
-        d.line([(c + math.cos(a) * R, c + math.sin(a) * R), (c + math.cos(a2) * R * 1.2, c + math.sin(a2) * R * 1.2)], fill=(214, 236, 255), width=int(R * 0.055))
-    put(im, at)
-    er = R * 0.25
-    im, at, c = cell(0, 176, 80)  # eye
-    d = ImageDraw.Draw(im)
-    disc(d, c, c, er * 1.16, INK)
-    disc(d, c, c, er, (255, 255, 255))
-    put(im, at)
-    im, at, c = cell(80, 176, 80)  # pupil
-    d = ImageDraw.Draw(im)
-    pr = er * 0.55
-    disc(d, c, c, pr, INK)
-    d.ellipse([c - pr * 0.6, c - pr * 0.65, c - pr * 0.05, c - pr * 0.1], fill=(255, 255, 255))
-    put(im, at)
-    for x, side in ((160, -1), (240, 1)):  # brows, lowered toward the middle, around the eye's centre
-        im, at, c = cell(x, 176, 80)
-        ImageDraw.Draw(im).line([(c + side * er * 1.15, c - er * 1.7), (c - side * er * 1.0, c - er * 0.98)], fill=INK, width=int(R * 0.09))
-        put(im, at)
-    im, at, c = cell(0, 256, 80)  # nucleus
-    d = ImageDraw.Draw(im)
-    disc(d, c, c, R * 0.24, CYAN)
-    d.ellipse([c - R * 0.16, c - R * 0.17, c - R * 0.02, c - R * 0.04], fill=(225, 255, 255))
-    put(im, at)
-    mr = R * 0.52
-    im, at, c = cell(80, 256, 80)  # grin (centred on the mouth point)
-    ImageDraw.Draw(im).chord([c - mr * 0.85, c - mr * 0.95, c + mr * 0.85, c + mr * 0.45], 12, 168, fill=(92, 22, 66), outline=INK, width=int(R * 0.075))
-    put(im, at)
-    im, at, c = cell(160, 256, 80)  # gape
-    d = ImageDraw.Draw(im)
-    d.ellipse([c - mr * 1.12, c - mr * 1.02, c + mr * 1.12, c + mr * 1.02], fill=INK)
-    d.ellipse([c - mr, c - mr * 0.9, c + mr, c + mr * 0.9], fill=(92, 22, 66))
-    d.ellipse([c - mr * 0.6, c + mr * 0.08, c + mr * 0.62, c + mr * 0.84], fill=(255, 112, 150))
-    put(im, at)
-    atlas.resize((352, 336), Image.LANCZOS).save(out)
-    print(out)
-
-
 def art(out, w, h):
     rng = random.Random(7)
     W, H = w * SS, h * SS
@@ -323,7 +255,4 @@ def art(out, w, h):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--parts":  # the in-game / menu hero, in layers
-        hero_parts("assets/processed/overhaul/hero_face.png")
-        raise SystemExit(0)
     art(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))

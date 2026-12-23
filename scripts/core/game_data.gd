@@ -12,8 +12,6 @@ static func load_all(dir: String = "res://data") -> Dictionary:
 	var out := {}
 	for f in FILES:
 		out[f] = load_json("%s/%s.json" % [dir, f])
-	if not bool(out.balance.get("hero_test", false)):  # TEMPORARY test skins (hero_test.gd)
-		out.cosmetics["items"] = out.cosmetics.get("items", []).filter(func(it: Dictionary) -> bool: return not it.get("test", false))
 	return out
 
 
@@ -959,6 +957,8 @@ static func _validate_cosmetics(d: Dictionary, errors: Array) -> void:
 		if str(u.get("type", "")) == "weapon":
 			wids[str(u.id)] = true
 	for it in cfg.get("items", []):
+		if str(it.get("cat", "")) == "shape" and not (str(it.get("look", {}).get("shape", "")) in Cosmetics.SHAPES):
+			errors.append("cosmetic %s: unknown shape '%s'" % [it.id, it.get("look", {}).get("shape", "")])
 		if it.has("weapon") and not (wids.has(str(it.weapon)) and Cosmetics.ALL_WEAPONS.has(str(it.weapon))):
 			errors.append("cosmetic %s: unknown weapon '%s'" % [it.id, it.weapon])
 		if it.has("set") and not cfg.get("retired_sets", []).has(str(it.set)):

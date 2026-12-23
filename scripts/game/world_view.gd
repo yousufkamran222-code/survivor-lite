@@ -134,7 +134,6 @@ var _disc_tex: Texture2D
 var _glow_tex: Texture2D  # soft radial glow (under elites, the boss and the player)
 var _face := 0.0  # smoothed facing angle (visual only; World's aim snaps)
 var _head := Vector2.RIGHT  # the hero's face direction, eased (length drops as it turns right round)
-var _hero_face: Texture2D = preload(CosmeticArt.HERO_FACE)
 var _squash := 0.0  # current stretch along the movement direction
 var _move_ang := 0.0
 var _hurt_squish := 0.0
@@ -150,6 +149,7 @@ var cpu_ms := 0.0
 ## Cosmetics (data/cosmetics.json via Cosmetics.look; set by Main with
 ## set_look). Visual only.
 var _skin := {}
+var _shape := HeroArt.DEFAULT_SHAPE  # the cell's shape (overhaul; HeroArt)
 var _wstyle := {}
 var _pop := {}
 var _trail := {}  # dash trail look
@@ -377,6 +377,7 @@ func set_world(w: World) -> void:
 ## Cosmetics.look). Call after setup().
 func set_look(look: Dictionary) -> void:
 	_skin = look.get("skin", {})
+	_shape = HeroArt.shape_of(look.get("shape", {}))
 	_wstyle = look.get("weapon", {})
 	_pop = look.get("pop", {})
 	_trail = look.get("trail", {})
@@ -2433,11 +2434,10 @@ func _draw_player(ci: CanvasItem) -> void:
 	var speed_k := clampf(world.p_vel.length() / float(bal.player.speed), 0.0, 1.0)
 	CosmeticArt.draw_glow(ci, _glow_tex, p, r, _skin, _cell_t)
 	_draw_weapon_auras_back(ci, p, r)
-	CosmeticArt.draw_glitch(ci, _cell_tex, p, r / ShapeTextures.CELL_BODY, _skin, _cell_t)
+	if not _player_eyes:
+		CosmeticArt.draw_glitch(ci, _cell_tex, p, r / ShapeTextures.CELL_BODY, _skin, _cell_t)
 	ci.draw_set_transform(p, _move_ang, Vector2(sx, sy))
-	var layered := _player_eyes and CosmeticArt.has_hero_face(_skin)  # the cover's cell
-	var test := HeroTest.id_of(_skin) != ""  # TEMPORARY playtest designs
-	if not layered and not test:
+	if not _player_eyes:
 		CosmeticArt.draw_cilia(ci, r, _skin, body, _cell_t, speed_k, int(juice.get("cilia", 12)))
 	if world.perfect_t > 0.0:  # Perfect Dodge buff: a gold halo while it lasts
 		var pr := r * (1.7 + 0.12 * sin(_cell_t * 12.0))
@@ -2452,18 +2452,19 @@ func _draw_player(ci: CanvasItem) -> void:
 	var q := r / ShapeTextures.CELL_BODY
 	# Late in a run germs, orbs and rays bury the cell: a dark-and-white rim finds it.
 	var busy := maxf(clampf((world.enemy_count() - 50) / 60.0, 0.0, 1.0), 0.6 if not world.evolved.is_empty() else 0.0)
-	if test:
+	var nc := Vector2.from_angle(_face) * r * 0.28 + CosmeticArt.nucleus_jitter(_skin, _cell_t, r)
+	var nr := r * 0.44
+	if _player_eyes:  # overhaul: your shape in your colour
 		var moving := world.p_vel.length_squared() > 1.0
-		HeroTest.draw(ci, p, r, _skin, {
-			"head": _head, "ang": _face, "look": world.p_vel.normalized() if moving else _head,
-			"speed": speed_k, "chomp": _chomp / CHOMP_S, "t": _cell_t,
-			"tint": pal.player_hurt if body == pal.player_hurt else Color(1, 1, 1, body.a),
-			"rim": busy, "scale": Vector2.ONE.lerp(Vector2(sx, sy), 0.6)})
+		var pose := {"head": _head, "ang": _face, "move_ang": _move_ang,
+			"look": world.p_vel.normalized() if moving else _head, "speed": speed_k,
+			"chomp": _chomp / CHOMP_S, "t": _cell_t, "scale": Vector2(sx, sy), "rim": busy,
+			"tint": pal.player_hurt if body == pal.player_hurt else Color(1, 1, 1, body.a / CosmeticArt.body_color(_skin, pal.player, _cell_t).a)}
+		HeroArt.draw(ci, p, r, _shape, _skin, pose)
+		var at: Array = HeroArt.nucleus(_shape, pose, r)
+		nc = at[0]
+		nr = at[1]
 		ci.draw_set_transform(p, _move_ang, Vector2(sx, sy))
-	elif layered:
-		var look := _head if world.p_vel.length_squared() <= 1.0 else world.p_vel.normalized()
-		var tint: Color = pal.player_hurt if body == pal.player_hurt else Color(1, 1, 1, body.a)
-		CosmeticArt.draw_hero_face(ci, _hero_face, p, r, Vector2(sx, sy), _head, _face, look, _chomp / CHOMP_S, tint)
 	else:
 		ci.draw_texture_rect(_cell_tex, Rect2(-q, -q, q * 2.0, q * 2.0), false, body)
 		CosmeticArt.draw_pattern(ci, _disc_tex, r, _skin, _cell_t)
@@ -2471,28 +2472,14 @@ func _draw_player(ci: CanvasItem) -> void:
 		Strokes.arc(ci, Vector2.ZERO, r * 1.45, 0, TAU, 28, Color("#7cc6ff", 0.55 + 0.2 * sin(_cell_t * 3.0)), 3.0)  # Lab: Biofilm is up
 	if world.slip_t > 0.0:
 		Strokes.arc(ci, Vector2.ZERO, r * 1.3, 0, TAU, 24, Color(IconArt.COLORS.dash, 0.6), 2.0)  # Lab: Slipstream
-	ci.draw_set_transform(p, 0.0, Vector2(sx * 0.5 + 0.5, sy * 0.5 + 0.5))
-	# Nucleus leads the turn, with a small highlight.
-	var nc := Vector2.from_angle(_face) * r * (-0.22 if _player_eyes else 0.28) + CosmeticArt.nucleus_jitter(_skin, _cell_t, r)
-	var nr := r * (0.36 if _player_eyes else 0.44)
-	if layered:  # (the layers hold their own nucleus and face)
-		nc = CosmeticArt.hero_nucleus(_head, r)
-		nr = r * 0.24
-	elif test:
-		nc = -_head * r * 0.3
-		nr = r * 0.24
-	else:
+	if not _player_eyes:  # the classic look's nucleus leads the turn, with a small highlight
+		ci.draw_set_transform(p, 0.0, Vector2(sx * 0.5 + 0.5, sy * 0.5 + 0.5))
 		ci.draw_texture_rect(_disc_tex, Rect2(nc - Vector2(nr, nr), Vector2(nr, nr) * 2.0), false, CosmeticArt.nucleus_color(_skin, pal.player_nucleus))
 		var hl := nc + Vector2(-0.35, -0.35) * nr
 		ci.draw_texture_rect(_disc_tex, Rect2(hl - Vector2(nr, nr) * 0.3, Vector2(nr, nr) * 0.6), false, Color(1, 1, 1, 0.55))
-	if _player_eyes and not layered and not test:  # overhaul: the hero gets the same googly eyes as the germs, looking where it heads
-		var look := Vector2.from_angle(_face)
-		if world.p_vel.length_squared() > 1.0:
-			look = world.p_vel.normalized()
-		CosmeticArt.draw_eyes(ci, _disc_tex, Vector2.ZERO, Vector2.from_angle(_face), look, r)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_weapon_auras_front(ci, p, r, nc, nr)
-	if busy > 0.0 and not test:
+	if busy > 0.0 and not _player_eyes:
 		Strokes.arc(ci, p, r * 1.22, 0, TAU, 32, Color(0.02, 0.02, 0.08, 0.45 * busy), 8.0)
 		Strokes.arc(ci, p, r * 1.22, 0, TAU, 32, Color(1, 1, 1, 0.55 * busy), 3.0)
 	if world.p_hp < world.p_max_hp:

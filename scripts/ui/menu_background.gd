@@ -23,7 +23,6 @@ var hero_scale := 1.0  # landscape menu: a bigger hero
 var darkfield := false
 var _df_floor: Texture2D
 var _df_germs: Texture2D
-var _df_cell: Texture2D
 var _germ_rows := 1
 var show_hero := true
 var deck_colors: Array = []  # W2 desktop hub: one orbiting disc per equipped weapon, in its colour (empty = 3 antibodies)
@@ -43,7 +42,6 @@ func setup(palette: Dictionary, enemy_defs: Array, dark_field: bool = false) -> 
 	if darkfield:
 		_df_floor = load("res://assets/processed/overhaul/bg_df.png")
 		_df_germs = load("res://assets/processed/overhaul/germs_df.png")
-		_df_cell = load("res://assets/processed/overhaul/player_df.png")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for k in 22:
@@ -152,31 +150,15 @@ func _draw_hero() -> void:
 	var orb := CosmeticArt.weapon_color(look.get("weapon", {}), "orbit", pal.orbit, false)
 	draw_texture_rect(_glow, Rect2(hc - Vector2(sl, sl), Vector2(sl, sl) * 2.0), false, Color(halo, 0.16))
 	_disc_at(hc, hr + 22.0 * hk, Color(halo, 0.08))
-	var test := HeroTest.id_of(skin) != ""  # TEMPORARY playtest designs
-	if test:
+	if darkfield:  # your cell, glancing around and gulping now and then
 		var a := -0.1 + 1.1 * sin(_t * 0.5) + 0.5 * sin(_t * 1.3)
 		var h := Vector2.from_angle(a)
-		HeroTest.draw(self, hc + Vector2(0, sin(_t * 1.7) * 4.0 * hk), hr * 1.12, skin, {"head": h, "ang": a, "look": h, "speed": 0.5, "t": _t, "chomp": sin(clampf((fmod(_t, 4.0) - 3.5) / 0.4, 0.0, 1.0) * PI)})
-	elif darkfield and CosmeticArt.has_hero_face(skin):  # the in-game hero, glancing around
-		var ang := -0.1 + 1.1 * sin(_t * 0.5) + 0.5 * sin(_t * 1.3)
-		var head := Vector2.from_angle(ang)
-		var bob := Vector2(0, sin(_t * 1.7) * 4.0 * hk)
-		var chomp := clampf((fmod(_t, 4.0) - 3.5) / 0.4, 0.0, 1.0)
-		CosmeticArt.draw_hero_face(self, load(CosmeticArt.HERO_FACE), hc + bob, hr * 1.12, Vector2.ONE, head, ang, head, sin(chomp * PI), Color.WHITE)
-		draw_set_transform(Vector2.ZERO)
-	elif darkfield:  # the rim-lit in-game cell (body = 0.78 of the texture)
-		var q := hr / 0.78
-		draw_texture_rect(_df_cell, Rect2(hc - Vector2(q, q), Vector2(q, q) * 2.0), false, body)
+		var chomp := sin(clampf((fmod(_t, 4.0) - 3.5) / 0.4, 0.0, 1.0) * PI)
+		HeroArt.draw(self, hc + Vector2(0, sin(_t * 1.7) * 4.0 * hk), hr * 1.12, HeroArt.shape_of(look.get("shape", {})), skin,
+			{"head": h, "ang": a, "look": h, "speed": 0.5, "t": _t, "chomp": chomp})
 	else:
 		_disc_at(hc, hr + 6.0 * hk, Color(body, 0.25 * body.a))
 		_disc_at(hc, hr, body)
-	if test or (darkfield and CosmeticArt.has_hero_face(skin)):
-		pass
-	elif darkfield:  # overhaul: nucleus back, googly eyes front (the in-game hero)
-		var face := Vector2.from_angle(-0.35 + 0.25 * sin(_t * 0.6))
-		_disc_at(hc - face * hr * 0.22 + Vector2(cos(_t * 0.7), sin(_t * 0.9)) * 3.0 * hk, hr * 0.36, nuc)
-		CosmeticArt.draw_eyes(self, _disc, hc, face, Vector2.from_angle(_t * 0.8).lerp(face, 0.6).normalized(), hr)
-	else:
 		_disc_at(hc + Vector2(cos(_t * 0.7), sin(_t * 0.9)) * 6.0 * hk, hr * 0.42, nuc)
 	if not deck_colors.is_empty():  # your deck, each weapon on its own ring
 		var n := deck_colors.size()

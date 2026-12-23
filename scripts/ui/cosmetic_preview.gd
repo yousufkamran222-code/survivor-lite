@@ -36,6 +36,7 @@ var _path := 0.0  # where the cell is on its little loop
 var _dash_t := 1.0  # time to the next dash
 var _dashing := 0.0  # > 0 while dashing (trail on)
 var _pos := Vector2.ZERO
+var _head_ang := 0.0  # the cell's heading, eased (as in a run)
 var _note := 0  # Melody: next note of the scale
 var _nova_t := 1.2
 var _nova := -1.0
@@ -80,7 +81,10 @@ func _move(delta: float) -> void:
 		_dashing -= delta
 		speed = 6.5
 	_path += delta * speed
+	var was := _pos
 	_pos = Vector2(size.x * 0.3 + cos(_path) * size.x * 0.13, size.y * 0.52 + sin(_path * 2.0) * size.y * 0.2)
+	if was != Vector2.ZERO and _pos != was:
+		_head_ang = rotate_toward(_head_ang, (_pos - was).angle(), 10.0 * delta)
 	if _dashing > 0.0:
 		var trail: Dictionary = look.get("trail", {})
 		var body := CosmeticArt.body_color(look.get("skin", {}), pal.get("player", Color.WHITE), _t)
@@ -269,7 +273,9 @@ func _draw() -> void:
 			var lk := CosmeticArt.pdot_look(f)
 			var hs: float = lk[0] / 2.0
 			draw_texture_rect(ttex, Rect2(f.pos - Vector2(hs, hs), Vector2(hs, hs) * 2.0), false, lk[1])
-	CosmeticArt.draw_cell(self, cp, r, look.get("skin", {}), _t, pal, _cell_tex, _disc, _glow, face, darkfield)
+	# The overhaul's cell heads where it moves, and gulps every few seconds.
+	var gulp := sin(clampf((fmod(_t, 3.2) - 2.7) / 0.4, 0.0, 1.0) * PI)
+	CosmeticArt.draw_cell(self, cp, r, look.get("skin", {}), _t, pal, _cell_tex, _disc, _glow, _head_ang if darkfield else face, darkfield, HeroArt.shape_of(look.get("shape", {})), gulp)
 	var oc := _wc("orbit", pal.get("orbit", Color.LIGHT_BLUE))
 	for k in 3:
 		var op := cp + Vector2.from_angle(_t * 2.4 + TAU * k / 3.0) * r * 2.1
