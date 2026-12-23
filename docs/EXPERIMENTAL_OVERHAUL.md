@@ -212,6 +212,9 @@ Fixed on the way: damage numbers show on every hit again (an earlier declutter c
 - Other builds (`overhaul_on` false) keep the classic cell and have no shape tab; the colour values are shared, so a few colours look slightly different there too.
 - One drawing everywhere: run, menu hero, Style preview and tiles, unlock card. The store cover paints the same Bandana cell (`cover_art.hero`).
 
+### Performance
+The first vector version failed the performance guard twice: +27 draw calls (every polygon, line and outline broke the batch), then +12% CPU (hundreds of quads). `HeroArt` now draws only textured quads from a small atlas it builds (disc, soft line, two rings): 1 draw call (Original 3), rims and ball outlines are single ring quads, and the guard passes. New art in it must use the same helpers.
+
 ### Colour review (two critic rounds, all 65 combinations on the stage floors)
 Round 1 verdict "not ready": Jelly, Chrome, Glitch, Rainbow and Galaxy did not look worth getting, Patient Zero/Tiger read like germs, the Visor lost several colours' identity. Fixes: new hex values (Jelly, Chrome, Galaxy, Patient Zero, Golden, Tiger, Macrophage, Prototype), bolder patterns (metal reflection, torn glitch bars, claw stripes from the rim, four-point twinkles, a rainbow ring), darker visor panel on dark bodies, a light edge for the dark Original. Round 2: ready; its last notes (sparkles read as heal "+", Chrome's reflection as a second mouth, ring behind the eyes) fixed. Scores moved from 3.5-8 to 6.5-8.
 
