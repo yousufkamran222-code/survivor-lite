@@ -352,10 +352,10 @@ func _stick_upgrade() -> void:
 	_touch(1, p, false)
 	await _frames(4)
 	_stick_check("after the level-up")
-	var pos: Vector2 = main.world.p_pos
 	await _frames(20)
-	if main.world.p_pos.distance_to(pos) > 1.0:
-		_bad("S2 the cell drifts after the level-up with no finger down")
+	# (p_vel is your input only: currents and Magnet elites may still move the cell)
+	if main.world.p_vel.length() > 1.0:
+		_bad("S2 the cell keeps swimming after the level-up with no finger down")
 
 
 func _stick_pause() -> void:
