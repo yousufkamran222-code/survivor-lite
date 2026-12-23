@@ -1,11 +1,11 @@
-# CrazyGames submission kit (Immune Frenzy, 2026-12-23)
+# CrazyGames submission kit (Chompocyte, 2026-12-23)
 
 Everything the developer-portal form asks for, ready to paste. Files are made by `tools/footage/` (see the end). The game is the `experimental-overhaul` campaign.
 
 ## Title
-Immune Frenzy
+Chompocyte
 
-(Renamed from Petri Panic on 2026-12-22: another white-blood-cell survivor called "Petri Panic: Germ Survivor" and a Steam "Petri Panic" puzzle game already exist. The save folder and package ID keep the old name, so no one's progress moves. To undo: `balance.title`, the loading screen in `export_presets.cfg` and `tools/footage/cover.py`'s output.)
+(Renamed on 2026-12-23. "Petri Panic" is taken: a white-blood-cell survivor called "Petri Panic: Germ Survivor" (Ark Labs, mobile) and a Steam "Petri Panic" puzzle game. "Immune Frenzy" read as generic, so it is now **Chompocyte** (chomp + phagocyte; no game or app by that name found). The save folder and package ID keep the old name, so no one's progress moves. To undo: `balance.title` and the loading screen in `export_presets.cfg`.)
 
 ## Short description (one line)
 You are a white blood cell: dash into germs to swallow them, evolve your weapons and clear the infection organ by organ.
@@ -55,7 +55,7 @@ Action, Survival, Roguelite, Upgrade, Arcade, Casual (category: Action)
 
 ## Resubmitting
 1. `tools/crazygames_build.sh` (check `balance.crazygames.cheats` is false), then test the zip (step 6 below).
-2. In the portal upload it as **a new version of the same game** if their reply allows, change the title to Immune Frenzy, replace the 3 covers and both trailers, and say in the notes what changed: new name, a stage campaign, dash-to-swallow, a gentler first stage, new art and desktop layout, readable at small sizes.
+2. In the portal upload it as **a new version of the same game** if their reply allows, change the title to Chompocyte, replace the 3 covers and both trailers, and say in the notes what changed: new name, a stage campaign, dash-to-swallow, a gentler first stage, new art and desktop layout, readable at small sizes.
 
 ## How the footage is made (to redo it after changes)
 - `tools/footage/showcase.gd`: plays a scripted shot of the real game (bot or scripted path, invincible) at a fixed 60 fps and saves PNG frames. Campaign shots (need `--crazygames`): c_devour, c_blood, c_gut, c_evolution, c_boss1, c_boss3. Landscape = `--crazygames` at 1920x1080; portrait = 1080x1620.
@@ -69,9 +69,9 @@ Action, Survival, Roguelite, Upgrade, Arcade, Casual (category: Action)
 2. **Create the developer account** at developer.crazygames.com (sign up, verify email).
 3. **Read the developer terms** (linked in the portal, `files.crazygames.com/documents/developer_terms_*.pdf`). Check: the revenue share %, the minimum age (if 18+, a parent may need to own the account), and the exclusivity bonus (+50% for 2 months if the game isn't on other browser portals). Ask their support whether the restricted itch.io playtest page counts; if it does and you want the bonus, unpublish it before Full Launch.
 4. **Billing**: in the portal set up payouts (Tipalti) or choose "Hold payments" for now (needed before submitting).
-5. **Get the game zip**: GitHub → Actions → **CrazyGames build** → Run workflow (branch `experimental-overhaul`) → download the artifact `petri-panic-crazygames-N` (a folder of files; zip it if the portal wants a .zip). Or ask Claude to run `tools/crazygames_build.sh`.
+5. **Get the game zip**: GitHub → Actions → **CrazyGames build** → Run workflow (branch `experimental-overhaul`) → download the artifact `chompocyte-crazygames-N` (a folder of files; zip it if the portal wants a .zip). Or ask Claude to run `tools/crazygames_build.sh`.
 6. **Test it locally once**: unzip into a new folder, run `python -m http.server 8010` there, open `http://localhost:8010` (fresh port = no cached old build), play a run, check the menu shows the right build SHA.
-7. **Submit a game** in the portal: upload the build; title **Immune Frenzy**; paste the description, controls and tags from this file; **mobile orientation: portrait**; no multiplayer, no in-game purchases; **Progress Save: "Yes, using the Data Module from the CrazyGames SDK"** (the SDK is in since 2026-11-30, `Portal`).
+7. **Submit a game** in the portal: upload the build; title **Chompocyte**; paste the description, controls and tags from this file; **mobile orientation: portrait**; no multiplayer, no in-game purchases; **Progress Save: "Yes, using the Data Module from the CrazyGames SDK"** (the SDK is in since 2026-11-30, `Portal`).
 8. **Upload the covers** (landscape 1920x1080, portrait 800x1200, square 800x800) and the **two trailers** (16:9 and 2:3) from `build/store_kit/`.
 9. **Preview** it on crazygames.com/preview (desktop: a wide window and fullscreen; phone: portrait), then **submit for QA**.
 10. **After QA → Basic Launch** (7-21 days, at least 500 plays, no ads/revenue). Watch the dashboard: average playtime (target 10+ min), day-1 retention (10-15%), conversion (80%+). Send the numbers to Claude; if invited to Full Launch, ask Claude to do Phase B (SDK ads + Data-module saves) from `docs/CRAZYGAMES_PLAN.md`.

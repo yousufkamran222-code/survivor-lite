@@ -35,11 +35,11 @@ The web build is only for quick checks. **Judge feel and performance on the APK*
 **A. Build it (about 4 minutes)**
 1. On GitHub, open the repo and go to the **Actions** tab, then **Android build** in the left list.
 2. Click **Run workflow**, keep the branch as it is, and press the green **Run workflow** button.
-3. Wait for the green tick, then open the run. At the bottom, under **Artifacts**, click **petri-panic-apk-N** to download it. You must be logged in to GitHub; on the phone, use the GitHub website in Chrome rather than the app.
+3. Wait for the green tick, then open the run. At the bottom, under **Artifacts**, click **chompocyte-apk-N** to download it. You must be logged in to GitHub; on the phone, use the GitHub website in Chrome rather than the app.
 
 **B. Install it**
-1. The download is a **.zip**. Open it in the phone's **Files** app (Files by Google can do this), tap it and choose **Extract**. You get `petri-panic.apk`.
-2. Tap `petri-panic.apk`. Android asks you to allow installing from this source: tap **Settings**, turn on **Allow from this source** (for Files or Chrome), then go back.
+1. The download is a **.zip**. Open it in the phone's **Files** app (Files by Google can do this), tap it and choose **Extract**. You get `chompocyte.apk`.
+2. Tap `chompocyte.apk`. Android asks you to allow installing from this source: tap **Settings**, turn on **Allow from this source** (for Files or Chrome), then go back.
 3. Tap **Install**. If Play Protect warns "app not scanned" or "unsafe", tap **More details**, then **Install anyway**. It's your own unsigned test build, and the warning is normal.
 4. **Updating to a newer build:** until you add the signing secrets (§2), every CI build is signed with a different throwaway key, so Android refuses to install over the old one ("App not installed" or "package conflicts"). **Uninstall the old version first** (this also resets your gold). Once the §2 secrets exist, builds install over each other and your progress is kept.
 
@@ -72,7 +72,7 @@ Phone model, fps, time and enemy count let me pin down whether the drawing or th
 
 ## 6. AdMob (when your account is ready, M3 step 2 is built)
 The game shows Google's **test ads** until you add these. Never tap your own live ads.
-1. In AdMob: **Apps → Add app** → Android, not yet on Play → name "Petri Panic". Copy the **App ID** (`ca-app-pub-…~…`).
+1. In AdMob: **Apps → Add app** → Android, not yet on Play → name "Chompocyte". Copy the **App ID** (`ca-app-pub-…~…`).
 2. **Ad units → Add**: one **Rewarded** ("rewarded") and one **Interstitial** ("between runs"). Copy each **Ad unit ID** (`ca-app-pub-…/…`).
 3. GitHub → Settings → Secrets and variables → Actions → add `ADMOB_APP_ID`, `ADMOB_REWARDED_ID`, `ADMOB_INTERSTITIAL_ID`.
 4. The next **Store build (AAB)** uses them. Test APKs keep test ads on purpose.

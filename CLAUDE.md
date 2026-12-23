@@ -1,4 +1,4 @@
-# CLAUDE.md: Immune Frenzy (survivor-lite roguelite, formerly Petri Panic)
+# CLAUDE.md: Chompocyte (survivor-lite roguelite; formerly Petri Panic, briefly Immune Frenzy)
 
 Read this first, then **`docs/SESSION_HANDOFF.md`** (full working context: owner, workflow, architecture, gotchas, balance, feedback history, backlog). With `docs/SPEC.md`, `docs/PIPELINE.md` and `docs/ROADMAP.md` that is enough to pick up the project cold. (`docs/HANDOFF.md` is the original pre-code planning handoff, kept for history.) **`docs/LAUNCH_READINESS.md`** lists the known launch blockers and issues (Play Store review, 2026-11-05) to address near launch.
 

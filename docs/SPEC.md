@@ -1,4 +1,4 @@
-# Petri Panic: one-page game spec (v1)
+# Chompocyte (formerly Petri Panic): one-page game spec (v1)
 
 **Pitch:** You are a lone white blood cell in a petri dish. Germs pour in from every side. Survive 5 minutes, evolve a build, kill the Mother Cell.
 **Platform:** Android (portrait, one thumb). **Session:** 3-5 min runs. **Audience:** global, Tier 1 first.

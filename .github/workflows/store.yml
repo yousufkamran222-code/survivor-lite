@@ -102,9 +102,9 @@ jobs:
             export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=throwaway
             echo "SIGNED=THROWAWAY-do-not-upload" >> "$GITHUB_ENV"
           fi
-          godot --headless --path . --export-release "Android Store" build/android/petri-panic.aab
+          godot --headless --path . --export-release "Android Store" build/android/chompocyte.aab
           ls -la build/android
-          test -s build/android/petri-panic.aab
+          test -s build/android/chompocyte.aab
 
       - name: Privacy policy is live
         run: |
@@ -122,7 +122,7 @@ jobs:
       - name: Check 16 KB page alignment (arm64 native libraries)
         run: |
           mkdir -p "$RUNNER_TEMP/aab" && cd "$RUNNER_TEMP/aab"
-          unzip -q -o "$GITHUB_WORKSPACE/build/android/petri-panic.aab"
+          unzip -q -o "$GITHUB_WORKSPACE/build/android/chompocyte.aab"
           bad=0; n=0
           for f in $(find . -path "*arm64-v8a*" -name "*.so"); do
             n=$((n + 1))
@@ -139,12 +139,12 @@ jobs:
           {
             echo "### Store build (AAB) #${GITHUB_RUN_NUMBER}"
             echo "- signed with: **${SIGNED}**"
-            echo "- size: $(du -h build/android/petri-panic.aab | cut -f1)"
+            echo "- size: $(du -h build/android/chompocyte.aab | cut -f1)"
             echo "- 16 KB alignment: OK; Auto Backup: on; target API: template default"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: petri-panic-aab-${{ github.run_number }}-${{ env.SIGNED }}
-          path: build/android/petri-panic.aab
+          name: chompocyte-aab-${{ github.run_number }}-${{ env.SIGNED }}
+          path: build/android/chompocyte.aab
           retention-days: 30

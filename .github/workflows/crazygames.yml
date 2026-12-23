@@ -38,5 +38,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: petri-panic-crazygames-${{ github.run_number }}
+          name: chompocyte-crazygames-${{ github.run_number }}
           path: build/crazygames
