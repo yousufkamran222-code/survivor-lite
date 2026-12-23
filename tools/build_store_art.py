@@ -101,7 +101,7 @@ def feature(frame, out):
         a = max(0.0, 1.0 - abs(y - H * 0.24) / (H * 0.3))
         d.line([(0, y), (W, y)], fill=int(130 * a))
     img = Image.composite(Image.new("RGBA", (W, H), (10, 5, 22, 255)), img, shade)
-    title(img, "CHOMPOCYTE", H * 0.24, 118, W * 0.8)
+    title(img, "ONE CELL ARMY", H * 0.24, 118, W * 0.8)
     img.convert("RGB").save(out)
     print(out)
 

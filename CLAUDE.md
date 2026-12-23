@@ -1,4 +1,4 @@
-# CLAUDE.md: Chompocyte (survivor-lite roguelite; formerly Petri Panic, briefly Immune Frenzy)
+# CLAUDE.md: One Cell Army (survivor-lite roguelite; formerly Chompocyte, Petri Panic)
 
 Read this first, then **`docs/SESSION_HANDOFF.md`** (full working context: owner, workflow, architecture, gotchas, balance, feedback history, backlog). With `docs/SPEC.md`, `docs/PIPELINE.md` and `docs/ROADMAP.md` that is enough to pick up the project cold. (`docs/HANDOFF.md` is the original pre-code planning handoff, kept for history.) **`docs/LAUNCH_READINESS.md`** lists the known launch blockers and issues (Play Store review, 2026-11-05) to address near launch.
 
@@ -107,9 +107,9 @@ See `docs/PIPELINE.md` "Milestones" for the current milestone, and `docs/SESSION
 
 **Player cell (decided 2026-12-23, D-054): a SHAPE and a COLOUR, chosen separately** (overhaul builds). Shapes = cosmetics category `shape`, drawn by `scripts/game/hero_art.gd` (`Cosmetics.SHAPES`): **Bandana** (default, also the cover art: `cover_art.hero`), Original (free), Hungry (the old cover face), Visor, Amoeba (the last three open on clearing Stages 1-3, stat `virulence_classic`). Colours = the `skin` items (tab "Colour"); every one must work on every shape: `look.band`/`visor` are the Bandana/Visor accents and `HeroArt._pattern` draws the patterns (the classic cell keeps `CosmeticArt.draw_pattern`). A new colour or shape: check the grid of all combinations on the stage floors. **`HeroArt` draws only quads from its own atlas** (no polygons, lines or other textures: each is a draw call, and every quad costs GDScript time; perf.yml failed on both). Non-overhaul builds keep the classic cell and have no shape tab. See `docs/EXPERIMENTAL_OVERHAUL.md` "The player cell".
 
-**Latest (2026-12-23): sweep fixed, GUI polish, the game is "Chompocyte"** (`project.godot` `config/name` keeps the old name so saves stay). `docs/SWEEP_REPORT_2026-12-23.md` has the status table; `docs/EXPERIMENTAL_OVERHAUL.md` Part 7 has the changes (dailies + chest, menu screens, one-message HUD, boss faces, Relapse balance) after three critic rounds. Next: Yousuf's playtest of the new build, then resubmit.
+**Latest (2026-12-23): sweep fixed, GUI polish, the game was then "Chompocyte"** (`project.godot` `config/name` keeps the old name so saves stay). `docs/SWEEP_REPORT_2026-12-23.md` has the status table; `docs/EXPERIMENTAL_OVERHAUL.md` Part 7 has the changes (dailies + chest, menu screens, one-message HUD, boss faces, Relapse balance) after three critic rounds. Next: Yousuf's playtest of the new build, then resubmit.
 
-**The name is open (2026-12-23): Yousuf rejected "Chompocyte".** Do not render any cover art or trailers until he has picked a name.
+**The game is "One Cell Army"** (his call, 2026-12-23; `balance.title`, menu `Logo` in main.gd, web loading screen). Covers and trailers still show the old name: re-render them only when he asks.
 
 **Menu rules (2026-12-23, his notes):** rebuilding the screen you are on must not animate (`UiKit.screen_in` only plays on a screen change); a phone page must fit 720x1280 without `_fit_overlays` shrinking it (it shrinks silently; check `_menu[1].get_parent().scale`); the phone Lab opens on an overview of the four branches.
 

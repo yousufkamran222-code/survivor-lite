@@ -1923,7 +1923,8 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	var short_phone := not wide and get_viewport().get_visible_rect().size.y < 1400.0
 	_short_menu = tight and short_phone
 	if _short_menu:
-		title.fs = 68
+		title.fs = 60
+		title.update_minimum_size()  # the height was reserved for the bigger size
 	if tight:
 		col.add_theme_constant_override("separation", 4)
 		right.add_theme_constant_override("separation", 6)
@@ -6383,51 +6384,55 @@ class ModeArt extends Control:
 
 
 ## The game's logo: deep letters with a side, and a hungry cell for the O.
+## The title, two lines: all but the last word small on top, the last word big
+## with your cell beside it, mouth open.
 class Logo extends Control:
+	const TOP := 0.66  # the top line's size, as a share of the big word's
 	var word := ""
 	var fs := 84
 	var centred := false
 	var gold := Color("#ffd166")
 
 	func _get_minimum_size() -> Vector2:
-		return Vector2(0, fs * 1.28)
+		return Vector2(0, fs * 1.71)
 
 	func _draw() -> void:
 		var font := UiKit.display_font()
-		var at := word.find("O")
-		var head := word.substr(0, at) if at >= 0 else word
-		var tail := word.substr(at + 1) if at >= 0 else ""
+		var cut := word.rfind(" ")
+		var top := word.substr(0, maxi(cut, 0))
+		var big := word.substr(cut + 1)
 		var z := fs
-		var cap := 0.0
-		var o_w := 0.0
-		var w_h := 0.0
+		var top_w := 0.0
+		var big_w := 0.0
+		var r := 0.0
+		var row := 0.0
 		var total := 0.0
 		while true:  # as big as asked, or as wide as fits
-			cap = z * 0.72  # Lilita's capital height
-			o_w = cap * 1.04 if at >= 0 else 0.0
-			w_h = font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
-			total = w_h + o_w + font.get_string_size(tail, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
+			top_w = font.get_string_size(top, HORIZONTAL_ALIGNMENT_LEFT, -1, int(z * TOP)).x
+			big_w = font.get_string_size(big, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
+			r = z * 0.72 * 0.56  # a little taller than Lilita's capitals
+			row = big_w + z * 0.14 + r * 2.0  # the word, a gap for its outline, the face
+			total = maxf(top_w, row)
 			if total <= size.x - 16.0 or z <= 40:
 				break
 			z -= 2
 		var x0 := (size.x - total) / 2.0 if centred else 8.0
-		var base := z * 0.98
-		var c := Vector2(x0 + w_h + o_w / 2.0, base - cap / 2.0)
-		var r := cap * 0.5
-		for pass_i in 3:  # outline, then the letters' side, then their face
-			for part in [[head, x0], [tail, x0 + w_h + o_w]]:
-				var p := Vector2(float(part[1]), base)
-				if pass_i == 0:
-					draw_string_outline(font, p + Vector2(0, z * 0.09), part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * 0.22), Color("#140a24"))
-					draw_string_outline(font, p, part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * 0.22), Color("#140a24"))
-				elif pass_i == 1:
-					for d in [0.09, 0.06, 0.03]:
-						draw_string(font, p + Vector2(0, z * d), part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color("#c9602a"))
-				else:
-					draw_string(font, p, part[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z, gold.lightened(0.12))
-		if at < 0:
-			return
-		# The O: your cell, mouth open for the next germ.
+		var top_base := z * TOP * 0.95
+		var base := top_base + z * 0.9
+		_line(font, top, Vector2(x0 + (total - top_w) / 2.0, top_base), int(z * TOP), Color("#faf8ff"), Color("#786eaa"))
+		var bx := x0 + (total - row) / 2.0
+		_line(font, big, Vector2(bx, base), z, gold.lightened(0.12), Color("#c9602a"))
+		_face(Vector2(bx + row - r, base - z * 0.36), r, z)
+
+	## One line: outline, then the letters' side, then their face.
+	func _line(font: Font, text: String, p: Vector2, z: int, face: Color, side: Color) -> void:
+		draw_string_outline(font, p + Vector2(0, z * 0.09), text, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * 0.22), Color("#140a24"))
+		draw_string_outline(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * 0.22), Color("#140a24"))
+		for d in [0.09, 0.06, 0.03]:
+			draw_string(font, p + Vector2(0, z * d), text, HORIZONTAL_ALIGNMENT_LEFT, -1, z, side)
+		draw_string(font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, z, face)
+
+	func _face(c: Vector2, r: float, z: int) -> void:
 		draw_circle(c + Vector2(0, z * 0.07), r + z * 0.07, Color("#140a24"))
 		draw_circle(c, r + z * 0.07, Color("#140a24"))
 		draw_circle(c + Vector2(0, z * 0.05), r, Color("#aab4e6"))
@@ -6437,6 +6442,7 @@ class Logo extends Control:
 			var e := c + Vector2(r * side, -r * 0.02)
 			draw_circle(e, r * 0.23, Color("#140a24"))
 			draw_circle(e + Vector2(r * 0.07, -r * 0.07), r * 0.08, Color.WHITE)
+			draw_line(c + Vector2(r * side * 1.8, -r * 0.34), c + Vector2(r * side * 0.35, -r * 0.17), Color("#140a24"), r * 0.11)
 		var mouth := PackedVector2Array([c + Vector2(-r * 0.42, r * 0.3)])
 		for i in 9:
 			var a := PI - PI * i / 8.0

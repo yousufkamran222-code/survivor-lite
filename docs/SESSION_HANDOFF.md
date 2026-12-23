@@ -1,4 +1,4 @@
-# Session handoff: Chompocyte, formerly Petri Panic (read this first in a new session)
+# Session handoff: One Cell Army, formerly Petri Panic (read this first in a new session)
 
 Last updated **2026-12-04** (crazygamesv3: WQ QT tutorial fixes + the deck bonus; next session starts WD, see the "Then (2026-12-03/04)" note in the crazygamesv3 paragraph). Before that, **2026-12-01** at the end of the crazygamesv3 session (see "crazygamesv3 session" below). Before that, **2026-11-28** at the end of the ninth session (see "Ninth session" below: Phase S of the CrazyGames overhaul on branch `crazygames1`). Before that, the eighth session (see "Eighth session" below: the CrazyGames overhaul on branch `crazygames1`). Before that, the fifth long session (see "Fifth session" below). Before that, the fourth session (cosmetics → new-player start → fewer-screens rework → menu carousel + mode picker → skill moves → M3 steps 1-2: store AAB, AdMob + consent). Before that, the third session (Lab phase 1 + abilities → dash/Virulence scaling fix → Lab middle-node rework + shop tier split → balance report + campaign sim → economy fixes → LAUNCH_READINESS + COOP_DESIGN docs → elite/boss threats, lulls/surges → elite/boss HP floors + health bars → evolution-strength shop upgrades → UI overhaul steps 1-6 ("glossy chunky": design system, motion, level-up, HUD, results, art) → evolution tiers bias level-up offers → kill feel (CC0 sounds, hit squash, gold crits, MEGA KILL)). It is the complete working context: who the owner is, how we work, how the code is built, every gotcha we hit, the current balance, the feedback history, and what comes next. `CLAUDE.md` is the short rulebook; this is the long version. `docs/HANDOFF.md` is the **original** planning handoff from before any code existed. It is historical context only; where they differ, this file wins.
 
@@ -55,7 +55,7 @@ Last updated **2026-12-04** (crazygamesv3: WQ QT tutorial fixes + the deck bonus
 
 ## 0. First 10 minutes in a new session (checklist)
 
-**Newest (2026-12-23): the game is "Chompocyte" and the current work is on branch `experimental-overhaul`** (the CrazyGames campaign overhaul; push only there). Read `docs/EXPERIMENTAL_OVERHAUL.md` first; it supersedes steps 4-5 below and the older priorities in §10. Tests: 543. Playtest upload: `tools/cg_push.sh <butler>`.
+**Newest (2026-12-23): the game is "One Cell Army" (was briefly "Chompocyte") and the current work is on branch `experimental-overhaul`** (the CrazyGames campaign overhaul; push only there). Read `docs/EXPERIMENTAL_OVERHAUL.md` first; it supersedes steps 4-5 below and the older priorities in §10. Tests: 543. Playtest upload: `tools/cg_push.sh <butler>`.
 
 1. Read `CLAUDE.md`, then this file, then skim `docs/PIPELINE.md` (dated log) and `docs/ROADMAP.md` (plan).
 2. Set up the tools (section 3). Godot 4.7.2 + export templates, then `godot --headless --path . --import` **twice**.
@@ -158,10 +158,10 @@ python3 tools/build_assets.py                                               # re
 
 ### CI and builds (GitHub)
 - There is no `gh` CLI. Use the GitHub MCP tools (load them via ToolSearch: `mcp__github__actions_run_trigger`, `actions_list`, `actions_get`, `get_job_logs`).
-- The Play AAB: dispatch `store.yml` the same way (artifact `chompocyte-aab-N-<signing>`; it says THROWAWAY until the keystore secrets exist, and that one must never be uploaded to Play).
+- The Play AAB: dispatch `store.yml` the same way (artifact `one-cell-army-aab-N-<signing>`; it says THROWAWAY until the keystore secrets exist, and that one must never be uploaded to Play).
 - After pushing, **dispatch** `android.yml` on ref `claude/bold-brown-h48pfg` (`method: run_workflow`) and give Yousuf the run URL straight away (don't sit polling: GitHub's queue has been slow). Push the web build with `tools/web_push.sh`. To check runs, use the public API:
   `curl -sS "https://api.github.com/repos/yousufkamran222-code/survivor-lite/actions/runs?per_page=4&head_sha=$(git rev-parse HEAD)"` in an `until ... all completed` loop (sleep 20).
-- `test.yml` runs automatically on push. Give Yousuf the **Android build run URL**; the APK is the artifact `chompocyte-apk-N`.
+- `test.yml` runs automatically on push. Give Yousuf the **Android build run URL**; the APK is the artifact `one-cell-army-apk-N`.
 - **Web builds go to itch.io** (since 2026-11-04; GitHub Pages' deploy kept timing out): project `light213/petri`, channel `html5`, restricted page owned by Yousuf. From this session after every change: install the web export templates (`templates/web_*` from the 4.7.2 tpz into `~/.local/share/godot/export_templates/4.7.2.stable/`) and butler (`curl -sSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default`), then `tools/web_push.sh /path/to/butler`. It reads `BUTLER_API_KEY` from the environment (set in the cloud environment settings; never print or commit it). `web.yml` (manual dispatch) does the same from Actions with the repo secret `BUTLER_API_KEY`. The web export is ~44 MB (index.wasm 39.5 MB), too big for hosts with 25 MB per-file caps (Cloudflare Pages). New host = fresh browser save: Settings → Developer → +10,000 gold.
 - Push only to `claude/bold-brown-h48pfg` (`git push -u origin claude/bold-brown-h48pfg`). Don't create PRs unless asked.
 

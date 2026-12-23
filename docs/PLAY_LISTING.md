@@ -3,7 +3,7 @@
 Everything the Play Console "Main store listing" asks for. Images and videos are made locally (`build/store_kit/`, gitignored); rebuild them with the tools listed at the end.
 
 ## App details
-- **App name** (max 30): `Chompocyte` (renamed 2026-12-23; the package ID is unchanged)
+- **App name** (max 30): `One Cell Army` (renamed 2026-12-23; the package ID is unchanged)
 - **Short description** (max 80): `Grow from one white cell into an unstoppable infection. Dodge, dash, evolve!` (76 characters)
 - **Package name** (permanent once uploaded): `com.yousufkamran.petripanic`
 - **Category:** Game → Action. **Tags:** Action, Casual, Roguelike, Arcade, Survival.

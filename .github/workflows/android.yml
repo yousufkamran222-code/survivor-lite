@@ -54,7 +54,7 @@ jobs:
             export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/release.keystore"
             export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KEY_ALIAS"
             export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEYSTORE_PASS"
-            godot --headless --path . --export-release "Android" build/android/chompocyte.apk
+            godot --headless --path . --export-release "Android" build/android/one-cell-army.apk
           else
             echo "::warning::No signing secrets set; building a DEBUG apk."
             keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -alias androiddebugkey \
@@ -62,10 +62,10 @@ jobs:
             export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/debug.keystore"
             export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
             export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
-            godot --headless --path . --export-debug "Android" build/android/chompocyte.apk
+            godot --headless --path . --export-debug "Android" build/android/one-cell-army.apk
           fi
           ls -la build/android
-          test -s build/android/chompocyte.apk
+          test -s build/android/one-cell-army.apk
 
       - name: Privacy policy is live (warning only for test APKs)
         run: |
@@ -76,6 +76,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: chompocyte-apk-${{ github.run_number }}
-          path: build/android/chompocyte.apk
+          name: one-cell-army-apk-${{ github.run_number }}
+          path: build/android/one-cell-army.apk
           retention-days: 30
