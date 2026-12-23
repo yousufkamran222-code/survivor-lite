@@ -106,25 +106,71 @@ func drop_toast(text: String) -> void:
 	for i in range(toasts.size() - 1, -1, -1):
 		if toasts[i].text == text:
 			toasts.remove_at(i)
+	for i in range(_toast_wait.size() - 1, -1, -1):
+		if _toast_wait[i].lines[0].text == text:
+			_toast_wait.remove_at(i)
 
 
-var _toast_wait: Array = []  # campaign: lines held back while a boss name card shows (critic round 8: STIRS! ran into it)
+func clear_toasts() -> void:
+	toasts.clear()
+	_toast_wait.clear()
+
+
+## Campaign (2026-12-23): one message card at a time (a title and at most its
+## own line under it). Others wait their turn (two at most, dropped when
+## stale); a bigger one takes over from a smaller one.
+var _toast_wait: Array = []  # {lines: [..], born: frame, age: s}
 
 
 func toast(text: String, color: Color, life: float = 2.0, px: float = 40.0) -> void:
-	if lean and px < 50.0 and _big_toast(0.2):  # (its own subtitle, sent with it, still joins it)
-		if _toast_wait.size() < 2:
-			_toast_wait.append({"text": text, "color": color, "life": life, "px": px})
-		return
 	for t in toasts:
 		if t.text == text:
 			t.t = 0.0
 			return
+	var line := {"text": text, "color": color, "t": 0.0, "life": life, "px": px}
+	if not lean:
+		toasts.append(line)
+		while toasts.size() > 3:
+			toasts.pop_front()
+		return
+	var frame := Engine.get_process_frames()
+	# A second line sent with a title joins its card.
+	if not _toast_wait.is_empty():
+		var last: Dictionary = _toast_wait.back()
+		if int(last.born) == frame and last.lines.size() == 1 and px <= float(last.lines[0].px):
+			last.lines.append(line)
+			return
+	if toasts.size() == 1 and float(toasts[0].t) == 0.0 and px <= float(toasts[0].px):
+		toasts.append(line)
+		return
 	if toasts.is_empty():
 		_lane_low = -1  # a new card picks its lane afresh
-	toasts.append({"text": text, "color": color, "t": 0.0, "life": life, "px": px})
-	while toasts.size() > (2 if lean else 3):  # campaign: one lane, a title + its line at most (critic round 2)
-		toasts.pop_front()
+		toasts.append(line)
+	elif _rank(px) > _rank(float(toasts[0].px)):
+		_lane_low = -1
+		toasts = [line]
+	else:
+		for g in _toast_wait:
+			if g.lines[0].text == text:
+				return
+		_toast_wait.append({"lines": [line], "born": frame, "age": 0.0})
+		if _toast_wait.size() > 2:
+			_toast_wait.pop_front()
+
+
+static func _rank(px: float) -> int:
+	return 2 if px >= 50.0 else (1 if px > 30.0 else 0)
+
+
+## Ages the queue and shows the next card when the screen is free.
+func _next_toast(delta: float) -> void:
+	for g in _toast_wait:
+		g.age += delta
+	while not _toast_wait.is_empty() and float(_toast_wait[0].age) > 3.5:
+		_toast_wait.pop_front()  # stale news
+	if toasts.is_empty() and not _toast_wait.is_empty():
+		_lane_low = -1
+		toasts = _toast_wait.pop_front().lines
 
 
 ## A short skill callout (PERFECT!, OVERDRIVE!, MEGA KILL...) that pops just
@@ -140,7 +186,7 @@ func pop(text: String, color: Color, life: float = 1.0, key: String = "") -> voi
 			t.text = text  # a counter (GULP x5) updates in place
 			return
 	pops.append({"text": text, "color": color, "t": 0.0, "life": life, "key": key})
-	if pops.size() > 2:
+	if pops.size() > (1 if lean else 2):
 		pops.pop_front()
 
 
@@ -389,9 +435,7 @@ func _process(delta: float) -> void:
 			title_t = -1.0
 	if show_perf and world != null:
 		_update_perf(delta)
-	if not _toast_wait.is_empty() and not _big_toast():  # the boss card is gone: what waited behind it shows now
-		var tw: Dictionary = _toast_wait.pop_front()
-		toast(tw.text, tw.color, tw.life, tw.px)
+	_next_toast(delta)
 	var i := 0
 	for p in pops:
 		p.t += delta
@@ -458,30 +502,16 @@ func _draw_hud() -> void:
 	var tsc := (0.72 if w > size.y else 0.82) if lean else 1.0  # (phone: a little smaller over the fight, critic round 6)  # campaign desktop: a smaller card in a lane clear of the fight (critic round 4)
 	if lean and not toasts.is_empty():
 		ty = _toast_lane(w, tsc)
-	var under := 1.0
-	if lean and world != null and world.boss_index >= 0 and world.boss_index < world.e_pos.size() and not toasts.is_empty():
-		var bs := (world.e_pos[world.boss_index] - cam_pos) * cam_zoom + size / 2.0
-		var brs := world.e_rad[world.boss_index] * cam_zoom
-		var hgt := 0.0
+	if lean:
+		_draw_toast_card(w, ty, tsc)
+	else:
 		for t in toasts:
-			hgt += float(t.get("px", 40.0)) * tsc * 1.45
-		if bs.y + brs > ty - 70.0 and bs.y - brs < ty + hgt:
-			under = 0.82  # she walked under the card: it thins a little (0.35 made her name unreadable)
-	for t in toasts:
-		var k: float = t.t / t.life
-		var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - t.t * 6.0)
-		var a := clampf((1.0 - k) * 3.0, 0.0, 1.0) * under
-		var px: float = t.get("px", 40.0) * (tsc if t.get("px", 40.0) > 30.0 else 1.0)
-		if lean:  # a dark plate under each line: readable over any floor or hazard
-			var tw := _stext_w(t.text, px) + 36.0
-			var plate := Rect2(w / 2.0 - tw / 2.0, ty - px * 0.92, tw, px * 1.22)
-			var see := 1.0
-			if world != null and plate.grow(world.p_radius * cam_zoom * 1.5).has_point((world.p_pos - cam_pos) * cam_zoom + size / 2.0):
-				see = 0.3  # over your cell: the plate clears, the outlined words stay
-				a *= 0.75
-			draw_rect(plate, Color(0.02, 0.03, 0.08, 0.72 * a * see))
-		_stext(t.text, Vector2(w / 2.0, ty), 1, px * pop, 8.0 * px / 40.0, Color(t.color, a), 0.6)
-		ty += px * 1.45  # room for the pop-in (x1.25) without touching the next line
+			var k: float = t.t / t.life
+			var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - t.t * 6.0)
+			var a := clampf((1.0 - k) * 3.0, 0.0, 1.0)
+			var px: float = t.get("px", 40.0)
+			_stext(t.text, Vector2(w / 2.0, ty), 1, px * pop, 8.0 * px / 40.0, Color(t.color, a), 0.6)
+			ty += px * 1.45  # room for the pop-in (x1.25) without touching the next line
 	_draw_pops()
 	_draw_streak(w)
 	_draw_symptom(w)
@@ -799,11 +829,11 @@ func _draw_bars(ci: CanvasItem) -> void:
 		if due > 0.0 and not world.boss_killed and world.boss_spawn_t < 0.0:
 			var soon := world.boss_arrive_t > 0.0 or due - world.time < 1.0  # (critic round 4: "BOSS IN 0:00" sat through her telegraph)
 			_text(ci, Vector2(372, 100), "INCOMING!" if soon else "BOSS IN %s" % UiKit.fmt_time(maxf(due - world.time, 0.0)), 156.0, 20, bcol, 5, HORIZONTAL_ALIGNMENT_CENTER)
-			var bar := Rect2(TOP_PANEL.position.x + 14.0, TOP_PANEL.end.y - 4.0, TOP_PANEL.size.x - 28.0, 6.0)
-			ci.draw_rect(bar.grow(2.0), Color(0, 0, 0, 0.55))
-			ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(world.time / due, 0.0, 1.0), bar.size.y)), Color(bcol, 0.9))
-			_dot(ci, Vector2(bar.end.x, bar.position.y + 3.0), 9.0, bcol)
-			_dot(ci, Vector2(bar.end.x, bar.position.y + 3.0), 4.0, Color(0.1, 0.05, 0.1))
+			# The road to the boss: a slim bar under XP, its skull at the end.
+			var bar := Rect2(XP_RECT.position.x, XP_RECT.end.y + 11.0, XP_RECT.size.x - 26.0, 7.0)
+			_rrect(ci, bar.grow(2.0), 5.0, Color(0, 0, 0, 0.55))
+			_rrect(ci, Rect2(bar.position, Vector2(maxf(bar.size.x * clampf(world.time / due, 0.0, 1.0), 7.0), bar.size.y)), 3.5, Color(bcol, 0.95))
+			IconArt.draw(ci, "skull", Vector2(XP_RECT.end.x - 11.0, bar.position.y + 3.5), 22.0, bcol)
 		elif world.boss_killed:
 			_text(ci, Vector2(372, 98), "CLEARED!", 156.0, 16, Color("#7cff9b"), 4, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
@@ -1123,7 +1153,15 @@ func _draw_upgrade_button() -> void:
 	var accent: Color = pal.ui_accent
 	if _notice_t > 0.0:
 		var na := clampf(_notice_t / 0.5, 0.0, 1.0)
-		draw_string(font, Vector2(c.x - UPGRADE_R - 372.0, c.y + 8.0), _notice_text, HORIZONTAL_ALIGNMENT_RIGHT, 360.0, UiKit.fs(24), Color(accent, na))
+		var nfs := UiKit.fs(22)
+		var tw := font.get_string_size(_notice_text, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x
+		var right := c.x - UPGRADE_R - 12.0
+		var pr := Rect2(right - tw - 28.0, c.y - 18.0, tw + 28.0, 38.0)  # a pill: loose text read as debris
+		var sb := UiKit._box(Color(0.07, 0.04, 0.13, 0.8 * na), 19, 0)
+		sb.set_border_width_all(2)
+		sb.border_color = Color(accent, 0.6 * na)
+		draw_style_box(sb, pr)
+		draw_string(font, Vector2(pr.position.x, c.y + 8.0), _notice_text, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, nfs, Color(accent, na))
 	if not on:
 		return  # nothing banked: no button (it swallowed drags and dash taps)
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
@@ -1526,6 +1564,52 @@ func _stext_w(txt: String, fs: float) -> float:
 ## Campaign: the toast block sits on the half of the screen away from your
 ## cell (critic round 4: the boss name card covered the player when the camera
 ## leaned toward her). Returns the first baseline.
+## The campaign's message card: a rounded plate with a coloured edge, the
+## title and its line; it thins when it would cover your cell or the boss.
+func _draw_toast_card(w: float, ty: float, tsc: float) -> void:
+	if toasts.is_empty():
+		return
+	var head: Dictionary = toasts[0]
+	var k: float = float(head.t) / float(head.life)
+	var a := clampf((1.0 - k) * 3.0, 0.0, 1.0) * clampf(0.35 + float(head.t) * 8.0, 0.0, 1.0)
+	var sizes := []
+	var wide_px := 0.0
+	var hgt := 0.0
+	for t in toasts:
+		var px: float = float(t.px) * (tsc if float(t.px) > 30.0 else 1.0)
+		px = maxf(px, UiKit.min_fs)
+		var tw := _stext_w(t.text, px)
+		if tw > w - 80.0:
+			px *= (w - 80.0) / tw
+			tw = w - 80.0
+		sizes.append(px)
+		wide_px = maxf(wide_px, tw)
+		hgt += px * 1.3
+	var card := Rect2(w / 2.0 - wide_px / 2.0 - 30.0, ty - float(sizes[0]) * 0.95 - 8.0, wide_px + 60.0, hgt + 18.0)
+	var see := 1.0
+	if world != null:
+		var me := (world.p_pos - cam_pos) * cam_zoom + size / 2.0
+		if card.grow(world.p_radius * cam_zoom).has_point(me):
+			see = 0.45
+		if world.boss_index >= 0 and world.boss_index < world.e_pos.size():
+			var bs := (world.e_pos[world.boss_index] - cam_pos) * cam_zoom + size / 2.0
+			if card.grow(world.e_rad[world.boss_index] * cam_zoom * 0.6).has_point(bs):
+				see = minf(see, 0.6)
+	var sb := UiKit._box(Color(0.07, 0.04, 0.13, 0.86 * a * see), 22, 0)
+	sb.set_border_width_all(3)
+	sb.border_color = Color(head.color, 0.85 * a * see)
+	draw_style_box(sb, card)
+	var y := ty
+	for i in toasts.size():
+		var t: Dictionary = toasts[i]
+		var px: float = sizes[i]
+		var pop := 1.0 + 0.18 * maxf(0.0, 1.0 - float(t.t) * 6.0)
+		var shown := minf(px * pop, px * (w - 80.0) / maxf(_stext_w(t.text, px), 1.0))
+		_stext(t.text, Vector2(w / 2.0, y), 1, shown, 7.0 * px / 40.0, Color(t.color, a), 0.6)
+		if i + 1 < toasts.size():
+			y += px * 0.45 + float(sizes[i + 1])
+
+
 func _toast_lane(w: float, tsc: float) -> float:
 	var hgt := 0.0
 	for t in toasts:
@@ -1605,8 +1689,8 @@ func _draw_hint(w: float) -> void:
 	var sz := font.get_multiline_string_size(_hint_text, HORIZONTAL_ALIGNMENT_CENTER, width - 40.0, fs)
 	# Above the DASH/UPGRADE buttons; higher when the Nucleus tower bar is up.
 	var bottom := size.y - (660.0 if tower_bar_visible() else (520.0 if orders_on() else 360.0))  # above the Swarm order fan
-	if lean and size.y > size.x:
-		bottom = size.y - 150.0  # campaign phone: low, beside DASH, out of the space you dodge into (critic round 3)
+	if lean:
+		bottom = size.y - (150.0 if size.y > size.x else 28.0)  # campaign: low in the corner, out of the fight (critic round 3)
 	var rect := Rect2(24.0, bottom - sz.y - 28.0 + 12.0 * (1.0 - a), width, sz.y + 28.0)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.08, 0.05, 0.14, 0.88 * a)

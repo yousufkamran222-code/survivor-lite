@@ -208,10 +208,14 @@ func _ready() -> void:
 				if n is BaseButton:
 					_hover_later.call_deferred(n.get_instance_id()))
 		_apply_orientation()  # needs view + hud
-		var pk := UiKit.label("P", 16, Color(1, 1, 1, 0.7))
+		var pk := UiKit.label("P", 16, Color("#2a1f52"))  # a key chip like the HUD's
 		pk.name = "Key"
-		pk.position = Vector2(0, 74)
-		pk.size = Vector2(72, 20)
+		var chip := UiKit._box(Color(0.93, 0.92, 1.0), 7, 0)
+		chip.set_border_width_all(2)
+		chip.border_color = UiKit.OUTLINE
+		pk.add_theme_stylebox_override("normal", chip)
+		pk.position = Vector2(22, 76)
+		pk.size = Vector2(28, 24)
 		pk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pk.visible = landscape and UiKit.hover  # _apply_orientation ran before this chip existed
 		pause_btn.add_child(pk)
@@ -834,7 +838,7 @@ func _handle_events(events: Array) -> void:
 					view.add_shake(8.0)
 					Sfx.vibrate(120)
 					var bn := str(world.boss_def.get("name", "Mother Cell")).to_upper()
-					hud.toasts.clear()  # her card picks its own lane (critic round 7: it inherited the warning's)
+					hud.clear_toasts()  # her card picks its own lane (critic round 7: it inherited the warning's)
 					hud.toast(bn if bn.begins_with("THE ") else "THE " + bn, pal.ui_accent, 2.6, 64.0)  # gold on a solid plate: her own colour vanished over her
 					hud.toast("Boss  ·  " + str(world.boss_def.get("intro", "hunts you, pulls you in, slams where you stand")), Color(pal.text, 0.85), 2.6, 24.0)
 			"boss_killed":
@@ -844,7 +848,7 @@ func _handle_events(events: Array) -> void:
 				_start_slowmo(float(bal.juice.get("slowmo_boss_s", 0.0)), float(bal.juice.get("slowmo_scale", 1.0)))
 				Analytics.event("boss_killed", {"t": int(world.time)})
 				if campaign and bool(world.bal.get("boss_kill_wins", false)):  # the stage is won: say so in the dish
-					hud.toasts.clear()  # her last "ENRAGES!" doesn't sit under it
+					hud.clear_toasts()  # her last "ENRAGES!" doesn't sit under it
 					hud.toast("STAGE CLEARED!", pal.ui_accent, 2.0, 84.0)
 					view.mega_kill(ev.pos)
 					view.boss_burst(ev.pos)
@@ -1013,7 +1017,7 @@ func _handle_events(events: Array) -> void:
 					hitstop = maxf(hitstop, 0.12)
 					view.add_shake(10.0)
 			"boss_opening":  # round 8: you dodged her move cleanly: she's dazed, hit her now
-				view.float_text(ev.pos + Vector2(0, -world.e_rad[world.boss_index] - 50.0) if world.boss_index >= 0 else ev.pos, "OPENING!", Color("#ffd166"))
+				view.float_text(ev.pos + Vector2(0, -world.e_rad[world.boss_index] - 50.0) if world.boss_index >= 0 else ev.pos, "OPENING!", Color("#ffd166"), 30)
 				Sfx.play("crit", 0.0, 0.8)
 				view.add_shake(5.0)
 				if not bool(Save.profile.settings.get("seen_opening", false)):  # once: what just happened (critic round 8: nothing taught it)
@@ -1267,7 +1271,7 @@ func _select_stage(idx: int) -> void:
 
 
 func _start_run(prologue: bool = false) -> void:
-	hud._toast_wait.clear()
+	hud.clear_toasts()
 	if campaign:
 		prologue = false  # the campaign has no prologue
 	_death_beat = -1.0
@@ -3808,12 +3812,22 @@ func _key_chip(card: Button, key: String) -> void:
 func _text_button(text: String, on_press: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.flat = true
+	# A quiet outlined pill: clearly a button, without competing with the big ones.
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, 64)
-	var empty := StyleBoxEmpty.new()
+	b.custom_minimum_size = Vector2(0, 62)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	for st in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
-		b.add_theme_stylebox_override(st, empty)
+		var sb := UiKit._box(Color(0.1, 0.07, 0.2, 0.75), 31, 0)
+		sb.content_margin_left = 30.0
+		sb.content_margin_right = 30.0
+		sb.set_border_width_all(2)
+		sb.border_color = Color(1, 1, 1, 0.22)
+		if st in ["hover", "hover_pressed", "pressed"]:
+			sb.bg_color = Color(0.2, 0.15, 0.36, 0.9)
+			sb.border_color = Color(1, 1, 1, 0.55)
+		elif st == "disabled":
+			sb.border_color = Color(1, 1, 1, 0.1)
+		b.add_theme_stylebox_override(st, sb)
 	b.add_theme_font_override("font", UiKit.display_font())
 	b.add_theme_font_size_override("font_size", UiKit.fs(26))
 	b.add_theme_constant_override("outline_size", 6)
@@ -4465,7 +4479,7 @@ func _play_evolution_moments() -> void:
 		"weapon": ev.weapon, "name": str(def.get("name", "EVOLVED")), "desc": str(def.get("desc", "")),
 		"color": GameData.color(def.get("color", "#ffd166")), "fired": false}
 	hud.evo_seq = _evo_seq
-	hud.toasts.clear()  # nothing lingers behind the reveal (critic round 2)
+	hud.clear_toasts()  # nothing lingers behind the reveal (critic round 2)
 	Sfx.play("upgrade", 0.0, 0.75)
 	Sfx.vibrate(40)
 
@@ -4833,36 +4847,15 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	if campaign and _virulence_cleared > 0:  # a first clear: the next organ opens, and maybe a weapon
 		var cst := GameData.stage_def(data, _virulence_cleared - 1)
 		var uw := str(cst.get("unlock_weapon", ""))
-		var unlocks := HFlowContainer.new()  # side by side where there's room
-		unlocks.alignment = FlowContainer.ALIGNMENT_CENTER
-		unlocks.add_theme_constant_override("h_separation", 12)
-		unlocks.add_theme_constant_override("v_separation", 12)
-		rv.add_child(unlocks)
-		if uw != "":  # a real card for the new toy (critic round 1: a small chip was easy to miss)
+		# What this clear gave you, one matching row each.
+		if uw != "":  # a real row for the new toy (critic round 1: a small chip was easy to miss)
 			var wd := Arsenal.def_of(data.upgrades, uw)
-			var wcard := UiKit.panel(Color("#163a2a"), Color("#7cff9b"), 18, 12)
-			var wrow := HBoxContainer.new()
-			wrow.add_theme_constant_override("separation", 14)
-			wcard.add_child(wrow)
-			wrow.add_child(UiKit.glow_icon(str(wd.get("icon", uw)), IconArt.color_for(wd), 64))
-			var wv := VBoxContainer.new()
-			wv.add_theme_constant_override("separation", 2)
-			wrow.add_child(wv)
-			var wl := UiKit.label("NEW WEAPON", 16, Color("#7cff9b"))
-			wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			wv.add_child(wl)
-			var wn := UiKit.item_name(UiKit.label(str(wd.get("name", uw)).to_upper(), 30, Color.WHITE))
-			wn.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			wv.add_child(wn)
 			var wdesc: Variant = wd.get("desc", "")
-			var wdl := UiKit.label(str(wdesc[0] if wdesc is Array and not wdesc.is_empty() else wdesc), 17, Color(pal.text, 0.85))
-			wdl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			wdl.custom_minimum_size.x = 320
-			wv.add_child(wdl)
-			unlocks.add_child(wcard)
+			rv.add_child(_unlock_row(UiKit.glow_icon(str(wd.get("icon", uw)), IconArt.color_for(wd), 52), "NEW WEAPON",
+				str(wd.get("name", uw)), str(wdesc[0] if wdesc is Array and not wdesc.is_empty() else wdesc), Color("#7cff9b")))
 		for it in _new_cosmetics:  # a new cell is a headline reward, shown as itself
 			if str(it.get("cat", "")) == "shape":
-				unlocks.add_child(_cell_card(it))
+				rv.add_child(_cell_card(it))
 		for f in Campaign.features_at(data, _virulence_cleared):  # content this clear brings back
 			rv.add_child(_feature_card(f))
 		if _virulence_cleared < _stage_count():
@@ -6040,29 +6033,50 @@ func _stage_shape(n: int) -> Dictionary:
 	return {}
 
 
-## Results: a cell shape this clear opened, drawn in your colour.
-func _cell_card(it: Dictionary) -> Control:
-	var card := UiKit.panel(Color("#3a1a44"), Color("#ff7ac8"), 18, 12)
+## Results: one unlock, a row: icon, what kind, its name and a short line.
+func _unlock_row(icon: Control, kind: String, title: String, desc: String, accent: Color) -> Control:
+	var card := PanelContainer.new()
+	var sb := UiKit._box(Color(accent.darkened(0.8), 0.95), 16, 10)
+	sb.border_width_left = 6
+	sb.border_color = accent
+	card.add_theme_stylebox_override("panel", sb)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	card.add_child(row)
+	icon.custom_minimum_size = Vector2(56, 56)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	var n := UiKit.item_name(UiKit.label(title.to_upper(), 24, Color.WHITE))
+	n.autowrap_mode = TextServer.AUTOWRAP_OFF
+	head.add_child(n)
+	var k := UiKit.label(kind, 15, accent)
+	k.autowrap_mode = TextServer.AUTOWRAP_OFF
+	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	k.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	head.add_child(k)
+	v.add_child(head)
+	var d := UiKit.label(desc, 15, Color(pal.text, 0.8))
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.max_lines_visible = 2
+	d.custom_minimum_size.x = 400
+	v.add_child(d)
+	return card
+
+
+## Results: a cell shape this clear opened, drawn in your colour.
+func _cell_card(it: Dictionary) -> Control:
 	var icon := CellIcon.new()
 	icon.shape = str(it.look.get("shape", ""))
 	icon.skin = Cosmetics.look(data.cosmetics, Save.profile).get("skin", {})
-	icon.custom_minimum_size = Vector2(92, 92)
-	row.add_child(icon)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(v)
-	for line: Array in [["NEW CELL", 16, Color("#ff7ac8")], [str(it.name).to_upper(), 30, Color.WHITE], ["Put it on in STYLE.", 17, Color(pal.text, 0.85)]]:
-		var l := UiKit.label(str(line[0]), int(line[1]), line[2])
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		l.autowrap_mode = TextServer.AUTOWRAP_OFF
-		if int(line[1]) == 30:
-			UiKit.item_name(l)
-		v.add_child(l)
-	return card
+	return _unlock_row(icon, "NEW CELL", str(it.name), "Put it on in STYLE.", Color("#ff7ac8"))
 
 
 ## A still cell (shape + colour), for unlock cards.
@@ -6077,18 +6091,9 @@ class CellIcon extends Control:
 
 ## Results: the card for a feature this clear opened.
 func _feature_card(f: Dictionary) -> Control:
-	var card := UiKit.panel(Color("#2a1f52"), pal.ui_accent, 18, 12)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
-	card.add_child(v)
-	var head := UiKit.label("UNLOCKED", 16, pal.ui_accent)
-	v.add_child(head)
-	v.add_child(UiKit.item_name(UiKit.label(str(f.name), 30, Color.WHITE)))
-	var d := UiKit.label(str(f.desc), 17, Color(pal.text, 0.85))
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.custom_minimum_size.x = 320
-	v.add_child(d)
-	return card
+	var icons := {"dailies": "chest", "handbook": "handbook", "lab": "lab", "infection": "mode_swarm", "stasis": "stasis"}
+	var icon := UiKit.glow_icon(str(icons.get(str(f.id), "star")), pal.ui_accent, 52)
+	return _unlock_row(icon, "UNLOCKED", str(f.name), str(f.desc), pal.ui_accent)
 
 
 ## The side modes: each with its own difficulty levels (the Virulence ladder

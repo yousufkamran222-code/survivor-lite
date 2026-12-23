@@ -2365,6 +2365,8 @@ func _draw_top_layer() -> void:
 		var big_k := float(juice.get("num_big_scale", 0.0))
 		var kill_k := float(juice.get("num_kill_scale", 0.0))
 		var crit_k := float(juice.get("num_crit_scale", 0.0))
+		var base_px := float(juice.get("num_base_px", 26.0))
+		var small_a := float(juice.get("num_small_alpha", 1.0))  # ordinary chip hits sit back a little
 		for f in fx:
 			if f.kind == "num":
 				var k: float = f.t / f.life
@@ -2372,7 +2374,7 @@ func _draw_top_layer() -> void:
 				# Springy pop: starts big, squashes a little below size, settles.
 				var x: float = f.t / 0.22
 				var punch := pop * exp(-5.0 * x) * cos(9.0 * x)
-				var h := 26.0 * (1.0 + big_k * big) * (1.0 + punch)
+				var h := base_px * (1.0 + big_k * big) * (1.0 + punch)
 				if f.killed:
 					h *= 1.0 + kill_k
 				h *= 1.0 - 0.6 * maxf(0.0, (k - 0.7) / 0.3)  # shrink away at the end
@@ -2380,7 +2382,11 @@ func _draw_top_layer() -> void:
 				if f.crit:  # Lab crit: a big gold number
 					h *= 1.0 + crit_k
 					col = gold
+				elif f.get("gold", false):
+					col = gold
 				col.a = 1.0 - maxf(0.0, (k - 0.6) / 0.4)
+				if big < 0.2 and not f.killed and not f.crit:
+					col.a *= small_a
 				digits.draw_number(ci, int(f.value), f.pos, h, col)
 	Prof.add("view.fx_draw", tp)
 	var bi := world.boss_index
@@ -2784,8 +2790,8 @@ func _draw_trail(ci: CanvasItem, now: float) -> void:
 ## frame).
 func _on_hit(ev: Dictionary, max_fx: int) -> void:
 	if world != null and world.boss_sig == 3 and world.boss_index >= 0 and world.boss_index < world.e_uid.size() and int(ev.get("uid", -1)) == world.e_uid[world.boss_index]:
-		ev["crit"] = true  # her opening: hits on her read gold and big (critic round 8)
-	if juice.damage_numbers and (not _num_big or ev.get("crit", false) or ev.get("big", false)):
+		ev["gold"] = true  # her opening: hits on her read gold (size by damage, like any hit)
+	if juice.damage_numbers and (not _num_big or ev.get("crit", false) or ev.get("gold", false) or ev.get("big", false)):
 		var uid := int(ev.get("uid", -1))
 		var old: Variant = _num_by_uid.get(uid)
 		if old == null or old.t >= float(juice.get("num_merge_s", 0.0)) or old.killed:
@@ -2798,6 +2804,8 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 			old.value += roundi(ev.amount)
 			if ev.get("crit", false):
 				old.crit = true
+			if ev.get("gold", false):
+				old.gold = true
 			old.frac += float(ev.get("frac", 0.0))
 			old.t = 0.0
 			old.vel = Vector2(old.vel.x * 0.5, -float(juice.get("num_rise", 0.0)) * 0.6)  # hop again
@@ -2809,7 +2817,7 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 			var f := {"kind": "num", "pos": ev.pos + Vector2(randf_range(-18, 18), randf_range(-24, -8)), "text": str(roundi(ev.amount)),
 				"value": roundi(ev.amount), "frac": float(ev.get("frac", 0.0)), "uid": uid, "life": float(juice.get("num_life_s", 0.55)),
 				"vel": Vector2(randf_range(-spread, spread), -float(juice.get("num_rise", 0.0))), "grav": float(juice.get("num_grav", 0.0)), "killed": false,
-				"crit": ev.get("crit", false)}
+				"crit": ev.get("crit", false), "gold": ev.get("gold", false)}
 			_add_fx(f, max_fx)
 			_num_by_uid[uid] = f
 			_last_nums.append(f)
