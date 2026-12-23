@@ -5126,7 +5126,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	_results_flown = false
 	if _results_gold > 0:  # no press needed: "0" beside "+31 gold" read as not paid
 		get_tree().create_timer(t + (2.0 if animate or gold_from > 0 else 0.2)).timeout.connect(func() -> void:
-			if _results[0].visible and is_instance_valid(wallet) and wallet == _results_wallet and not _collecting and not _results_flown:
+			if _results[0].visible and is_instance_valid(wallet) and wallet == _results_wallet and is_instance_valid(gold_icon) and not _collecting and not _results_flown:
 				_results_flown = true
 				_gold_fly_in(_results_gold, false))
 	if animate or gold_from > 0:
@@ -5324,6 +5324,8 @@ func _show_prologue_results() -> void:
 	Analytics.event("prologue_end", {"first": first, "hot": _hot_start, "score": score, "medal": str(medal.get("id", "")), "kills": world.kills, "streak": world.best_streak, "boss_s": snappedf(boss_s, 0.1), "t": int(world.time)})
 	var col: VBoxContainer = _results[1]
 	UiKit.clear(col)
+	if is_instance_valid(_results_wallet):  # a run's results wallet must not linger over the prologue's
+		_results_wallet.queue_free()
 	col.add_theme_constant_override("separation", 18)
 	var title := UiKit.display(UiKit.label(GameData.text(bal, "INFECTION COMPLETE"), 58, pal.ui_accent), 10)
 	col.add_child(title)
