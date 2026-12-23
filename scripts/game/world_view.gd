@@ -133,6 +133,8 @@ var _cell_tex: Texture2D
 var _disc_tex: Texture2D
 var _glow_tex: Texture2D  # soft radial glow (under elites, the boss and the player)
 var _face := 0.0  # smoothed facing angle (visual only; World's aim snaps)
+var _head := Vector2.RIGHT  # the hero's face direction, eased (length drops as it turns right round)
+var _hero_face: Texture2D = preload(CosmeticArt.HERO_FACE)
 var _squash := 0.0  # current stretch along the movement direction
 var _move_ang := 0.0
 var _hurt_squish := 0.0
@@ -1715,6 +1717,8 @@ func _add_ghost(pos: Vector2, t: int, r: float) -> void:
 const SWALLOW_S := 0.22
 const SWELL_MAX := 0.45
 var _swell := 0.0
+const CHOMP_S := 0.32  # the mouth opens this long after a gulp
+var _chomp := 0.0
 var _sw_from := PackedVector2Array()
 var _sw_type := PackedInt32Array()
 var _sw_t0 := PackedFloat32Array()
@@ -1722,6 +1726,7 @@ var _sw_t0 := PackedFloat32Array()
 
 func _swallow(ev: Dictionary) -> void:
 	_swell = minf(SWELL_MAX, _swell + 0.07)
+	_chomp = CHOMP_S
 	_squash = maxf(_squash, 0.16)
 	if _detail_row0 <= 0 or int(ev.etype) >= enemy_colors.size():
 		return
@@ -2394,6 +2399,7 @@ func _update_cell_pose(delta: float) -> void:
 	var target := world.p_facing.angle()
 	var turn := float(juice.get("turn_rate", 14.0)) * delta
 	_face = rotate_toward(_face, target, turn)
+	_head = _head.lerp(world.p_facing.normalized(), 1.0 - exp(-float(juice.get("head_rate", 11.0)) * delta))
 	var spd := float(bal.player.speed)
 	var v := world.p_vel
 	var stretch := 0.0
@@ -2406,6 +2412,7 @@ func _update_cell_pose(delta: float) -> void:
 	_squash = lerpf(_squash, stretch, 1.0 - exp(-14.0 * delta))
 	_hurt_squish = maxf(0.0, _hurt_squish - delta * 5.0)
 	_swell = maxf(0.0, _swell - delta * 0.22)  # digesting
+	_chomp = maxf(0.0, _chomp - delta)
 
 
 func _draw_player(ci: CanvasItem) -> void:
@@ -2428,7 +2435,9 @@ func _draw_player(ci: CanvasItem) -> void:
 	_draw_weapon_auras_back(ci, p, r)
 	CosmeticArt.draw_glitch(ci, _cell_tex, p, r / ShapeTextures.CELL_BODY, _skin, _cell_t)
 	ci.draw_set_transform(p, _move_ang, Vector2(sx, sy))
-	CosmeticArt.draw_cilia(ci, r, _skin, body, _cell_t, speed_k, int(juice.get("cilia", 12)))
+	var layered := _player_eyes and CosmeticArt.has_hero_face(_skin)  # the cover's cell
+	if not layered:
+		CosmeticArt.draw_cilia(ci, r, _skin, body, _cell_t, speed_k, int(juice.get("cilia", 12)))
 	if world.perfect_t > 0.0:  # Perfect Dodge buff: a gold halo while it lasts
 		var pr := r * (1.7 + 0.12 * sin(_cell_t * 12.0))
 		ci.draw_texture_rect(_disc_tex, Rect2(-pr, -pr, pr * 2.0, pr * 2.0), false, Color(pal.ui_accent, 0.22 + 0.1 * minf(world.perfect_t, 1.0)))
@@ -2440,8 +2449,13 @@ func _draw_player(ci: CanvasItem) -> void:
 		var gr := r * (1.9 + 0.15 * sin(_cell_t * 14.0))
 		ci.draw_texture_rect(_disc_tex, Rect2(-gr, -gr, gr * 2.0, gr * 2.0), false, Color(pal.outbreak, 0.35))
 	var q := r / ShapeTextures.CELL_BODY
-	ci.draw_texture_rect(_cell_tex, Rect2(-q, -q, q * 2.0, q * 2.0), false, body)
-	CosmeticArt.draw_pattern(ci, _disc_tex, r, _skin, _cell_t)
+	if layered:
+		var look := _head if world.p_vel.length_squared() <= 1.0 else world.p_vel.normalized()
+		var tint: Color = pal.player_hurt if body == pal.player_hurt else Color(1, 1, 1, body.a)
+		CosmeticArt.draw_hero_face(ci, _hero_face, p, r, Vector2(sx, sy), _head, _face, look, _chomp / CHOMP_S, tint)
+	else:
+		ci.draw_texture_rect(_cell_tex, Rect2(-q, -q, q * 2.0, q * 2.0), false, body)
+		CosmeticArt.draw_pattern(ci, _disc_tex, r, _skin, _cell_t)
 	if float(world.stats.get("shield", 0.0)) > 0.0 and world.shield_cd <= 0.0:
 		Strokes.arc(ci, Vector2.ZERO, r * 1.45, 0, TAU, 28, Color("#7cc6ff", 0.55 + 0.2 * sin(_cell_t * 3.0)), 3.0)  # Lab: Biofilm is up
 	if world.slip_t > 0.0:
@@ -2450,10 +2464,14 @@ func _draw_player(ci: CanvasItem) -> void:
 	# Nucleus leads the turn, with a small highlight.
 	var nc := Vector2.from_angle(_face) * r * (-0.22 if _player_eyes else 0.28) + CosmeticArt.nucleus_jitter(_skin, _cell_t, r)
 	var nr := r * (0.36 if _player_eyes else 0.44)
-	ci.draw_texture_rect(_disc_tex, Rect2(nc - Vector2(nr, nr), Vector2(nr, nr) * 2.0), false, CosmeticArt.nucleus_color(_skin, pal.player_nucleus))
-	var hl := nc + Vector2(-0.35, -0.35) * nr
-	ci.draw_texture_rect(_disc_tex, Rect2(hl - Vector2(nr, nr) * 0.3, Vector2(nr, nr) * 0.6), false, Color(1, 1, 1, 0.55))
-	if _player_eyes:  # overhaul: the hero gets the same googly eyes as the germs, looking where it heads
+	if layered:  # (the layers hold their own nucleus and face)
+		nc = CosmeticArt.hero_nucleus(_head, r)
+		nr = r * 0.24
+	else:
+		ci.draw_texture_rect(_disc_tex, Rect2(nc - Vector2(nr, nr), Vector2(nr, nr) * 2.0), false, CosmeticArt.nucleus_color(_skin, pal.player_nucleus))
+		var hl := nc + Vector2(-0.35, -0.35) * nr
+		ci.draw_texture_rect(_disc_tex, Rect2(hl - Vector2(nr, nr) * 0.3, Vector2(nr, nr) * 0.6), false, Color(1, 1, 1, 0.55))
+	if _player_eyes and not layered:  # overhaul: the hero gets the same googly eyes as the germs, looking where it heads
 		var look := Vector2.from_angle(_face)
 		if world.p_vel.length_squared() > 1.0:
 			look = world.p_vel.normalized()

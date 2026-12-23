@@ -21,7 +21,7 @@ A review of the whole game (with fresh eyes) said CrazyGames would not take it; 
 
 - Round 3 (verdict: it would pass; early deaths are the main risk): the boss label fits ("BOSS FIGHT!"), floating words no longer overlap, a boss card over the cell turns see-through, Space no longer presses results buttons, the P hint only shows with a mouse, the first health step costs 75 (was 126), dailies open after 2 runs. Tried and dropped: a later first elite (65 s or 50 s): the elite's chest is what keeps new players alive (casual S1 91% -> 81% / 75%; passive deaths inside a minute 13% -> 13% / 28%). Kept as they are: level-ups wait behind UPGRADE once it has been pressed (his call).
 
-**His playtest (2026-12-23):** feels good overall. The cover-style hero (mouth, brows, left/right only) was rejected and removed: the hero is the direction-facing cell again, at the new larger size. Covers still show the mouth.
+**His playtest (2026-12-23):** feels good overall. The cover-style hero only flipped left/right: removed, then, having compared, he preferred its look. It is back in layers (body, cilia, nucleus, eyes, brows, mouth) with an eased face that turns to every direction.
 
 **Stage win rates** (casual bot, 32 runs; shop progress 0 / 15% for stage 2 and then 15 / 25 / 45 / 55%): S1 91%, S2 34% / 78%, S3 44%, S4 47%, S5 44%. Passive player on S1: 13% dead inside a minute. These are bot models, not people.
 
