@@ -12,6 +12,7 @@ echo "{\"sha\": \"${SHA}\", \"run\": 0, \"built\": \"$(date -u +%Y-%m-%dT%H:%MZ)
 rm -rf build/web && mkdir -p build/web
 godot --headless --path . --export-release "Web" build/web/index.html
 tools/web_music.sh build/web
+cp tools/web_loading/loading.js build/web/  # the startup screen (export_presets head_include)
 ls -la build/web
 "$BUTLER" push build/web "$TARGET" --userversion "$SHA"
 "$BUTLER" status "$TARGET"

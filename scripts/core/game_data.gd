@@ -1010,6 +1010,8 @@ static func _validate_cosmetics(d: Dictionary, errors: Array) -> void:
 	for it in cfg.get("items", []):
 		if str(it.get("cat", "")) == "shape" and not (str(it.get("look", {}).get("shape", "")) in Cosmetics.SHAPES):
 			errors.append("cosmetic %s: unknown shape '%s'" % [it.id, it.get("look", {}).get("shape", "")])
+		if str(it.get("cat", "")) == "intro" and not (str(it.get("look", {}).get("intro", "")) in Cosmetics.INTROS):
+			errors.append("cosmetic %s: unknown intro '%s'" % [it.id, it.get("look", {}).get("intro", "")])
 		if it.has("weapon") and not (wids.has(str(it.weapon)) and Cosmetics.ALL_WEAPONS.has(str(it.weapon))):
 			errors.append("cosmetic %s: unknown weapon '%s'" % [it.id, it.weapon])
 		if it.has("set") and not cfg.get("retired_sets", []).has(str(it.set)):

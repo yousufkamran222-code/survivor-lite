@@ -281,3 +281,11 @@ Stage 1 is unchanged.
 Side modes, 20% shop: Disinfection 327 → 654, Swarm 269 → 674, Nucleus 263 → 584.
 
 **Watch:** a heavily upgraded account (45% of the shop) still takes very little (lost 0.05-0.25, 94-100% wins). Cheaper gold slows how soon that happens; if it still feels easy when upgraded, the next lever is enemy HP (`ramp`) or the shop's armor/HP/regen.
+
+## Part 10: simple menu, round intros, new loading screen (2026-12-24)
+
+Built from his picks on mockups (he disliked the body map and the first loading screens).
+
+- **Menu** (`Main._build_campaign_menu`, `StageArt`; `BodyMap` removed): one column everywhere. Boss and your cell (tap for the stage's details), name and one line (the next star once cleared), five level tiles with stars, PLAY with the start weapon, round buttons for what's open. Relapse 6-10 behind a tab above the tiles. The Handbook moved to Settings → Guide.
+- **Round intros** (`RoundIntro`, cosmetic category `intro`, `balance.overhaul.intro`): Versus and Dive free, Heartbeat 600 gold, Case File after Stage 3. They show the stage's boss (side modes: the mode's name and the Mother Cell). 1.8 s, 1.1 s on a replay, tap or key skips, none on a first launch. The world does not step under one.
+- **Loading screen**: "focus" (`tools/web_loading/`), in the CrazyGames and Web exports. The zip is 19.88 MB.

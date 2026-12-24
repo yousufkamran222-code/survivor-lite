@@ -136,6 +136,8 @@ Shop colour by category and a purchase pop, a big Style preview, a Lab tree on p
 
 Step 5 (menu): the stage map is a body (`BodyMap`, drawn in code) with an organ landmark per stage, a route between them and your cell standing on the chosen one; the Relapse is the same body, feverish, behind a tab in each top corner. The stage card is name, boss, rule, stars and DETAILS (the rest is a popup); the start weapon is a square beside PLAY. Feature tiles each have a colour, the phone's corner buttons are labelled, and the backdrop is the chosen organ's floor.
 
+**Replaced the same day:** he found the body map weird. The menu is now the boss and your cell, five level tiles with stars, PLAY and round buttons (`StageArt`); see CLAUDE.md "Menu, intros, loading screen".
+
 Step 4 (effects and life): rings are soft shockwaves (`Shockwave`: one unit mesh per band width, one draw call, only the band filled) for pulses, surges, boss and elite auras and telegraphs; acid, mucus and clots are goo blobs (`ShapeTextures.goo`, built while loading); germs breathe (`juice.germ_wobble`, overhaul only, off in Stasis and while stunned); damage numbers step up out of each other's way (`WorldView._space_numbers`; none are hidden).
 
 Step 3 (icons): `IconArt` redraws every key (ink outline, shading, shine) through `IconMesh`, which builds one triangle list per icon (one draw call, cached; no image files). The 8 evolutions have their own drawings; shop upgrades and Lab nodes each have a different glyph (`data/lab.json` node `icon`). HUD weapon strip: 56 px icons with a level badge. Phone level-up cards name the evolution. `tests/test_icons.gd` fails if the data names an icon with no drawing.

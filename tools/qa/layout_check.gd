@@ -77,6 +77,7 @@ func _initialize() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.name = "Main"
 	root.add_child(main)
+	main.intro_enabled = false  # the pre-round screen would cover what this checks
 	_build_steps()
 
 

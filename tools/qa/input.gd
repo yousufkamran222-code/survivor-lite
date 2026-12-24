@@ -50,6 +50,7 @@ func _initialize() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.name = "Main"
 	root.add_child(main)
+	main.intro_enabled = false  # the pre-round screen would cover what this checks
 
 
 func _process(_d: float) -> bool:
@@ -63,6 +64,7 @@ func _run_all() -> void:
 	await _frames(20)
 	errors.take()
 	print("INPUT %s, window %s%s" % ["crazygames" if main.crazygames else "plain", DisplayServer.window_get_size(), " (headless)" if _headless else ""])
+	await _scenario("round intro: a tap or a key skips it", _intro_skip)
 	await _scenario("touch lands where it is aimed", _calibrate)
 	await _scenario("stick + DASH with a second finger", _stick_dash)
 	await _scenario("stick + second finger anywhere dashes", _stick_second)
@@ -187,6 +189,34 @@ func _arg(k: String) -> String:
 
 func _center(c: Control) -> Vector2:
 	return c.get_global_rect().get_center()
+
+
+func _intro_skip() -> void:
+	if not main.overhaul:
+		return
+	main.intro_enabled = true
+	for how in ["tap", "key"]:
+		main._hide_all()
+		main._intro_seen = {}
+		main._start_run(false)
+		await _frames(20)
+		if main._intro == null:
+			_bad("S2 no intro at the start of a run")
+			break
+		if main.world.time > 0.01:
+			_bad("S2 the world ran under the intro (%.2f s)" % main.world.time)
+		if how == "tap":
+			await _tap(0, root.get_visible_rect().size / 2.0)
+		else:
+			await _key(KEY_SPACE)
+		await _frames(14)
+		if main._intro != null:
+			_bad("S2 a %s did not skip the intro" % how)
+		elif main.world.time <= 0.0:
+			_bad("S2 the round did not start after a %s" % how)
+	main.intro_enabled = false
+	main._show_menu()
+	await _frames(10)
 
 
 # ---------------------------------------------------------------- setup

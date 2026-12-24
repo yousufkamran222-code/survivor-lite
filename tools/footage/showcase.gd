@@ -43,6 +43,7 @@ func _initialize() -> void:
 	cfg = _shot_cfg(shot)
 	main = load("res://scenes/main.tscn").instantiate()
 	main.name = "Main"
+	main.intro_enabled = false
 	root.add_child(main)
 
 

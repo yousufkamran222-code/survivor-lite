@@ -11,7 +11,7 @@ func test_data_is_valid_and_v1_sized() -> void:
 	var errors := GameData.validate(data())
 	check(errors.is_empty(), str(errors))
 	var c := cfg()
-	check_eq(c.categories.size(), 5)
+	check_eq(c.categories.size(), 6)
 	check_eq(Cosmetics.unlock_type(Cosmetics.find(c, str(c.defaults.shape))), "free")
 	for cat in ["skin", "weapon", "pop", "trail"]:
 		var n := Cosmetics.items(c, cat).size()
@@ -343,3 +343,18 @@ func test_weapon_styles_validate() -> void:
 	var text := str(GameData.validate(d))
 	check(text.contains("unknown weapon"), text)
 	check(text.contains("unknown set"), text)
+
+
+func test_intros_are_a_free_choice_of_two_and_two_to_earn() -> void:
+	var intros := Cosmetics.items(cfg(), "intro")
+	check_eq(intros.size(), Cosmetics.INTROS.size())
+	var free := intros.filter(func(it: Dictionary) -> bool: return Cosmetics.unlock_type(it) == "free")
+	check_eq(free.size(), 2, "Versus and Dive from the start")
+	for it in intros:
+		check(Cosmetics.INTROS.has(str(it.look.intro)), str(it.id))
+	var p := Profile.from_dict({"version": Profile.VERSION})
+	check_eq(str(Cosmetics.look(cfg(), p).intro.intro), "versus", "Versus is the default")
+	check(not Cosmetics.equip(cfg(), p, "intro_casefile"), "Case File needs Stage 3")
+	p.records["classic"] = {"virulence": 3}
+	check(Cosmetics.equip(cfg(), p, "intro_casefile"))
+	check_eq(str(Cosmetics.look(cfg(), p).intro.intro), "casefile")

@@ -5,9 +5,10 @@
     {"id": "skin", "name": "Colour", "desc": "The colour, pattern and glow, on any shape."},
     {"id": "weapon", "name": "Weapons", "desc": "Colours and shapes of your weapons."},
     {"id": "pop", "name": "Pops", "desc": "How germs burst, and the sound they make."},
-    {"id": "trail", "name": "Trails", "desc": "What your cell leaves behind when it dashes."}
+    {"id": "trail", "name": "Trails", "desc": "What your cell leaves behind when it dashes."},
+    {"id": "intro", "name": "Intro", "desc": "The short screen before every round, with the boss you are about to fight."}
   ],
-  "defaults": {"shape": "shape_bandana", "skin": "white", "weapon": "standard", "pop": "goo", "trail": "afterimage"},
+  "defaults": {"shape": "shape_bandana", "skin": "white", "weapon": "standard", "pop": "goo", "trail": "afterimage", "intro": "intro_versus"},
   "items": [
     {"id": "shape_bandana", "cat": "shape", "name": "Bandana", "desc": "An action hero. The headband's tails stream behind.", "unlock": {"type": "free"}, "look": {"shape": "bandana"}},
     {"id": "shape_original", "cat": "shape", "name": "Original", "desc": "The first cell: googly eyes that look where you go.", "unlock": {"type": "free"}, "look": {"shape": "original"}},
@@ -109,7 +110,11 @@
     {"id": "hearts", "cat": "trail", "name": "Hearts", "desc": "Love wherever you go.", "unlock": {"type": "challenge", "stat": "dashes", "goal": 1000, "text": "Dash 1,000 times"}, "look": {"shape": "heart", "colors": ["#ff7ac8", "#ff3fa4", "#ffb3e6"], "per_frame": 1, "size": [12, 18], "life": 0.6, "spread": 12, "speed": [10, 40], "grav": -60}},
     {"id": "lightning", "cat": "trail", "name": "Lightning", "desc": "Crackling sparks in your wake.", "unlock": {"type": "challenge", "stat": "kills_charger", "goal": 500, "text": "Kill 500 Lancers"}, "look": {"shape": "diamond", "colors": ["#7af0ff", "#fff23d", "#ffffff"], "per_frame": 3, "size": [4, 9], "life": 0.3, "spread": 22, "speed": [80, 200], "drag": 6.0}},
     {"id": "rainbow_trail", "cat": "trail", "name": "Rainbow", "desc": "A rainbow streak, every colour in order.", "unlock": {"type": "prestige", "stat": "best_virulence", "goal": 3, "text": "Clear Virulence 3 in any mode", "campaign_text": "Clear Stage 3"}, "look": {"shape": "disc", "rainbow": true, "per_frame": 2, "size": [14, 20], "life": 0.5, "spread": 4}},
-    {"id": "comet", "cat": "trail", "name": "Comet", "desc": "A blazing white-blue tail.", "unlock": {"type": "prestige", "stat": "best_virulence", "goal": 7, "text": "Clear Virulence 7 in any mode", "campaign_text": "Clear Stage 7"}, "look": {"afterimage": true, "shape": "disc", "colors": ["#ffffff", "#9be7ff", "#5ce1e6"], "per_frame": 3, "size": [16, 28], "life": 0.45, "spread": 3, "speed": [0, 30]}}
+    {"id": "comet", "cat": "trail", "name": "Comet", "desc": "A blazing white-blue tail.", "unlock": {"type": "prestige", "stat": "best_virulence", "goal": 7, "text": "Clear Virulence 7 in any mode", "campaign_text": "Clear Stage 7"}, "look": {"afterimage": true, "shape": "disc", "colors": ["#ffffff", "#9be7ff", "#5ce1e6"], "per_frame": 3, "size": [16, 28], "life": 0.45, "spread": 3, "speed": [0, 30]}},
+    {"id": "intro_versus", "cat": "intro", "name": "Versus", "desc": "You and the boss slam in, face to face.", "unlock": {"type": "free"}, "look": {"intro": "versus"}},
+    {"id": "intro_dive", "cat": "intro", "name": "Dive", "desc": "Fly down a vessel to where the boss is waiting.", "unlock": {"type": "free"}, "look": {"intro": "dive"}},
+    {"id": "intro_monitor", "cat": "intro", "name": "Heartbeat", "desc": "A heart monitor picks up the threat.", "unlock": {"type": "gold", "cost": 600}, "look": {"intro": "monitor"}},
+    {"id": "intro_casefile", "cat": "intro", "name": "Case File", "desc": "The boss's mugshot, stamped for eating.", "unlock": {"type": "challenge", "stat": "virulence_classic", "goal": 3, "text": "Clear Stage 3 (The Lungs)"}, "look": {"intro": "casefile"}}
   ],
   "retired_sets": ["frost", "inferno", "candy", "toxic", "void", "starlight", "abyss", "neon", "royal"]
 }

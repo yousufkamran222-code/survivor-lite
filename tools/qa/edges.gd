@@ -43,6 +43,7 @@ func _initialize() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.name = "Main"
 	root.add_child(main)
+	main.intro_enabled = false  # the pre-round screen would cover what this checks
 
 
 func _process(_d: float) -> bool:
@@ -150,7 +151,11 @@ func _end_run() -> void:
 	await _secs(0.5)
 	if main.screen == "dead":
 		_press(main._dead[1], "No thanks")
-	await _secs(1.5)
+	# The death beat counts game frames: on a slow renderer they outlast a fixed wait.
+	var until := Time.get_ticks_msec() + 15000
+	while main.screen == "playing" and Time.get_ticks_msec() < until:
+		await process_frame
+	await _secs(1.0)
 
 
 ## Results → Menu, waiting out the gold fly-in and any ad until the menu shows.

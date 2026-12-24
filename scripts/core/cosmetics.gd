@@ -12,6 +12,8 @@ extends RefCounted
 
 ## The cell shapes HeroArt can draw (cosmetics.json "shape" items).
 const SHAPES := ["bandana", "original", "cover", "visor", "amoeba"]
+## The pre-round screens RoundIntro can draw (cosmetics.json "intro" items).
+const INTROS := ["versus", "dive", "monitor", "casefile"]
 const WEAPONS := ["bolt", "orbit", "nova", "chain"]  # the four weapons the old global sets covered
 ## WD D3: every weapon with its own styles (items with "weapon": id).
 const ALL_WEAPONS := ["bolt", "orbit", "nova", "chain", "lash", "mines", "tcells", "ray"]

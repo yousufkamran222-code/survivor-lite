@@ -327,6 +327,8 @@
   },
   "devour": {"_doc": "A dash swallows every small germ it passes through (World._devour_hits): heal per germ (max_heal per dash), recharge_per seconds of dash cooldown back per germ (max_recharge per dash). Elites, bosses and germs wider than max_radius are too big. Off here; the overhaul turns it on (balance.overhaul.devour).", "enabled": false, "max_radius": 18, "reach": 14, "heal": 1.0, "max_heal": 8, "recharge_per": 0.08, "max_recharge": 0.7},
   "overhaul": {
+    "_intro": "The short screen before a round (cosmetics 'intro', RoundIntro). seconds the first time on a stage, retry_seconds when you replay it; any tap or key skips.",
+    "intro": {"enabled": true, "seconds": 1.8, "retry_seconds": 1.1},
     "_devour": "The signature move (2026-12-22): see balance.devour.",
     "devour": {"enabled": true},
     "_doc": "The CrazyGames overhaul (Phase Q + Phase R, docs/CRAZYGAMES_PLAN.md). ON in the CrazyGames build; all_builds = true turns it on in EVERY build (Android, itch) once CrazyGames approves (Yousuf, 2026-11-27: one simple toggle). GameData.overhaul_on / apply_overhaul; Main reads its `overhaul` flag, never `crazygames`, for anything in here. Portal-only things (landscape layout, key hints, no ads, SKIP TUTORIAL) stay in balance.crazygames.",

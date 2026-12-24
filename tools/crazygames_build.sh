@@ -15,6 +15,7 @@ rm -f build/crazygames/*.import
 # The page title follows the project name (kept as before so saves stay put); show the game's name.
 sed -i "s|<title>[^<]*</title>|<title>$(python3 -I -c 'import json;print(json.load(open("data/balance.json"))["title"])')</title>|" build/crazygames/index.html
 tools/web_music.sh build/crazygames
+cp tools/web_loading/loading.js build/crazygames/  # the startup screen (export_presets head_include)
 # The tab icon Godot writes is ~200 KB; its touch icon is the same art at 40 KB
 # (the zip is close to the mobile homepage's 20 MB).
 cp build/crazygames/index.apple-touch-icon.png build/crazygames/index.icon.png

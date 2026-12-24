@@ -33,6 +33,8 @@ static var weapon_names := {}  # weapon id -> display name (tab tooltips, the in
 var _wsel := "bolt"  # the weapon tab open under WEAPONS
 var _wtabs: HBoxContainer
 static var enemy_defs: Array = []
+static var intro_info := {}  # {boss, stage_name, stage_label, accent}: what the INTRO preview shows
+var _intro: RoundIntro  # the INTRO tab's looping preview, over the dish
 
 
 func setup(cosmetics_cfg: Dictionary, palette: Dictionary, back: Callable) -> void:
@@ -78,6 +80,15 @@ func setup(cosmetics_cfg: Dictionary, palette: Dictionary, back: Callable) -> vo
 			_preview.germ_rows.append(i)
 	_preview.custom_minimum_size = Vector2(560, 430) if wide else Vector2(648, UiKit.tall(250, 0.3))
 	frame.add_child(_preview)
+	if darkfield:
+		_intro = RoundIntro.new()
+		_intro.loop = true
+		_intro.boss = intro_info.get("boss", {})
+		_intro.stage_name = str(intro_info.get("stage_name", ""))
+		_intro.stage_label = str(intro_info.get("stage_label", ""))
+		_intro.custom_minimum_size = _preview.custom_minimum_size
+		_intro.visible = false
+		frame.add_child(_intro)
 	var info_card := PanelContainer.new()
 	info_card.add_theme_stylebox_override("panel", UiKit.card(Color(0.14, 0.1, 0.27, 0.95), Color(1, 1, 1, 0.1), 24, 18))
 	left.add_child(info_card)
@@ -126,14 +137,20 @@ func _select_cat(cat: String, animate: bool = false) -> void:
 func _build_tabs() -> void:
 	UiKit.clear(_tabs)
 	for c in cfg.categories:
-		if str(c.id) == "shape" and not darkfield:
-			continue  # shapes are the overhaul's cell (HeroArt)
+		if str(c.id) in ["shape", "intro"] and not darkfield:
+			continue  # the overhaul's cell (HeroArt) and pre-round screens
 		var b := Button.new()
 		b.text = str(c.name).to_upper()
 		b.custom_minimum_size = Vector2(0, 66)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.focus_mode = Control.FOCUS_NONE
-		UiKit.style_button(b, "primary" if c.id == _cat else "secondary", 24)
+		UiKit.style_button(b, "primary" if c.id == _cat else "secondary", 18 if darkfield and not UiKit.wide else 24)
+		if darkfield and not UiKit.wide:  # six tabs on a phone
+			for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+				var sb: StyleBox = b.get_theme_stylebox(st).duplicate()
+				sb.content_margin_left = 6.0
+				sb.content_margin_right = 6.0
+				b.add_theme_stylebox_override(st, sb)
 		UiKit.press_feedback(b)
 		var id: String = c.id
 		b.pressed.connect(func() -> void:
@@ -292,7 +309,17 @@ func _mark_selected(id: String) -> void:
 ## The info area for the selected item, and the preview showing it.
 func _show_selected() -> void:
 	var it := Cosmetics.find(cfg, _sel)
-	_preview.set_look(Cosmetics.look(cfg, _prof(), {("weapon_" + _wsel) if _cat == "weapon" else _cat: _sel}))
+	var shown := Cosmetics.look(cfg, _prof(), {("weapon_" + _wsel) if _cat == "weapon" else _cat: _sel})
+	_preview.set_look(shown)
+	if _intro != null:  # the INTRO tab plays the screen itself instead of the dish
+		var on := _cat == "intro"
+		_intro.visible = on
+		_preview.visible = not on
+		_preview.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT  # (its pops make noise)
+		if on:
+			_intro.style = str(shown.get("intro", {}).get("intro", "versus"))
+			_intro.look = shown
+			_intro.restart()
 	UiKit.clear(_info)
 	if it.is_empty():
 		return
@@ -435,6 +462,8 @@ class Swatch extends Control:
 		var c := size / 2.0
 		var lk: Dictionary = item.get("look", {})
 		match str(item.get("cat", "")):
+			"intro":
+				_draw_intro(c, str(lk.get("intro", "versus")))
 			"shape", "skin":
 				CosmeticArt.draw_cell(self, c, 30.0, worn_skin, 0.8, pal, _cell, _disc, _glow, -0.4, _cell_df, worn_shape)
 			"weapon":  # WD D3: this weapon doing its thing in the style's colour and shape
@@ -470,6 +499,38 @@ class Swatch extends Control:
 			var p := c + Vector2(size.x * 0.32, size.y * 0.28)
 			draw_arc(p + Vector2(0, -6), 7.0, PI, TAU, 10, Color.WHITE, 3.0)
 			draw_rect(Rect2(p + Vector2(-10, -6), Vector2(20, 16)), Color.WHITE)
+
+
+	## A postcard of the intro style.
+	func _draw_intro(c: Vector2, style: String) -> void:
+		var card := Rect2(c - Vector2(68, 40), Vector2(136, 80))
+		match style:
+			"versus":
+				draw_rect(card, Color("#ff2f50"))
+				draw_colored_polygon(PackedVector2Array([card.position, card.position + Vector2(84, 0), card.position + Vector2(52, 80), card.position + Vector2(0, 80)]), Color("#17a2a8"))
+				draw_line(card.position + Vector2(84, 2), card.position + Vector2(52, 78), Color.WHITE, 6.0)
+				draw_string_outline(UiKit.display_font(), c + Vector2(-30, 13), "VS", HORIZONTAL_ALIGNMENT_CENTER, 60, 34, 8, UiKit.OUTLINE)
+				draw_string(UiKit.display_font(), c + Vector2(-30, 13), "VS", HORIZONTAL_ALIGNMENT_CENTER, 60, 34, Color("#ffd166"))
+			"dive":
+				draw_rect(card, Color("#4a0c1e"))
+				for i in 3:
+					draw_arc(c, 34.0 - i * 11.0, 0, TAU, 24, Color("#ff5a74").darkened(0.45 - i * 0.2), 7.0)
+				draw_circle(c, 8.0, Color("#ffb59a"))
+			"monitor":
+				draw_rect(card, Color("#06180f"))
+				var pts := PackedVector2Array()
+				for p in [Vector2(-66, 6), Vector2(-30, 6), Vector2(-20, -4), Vector2(-10, 16), Vector2(2, -32), Vector2(14, 22), Vector2(24, 6), Vector2(66, 6)]:
+					pts.append(c + p)
+				draw_polyline(pts, Color("#3dffa2"), 4.0)
+			"casefile":
+				draw_rect(card, Color("#e6c88e"))
+				draw_rect(card.grow(-6), Color("#fbf3df"))
+				draw_rect(Rect2(c + Vector2(-56, -28), Vector2(46, 50)), Color("#2a1a30"))
+				for i in 3:
+					draw_rect(Rect2(c + Vector2(0, -24 + i * 13), Vector2(52 - i * 8, 5)), Color("#33200f", 0.7))
+				draw_set_transform(c + Vector2(26, 20), -0.2)
+				draw_rect(Rect2(-28, -10, 56, 20), Color("#d11429"), false, 4.0)
+				draw_set_transform(Vector2.ZERO)
 
 
 	## A tiny scene: your cell using the swatch's weapon, the base colour on

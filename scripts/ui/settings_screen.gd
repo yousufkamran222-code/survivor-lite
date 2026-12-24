@@ -12,6 +12,7 @@ var debug_fps_default := false
 var dev_meta: Array = []  # permanent-upgrade defs when the developer tools are on (balance.debug.dev_tools)
 var dev_password := ""  # balance.debug.dev_password; empty = no lock
 var privacy_url := ""  # balance.links.privacy_url (set by Main)
+var on_guide := Callable()  # the Handbook, from the menu's settings (the campaign menu has no button for it)
 static var dev_unlocked := false  # entered the password this session (until the app closes)
 var _code := ""  # digits typed on the keypad
 
@@ -62,6 +63,13 @@ func _build() -> void:
 	add_child(UiKit.label("Choose Fast graphics if the game stutters. Auto quality trims effects when it can't keep up." if mouse else "Max uses your screen's full refresh rate (smoothest). Battery 30 saves the most power. Fast graphics draws at a lower resolution: smoother on slower phones and browsers. Auto quality trims effects when the game can't keep up.", 19, Color(pal.text, 0.55)))
 	for i in range(gfx_from, get_child_count()):
 		get_child(i).set_meta("right", true)
+	if on_guide.is_valid():
+		var guide := UiKit.button("Guide", func() -> void:
+			Save.write()
+			on_guide.call(), 70)
+		guide.add_theme_font_size_override("font_size", UiKit.fs(22))
+		guide.set_meta("nav_id", "handbook")
+		add_child(guide)
 	var tips := UiKit.button("Show tips again", func() -> void: pass, 70)
 	tips.add_theme_font_size_override("font_size", UiKit.fs(22))
 	tips.pressed.connect(func() -> void:
