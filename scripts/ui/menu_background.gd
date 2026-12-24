@@ -25,6 +25,7 @@ var _df_floor: Texture2D
 var _df_germs: Texture2D
 var _germ_rows := 1
 var show_hero := true
+var frenzy := false  # prototype B: turning sunburst behind the menu
 var floor_tex: Texture2D = null  # the campaign: the chosen organ's floor behind the menu
 var quiet := Rect2()  # where the desktop menu's title and buttons are (fractions): germs fade out there
 var deck_colors: Array = []  # W2 desktop hub: one orbiting disc per equipped weapon, in its colour (empty = 3 antibodies)
@@ -104,6 +105,10 @@ func _draw() -> void:
 	# Drifting germs at different depths (dimmed so the UI stays readable):
 	# far ones are soft out-of-focus glows, near ones shaded germs whose eyes
 	# look where they drift. One quad each.
+	if frenzy:
+		var at := Vector2(s.x * 0.5, s.y * 0.34)
+		Frenzy.rays_at(self, at, maxf(s.x, s.y) * 0.75, 18, _t * 0.07, Color(Frenzy.PINK, 0.17))
+		Frenzy.rays_at(self, at, maxf(s.x, s.y) * 0.5, 18, _t * 0.07 + TAU / 36.0, Color(Frenzy.YELLOW, 0.1))
 	for g in _germs:
 		var p := Vector2(g.p.x * s.x, g.p.y * s.y)
 		# Faint over the middle, where the menu is: they sat on the stage nodes and titles.

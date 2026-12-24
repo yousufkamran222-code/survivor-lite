@@ -40,6 +40,8 @@ var _up_seen := 0
 var _xp_flash := 0.0
 var cpu_ms := 0.0  # CPU ms spent drawing the HUD since Main last read it
 var view_ms := 0.0  # set by Main (smoothed WorldView CPU ms)
+var frenzy := false  # prototype B: the arcade cabinet look (overhaul builds)
+var shake_mult := 1.0  # Settings → Screen shake, for the HUD's own jitter
 var level_word := "VIRULENCE"  # "DIFFICULTY" in the campaign (Main)
 var bench_text := ""  # "BENCHMARK 32" while the benchmark runs
 var _perf_text := ""  # line 1: fps, refresh rate, quality tier
@@ -223,7 +225,7 @@ func _draw_pops() -> void:
 		var at := base + Vector2(0, y - 30.0 * f)
 		# Big and coloured with a heavy outline (a grey box read as a debug tag);
 		# the outline keeps it readable over a boss or a hazard.
-		_stext(t.text, at, 1, (40.0 if lean else 30.0) * pop_s, 14.0 if lean else 7.0, Color(t.color, a), 0.92 if lean else 0.6)
+		_stext(t.text, at, 1, (40.0 if lean else 30.0) * (1.25 if frenzy else 1.0) * pop_s, 14.0 if lean else 7.0, Color(t.color, a), 0.92 if lean else 0.6)
 		y -= 46.0 if lean else 36.0
 
 
@@ -824,40 +826,51 @@ func _draw_bars(ci: CanvasItem) -> void:
 	var w := size.x
 	var o := UiKit.OUTLINE
 	# Panel.
-	_rrect(ci, TOP_PANEL, 22.0, Color(0.06, 0.03, 0.13, 0.9 if lean else 0.72))
-	# Level badge: a glossy gold disc with the level.
 	var bc := Vector2(58, 58)
-	_gloss_disc(ci, bc, 34.0, pal.ui_accent)
+	if frenzy:  # a slanted cabinet slab with a hot yellow edge and a star badge
+		Frenzy.plate(ci, Rect2(TOP_PANEL.position, TOP_PANEL.size - Vector2(6, 0)), 8.0, Frenzy.YELLOW, 5.0)
+		var star := PackedVector2Array()
+		for k in 24:
+			star.append(bc + Vector2.from_angle(TAU * k / 24.0) * (48.0 if k % 2 == 0 else 37.0))
+		ci.draw_colored_polygon(star, Frenzy.PINK)
+		_gloss_disc(ci, bc, 33.0, Frenzy.YELLOW)
+	else:
+		_rrect(ci, TOP_PANEL, 22.0, Color(0.06, 0.03, 0.13, 0.9 if lean else 0.72))
+		# Level badge: a glossy gold disc with the level.
+		_gloss_disc(ci, bc, 34.0, pal.ui_accent)
 	var lt := str(world.level)
 	var lfs := 36 if world.level < 100 else 28
-	_text(ci, bc + Vector2(-34, 13), lt, 68.0, lfs, Color("#3a2200"), 0, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(ci, bc + Vector2(-34, 15 if frenzy else 13), lt, 68.0, lfs + (6 if frenzy else 0), Color("#3a2200"), 0, HORIZONTAL_ALIGNMENT_CENTER)
 	# HP bar (with the number) and XP bar.
 	var hp_f := clampf(world.p_hp / maxf(world.p_max_hp, 1.0), 0.0, 1.0)
-	_bar(ci, HP_RECT, hp_f, pal.hp_bar if hp_f > 0.3 else Color("#ff2e4d"))
-	_text(ci, HP_RECT.position + Vector2(10, 19), "%d / %d" % [ceili(world.p_hp), roundi(world.p_max_hp)], HP_RECT.size.x - 20.0, 18, Color.WHITE, 5, HORIZONTAL_ALIGNMENT_LEFT)
-	_bar(ci, XP_RECT, clampf(world.xp / world.xp_next, 0.0, 1.0), pal.xp_bar)
+	_bar(ci, HP_RECT, hp_f, (Frenzy.PINK if frenzy else pal.hp_bar) if hp_f > 0.3 else Color("#ff2e4d"))
+	_text(ci, HP_RECT.position + Vector2(10, 21 if frenzy else 19), "%d / %d" % [ceili(world.p_hp), roundi(world.p_max_hp)], HP_RECT.size.x - 20.0, 23 if frenzy else 18, Color.WHITE, 7 if frenzy else 5, HORIZONTAL_ALIGNMENT_LEFT)
+	_bar(ci, XP_RECT, clampf(world.xp / world.xp_next, 0.0, 1.0), Frenzy.CYAN if frenzy else pal.xp_bar)
+	var tx := 364.0 if frenzy else 372.0  # the clock column (clear of the bigger counters)
 	# Timer (red in the final minute) and the Virulence level under it.
-	_text(ci, Vector2(372, 74), UiKit.fmt_time(world.time), 156.0, 46, pal.player_hurt if world.final_minute else Color.WHITE, 9, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(ci, Vector2(tx, 74), UiKit.fmt_time(world.time), 156.0, 56 if frenzy else 46, pal.player_hurt if world.final_minute else (Frenzy.YELLOW if frenzy else Color.WHITE), 12 if frenzy else 9, HORIZONTAL_ALIGNMENT_CENTER)
 	var vlev := int(world.bal.get("virulence", 1))
 	if world.bal.has("stage"):  # campaign: the stage, and how long until its boss (critic round 2: no visible goal)
 		var due := world.boss_due_t()
 		var bcol := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
 		if due > 0.0 and not world.boss_killed and world.boss_spawn_t < 0.0:
 			var soon := world.boss_arrive_t > 0.0 or due - world.time < 1.0  # (critic round 4: "BOSS IN 0:00" sat through her telegraph)
-			_text(ci, Vector2(372, 100), "INCOMING!" if soon else "BOSS IN %s" % UiKit.fmt_time(maxf(due - world.time, 0.0)), 156.0, 20, bcol, 5, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(ci, Vector2(tx, 100), "INCOMING!" if soon else "BOSS IN %s" % UiKit.fmt_time(maxf(due - world.time, 0.0)), 156.0, 20, bcol, 5, HORIZONTAL_ALIGNMENT_CENTER)
 		elif world.boss_killed:
-			_text(ci, Vector2(372, 98), "CLEARED!", 156.0, 16, Color("#7cff9b"), 4, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(ci, Vector2(tx, 98), "CLEARED!", 156.0, 16, Color("#7cff9b"), 4, HORIZONTAL_ALIGNMENT_CENTER)
 		else:
-			_text(ci, Vector2(372, 98), "BOSS FIGHT!", 156.0, 16, bcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
+			_text(ci, Vector2(tx, 98), "BOSS FIGHT!", 156.0, 16, bcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
 	elif vlev > 1:
-		_text(ci, Vector2(372, 98), "%s %d" % [level_word, vlev], 156.0, 16, Color("#ff5a7a"), 4, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(ci, Vector2(tx, 98), "%s %d" % [level_word, vlev], 156.0, 16, Color("#ff5a7a"), 4, HORIZONTAL_ALIGNMENT_CENTER)
 	# Kills and run gold, two matching rows (gold brightens in a frenzy).
 	var gcol: Color = pal.ui_accent if world.outbreak_t <= 0.0 else Color(1, 0.95, 0.6)
 	var rows := [["skull", Color("#cfd2ff"), str(world.kills), Color.WHITE, 46.0], ["gold", pal.ui_accent, str(world.run_gold_now()), gcol, 84.0]]
+	var rfs := 26 if frenzy else 24
+	var rx := 594.0 if frenzy else 600.0
 	for row in rows:
-		var tw := font.get_string_size(row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(24)).x
-		IconArt.draw(ci, "bare_" + str(row[0]) if row[0] == "skull" else str(row[0]), Vector2(600.0 - tw - 17.0, row[4]), 24.0, row[1])
-		_text(ci, Vector2(500, float(row[4]) + 9.0), row[2], 100.0, 24, row[3], 5, HORIZONTAL_ALIGNMENT_RIGHT)
+		var tw := font.get_string_size(row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(rfs)).x
+		IconArt.draw(ci, "bare_" + str(row[0]) if row[0] == "skull" else str(row[0]), Vector2(rx - tw - 17.0, row[4]), float(rfs), row[1])
+		_text(ci, Vector2(rx - 100.0, float(row[4]) + rfs * 0.38), row[2], 100.0, rfs, row[3], 7 if frenzy else 5, HORIZONTAL_ALIGNMENT_RIGHT)
 	# Second row, right: the mode's readout.
 	var readout := ""
 	if world.conv_on:
@@ -895,9 +908,13 @@ func _draw_bars(ci: CanvasItem) -> void:
 		var bname := str(world.bal.rift.boss.name) if world.rift_state == World.RIFT_ACTIVE else str(world.enemy_defs[world.e_type[world.boss_index]].name)
 		if lean and size.x > size.y:  # campaign desktop: in the top strip beside the panel, out of the fight (critic round 2)
 			r = Rect2(TOP_PANEL.end.x + 40.0, 58.0, w - TOP_PANEL.end.x - 40.0 - 150.0, 20.0)
-			_rrect(ci, Rect2(r.position.x - 16.0, 16.0, r.size.x + 32.0, 76.0), 20.0, Color(0.06, 0.03, 0.13, 0.86))  # damage numbers ran through her name
-			_text(ci, Vector2(r.position.x, 46.0), bname.to_upper(), r.size.x, 24, GameData.color(str(world.boss_def.get("color", "#ffffff"))).lightened(0.3), 6, HORIZONTAL_ALIGNMENT_CENTER)
-			_bar(ci, r, f, pal.hp_bar)
+			if frenzy:
+				Frenzy.plate(ci, Rect2(r.position.x - 16.0, 12.0, r.size.x + 32.0, 84.0), 8.0, Frenzy.PINK, 5.0)
+				r = Rect2(r.position.x + 4.0, 56.0, r.size.x - 8.0, 26.0)
+			else:
+				_rrect(ci, Rect2(r.position.x - 16.0, 16.0, r.size.x + 32.0, 76.0), 20.0, Color(0.06, 0.03, 0.13, 0.86))  # damage numbers ran through her name
+			_text(ci, Vector2(r.position.x, 46.0), bname.to_upper(), r.size.x, 30 if frenzy else 24, Frenzy.YELLOW if frenzy else GameData.color(str(world.boss_def.get("color", "#ffffff"))).lightened(0.3), 8 if frenzy else 6, HORIZONTAL_ALIGNMENT_CENTER)
+			_bar(ci, r, f, Frenzy.PINK if frenzy else pal.hp_bar)
 			for ph in world.boss_def.get("phase_at", []):  # her phase marks
 				var x := r.position.x + r.size.x * float(ph)
 				ci.draw_line(Vector2(x, r.position.y - 3.0), Vector2(x, r.end.y + 3.0), Color(1, 1, 1, 0.7), 3.0)
@@ -1032,7 +1049,7 @@ func _draw_strip(ci: CanvasItem) -> void:
 	if quiet and evo_seq.is_empty():
 		return  # under an overlay (the buttons aren't drawn either)
 	var dc := dash_center()
-	_text(ci, dc + Vector2(-dash_radius, 10), "DASH", dash_radius * 2.0, 28, Color(1, 1, 1, 1.0 if world.can_dash() else 0.45), 7 if world.can_dash() else 0, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(ci, dc + Vector2(-dash_radius, 13 if frenzy else 10), "DASH", dash_radius * 2.0, 38 if frenzy else 28, Color(1, 1, 1, 1.0 if world.can_dash() else 0.45), 7 if world.can_dash() else 0, HORIZONTAL_ALIGNMENT_CENTER)
 	if lean and size.y > size.x and world.ability != "":  # phone: an hourglass alone said nothing
 		var ac := ability_center()
 		_text(ci, ac + Vector2(-90.0, POWER_R + 30.0), str(world.ab.get("name", world.ability)).to_upper(), 180.0, 20, Color.WHITE, 6, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1147,7 +1164,10 @@ func _draw_dash_button() -> void:
 	var c := dash_center()
 	var ready := world.can_dash()
 	var max_c := world.dash_max_charges()
-	_gloss_disc(self, c, dash_radius, Color(IconArt.COLORS.dash, 0.82) if ready else Color(0.24, 0.2, 0.38, 0.6))
+	if frenzy and ready:  # a slow breathing halo: "hit me"
+		var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
+		_dot(self, c, dash_radius + 9.0 + 5.0 * k, Color(Frenzy.YELLOW, 0.9))
+	_gloss_disc(self, c, dash_radius, (Color(Frenzy.PINK, 0.97) if frenzy else Color(IconArt.COLORS.dash, 0.82)) if ready else Color(0.24, 0.2, 0.38, 0.6))
 	if world.p_dash_charges < max_c:
 		var f := 1.0 - world.p_dash_cd / world.dash_cooldown()
 		Strokes.arc(self, c, dash_radius - 6.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(f, 0.0, 1.0), 48, Color(pal.xp_bar, 0.8), 6.0)
@@ -1248,7 +1268,11 @@ func _draw_owned(ci: CanvasItem) -> void:
 	# in a badge (the evolved icon carries its own star), then a "+N" chip for
 	# passives. Tapping it opens the paused build overlay (Main / BuildScreen).
 	var r := build_rect()
-	_rrect(ci, r, 20.0, Color(0.06, 0.03, 0.13, 0.86 if lean else 0.62))
+	if frenzy:
+		_rrect(ci, r.grow(3.0), 14.0, Frenzy.PINK)
+		_rrect(ci, r, 12.0, Color(Frenzy.PANEL, 0.96))
+	else:
+		_rrect(ci, r, 20.0, Color(0.06, 0.03, 0.13, 0.86 if lean else 0.62))
 	var px := STRIP_PX
 	var x := r.position.x + STRIP_PAD + px / 2.0
 	var cy := r.position.y + r.size.y / 2.0
@@ -1461,9 +1485,69 @@ func _streak_style(n: int) -> Array:
 	return [col, str(tiers[t].name), t]
 
 
+## Prototype B: the combo cabinet. A slanted marquee on the right edge: a huge
+## count, the tier name on a solid strip, a segmented heat bar to the next
+## tier and the drain timer. It grows and rattles harder by tier.
+func _draw_frenzy_combo(w: float) -> void:
+	var n := world.streak
+	var wide := size.x > size.y
+	var base_w := 250.0 if wide else 216.0
+	var top := 196.0 if wide else 392.0
+	if _streak_end_t < 0.6 and n < streak_show:
+		var k := _streak_end_t / 0.6
+		var st0 := _streak_style(_streak_end_n)
+		_stext("x%d" % _streak_end_n, Vector2(w - 40.0, top + 90.0 + 80.0 * k * k), 2, 64.0, 10.0, Color(st0[0], 1.0 - k))
+	if n < streak_show:
+		return
+	var st := _streak_style(n)
+	var tier: int = st[2]
+	var col: Color = st[0] if tier > 0 else Frenzy.YELLOW
+	var tname: String = st[1] if str(st[1]) != "" else "HITS"
+	var grow := (1.0 + 0.055 * maxi(tier, 0)) * (1.0 + 0.16 * _streak_pop * _streak_pop + 0.14 * _streak_burst)
+	var heat := 0.0 if tier < 2 else (tier - 1) * 0.7
+	var jit := Vector2.ZERO
+	if heat > 0.0 or _streak_pop > 0.0:
+		var t := Time.get_ticks_msec() / 1000.0
+		jit = Vector2(sin(t * 53.0), cos(t * 61.0)) * (heat + (2.0 + maxi(tier, 0)) * _streak_pop * 1.6) * shake_mult
+	var pw := base_w * grow
+	var ph := 138.0 * grow
+	var r := Rect2(Vector2(w - pw - 26.0, top) + jit, Vector2(pw, ph))
+	if _streak_burst > 0.0:
+		var spread := 1.0 - _streak_burst
+		Frenzy.rays_at(self, r.get_center(), 120.0 + 220.0 * spread, 12, spread, Color(col, 0.55 * _streak_burst))
+	Frenzy.plate(self, r, 14.0 * grow, col, 6.0)
+	_stext("x%d" % n, Vector2(r.get_center().x, r.position.y + ph * 0.56), 1, 72.0 * grow, 12.0, Color.WHITE, 1.0)
+	var strip := Rect2(r.position.x - 6.0, r.position.y + ph * 0.65, pw, ph * 0.23)
+	Frenzy.slant(self, strip, 4.0, col)
+	var fs := minf(24.0 * grow, strip.size.y * 0.95)
+	while fs > 16.0 and _stext_w(tname, fs) > pw - 24.0:
+		fs -= 2.0
+	_stext(tname, Vector2(strip.get_center().x, strip.end.y - strip.size.y * 0.18), 1, fs, 4.0, Color.WHITE, 1.0)
+	# Heat: ten chunky segments from this tier to the next.
+	var tiers: Array = world.bal.streak.tiers
+	var from := int(tiers[tier].at) if tier >= 0 else 0
+	var to := int(tiers[tier + 1].at) if tier + 1 < tiers.size() else from * 2
+	var fill := clampf(float(n - from) / maxf(float(to - from), 1.0), 0.0, 1.0)
+	var seg := (pw - 10.0) / 10.0
+	for i in 10:
+		var sr := Rect2(r.position.x + 5.0 + seg * i, r.end.y + 8.0, seg - 4.0, 16.0)
+		Frenzy.slant(self, sr.grow(2.0), 3.0, Frenzy.INK)
+		Frenzy.slant(self, sr, 3.0, (Frenzy.YELLOW if i < 7 else Frenzy.PINK) if i < int(fill * 10.0) else Color(0.25, 0.18, 0.4))
+	# Time left before it breaks.
+	var left := clampf(1.0 - world.streak_t / float(world.bal.streak.window_s), 0.0, 1.0)
+	draw_rect(Rect2(r.position.x + 5.0, r.end.y + 30.0, pw - 10.0, 7.0), Color(Frenzy.INK, 0.8))
+	draw_rect(Rect2(r.position.x + 5.0, r.end.y + 30.0, (pw - 10.0) * left, 7.0), Color.WHITE)
+	if world.streak_buff >= 0:
+		var bt := "+%d%% DMG  +%d%% SPD" % [roundi(world.skill_buff("damage") * 100.0), roundi(world.skill_buff("speed") * 100.0)]
+		_rtext(bt, Vector2(w - 26.0, r.end.y + 66.0), 22, 8, col)
+
+
 func _draw_streak(w: float) -> void:
 	if lean and _big_toast():
 		return  # a boss name card is up: the combo counter waits (critic round 4: they collided on phones)
+	if frenzy:
+		_draw_frenzy_combo(w)
+		return
 	var right := w - 24.0
 	var base_y := 380.0  # right edge, below the toasts and the boss bar
 	# The last streak floats up and fades after it breaks.
@@ -1610,7 +1694,20 @@ func _draw_toast_card(w: float, ty: float, tsc: float) -> void:
 		sizes.append(px)
 		wide_px = maxf(wide_px, tw)
 		hgt += px * 1.3
-	var card := Rect2(w / 2.0 - wide_px / 2.0 - 30.0, ty - float(sizes[0]) * 0.95 - 8.0, wide_px + 60.0, hgt + 18.0)
+	var slam := 1.0
+	var jolt := Vector2.ZERO
+	if frenzy:  # banners slam in: big to size in a blink, then a short rattle
+		var age := float(head.t)
+		var fit := (w - 90.0) / maxf(wide_px, 1.0)
+		slam = minf(1.0 + 0.7 * pow(clampf(1.0 - age / 0.16, 0.0, 1.0), 2.0), maxf(fit, 1.0))
+		if age > 0.14 and age < 0.34:
+			jolt = Vector2(sin(age * 90.0), cos(age * 70.0)) * 9.0 * (0.34 - age) * 5.0 * shake_mult
+		for i in sizes.size():
+			sizes[i] = float(sizes[i]) * slam
+		wide_px *= slam
+		hgt *= slam
+		ty += jolt.y
+	var card := Rect2(w / 2.0 - wide_px / 2.0 - 30.0 + jolt.x, ty - float(sizes[0]) * 0.95 - 8.0, wide_px + 60.0, hgt + 18.0)
 	var medal: Dictionary = head.get("medal", {})
 	var medal_w := 0.0
 	if not medal.is_empty():  # a trophy card: the medal sits left of its two lines
@@ -1625,10 +1722,20 @@ func _draw_toast_card(w: float, ty: float, tsc: float) -> void:
 			var bs := (world.e_pos[world.boss_index] - cam_pos) * cam_zoom + size / 2.0
 			if card.grow(world.e_rad[world.boss_index] * cam_zoom * 0.6).has_point(bs):
 				see = minf(see, 0.6)
-	var sb := UiKit._box(Color(0.07, 0.04, 0.13, 0.86 * a * see), 22, 0)
-	sb.set_border_width_all(3)
-	sb.border_color = Color(head.color, 0.85 * a * see)
-	draw_style_box(sb, card)
+	if frenzy:
+		var edge := Color(head.color, a * see)
+		Frenzy.plate(self, card, 16.0, edge, 7.0)
+		for s in [-1.0, 1.0]:  # arrowheads punching in from both sides
+			var tip := Vector2(card.get_center().x + s * (card.size.x / 2.0 + 24.0), card.get_center().y)
+			if tip.x > 40.0 and tip.x < w - 40.0:
+				for q in 2:
+					var t0 := tip + Vector2(s * 26.0 * q, 0)
+					draw_colored_polygon(PackedVector2Array([t0, t0 + Vector2(s * 22.0, -20.0), t0 + Vector2(s * 22.0, 20.0)]), Color(Frenzy.YELLOW if q == 0 else Frenzy.PINK, a * see))
+	else:
+		var sb := UiKit._box(Color(0.07, 0.04, 0.13, 0.86 * a * see), 22, 0)
+		sb.set_border_width_all(3)
+		sb.border_color = Color(head.color, 0.85 * a * see)
+		draw_style_box(sb, card)
 	var cx := w / 2.0 + medal_w / 2.0
 	if not medal.is_empty():
 		var mr := card.size.y * 0.36
@@ -1882,8 +1989,16 @@ func _draw_title(w: float) -> void:
 	var ts := 84
 	while ts > 40 and font.get_string_size(title_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > w - 36.0:
 		ts -= 4  # "RELAPSE: BLOODSTREAM" ran off a phone
-	draw_string_outline(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(ts), 16, Color(UiKit.OUTLINE, a))
-	draw_string(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(ts), Color(pal.ui_accent, a))
+	if frenzy:  # the stage name slams onto a slanted pink banner
+		var fs_t := float(ts) * (1.0 + 0.8 * pow(clampf(1.0 - title_t / 0.2, 0.0, 1.0), 2.0))
+		fs_t = minf(fs_t, ts * (w - 40.0) / maxf(_stext_w(title_text, ts), 1.0))
+		var tw := _stext_w(title_text, fs_t)
+		Frenzy.plate(self, Rect2(w / 2.0 - tw / 2.0 - 26.0, 250.0 - fs_t * 0.95, tw + 52.0, fs_t * 1.2), 18.0, Color(Frenzy.YELLOW, a), 7.0, Color(Frenzy.PINK, 1.0))
+		_stext(title_text, Vector2(w / 2.0, 250), 1, fs_t, 14.0, Color(Color.WHITE, a), 1.0)
+		rise = 8.0
+	else:
+		draw_string_outline(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(ts), 16, Color(UiKit.OUTLINE, a))
+		draw_string(font, Vector2(0, 250 + rise), title_text, HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(ts), Color(pal.ui_accent, a))
 	var fs := 28  # a long stage line wraps (shrunk to one line it was unreadable on a phone)
 	var sw := minf(w - 40.0, 900.0)
 	var at := Vector2((w - sw) / 2.0, 300 + rise)

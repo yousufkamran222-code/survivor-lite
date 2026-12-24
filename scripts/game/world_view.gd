@@ -444,6 +444,8 @@ func consume(events: Array) -> void:
 				_mark_killing_blow(int(ev.get("uid", -1)))
 				_add_fx({"kind": "pop", "pos": ev.pos, "color": c, "r": ev.radius, "life": 0.18}, max_fx)
 				_add_fx({"kind": "kring", "pos": ev.pos, "color": c, "r": ev.radius, "life": 0.22}, max_fx + 10)
+				if _kills_this_frame <= int(juice.get("pop_ring", 0)):  # arcade: a fat shock ring on the first few pops of a frame
+					_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius) * 3.6, "life": 0.2, "color": Frenzy.YELLOW if ev.elite else c.lightened(0.45), "w": 9.0, "a": 0.85}, max_fx + 6)
 				if not ev.get("quiet", false):  # (her landing / death wave: no carpet of stains, critic round 5)
 					_add_splat(ev.pos, ev.radius * (3.4 if ev.elite else 2.6), c)
 				if ev.get("gilded", false):
@@ -1108,6 +1110,8 @@ func glance(at: Vector2) -> void:
 
 ## Short zoom-in for a big moment (decays at juice.cam_punch_decay per s).
 func add_zoom_punch(amount: float) -> void:
+	if float(juice.get("pop_ring", 0)) > 0.0:  # the bigger arcade kicks follow the screen-shake setting
+		amount *= minf(shake_setting, 1.0)
 	_zoom_punch = maxf(_zoom_punch, amount * float(juice.get("cam_punch_mult", 1.0)))
 
 

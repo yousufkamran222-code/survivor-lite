@@ -450,7 +450,7 @@
     "text_in": {"online": {"Pandemic": "Eradicator"}, "enemies": {"Spore": "Speck"}},
     "_presentation": "Merged into balance when the overhaul is on (GameData.apply_overhaul): juice + palette only (drawn bolt size, kill flash/burst, colours). Visual, never gameplay (a test checks only juice/palette are touched).",
     "presentation": {
-      "juice": {"germ_wobble": 0.075, "germ_wobble_hz": 0.9, "num_cap": 40, "bullet_scale": 1.15, "kill_flash_scale": 1.7, "kill_burst_particles": 12, "kill_burst_speed": 1.25, "splat_max": 90, "splat_s": 8.0, "splat_darken": -0.35, "splat_alpha": 0.14, "num_max": 28, "num_base_px": 21, "num_small_alpha": 1.0, "num_small_scale": 0.8, "num_big_scale": 1.15, "num_kill_scale": 0.25, "num_crit_scale": 0.5, "num_rise": 290, "gem_scale": 1.15, "pop_ghost_s": 0.13, "flash_mix": 0.65, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5},
+      "juice": {"germ_wobble": 0.075, "germ_wobble_hz": 0.9, "num_cap": 40, "bullet_scale": 1.15, "kill_flash_scale": 2.1, "kill_burst_particles": 15, "kill_burst_speed": 1.55, "splat_max": 90, "splat_s": 8.0, "splat_darken": -0.35, "splat_alpha": 0.14, "num_max": 28, "num_base_px": 21, "num_small_alpha": 1.0, "num_small_scale": 0.8, "num_big_scale": 1.15, "num_kill_scale": 0.25, "num_crit_scale": 0.5, "num_rise": 290, "gem_scale": 1.15, "pop_ghost_s": 0.13, "flash_mix": 0.65, "pickup_pitch_step": 0.05, "pickup_pitch_max": 0.9, "pickup_chain_s": 0.5, "pop_ring": 4, "multikill_shake": 1.1, "multikill_shake_max": 13, "cam_punch_level": 0.06, "cam_punch_streak": 0.06, "cam_punch_elite": 0.08, "cam_punch_boss": 0.12, "hitstop_elite_s": 0.13, "hitstop_boss_kill_s": 0.3, "shake_boss_kill": 34, "streak_show": 5},
       "palette": {"background": "#10223a", "enemy_shot": "#ff3b6b"}
     },
     "_art": "R1 (2026-11-27): 'darkfield' = the dark-field microscope art (assets/processed/overhaul/, built by tools/build_assets.py --overhaul: rim-lit germ atlas with one row per enemy type, player cell, slide floor with a counting grid; bullets/particles/gems/shots drawn additive). '' = the old art. enemy_colors replace data/enemies.json colours (visual only).",
@@ -621,6 +621,7 @@
     "invincible": false
   },
   "juice": {
+    "pop_ring": 0,
     "flash_s": 0.08,
     "knockback_decay": 9.0,
     "shake_hurt": 12,

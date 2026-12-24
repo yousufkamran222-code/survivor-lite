@@ -896,6 +896,8 @@ func _handle_events(events: Array) -> void:
 					hud.toast("Boss  ·  " + str(world.boss_def.get("intro", "hunts you, pulls you in, slams where you stand")), Color(pal.text, 0.85), 2.6, 24.0)
 			"boss_killed":
 				_moments.append([world.time, "boss_down"])
+				if overhaul and not campaign:  # (the campaign's stage clear has its own words)
+					hud.toast("BOSS DOWN!", Frenzy.YELLOW, 1.8, 64.0)
 				Sfx.play("boss", 0.0)
 				hitstop = maxf(hitstop, float(bal.juice.hitstop_boss_kill_s))
 				_start_slowmo(float(bal.juice.get("slowmo_boss_s", 0.0)), float(bal.juice.get("slowmo_scale", 1.0)))
@@ -1117,6 +1119,9 @@ func _handle_events(events: Array) -> void:
 				Sfx.play("crunch", 0.06)
 				Sfx.vibrate(60)
 				hitstop = maxf(hitstop, float(bal.juice.get("hitstop_elite_s", 0.0)))
+				if overhaul:
+					view.add_shake(14.0)
+					hud.toast("ELITE POPPED!", Frenzy.YELLOW, 1.1, 48.0)
 			"evolution":
 				_evo_moments.append(ev)  # played when the chest closes
 				_moments.append([world.time, "evolution"])
@@ -1265,6 +1270,13 @@ func _on_streak_milestone(ev: Dictionary) -> void:
 	Sfx.vibrate(30 + 15 * maxi(t, 0))
 	view.add_shake(3.0 + 1.5 * maxi(t, 0))
 	hud.streak_burst()
+	if overhaul and t >= 2:  # a big milestone: a beat of hit-stop and a slam
+		hitstop = maxf(hitstop, 0.07)
+		view.add_shake(8.0 + 2.0 * t)
+		view.add_zoom_punch(float(bal.juice.get("cam_punch_streak", 0.0)))
+		if hud.toasts.is_empty():
+			var tiers: Array = bal.streak.tiers
+			hud.toast("%s!" % str(tiers[mini(t, tiers.size() - 1)].name), GameData.color(tiers[mini(t, tiers.size() - 1)].color), 1.1, 56.0)
 
 
 ## Starts a run in the selected mode, or the Patient Zero prologue (a
@@ -1404,6 +1416,8 @@ func _start_run(prologue: bool = false) -> void:
 	hud.world = world
 	hud.level_word = str(data.difficulty.name).to_upper()
 	hud.lean = campaign or _side != ""
+	hud.frenzy = overhaul
+	hud.shake_mult = view.shake_setting
 	hitstop = 0.0
 	_slowmo = 0.0
 	_mega_kills.clear()
@@ -1601,6 +1615,7 @@ func _apply_settings() -> void:
 	Sfx.apply_settings()
 	hud.show_perf = Save.show_fps == 1 or (Save.show_fps == -1 and bool(bal.get("debug", {}).get("show_perf", false)))
 	view.shake_setting = Save.shake
+	hud.shake_mult = Save.shake
 	_apply_fps()
 	_apply_graphics()
 
@@ -2001,25 +2016,30 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	title.word = str(bal.title).to_upper()
 	title.fs = 56 if wide else 82
 	title.centred = true
-	title.gold = pal.ui_accent
+	title.gold = Frenzy.YELLOW if overhaul else pal.ui_accent
+	_menu_bg.frenzy = overhaul
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 12)
 	gear.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	top.add_child(gear)
 	var mid: Control = title if wide else Control.new()  # a phone's title has its own row
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if wide and overhaul:
+		mid = _marquee(title, 440.0)
 	top.add_child(mid)
 	var gold := _gold_pill()
 	gold.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	top.add_child(gold)
 	col.add_child(top)
 	if not wide:
-		col.add_child(title)
+		col.add_child(_marquee(title, 600.0) if overhaul else title)
 	var relapse_open := _stages_cleared() >= _base_stage_count() and _stage_count() > _base_stage_count()
 	# The picture takes what's left.
 	var next := _next_opening()
 	var extra := (60.0 if relapse_open else 0.0) + (36.0 if next != "" else 0.0)
-	var art_h := clampf(view_h - (615.0 if wide else 865.0) - extra, 190.0, 520.0)
+	if overhaul:
+		extra += 40.0 if wide else 44.0  # the marquee and the bigger PLAY
+	var art_h := clampf(view_h - (615.0 if wide else 865.0) - extra, 150.0 if overhaul else 190.0, 520.0)
 	_stage_art = StageArt.new()
 	_stage_art.look = _menu_bg.look
 	_stage_art.custom_minimum_size = Vector2(0, art_h)
@@ -2057,6 +2077,8 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	# PLAY, with the starting weapon beside it.
 	_stage_play = _play_button()
 	_stage_play.custom_minimum_size = Vector2(440, 110 if wide else 132)
+	if overhaul:
+		_frenzy_play(_stage_play, wide)
 	var play_row := HBoxContainer.new()
 	play_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	play_row.add_theme_constant_override("separation", 10)
@@ -2128,6 +2150,13 @@ func _style_level(b: Button, open: bool, done: bool, selected: bool) -> void:
 	var sb := UiKit._box(Color("#4a3a86") if selected else (Color("#2a2150") if open else Color(0.1, 0.08, 0.18, 0.85)), 20, 0)
 	sb.set_border_width_all(6 if selected else 3)
 	sb.border_color = Color("#ffd166") if selected else (Color("#3cc96b") if done else (Color("#6a54c8") if open else Color("#3b3358")))
+	if overhaul:
+		sb.set_corner_radius_all(10)
+		sb.bg_color = Color("#c01663") if selected else (Color("#22104a") if open else Color(0.07, 0.04, 0.13, 0.9))
+		sb.border_color = Frenzy.YELLOW if selected else (Color("#4dff8a") if done else (Frenzy.CYAN if open else Color("#3b3358")))
+		sb.shadow_color = Color(0, 0, 0, 0.55)
+		sb.shadow_size = 2
+		sb.shadow_offset = Vector2(0, 8 if selected else 5)
 	for st in ["normal", "hover", "focus", "pressed", "hover_pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, sb)
 
@@ -2141,7 +2170,7 @@ func _round_button(id: String, icon_key: String, text: String, on_press: Callabl
 	b.custom_minimum_size = Vector2(84, 84)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	for st in ["normal", "hover", "focus", "pressed", "hover_pressed", "disabled"]:
-		b.add_theme_stylebox_override(st, UiKit.orb(Color("#6a54c8"), Color(0, 0, 0, 0)))
+		b.add_theme_stylebox_override(st, UiKit.orb(ORB_FACES.get(id, Color("#6a54c8")) if overhaul else Color("#6a54c8"), Color(0, 0, 0, 0)))
 	UiKit.press_feedback(b)
 	b.set_meta("nav_id", "feature_%s" % id)
 	var ic := UpgradeIcon.make(icon_key, pal.ui_accent, 50)
@@ -2195,6 +2224,45 @@ func _next_opening() -> String:
 			names.append(nm.replace(" ", "\u00a0"))  # a wrap never splits a name
 	return "" if names.is_empty() else "Clear Stage %d to open %s" % [at, " + ".join(names)]
 
+
+## Prototype B: a bulb-lit marquee around the logo.
+func _marquee(title: Control, width: float) -> Control:
+	var holder := CenterContainer.new()
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var p := PanelContainer.new()
+	var sb := UiKit._box(Color(0.09, 0.04, 0.17, 0.94), 18, 6)
+	sb.set_border_width_all(6)
+	sb.border_color = Frenzy.PINK
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size.x = width
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(title)
+	Frenzy.Bulbs.around(p, -3.0)
+	holder.add_child(p)
+	return holder
+
+
+## Prototype B: the giant arcade PLAY. Bigger, hotter, ringed in bulbs and
+## pumping harder than the plain one.
+func _frenzy_play(b: Button, wide: bool) -> void:
+	b.custom_minimum_size = Vector2(500, 124 if wide else 150)
+	for st in ["normal", "hover", "pressed", "focus", "hover_pressed", "disabled"]:
+		var sb := UiKit._box(Frenzy.YELLOW if st != "pressed" else Color("#ffb020"), 20, 0)
+		sb.set_border_width_all(7)
+		sb.border_width_bottom = 14 if st != "pressed" else 9
+		sb.border_color = Color("#d61c6c")
+		sb.shadow_color = Color(Frenzy.PINK, 0.55)
+		sb.shadow_size = 12
+		b.add_theme_stylebox_override(st, sb)
+	Frenzy.Bulbs.around(b, -5.0)
+	var beat := b.create_tween().set_loops()  # two quick pumps and a rest
+	for k in 2:
+		beat.tween_property(b, "scale", Vector2(1.045, 1.045), 0.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		beat.tween_property(b, "scale", Vector2.ONE, 0.17).set_trans(Tween.TRANS_SINE)
+	beat.tween_interval(0.9)
+
+
+const ORB_FACES := {"shop": Color("#e0a016"), "style": Color("#ff2e88"), "trophies": Color("#ff7a1f"), "dailies": Color("#13b96a"), "infection": Color("#0fb6d6"), "lab": Color("#8b4dff")}
 
 ## Each feature tile has its own colour.
 const TILE_FACES := {"shop": Color("#a8761c"), "lab": Color("#1f8a57"), "dailies": Color("#bd5f22"), "infection": Color("#1a7f94"), "style": Color("#a83a7c")}
@@ -2388,9 +2456,10 @@ func _play_button() -> Button:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(l)
 	b.resized.connect(func() -> void: b.pivot_offset = b.size / 2.0)
-	var pulse := b.create_tween().set_loops()
-	pulse.tween_property(b, "scale", Vector2(1.025, 1.025), 0.8).set_trans(Tween.TRANS_SINE)
-	pulse.tween_property(b, "scale", Vector2.ONE, 0.8).set_trans(Tween.TRANS_SINE)
+	if not overhaul:
+		var pulse := b.create_tween().set_loops()
+		pulse.tween_property(b, "scale", Vector2(1.025, 1.025), 0.8).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(b, "scale", Vector2.ONE, 0.8).set_trans(Tween.TRANS_SINE)
 	b.set_meta("_hover_fb", true)  # its own feedback: the grow would fight the breath
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.mouse_entered.connect(func() -> void:
@@ -4077,7 +4146,16 @@ func _show_levelup() -> void:
 		root.visible = true
 		root.modulate.a = 0.0
 		root.create_tween().tween_property(root, "modulate:a", 1.0, 0.16)
-	UiKit._pop(title, 0.0, 0.7)
+	if overhaul:  # the arcade punch-in: headline, rays, then each card
+		title.add_theme_font_size_override("font_size", UiKit.fs(88))
+		title.add_theme_color_override("font_color", Frenzy.YELLOW)
+		title.add_theme_constant_override("outline_size", 22)
+		Frenzy.Burst.behind(title, Frenzy.PINK, 420.0, 0.4)
+		Frenzy.slam(title, 0.0, 2.6)
+		for ci_n in _cards.size():
+			Frenzy.slam(_cards[ci_n], 0.07 + 0.09 * ci_n, 1.35, 0.3)
+	else:
+		UiKit._pop(title, 0.0, 0.7)
 	# Ignore taps for a moment so a finger still dragging can't mis-pick.
 	for b in buttons:
 		b.disabled = true
@@ -4358,6 +4436,13 @@ func _upgrade_card(id: String) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	var sb := UiKit.card(Color("#2b2158"), frame, 22, 12)
 	sb.set_border_width_all(5 if (evo_ready or mutated) else 4)
+	if overhaul:  # thicker, hotter frames with a hard drop shadow
+		sb.bg_color = Color("#22104a")
+		sb.set_border_width_all(8)
+		sb.set_corner_radius_all(14)
+		sb.shadow_color = Color(frame, 0.45)
+		sb.shadow_size = 10
+		sb.shadow_offset = Vector2(0, 8)
 	if tall:
 		sb.border_width_top = 12
 	else:
@@ -5057,6 +5142,15 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	var sub := UiKit.display(UiKit.label(sub_text, 20, Color(1, 1, 1, 0.75)), 4)
 	bv.add_child(sub)
 	col.add_child(bv)
+	if overhaul:
+		title.add_theme_font_size_override("font_size", UiKit.fs(66 if tight else 80))
+		title.add_theme_color_override("font_color", Frenzy.YELLOW if won else Frenzy.PINK)
+		title.add_theme_constant_override("outline_size", 20)
+		Frenzy.Burst.behind(title, Frenzy.YELLOW if won else Frenzy.PINK, 380.0, 0.36 if won else 0.2)
+		if animate:
+			Frenzy.slam(title, 0.05, 3.0, 0.3)
+			Sfx.play("thump", 0.0, 0.8)
+			view.add_shake(12.0)
 	if campaign and stage_k >= 0 and won and overhaul:  # critic round 6: the boss you beat, stamped CURED
 		var holder := Control.new()
 		holder.custom_minimum_size = Vector2(0, 132 if tight else 176)
@@ -5129,7 +5223,10 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	grid.add_theme_constant_override("v_separation", 12)
 	var ti := 0
 	for tile in tiles:
-		grid.add_child(_stat_tile(tile[0], float(tile[1]), tile[2], t + 0.08 * ti if animate else -1.0))
+		var st_tile := _stat_tile(tile[0], float(tile[1]), tile[2], t + 0.08 * ti if animate else -1.0)
+		grid.add_child(st_tile)
+		if overhaul and animate:
+			Frenzy.slam(st_tile, t + 0.14 * ti, 1.7, 0.26)
 		ti += 1
 	col.add_child(grid)
 	if campaign and stage_k >= 0 and not won:
@@ -5322,6 +5419,12 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 				_gold_fly_in(_results_gold, false))
 	if animate or gold_from > 0:
 		_results_gold_tween = UiKit.count_up(gold, gold_from, _results_gold, 0.9, "+%d gold", t + (0.6 if animate else 0.0), 1.3)
+		if overhaul:  # the total punches as it lands
+			_results_gold_tween.tween_callback(func() -> void:
+				gold.pivot_offset = gold.size / 2.0
+				gold.scale = Vector2(1.45, 1.45)
+				Sfx.play("thump", 0.0, 1.2)
+				gold.create_tween().tween_property(gold, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
 	else:
 		gold.text = "+%d gold" % _results_gold
 	if not _results_doubled and Ads.is_rewarded_available() and Onboarding.ads_allowed(data, Save.profile):
@@ -5748,11 +5851,11 @@ func _show_prologue_results() -> void:
 ## One results stat tile: a big number (counts up when `delay` >= 0) over a
 ## small caption. kind: "int", "time" (m:ss) or "pct".
 func _stat_tile(caption: String, value: float, kind: String, delay: float) -> Control:
-	var p := UiKit.panel(Color("#2a1f52"), Color(1, 1, 1, 0.1), 20, 10)
+	var p := UiKit.panel(Color("#22104a"), Frenzy.CYAN, 8, 10) if overhaul else UiKit.panel(Color("#2a1f52"), Color(1, 1, 1, 0.1), 20, 10)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
-	var num := UiKit.label("", 36, Color.WHITE)
+	var num := UiKit.label("", 46 if overhaul else 36, Frenzy.YELLOW if overhaul else Color.WHITE)
 	num.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(num)
 	var cap := UiKit.display(UiKit.label(caption, 16, Color(pal.text, 0.6)), 0)
