@@ -2715,8 +2715,8 @@ func _draw_decoy(ci: CanvasItem) -> void:
 		CosmeticArt.draw_eyes(ci, _disc_tex, Vector2.ZERO, Vector2.UP, Vector2.UP, r)
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var br := float(bal.player.decoy_blast_radius)
-	Strokes.arc(ci, p, br, 0, TAU, 48, Color(body, 0.18), 2.0)  # where the burst will reach
-	Strokes.arc(ci, p, lerpf(br, r * 1.2, k), 0, TAU, 40, Color(pal.ui_accent, 0.35 + 0.45 * k), 3.0 + 2.0 * k)  # the fuse
+	Shockwave.draw(ci, p, br, Color(body, 0.22), 5.0)  # where the burst will reach
+	Shockwave.draw(ci, p, lerpf(br, r * 1.2, k), Color(pal.ui_accent, 0.45 + 0.45 * k), 8.0 + 4.0 * k)  # the fuse
 
 
 ## Elite and boss telegraphs (state read from World each frame): a Rammer's
