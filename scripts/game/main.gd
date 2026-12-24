@@ -4401,8 +4401,11 @@ func _upgrade_card(id: String) -> Button:
 		pulse.tween_property(chip, "scale", Vector2(1.06, 1.06), 0.45).set_trans(Tween.TRANS_SINE)
 		pulse.tween_property(chip, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_SINE)
 	else:
-		var hint := _evolution_hint(id, nl)
-		if hint != "":
+		var goal: Control = null if tall else _evo_goal(id)
+		var hint := "" if goal != null else _evolution_hint(id, nl)
+		if goal != null:
+			v.add_child(goal)
+		elif hint != "":
 			v.add_child(UiKit.chip(hint.replace("* ", ""), Color(pal.ui_accent, 0.75), Color(0.1, 0.06, 0.15), 15))
 		else:
 			# New players: what this card is for in a build (data/onboarding.json card_hints).
@@ -4444,14 +4447,14 @@ func _evo_path(id: String, accent: Color) -> Control:
 		var pid: String = parts[k]
 		var pdef: Dictionary = world.upgrade_defs.get(pid, {})
 		var got := world.owned.has(pid) or pid == id
-		var ic := UiKit.glow_icon(pid, _card_kind(pdef)[1] if not pdef.is_empty() else accent, 40)
+		var ic := UiKit.glow_icon(pid, _card_kind(pdef)[1] if not pdef.is_empty() else accent, 46)
 		ic.modulate.a = 1.0 if got else 0.4
 		row.add_child(ic)
 		var sep := UiKit.label("+" if k + 1 < parts.size() else ">", 22, Color(1, 1, 1, 0.6))
 		sep.autowrap_mode = TextServer.AUTOWRAP_OFF
 		sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(sep)
-	var eic := UiKit.glow_icon(str(ev.weapon), GameData.color(str(ev.get("color", "#ffd166"))), 46, true)
+	var eic := UiKit.glow_icon(str(ev.weapon), GameData.color(str(ev.get("color", "#ffd166"))), 58, true)
 	row.add_child(eic)
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4461,6 +4464,31 @@ func _evo_path(id: String, accent: Color) -> Control:
 	nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(nm)
 	return box
+
+
+## Phone level-up cards: what this weapon turns into when maxed (the evolved
+## icon and its name), so weapon cards don't all look alike. Null for other
+## cards and for a weapon that has already evolved.
+func _evo_goal(id: String) -> Control:
+	if not _evo_by_weapon.has(id) or world.evolved.has(id):
+		return null
+	var ev: Dictionary = _evo_by_weapon[id]
+	var col := GameData.color(str(ev.get("color", "#ffd166")))
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 8)
+	var ic := UpgradeIcon.make(id, col, 40, true)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(ic)
+	var need := str(ev.get("requires", ""))
+	var text := "MAX: %s" % str(ev.name) if need == "" else "MAX + %s: %s" % [world.upgrade_defs[need].name, str(ev.name)]
+	var l := UiKit.label(text, 18, pal.ui_accent)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.add_child(l)
+	return row
 
 
 ## The pick: the chosen card pops, the others drop away, and its icon flies
@@ -5378,10 +5406,19 @@ func _unlock_cards(items: Array, animate: bool, t: float) -> Control:
 		var tag := UiKit.label(str(it.kind).replace("NEW ", "") if narrow else it.kind, 13, it.accent.lightened(0.25))
 		tag.autowrap_mode = TextServer.AUTOWRAP_OFF
 		cv.add_child(tag)
-		var nm := UiKit.display(UiKit.label(str(it.name), 16 if narrow else 19, Color.WHITE), 3)
-		nm.autowrap_mode = TextServer.AUTOWRAP_WORD
-		nm.custom_minimum_size = Vector2(width - (8.0 if narrow else 16.0), 0)
-		cv.add_child(nm)
+		var fsize := UiKit.fs(16 if narrow else 19)
+		var room_x := width - (8.0 if narrow else 16.0)
+		if UiKit.display_font().get_string_size(str(it.name), HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x > room_x and not str(it.name).contains(" "):
+			var fit := SqueezedText.new()  # one long word ("Overgrowth"): narrowed, never cut or spilled
+			fit.text = str(it.name)
+			fit.font_size = fsize
+			fit.custom_minimum_size = Vector2(room_x, UiKit.display_font().get_height(fsize))
+			cv.add_child(fit)
+		else:
+			var nm := UiKit.display(UiKit.label(str(it.name), 16 if narrow else 19, Color.WHITE), 3)
+			nm.autowrap_mode = TextServer.AUTOWRAP_WORD
+			nm.custom_minimum_size = Vector2(room_x, 0)
+			cv.add_child(nm)
 		flow.add_child(card)
 		if animate:
 			_pop_card(card, t + 0.9 + 0.38 * k, k)
@@ -6502,6 +6539,21 @@ func _stage_shape(n: int) -> Dictionary:
 
 
 ## A still cell (shape + colour), for unlock cards.
+## A line of display text narrowed to fit its width (the font floor can't shrink).
+class SqueezedText:
+	extends Control
+	var text := ""
+	var font_size := 20
+
+	func _draw() -> void:
+		var f := UiKit.display_font()
+		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var at := Vector2(-w / 2.0, f.get_ascent(font_size))
+		draw_set_transform(Vector2(size.x / 2.0, 0), 0.0, Vector2(minf(1.0, size.x / maxf(w, 1.0)), 1.0))
+		draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, UiKit.OUTLINE)
+		draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
+
+
 class CellIcon extends Control:
 	var shape := ""
 	var skin := {}

@@ -462,7 +462,7 @@ Yousuf's feel overrides the bot; use the bot for relative comparisons and catchi
 
 **Top priority (2026-12-23): his playtest of the experimental overhaul** (`docs/EXPERIMENTAL_OVERHAUL.md` "Still to check" + the new cell shapes and colours), then resubmit to CrazyGames (`docs/CRAZYGAMES_SUBMISSION.md` "Resubmitting").
 
-**Visual audit (2026-12-24):** `docs/VISUAL_AUDIT_2026-12-24.md` lists what looks weak, with a five-step fix plan. **Steps 1 (Trophy Room) and 2 (boss death, player death, results) are built** (the audit's "Status" section), waiting for his playtest. Next when he says so: Step 3 (one new icon set).
+**Visual audit (2026-12-24):** `docs/VISUAL_AUDIT_2026-12-24.md` lists what looks weak, with a five-step fix plan. **Steps 1 (Trophy Room), 2 (boss death, player death, results) and 3 (new icon set, bigger HUD strip) are built** (the audit's "Status" section), waiting for his playtest. Next when he says so: Step 4 (effects and life).
 
 **(Older, before the overhaul) Top priority (2026-12-04): phase WD** (dailies overhaul, a cosmetics tab per weapon, small-deck goals; `docs/CRAZYGAMESV3_PLAN.md` "WD"), then Q7 his manual pass + Q8, then W10 resubmit. **(2026-12-01): the crazygamesv3 overhaul** on `crazygamesv3`: W1-W7 + W9 done, W8 paused for his Chromebook benchmark → **WQ the bug sweep (`docs/QA_PLAN.md` Q1-Q8, Q1 + Q2 first; his call 2026-12-03; Q1-Q6 done, Q7 his manual pass next; a perf rise he wants → `tools/qa/perf_guard.py --accept`)** + his W9 playtest → W10 cheats off, zip, resubmit (`docs/CRAZYGAMESV3_PLAN.md`). The Play launch still waits until CrazyGames approves.
 

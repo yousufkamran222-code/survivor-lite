@@ -41,7 +41,7 @@ scripts/core/        Pure logic, no Nodes: World (the whole simulation), Arsenal
 scripts/game/        main.gd (screen flow + UI wiring), world_view.gd (draws World, effects, camera shake),
                      cosmetic_art.gd (CosmeticArt: draws skins, pop bursts, weapon-style colours/shapes)
 scripts/ui/          UiKit (theme, widgets, icon cards), HudOverlay (HUD, joystick, buttons), BakedLayer (HUD panel rendered to a texture),
-                     IconArt (vector icons), UpgradeIcon, MenuBackground, MetaShop (upgrades shop
+                     IconArt (every icon, drawn in code through IconMesh: one mesh each; content glyphs have their own colours, button glyphs take the caller's, grey = locked; a new icon key needs a case in `IconArt._glyph`, tested), UpgradeIcon, MenuBackground, MetaShop (upgrades shop
                      + popup), LabScreen (the Lab tree + popup), AbilitiesScreen (equip a Lab ability), DragScroll (drag-anywhere scrolling lists), KeyNav (keyboard menus: focus ring, arrows/WASD, Enter, Backspace), BuildScreen (in-run paused build overlay),
                      StyleScreen + CosmeticPreview (cosmetics: live preview, buy, equip), ArsenalScreen (weapon deck), HandbookScreen (the tips wiki), RunTimeline (results story strip), ModeSelect (desktop Mode Select: mode cards + Virulence levels; the landscape menu hub is `Main._build_hub`)
 scripts/autoload/    Save (Profile as versioned JSON), Analytics, Sfx, Ads (AdService + stub),

@@ -132,7 +132,9 @@ Shop colour by category and a purchase pop, a big Style preview, a Lab tree on p
 **Quick fixes that can ride along with Step 1:** scroll or tab so achievements show on phone; name the unlocked achievements on results; the antibodies-after-death bug; rewards above missions; a cosmetic unlock still says "all four weapons" though there are eight.
 
 ## Status (2026-12-24)
-**Steps 1 and 2 are built** (see below) with the quick fixes. Steps 3-5 and "Later" are not started.
+**Steps 1, 2 and 3 are built** (see below) with the quick fixes. Steps 4, 5 and "Later" are not started.
+
+Step 3 (icons): `IconArt` redraws every key (ink outline, shading, shine) through `IconMesh`, which builds one triangle list per icon (one draw call, cached; no image files). The 8 evolutions have their own drawings; shop upgrades and Lab nodes each have a different glyph (`data/lab.json` node `icon`). HUD weapon strip: 56 px icons with a level badge. Phone level-up cards name the evolution. `tests/test_icons.gd` fails if the data names an icon with no drawing.
 
 ### Climaxes (Step 2, overhaul builds)
 - **Boss death** (`WorldView.boss_die`, `boss_broke`): her body stays 1.1 s flashing, swelling and shaking, then breaks into chunks with coins and gems; "STAGE CLEARED!" lands on the break. `stages.json`: `boss_kill_delay_s` 2.2 (was 1.6), `victory_purge.delay_s` 0.55 so the cure wave starts as she breaks. **Nothing can hurt you once the boss is dead** (World `_hurt`).

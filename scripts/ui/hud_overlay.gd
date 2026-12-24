@@ -596,10 +596,7 @@ func _draw_evolution(w: float) -> void:
 	var ip := 120.0 * minf(pop, 1.3)
 	var key: String = evo_seq.weapon
 	var ic := Vector2(w / 2.0, cy - 40.0)
-	if icon_atlas != null and icon_atlas.has_icon(key, true):
-		icon_atlas.draw_icon(self, key, ic, ip, true)
-	else:
-		IconArt.draw(self, key, ic, ip, col, true)
+	IconArt.draw(self, key, ic, ip, col, true)  # not the atlas: it is drawn big
 	var t1 := cy + 60.0
 	draw_string_outline(font, Vector2(0, t1), "EVOLUTION!", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(32), 8, Color(0, 0, 0, 0.7 * a))
 	draw_string(font, Vector2(0, t1), "EVOLUTION!", HORIZONTAL_ALIGNMENT_CENTER, w, UiKit.fs(32), Color(pal.ui_accent, a))
@@ -1247,14 +1244,14 @@ func _draw_outbreak_button() -> void:
 ## Left-edge column of owned upgrades: icon plus level number (weapons
 ## first, evolved ones starred).
 func _draw_owned(ci: CanvasItem) -> void:
-	# Weapon strip (second row, left): each weapon as an icon chip with its
-	# level as pips (a gold star when evolved), then a "+N" chip for passives.
-	# Tapping it opens the paused build overlay (Main / BuildScreen).
+	# Weapon strip (second row, left): each weapon as a big icon with its level
+	# in a badge (the evolved icon carries its own star), then a "+N" chip for
+	# passives. Tapping it opens the paused build overlay (Main / BuildScreen).
 	var r := build_rect()
-	_rrect(ci, r, 18.0, Color(0.06, 0.03, 0.13, 0.86 if lean else 0.62))
-	var px := 40.0
-	var x := r.position.x + 8.0 + px / 2.0
-	var cy := r.position.y + 24.0
+	_rrect(ci, r, 20.0, Color(0.06, 0.03, 0.13, 0.86 if lean else 0.62))
+	var px := STRIP_PX
+	var x := r.position.x + STRIP_PAD + px / 2.0
+	var cy := r.position.y + r.size.y / 2.0
 	var passives := 0
 	for u in world.upgrade_list:
 		if not world.owned.has(u.id):
@@ -1268,20 +1265,26 @@ func _draw_owned(ci: CanvasItem) -> void:
 			icon_atlas.draw_icon(ci, u.id, c, px, evo)
 		else:
 			IconArt.draw(ci, u.id, c, px, IconArt.color_for(u), evo)
-		var lv := int(world.owned[u.id])
-		var tot := Upgrades.max_level(u)
-		for k in tot:
-			var pp := c + Vector2((k - (tot - 1) / 2.0) * 7.0, px / 2.0 + 6.0)
-			_dot(ci, pp, 2.6, IconArt.color_for(u) if k < lv else Color(1, 1, 1, 0.22))
-		x += px + 10.0
+		if not evo:
+			var lv := int(world.owned[u.id])
+			var full := lv >= Upgrades.max_level(u)
+			var b := c + Vector2(px * 0.34, px * 0.32)
+			_dot(ci, b, 14.0, UiKit.OUTLINE)
+			_dot(ci, b, 11.5, pal.ui_accent if full else Color("#3a2866"))
+			_text(ci, b + Vector2(-14, 6.5), str(lv), 28.0, 18, Color("#2a1600") if full else Color.WHITE, 0, HORIZONTAL_ALIGNMENT_CENTER)
+		x += px + STRIP_GAP
 	if passives > 0:
 		var c := Vector2(x, cy)
-		_dot(ci, c, px / 2.0, Color(0.18, 0.12, 0.3, 0.95))
-		Strokes.arc(ci, c, px / 2.0 - 1.0, 0, TAU, 24, Color(pal.ui_accent, 0.8), 2.0)
-		_text(ci, c + Vector2(-px / 2.0, 7.0), "+%d" % passives, px, 18, Color.WHITE, 4, HORIZONTAL_ALIGNMENT_CENTER)
+		_dot(ci, c, px / 2.0, UiKit.OUTLINE)
+		_dot(ci, c, px / 2.0 - 3.0, Color("#2b1c50"))
+		Strokes.arc(ci, c, px / 2.0 - 4.5, 0, TAU, 28, Color(pal.ui_accent, 0.85), 2.5)
+		_text(ci, c + Vector2(-px / 2.0, 8.0), "+%d" % passives, px, 22, Color.WHITE, 4, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-const BUILD_RECT := Rect2(12, 116, 284, 60)  # second row, left (tap: build overlay)
+const STRIP_PX := 56.0
+const STRIP_GAP := 10.0
+const STRIP_PAD := 9.0
+const BUILD_RECT := Rect2(12, 116, 284, 70)  # second row, left (tap: build overlay)
 
 
 ## The weapon strip's rect, as wide as its chips (weapons + the passives chip).
@@ -1296,7 +1299,7 @@ func build_rect() -> Rect2:
 		else:
 			passives = true
 	n += 1 if passives else 0
-	return Rect2(BUILD_RECT.position, Vector2(maxf(16.0 + n * 50.0 - 10.0, 60.0), BUILD_RECT.size.y))
+	return Rect2(BUILD_RECT.position, Vector2(maxf(STRIP_PAD * 2.0 + n * (STRIP_PX + STRIP_GAP) - STRIP_GAP, 70.0), BUILD_RECT.size.y))
 
 
 func in_build_button(p: Vector2) -> bool:

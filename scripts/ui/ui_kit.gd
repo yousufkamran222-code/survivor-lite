@@ -646,9 +646,8 @@ class GlowIcon:
 	func _draw() -> void:
 		var c := size / 2.0
 		var r := minf(size.x, size.y) / 2.0
-		draw_circle(c, r, Color(color, 0.10))
-		draw_circle(c, r * 0.82, Color(color, 0.14))
-		IconArt.draw(self, key, c, r * 1.3, color, evolved)
+		draw_circle(c, r, Color(color, 0.14))  # a soft halo round the badge
+		IconArt.draw(self, key, c, r * 1.74, color, evolved)
 
 
 # ------------------------------------------------- screen frame (2026-12-23)

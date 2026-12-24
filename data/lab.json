@@ -45,27 +45,27 @@
     {
       "id": "toxin", "name": "Toxin", "role": "Offence", "color": "#ff6b8a", "icon": "might",
       "nodes": [
-        {"id": "tox_burst", "icon": "might", "tier": 1, "name": "Toxic Burst", "label": "big hit chance (x2 damage)", "fmt": "pct", "effects": {"crit": 0.05}, "costs": [1, 2, 3]},
-        {"id": "tox_streak", "icon": "outbreak", "tier": 2, "name": "Streak Venom", "label": "damage per kill-streak tier", "fmt": "pct", "effects": {"streak_dmg": 0.015}, "costs": [2, 3, 4]},
+        {"id": "tox_burst", "icon": "crit", "tier": 1, "name": "Toxic Burst", "label": "big hit chance (x2 damage)", "fmt": "pct", "effects": {"crit": 0.05}, "costs": [1, 2, 3]},
+        {"id": "tox_streak", "icon": "flame", "tier": 2, "name": "Streak Venom", "label": "damage per kill-streak tier", "fmt": "pct", "effects": {"streak_dmg": 0.015}, "costs": [2, 3, 4]},
         {"id": "tox_overkill", "icon": "volatile", "tier": 3, "name": "Overkill", "label": "of a kill's extra damage hits the next germ", "fmt": "pct", "effects": {"overkill": 0.34}, "costs": [2, 3, 4]},
-        {"id": "tox_arsenal", "icon": "multishot", "tier": 4, "name": "Arsenal", "label": "damage per different weapon", "fmt": "pct", "effects": {"arsenal": 0.02}, "costs": [2, 3, 4]},
-        {"id": "tox_overclock", "tier": 5, "fork": "toxin", "name": "Overclock", "desc": "Weapons +15% speed, but 10% less max HP", "effects": {"haste": 0.15, "max_hp_pct": -0.1}, "costs": [5]},
-        {"id": "tox_precision", "tier": 5, "fork": "toxin", "name": "Precision", "desc": "+25% damage to elites and bosses", "effects": {"elite_damage": 0.25}, "costs": [5]},
-        {"id": "tox_lysis", "tier": 6, "keystone": true, "name": "Lysis", "desc": "Every kill bursts for 8% of the germ's max HP, hitting germs nearby", "effects": {"lysis": 0.08}, "costs": [8]},
-        {"id": "tox_stasis", "tier": 7, "ability": "stasis", "name": "Stasis", "desc": "Unlocks the Stasis ability. Higher levels: longer, faster recharge", "effects": {}, "costs": [6, 4, 5]}
+        {"id": "tox_arsenal", "icon": "arsenal", "tier": 4, "name": "Arsenal", "label": "damage per different weapon", "fmt": "pct", "effects": {"arsenal": 0.02}, "costs": [2, 3, 4]},
+        {"id": "tox_overclock", "icon": "haste", "tier": 5, "fork": "toxin", "name": "Overclock", "desc": "Weapons +15% speed, but 10% less max HP", "effects": {"haste": 0.15, "max_hp_pct": -0.1}, "costs": [5]},
+        {"id": "tox_precision", "icon": "precision", "tier": 5, "fork": "toxin", "name": "Precision", "desc": "+25% damage to elites and bosses", "effects": {"elite_damage": 0.25}, "costs": [5]},
+        {"id": "tox_lysis", "icon": "lysis", "tier": 6, "keystone": true, "name": "Lysis", "desc": "Every kill bursts for 8% of the germ's max HP, hitting germs nearby", "effects": {"lysis": 0.08}, "costs": [8]},
+        {"id": "tox_stasis", "icon": "stasis", "tier": 7, "ability": "stasis", "name": "Stasis", "desc": "Unlocks the Stasis ability. Higher levels: longer, faster recharge", "effects": {}, "costs": [6, 4, 5]}
       ]
     },
     {
       "id": "membrane", "name": "Membrane", "role": "Defence", "color": "#7cc6ff", "icon": "armor",
       "nodes": [
         {"id": "mem_last_stand", "icon": "armor", "tier": 1, "name": "Last Stand", "label": "less damage below 30% HP", "fmt": "pct", "effects": {"last_stand": 0.13}, "costs": [1, 2, 3]},
-        {"id": "mem_recoil", "icon": "nova", "tier": 2, "name": "Recoil", "desc": "When you're hit, nearby germs are blasted back (bigger and harder per level)", "effects": {"recoil": 1}, "costs": [2, 3, 4]},
+        {"id": "mem_recoil", "icon": "recoil", "tier": 2, "name": "Recoil", "desc": "When you're hit, nearby germs are blasted back (bigger and harder per level)", "effects": {"recoil": 1}, "costs": [2, 3, 4]},
         {"id": "mem_feed", "icon": "regen", "tier": 3, "name": "Feed", "label": "HP per kill", "fmt": "flat", "effects": {"feed": 0.05}, "costs": [2, 3, 4]},
-        {"id": "mem_clot", "icon": "vitality", "tier": 4, "name": "Clotting", "label": "of each hit healed back over 4 s", "fmt": "pct", "effects": {"clot": 0.15}, "costs": [2, 3, 4]},
-        {"id": "mem_biofilm", "tier": 5, "fork": "membrane", "name": "Biofilm", "desc": "A shield blocks one hit, recharging every 20 s", "effects": {"shield": 20}, "costs": [5]},
-        {"id": "mem_thick", "tier": 5, "fork": "membrane", "name": "Thick Skin", "desc": "+50% invulnerability time after a hit", "effects": {"iframes_pct": 0.5}, "costs": [5]},
-        {"id": "mem_second_wind", "tier": 6, "keystone": true, "name": "Second Wind", "desc": "Once per run, at 0 HP you survive at 30% with a shockwave", "effects": {"second_wind": 0.3}, "costs": [8]},
-        {"id": "mem_engulf", "tier": 7, "ability": "engulf", "name": "Engulf", "desc": "Unlocks the Engulf ability. Higher levels: longer, faster recharge", "effects": {}, "costs": [6, 4, 5]}
+        {"id": "mem_clot", "icon": "clot", "tier": 4, "name": "Clotting", "label": "of each hit healed back over 4 s", "fmt": "pct", "effects": {"clot": 0.15}, "costs": [2, 3, 4]},
+        {"id": "mem_biofilm", "icon": "biofilm", "tier": 5, "fork": "membrane", "name": "Biofilm", "desc": "A shield blocks one hit, recharging every 20 s", "effects": {"shield": 20}, "costs": [5]},
+        {"id": "mem_thick", "icon": "vitality", "tier": 5, "fork": "membrane", "name": "Thick Skin", "desc": "+50% invulnerability time after a hit", "effects": {"iframes_pct": 0.5}, "costs": [5]},
+        {"id": "mem_second_wind", "icon": "second_wind", "tier": 6, "keystone": true, "name": "Second Wind", "desc": "Once per run, at 0 HP you survive at 30% with a shockwave", "effects": {"second_wind": 0.3}, "costs": [8]},
+        {"id": "mem_engulf", "icon": "engulf", "tier": 7, "ability": "engulf", "name": "Engulf", "desc": "Unlocks the Engulf ability. Higher levels: longer, faster recharge", "effects": {}, "costs": [6, 4, 5]}
       ]
     },
     {
@@ -75,23 +75,23 @@
         {"id": "fla_refuel", "icon": "adrenaline", "tier": 2, "name": "Refuel", "label": "s dash recharge per kill while dashing", "fmt": "flat", "effects": {"refuel": 0.15}, "costs": [2, 3, 4]},
         {"id": "fla_evasion", "icon": "afterimage", "tier": 3, "name": "Evasion", "label": "chance to dodge a hit while moving", "fmt": "pct", "effects": {"evasion": 0.04}, "costs": [2, 3, 4]},
         {"id": "fla_wake", "icon": "lunge", "tier": 4, "name": "Wake", "label": "slow on germs behind you", "fmt": "pct", "effects": {"wake": 0.1}, "costs": [2, 3, 4]},
-        {"id": "fla_twin", "tier": 5, "fork": "flagella", "name": "Twin Flagella", "desc": "+1 dash charge, but dashes recharge 20% slower", "effects": {"dash_charges": 1, "dash_cd_pen": 0.2}, "costs": [5]},
-        {"id": "fla_phase", "tier": 5, "fork": "flagella", "name": "Phase", "desc": "Dashing through enemy shots destroys them", "effects": {"dash_phase": 1}, "costs": [5]},
-        {"id": "fla_slipstream", "tier": 6, "keystone": true, "name": "Slipstream", "desc": "After a dash: +30% speed for 1.5 s and a wake that hurts germs you pass", "effects": {"slipstream": 1}, "costs": [8]},
-        {"id": "fla_cloak", "tier": 7, "ability": "cloak", "name": "Cloak", "desc": "Unlocks the Cloak ability. Higher levels: longer, faster recharge", "effects": {}, "costs": [6, 4, 5]}
+        {"id": "fla_twin", "icon": "flagella2", "tier": 5, "fork": "flagella", "name": "Twin Flagella", "desc": "+1 dash charge, but dashes recharge 20% slower", "effects": {"dash_charges": 1, "dash_cd_pen": 0.2}, "costs": [5]},
+        {"id": "fla_phase", "icon": "phase", "tier": 5, "fork": "flagella", "name": "Phase", "desc": "Dashing through enemy shots destroys them", "effects": {"dash_phase": 1}, "costs": [5]},
+        {"id": "fla_slipstream", "icon": "slipstream", "tier": 6, "keystone": true, "name": "Slipstream", "desc": "After a dash: +30% speed for 1.5 s and a wake that hurts germs you pass", "effects": {"slipstream": 1}, "costs": [8]},
+        {"id": "fla_cloak", "icon": "cloak", "tier": 7, "ability": "cloak", "name": "Cloak", "desc": "Unlocks the Cloak ability. Higher levels: longer, faster recharge", "effects": {}, "costs": [6, 4, 5]}
       ]
     },
     {
       "id": "genome", "name": "Genome", "role": "Economy", "color": "#7cff9b", "icon": "growth",
       "nodes": [
-        {"id": "gen_reroll", "icon": "growth", "tier": 1, "name": "Free Rerolls", "label": "free level-up rerolls per run", "fmt": "flat", "effects": {"free_rerolls": 1}, "costs": [1, 2, 3]},
-        {"id": "gen_bloom", "icon": "incubate", "tier": 2, "name": "Early Bloom", "label": "free level-ups at the start", "fmt": "flat", "effects": {"start_levels": 1}, "costs": [2, 4]},
-        {"id": "gen_ready", "icon": "hive", "tier": 3, "name": "Ready to Go", "label": "Outbreak and ability meters at the start", "fmt": "pct", "effects": {"start_meters": 0.25}, "costs": [2, 4]},
-        {"id": "gen_treasure", "icon": "gold", "tier": 4, "name": "Treasure Sense", "label": "chance of an extra chest item from elites", "fmt": "pct", "effects": {"treasure": 0.15}, "costs": [2, 3, 4]},
-        {"id": "gen_head_start", "tier": 5, "fork": "genome", "name": "Head Start", "desc": "Start each run with a second random weapon at Lv 2", "effects": {"head_start": 1}, "costs": [5]},
-        {"id": "gen_lucky", "tier": 5, "fork": "genome", "name": "Lucky Strain", "desc": "Level-ups offer 4 cards instead of 3", "effects": {"extra_offers": 1}, "costs": [5]},
-        {"id": "gen_mutation", "tier": 6, "keystone": true, "name": "Mutation Lab", "desc": "Each level-up offers one mutated card that gives 2 levels at once", "effects": {"mutation": 1}, "costs": [8]},
-        {"id": "gen_mitosis", "tier": 7, "ability": "mitosis", "name": "Mitosis", "desc": "Unlocks the Mitosis ability. Higher levels: longer, faster recharge", "effects": {}, "costs": [6, 4, 5]}
+        {"id": "gen_reroll", "icon": "reroll", "tier": 1, "name": "Free Rerolls", "label": "free level-up rerolls per run", "fmt": "flat", "effects": {"free_rerolls": 1}, "costs": [1, 2, 3]},
+        {"id": "gen_bloom", "icon": "growth", "tier": 2, "name": "Early Bloom", "label": "free level-ups at the start", "fmt": "flat", "effects": {"start_levels": 1}, "costs": [2, 4]},
+        {"id": "gen_ready", "icon": "ready", "tier": 3, "name": "Ready to Go", "label": "Outbreak and ability meters at the start", "fmt": "pct", "effects": {"start_meters": 0.25}, "costs": [2, 4]},
+        {"id": "gen_treasure", "icon": "chest", "tier": 4, "name": "Treasure Sense", "label": "chance of an extra chest item from elites", "fmt": "pct", "effects": {"treasure": 0.15}, "costs": [2, 3, 4]},
+        {"id": "gen_head_start", "icon": "levelup", "tier": 5, "fork": "genome", "name": "Head Start", "desc": "Start each run with a second random weapon at Lv 2", "effects": {"head_start": 1}, "costs": [5]},
+        {"id": "gen_lucky", "icon": "lucky", "tier": 5, "fork": "genome", "name": "Lucky Strain", "desc": "Level-ups offer 4 cards instead of 3", "effects": {"extra_offers": 1}, "costs": [5]},
+        {"id": "gen_mutation", "icon": "gene", "tier": 6, "keystone": true, "name": "Mutation Lab", "desc": "Each level-up offers one mutated card that gives 2 levels at once", "effects": {"mutation": 1}, "costs": [8]},
+        {"id": "gen_mitosis", "icon": "mitosis", "tier": 7, "ability": "mitosis", "name": "Mitosis", "desc": "Unlocks the Mitosis ability. Higher levels: longer, faster recharge", "effects": {}, "costs": [6, 4, 5]}
       ]
     }
   ],

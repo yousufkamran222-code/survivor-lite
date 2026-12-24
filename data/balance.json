@@ -348,7 +348,7 @@
         "gen_mutation": {"desc": "Every 3rd level-up is a MUTATION: every card on it gives 2 levels at once"}
       },
       "replace": {
-        "mem_feed": {"id": "mem_inflame", "icon": "might", "tier": 3, "name": "Inflammation", "desc": "After you're hit: +40% / +50% / +60% damage for 3 / 4 / 5 s", "level_text": ["+40% damage for 3 s after you're hit", "+50% damage for 4 s after you're hit", "+60% damage for 5 s after you're hit"], "effects": {"inflame": 1}, "costs": [2, 3, 4]}
+        "mem_feed": {"id": "mem_inflame", "icon": "flame", "tier": 3, "name": "Inflammation", "desc": "After you're hit: +40% / +50% / +60% damage for 3 / 4 / 5 s", "level_text": ["+40% damage for 3 s after you're hit", "+50% damage for 4 s after you're hit", "+60% damage for 5 s after you're hit"], "effects": {"inflame": 1}, "costs": [2, 3, 4]}
       },
       "tuning": {
         "inflame_damage": [0.4, 0.5, 0.6],

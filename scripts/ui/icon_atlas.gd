@@ -1,12 +1,11 @@
 class_name IconAtlas
 extends Node
-## Bakes IconArt vector icons into one texture once at startup (a one-shot
-## SubViewport render), so places drawn every frame (the HUD's owned-upgrade
-## strip) use same-texture quads that batch into a single draw call instead of
-## dozens of circles/polygons/arcs. Until the bake finishes
-## and callers fall back to IconArt.draw (`baked` is false until then).
+## Bakes IconArt icons into one texture once at startup (a one-shot
+## SubViewport render), so places drawn every frame (the HUD's buttons and
+## owned-upgrade strip) use same-texture quads that batch together. Until the
+## bake finishes callers fall back to IconArt.draw (`baked` is false until then).
 
-const CELL := 64
+const CELL := 96
 const COLS := 8
 
 var texture: Texture2D
