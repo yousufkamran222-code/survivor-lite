@@ -28,6 +28,7 @@ var show_hero := true
 var floor_tex: Texture2D = null  # the campaign: the chosen organ's floor behind the menu
 var quiet := Rect2()  # where the desktop menu's title and buttons are (fractions): germs fade out there
 var deck_colors: Array = []  # W2 desktop hub: one orbiting disc per equipped weapon, in its colour (empty = 3 antibodies)
+var scope := false  # "Living Specimen": the dark surround of an eyepiece (the lens is StageArt's)
 var look := {}  # equipped cosmetics (Cosmetics.look): the hero wears your skin colours and weapon style
 
 
@@ -82,6 +83,14 @@ func _draw() -> void:
 	if pal.is_empty():
 		return
 	var s := size
+	if scope:
+		draw_rect(Rect2(Vector2.ZERO, s), Color("#050c15"))
+		draw_texture_rect(_glow, Rect2(-s.x * 0.2, -s.y * 0.15, s.x * 1.4, s.y * 1.3), false, Color("#143449", 0.75))
+		for g in _germs:  # out-of-focus shapes beyond the slide
+			var gp := Vector2(g.p.x * s.x, g.p.y * s.y)
+			var gr: float = g.r * 2.6
+			draw_texture_rect(_glow, Rect2(gp - Vector2(gr, gr), Vector2(gr, gr) * 2.0), false, Color(g.c, 0.14))
+		return
 	draw_rect(Rect2(Vector2.ZERO, s), pal.background)
 	var dc := Vector2(s.x / 2.0, s.y * 0.5)
 	var dr := s.x * 0.62

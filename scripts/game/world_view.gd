@@ -297,6 +297,19 @@ func _batch(tex: Texture2D, cap: int, dirs: int = 1, rows: int = 1) -> SpriteBat
 	return b
 
 
+## The cell's drawn radius and the boss's, in world units (the HUD rings them).
+func cell_radius() -> float:
+	return world.p_radius * _player_scale * (1.0 + _swell) if world != null else 18.0
+
+
+func boss_radius() -> float:
+	var bi := world.boss_index if world != null else -1
+	if bi < 0 or bi >= world.e_rad.size():
+		return 60.0
+	var t := world.e_type[bi]
+	return world.e_rad[bi] * _blob_scale * _germ_scale * (_type_scale[t] if t < _type_scale.size() else 1.0) * 0.5 * (0.82 if _boss_batch != null else 0.8)
+
+
 func set_world(w: World) -> void:
 	world = w
 	var wj: Dictionary = w.bal.get("juice", {})

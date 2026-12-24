@@ -211,6 +211,12 @@ func _ready() -> void:
 	pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	pause_btn.position = Vector2(-90, 28)
 	ui_root.add_child(pause_btn)
+	if overhaul:  # Living Specimen: a glass lens, not a slab
+		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			var lens := UiKit._box(Color(0.16, 0.4, 0.5, 0.8) if st in ["hover", "pressed", "hover_pressed"] else SpecimenArt.GLASS, 36, 0)
+			lens.set_border_width_all(3)
+			lens.border_color = SpecimenArt.RIM
+			pause_btn.add_theme_stylebox_override(st, lens)
 	if crazygames:
 		# Desktop hover on every button made from now on (a real mouse only: a
 		# tap would leave a phone's button stuck "hovered"). Not
@@ -654,6 +660,9 @@ func _process(delta: float) -> void:
 	hud.sim_ms = lerpf(hud.sim_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.1)
 	hud.cam_pos = view.cam.position
 	hud.cam_zoom = view.cam_zoom
+	hud.cell_r = view.cell_radius()
+	hud.boss_r = view.boss_radius()
+	hud.popped = view.player_popped
 	hud.fx_count = view.fx_count()
 	var te := Prof.t()
 	_handle_events(world.events)
@@ -1404,6 +1413,7 @@ func _start_run(prologue: bool = false) -> void:
 	hud.world = world
 	hud.level_word = str(data.difficulty.name).to_upper()
 	hud.lean = campaign or _side != ""
+	hud.specimen = overhaul
 	hitstop = 0.0
 	_slowmo = 0.0
 	_mega_kills.clear()
@@ -1858,6 +1868,7 @@ func _show_menu() -> void:
 	_set_screen("menu")
 	_merge_cloud()  # a CrazyGames cloud save waiting to be merged (Portal)
 	_menu_bg.visible = true
+	_menu_bg.scope = false
 	_menu_bg.show_hero = true
 	_menu_bg.look = Cosmetics.look(data.cosmetics, Save.profile)
 	MedalArt.look = _menu_bg.look
@@ -1983,18 +1994,24 @@ var _stage_pop = null  # the stage's DETAILS (a UiKit.overlay), built on demand
 ## opened.
 func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	_menu_bg.show_hero = false  # it stands in the picture
+	_menu_bg.scope = overhaul
 	_stage_shown = _stage_idx()
 	var wide := landscape
 	var view_h := get_viewport().get_visible_rect().size.y
+	var view_w := get_viewport().get_visible_rect().size.x
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6 if wide else 10)
-	col.custom_minimum_size.x = 900.0 if wide else 670.0
+	var bench := wide and view_w >= 1300.0  # wide screens: the eyepiece left, the slide tray right
+	var lens_d := clampf(minf(view_w - 800.0, view_h - 150.0), 400.0, 700.0)
+	col.custom_minimum_size.x = (lens_d + 730.0) if bench else (900.0 if wide else 670.0)
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	menu_col.add_child(col)
 	if wide:
 		_menu_left = col  # the drifting germs keep clear of it
 	var gear := _icon_button("settings", pal.player_nucleus, _show_settings)
 	gear.set_meta("nav_id", "settings")
+	if overhaul:
+		SpecimenArt.glass_button(gear, 36)
 	if _feature_open("handbook"):
 		_handbook_badge(gear)  # the guide lives in Settings
 	var title := Logo.new()
@@ -2006,7 +2023,7 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	top.add_theme_constant_override("separation", 12)
 	gear.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	top.add_child(gear)
-	var mid: Control = title if wide else Control.new()  # a phone's title has its own row
+	var mid: Control = title if wide and not bench else Control.new()  # a phone's title has its own row
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(mid)
 	var gold := _gold_pill()
@@ -2015,6 +2032,7 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	col.add_child(top)
 	if not wide:
 		col.add_child(title)
+	var tray := col  # where the stage's name, levels and buttons go
 	var relapse_open := _stages_cleared() >= _base_stage_count() and _stage_count() > _base_stage_count()
 	# The picture takes what's left.
 	var next := _next_opening()
@@ -2022,40 +2040,68 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	var art_h := clampf(view_h - (615.0 if wide else 865.0) - extra, 190.0, 520.0)
 	_stage_art = StageArt.new()
 	_stage_art.look = _menu_bg.look
-	_stage_art.custom_minimum_size = Vector2(0, art_h)
+	_stage_art.lens = true
+	if not wide:
+		art_h = clampf(view_h - 800.0 - extra, 330.0, 640.0)
+	elif not bench:
+		art_h = clampf(view_h - 570.0 - extra, 250.0, 520.0)
+	_stage_art.custom_minimum_size = Vector2(lens_d, lens_d) if bench else Vector2(0, art_h)
 	_stage_art.set_meta("nav_id", "stage_details")
 	_stage_art.pressed.connect(func() -> void:
 		Sfx.play("click", 0.0)
 		_open_stage_details())
-	col.add_child(_stage_art)
+	if bench:
+		var body := HBoxContainer.new()
+		body.add_theme_constant_override("separation", 40)
+		body.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_child(body)
+		body.add_child(_stage_art)
+		tray = VBoxContainer.new()
+		tray.custom_minimum_size.x = 690.0
+		tray.alignment = BoxContainer.ALIGNMENT_CENTER
+		tray.add_theme_constant_override("separation", 8)
+		body.add_child(tray)
+		title.fs = 66
+		tray.add_child(title)
+	else:
+		col.add_child(_stage_art)
 	_menu_hero = _stage_art
 	_stage_line = UiKit.label(" ", 21, Color.WHITE)
 	_stage_line.autowrap_mode = TextServer.AUTOWRAP_OFF
-	col.add_child(_stage_line)
+	tray.add_child(_stage_line)
 	_stage_name = UiKit.display(UiKit.label(" ", 40 if wide else 46, Color.WHITE), 10)
 	_stage_name.autowrap_mode = TextServer.AUTOWRAP_OFF
-	col.add_child(_stage_name)
+	tray.add_child(_stage_name)
 	if relapse_open:
 		var tabs := HBoxContainer.new()
 		tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 		tabs.add_theme_constant_override("separation", 10)
 		for t: Button in _relapse_tabs():
 			tabs.add_child(t)
-		col.add_child(tabs)
+		tray.add_child(tabs)
 	# The levels.
 	var levels := HBoxContainer.new()
 	levels.alignment = BoxContainer.ALIGNMENT_CENTER
 	levels.add_theme_constant_override("separation", 10)
-	col.add_child(levels)
+	tray.add_child(levels)
 	_stage_nodes = []
 	var nb := _base_stage_count()
 	var from := nb if _stage_shown >= nb else 0
 	for k in range(from, mini(from + nb, _stage_count())):
-		var tile := _level_tile(k, 126.0, 108.0 if wide else 136.0)
+		var tile := _level_tile(k, 122.0, 140.0 if bench or not wide else 108.0)
 		levels.add_child(tile)
 		_stage_nodes.append(tile)
 	# PLAY, with the starting weapon beside it.
 	_stage_play = _play_button()
+	for st in ["normal", "hover", "focus", "pressed", "hover_pressed"]:  # a mint capsule
+		var cap := UiKit._box(Color("#a6ffd0") if st in ["hover", "hover_pressed"] else Color("#63f0a6"), 66, 0)
+		cap.set_border_width_all(5)
+		cap.border_color = Color("#eafff4")
+		cap.shadow_color = Color(0.39, 0.94, 0.65, 0.35)
+		cap.shadow_size = 14
+		if st in ["pressed", "hover_pressed"]:
+			cap.bg_color = Color("#46c985")
+		_stage_play.add_theme_stylebox_override(st, cap)
 	_stage_play.custom_minimum_size = Vector2(440, 110 if wide else 132)
 	var play_row := HBoxContainer.new()
 	play_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2064,12 +2110,12 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	_stage_start = VBoxContainer.new()
 	play_row.add_child(_stage_start)
 	KeyNav.first(_stage_play)
-	col.add_child(play_row)
+	tray.add_child(play_row)
 	# What you've opened.
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 4)
-	col.add_child(row)
+	tray.add_child(row)
 	row.add_child(_round_button("shop", "gold", "Upgrades", _show_shop))
 	row.add_child(_round_button("style", "style", "Style", _show_style))
 	if int(Save.profile.stats.get("runs", 0)) > 0:  # trophies (records inside), once there's something in them
@@ -2078,11 +2124,11 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		if _feature_open(f[0]):  # locked ones are the line below, not padlocked buttons
 			row.add_child(_round_button(f[0], f[1], f[2], f[3]))
 	if next != "":
-		col.add_child(UiKit.label(next, 17, Color(pal.text, 0.6)))
+		tray.add_child(UiKit.label(next, 17, Color(pal.text, 0.6)))
 	var build := UiKit.label(_build_label(), 14, Color(pal.text, 0.3))
 	build.mouse_filter = Control.MOUSE_FILTER_STOP
 	build.gui_input.connect(_on_build_label_input)
-	col.add_child(build)
+	tray.add_child(build)
 	_refresh_stage_card()
 
 
@@ -2095,24 +2141,42 @@ func _level_tile(k: int, w: float, h: float) -> Button:
 	b.set_meta("nav_id", "stage_%d" % k)
 	b.set_meta("stage", k)
 	b.disabled = not open
-	var fz := h * 0.78  # the sprite keeps a wide margin of its own
+	# A glass slide: a cover slip holding the specimen, a paper label below.
+	var label_h := maxf(h * 0.24, 30.0)
+	var slip := Panel.new()
+	slip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var side := minf(w - 26.0, h - label_h - 14.0)
+	slip.size = Vector2(side, side)
+	slip.position = Vector2((w - side) / 2.0, (h - label_h - side) / 2.0 + 1.0)
+	var ssb := UiKit._box(Color("#12303f") if open else Color("#1a2430"), int(side / 2.0), 0)
+	ssb.set_border_width_all(2)
+	ssb.border_color = Color(1, 1, 1, 0.85 if open else 0.2)
+	slip.add_theme_stylebox_override("panel", ssb)
+	b.add_child(slip)
+	var fz := side * 1.22  # the sprite keeps a wide margin of its own
 	var face := _boss_portrait(st, open, fz)
-	face.position = Vector2((w - fz) / 2.0, h * 0.02)
+	face.position = slip.position + Vector2(side - fz, side - fz) / 2.0
 	b.add_child(face)
-	var n := UiKit.display(UiKit.label(str(k + 1), 24, Color.WHITE if open else Color(1, 1, 1, 0.45)), 7)
+	var strip := ColorRect.new()
+	strip.color = SpecimenArt.PAPER_INK if open else Color(0.07, 0.1, 0.14, 0.9)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.position = Vector2(6, h - label_h - 5.0)
+	strip.size = Vector2(w - 12.0, label_h)
+	b.add_child(strip)
+	var n := UiKit.display(UiKit.label(str(k + 1), 24, SpecimenArt.PAPER_INK if open else Color(1, 1, 1, 0.45)), 0)
 	n.autowrap_mode = TextServer.AUTOWRAP_OFF
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	n.position = Vector2(10, 2)
 	b.add_child(n)
 	var foot: Control
 	if open:
-		foot = StarRow.make(Campaign.stars_of(Save.profile, str(st.id)), h * 0.19)
+		foot = StarRow.make(Campaign.stars_of(Save.profile, str(st.id)), label_h * 0.72)
 	else:
-		foot = UpgradeIcon.make("lock", Color(0.6, 0.55, 0.75), int(h * 0.24))
+		foot = UpgradeIcon.make("lock", Color(0.65, 0.75, 0.82), int(label_h * 0.9))
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fm := foot.get_combined_minimum_size()
 	foot.size = fm
-	foot.position = Vector2((w - fm.x) / 2.0, h - fm.y - 6.0)
+	foot.position = Vector2((w - fm.x) / 2.0, h - label_h - 5.0 + (label_h - fm.y) / 2.0)
 	b.add_child(foot)
 	UiKit.press_feedback(b)
 	b.pressed.connect(func() -> void:
@@ -2125,9 +2189,10 @@ func _level_tile(k: int, w: float, h: float) -> Button:
 
 ## The tile's frame: gold = the chosen level, green = cleared, dim = locked.
 func _style_level(b: Button, open: bool, done: bool, selected: bool) -> void:
-	var sb := UiKit._box(Color("#4a3a86") if selected else (Color("#2a2150") if open else Color(0.1, 0.08, 0.18, 0.85)), 20, 0)
+	var glass := Color(0.92, 0.98, 1.0, 0.96) if selected else (Color(0.66, 0.79, 0.84, 0.9) if open else Color(0.45, 0.6, 0.7, 0.22))
+	var sb := UiKit._box(glass, 9, 0)
 	sb.set_border_width_all(6 if selected else 3)
-	sb.border_color = Color("#ffd166") if selected else (Color("#3cc96b") if done else (Color("#6a54c8") if open else Color("#3b3358")))
+	sb.border_color = Color("#ffd166") if selected else (Color("#3cc96b") if done else (Color("#d8f4ff") if open else Color(1, 1, 1, 0.18)))
 	for st in ["normal", "hover", "focus", "pressed", "hover_pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, sb)
 
@@ -2142,6 +2207,8 @@ func _round_button(id: String, icon_key: String, text: String, on_press: Callabl
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	for st in ["normal", "hover", "focus", "pressed", "hover_pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, UiKit.orb(Color("#6a54c8"), Color(0, 0, 0, 0)))
+	if overhaul:
+		SpecimenArt.glass_button(b, 42)
 	UiKit.press_feedback(b)
 	b.set_meta("nav_id", "feature_%s" % id)
 	var ic := UpgradeIcon.make(icon_key, pal.ui_accent, 50)
@@ -2208,6 +2275,8 @@ func _start_button(pool: Array) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(132, _stage_play.custom_minimum_size.y)
 	UiKit.style_button(b, "secondary")
+	if overhaul:
+		SpecimenArt.glass_button(b, 22)
 	UiKit.press_feedback(b)
 	b.set_meta("nav_id", "start_pick")
 	var v := VBoxContainer.new()
@@ -2442,6 +2511,8 @@ func _refresh_stage_card() -> void:
 			_style_level(tile, i < _stages_open(), i < _stages_cleared(), i == k)
 	var floor_path := "res://assets/processed/overhaul/bg_%s.png" % str(st.get("organ", "")).to_lower()
 	_menu_bg.floor_tex = load(floor_path) if ResourceLoader.exists(floor_path) else null
+	_stage_art.floor_tex = _menu_bg.floor_tex
+	_stage_art.lens_tag = "SPECIMEN %02d" % (k + 1)
 	var accent := GameData.color(str(st.get("accent", "#5ce1e6")))
 	_stage_art.set_stage(_boss_portrait(st, true, _stage_art.boss_size()), accent)
 	_stage_name.text = str(st.get("name", "")).to_upper()
@@ -4016,14 +4087,14 @@ func _show_levelup() -> void:
 	var col: VBoxContainer = _levelup[1]
 	UiKit.clear(col)
 	col.add_theme_constant_override("separation", 16)
-	var title := UiKit.label("MUTATION!" if world.mutation_all else "LEVEL UP!", 66, LabScreen.GENE if world.mutation_all else pal.ui_accent)
+	var title := UiKit.label("MUTATION!" if world.mutation_all else "LEVEL UP!", 66, LabScreen.GENE if world.mutation_all else (SpecimenArt.RIM if overhaul else pal.ui_accent))
 	col.add_child(title)
 	if world.mutation_all:  # W9 overhaul Lab: every card on this level-up gives 2 levels
 		col.add_child(UiKit.label("Every card gives 2 levels", 24, LabScreen.GENE))
 	var sub := HBoxContainer.new()
 	sub.alignment = BoxContainer.ALIGNMENT_CENTER
 	sub.add_theme_constant_override("separation", 10)
-	var lv := UiKit.display(UiKit.label("Level %d" % world.level, 26, Color.WHITE))
+	var lv := UiKit.display(UiKit.label(("Level %d  ·  choose a sample" if overhaul else "Level %d") % world.level, 26, Color.WHITE))
 	lv.autowrap_mode = TextServer.AUTOWRAP_OFF
 	sub.add_child(lv)
 	if world.pending_levelups > 1:
@@ -4362,8 +4433,18 @@ func _upgrade_card(id: String) -> Button:
 		sb.border_width_top = 12
 	else:
 		sb.border_width_left = 12
+	if overhaul:  # a glass slide: deep teal, thin edges, a heavy label edge
+		sb.bg_color = Color("#0b2431")
+		sb.set_corner_radius_all(10)
+		sb.set_border_width_all(3 if not (evo_ready or mutated) else 5)
+		sb.shadow_color = Color(frame, 0.28)
+		sb.shadow_size = 12
+		if tall:
+			sb.border_width_top = 14
+		else:
+			sb.border_width_left = 14
 	var sbp := sb.duplicate()
-	sbp.bg_color = Color("#3c2f7a")
+	sbp.bg_color = Color("#15445a") if overhaul else Color("#3c2f7a")
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", sb)
 	b.add_theme_stylebox_override("pressed", sbp)
@@ -4388,6 +4469,13 @@ func _upgrade_card(id: String) -> Button:
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	h.add_child(ic)
+	if overhaul:  # the sample sits in an eyepiece ring
+		ic.draw.connect(func() -> void:
+			var mid := ic.size / 2.0
+			var rr := minf(ic.size.x, ic.size.y) * 0.5 + 6.0
+			ic.draw_arc(mid, rr, 0.0, TAU, 48, Color(SpecimenArt.RIM, 0.75), 2.0, true)
+			for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				ic.draw_line(mid + side * (rr - 6.0), mid + side * (rr + 6.0), Color(SpecimenArt.RIM, 0.75), 2.0))
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5049,6 +5137,10 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	# A title, not a box: a filled banner read as one more button (critic).
 	var bv := VBoxContainer.new()
 	bv.add_theme_constant_override("separation", -4)
+	if overhaul:
+		var tag := UiKit.chip("SPECIMEN REPORT", SpecimenArt.PAPER, SpecimenArt.PAPER_INK, 18)
+		tag.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		bv.add_child(tag)
 	var title := UiKit.display(UiKit.label(head, 54 if tight else 62, pal.ui_accent if won else Color("#ff5a7a")), 14)  # (clear of the wallet)
 	bv.add_child(title)
 	var sub_text := "%s  ·  %s %d" % [str(_current_mode().name).to_upper(), str(data.difficulty.name).to_upper(), vl]
@@ -5176,7 +5268,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			tw.parallel().tween_property(best, "rotation", 0.0, 0.25)
 	# Rewards card: gold (counts up; flies to the wallet on collect), Genes,
 	# and the Virulence result.
-	var rewards := UiKit.panel(Color("#2a1f52"), Color(pal.ui_accent, 0.35), 22, 16)
+	var rewards := UiKit.panel(Color("#0b2431"), Color(SpecimenArt.RIM, 0.6), 12, 16) if overhaul else UiKit.panel(Color("#2a1f52"), Color(pal.ui_accent, 0.35), 22, 16)
 	var rv := VBoxContainer.new()
 	rv.add_theme_constant_override("separation", 8)
 	var cap := UiKit.display(UiKit.label("REWARDS", 18, Color(pal.text, 0.6)), 0)
@@ -5544,7 +5636,7 @@ func _daily_progress_card(compact: bool = false) -> Control:
 			return null
 		var line := UiKit.label(say, 19, Color("#7cff9b"))
 		return line
-	var card := UiKit.panel(Color("#231a45"), Color(1, 1, 1, 0.1), 18, 14)
+	var card := _report_panel(Color("#231a45"), Color(1, 1, 1, 0.1), 18, 14)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	card.add_child(v)
@@ -5580,7 +5672,7 @@ func _stage_progress_card(k: int) -> Control:
 	var st := GameData.stage_def(data, k)
 	var boss: Dictionary = st.get("boss", {})
 	var bcol := GameData.color(str(boss.get("color", "#ff2d55")))
-	var card := UiKit.panel(Color("#2a1f4a"), Color(bcol, 0.4), 18, 14)
+	var card := _report_panel(Color("#2a1f4a"), Color(bcol, 0.4), 18, 14)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	card.add_child(v)
@@ -5747,15 +5839,23 @@ func _show_prologue_results() -> void:
 
 ## One results stat tile: a big number (counts up when `delay` >= 0) over a
 ## small caption. kind: "int", "time" (m:ss) or "pct".
+## A results panel: in overhaul builds a dark glass page of the specimen report.
+func _report_panel(bg: Color, border: Color, radius: int, margin: int) -> PanelContainer:
+	if overhaul:
+		return UiKit.panel(Color("#0b2431"), Color(SpecimenArt.RIM, 0.35), 12, margin)
+	return UiKit.panel(bg, border, radius, margin)
+
+
 func _stat_tile(caption: String, value: float, kind: String, delay: float) -> Control:
-	var p := UiKit.panel(Color("#2a1f52"), Color(1, 1, 1, 0.1), 20, 10)
+	# The overhaul's tiles are paper labels off the slide: dark ink on pale.
+	var p := UiKit.panel(SpecimenArt.PAPER, SpecimenArt.RIM, 8, 10) if overhaul else UiKit.panel(Color("#2a1f52"), Color(1, 1, 1, 0.1), 20, 10)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 0)
-	var num := UiKit.label("", 36, Color.WHITE)
+	var num := UiKit.label("", 36, SpecimenArt.PAPER_INK if overhaul else Color.WHITE)
 	num.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(num)
-	var cap := UiKit.display(UiKit.label(caption, 16, Color(pal.text, 0.6)), 0)
+	var cap := UiKit.display(UiKit.label(caption, 16, Color(SpecimenArt.PAPER_INK, 0.7) if overhaul else Color(pal.text, 0.6)), 0)
 	cap.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(cap)
 	p.add_child(v)
@@ -5948,7 +6048,7 @@ func _story_card(won: bool, animate: bool) -> Control:
 
 
 func _highlights_card(animate: bool, compact: bool = false) -> Control:
-	var card := UiKit.panel(Color("#2a1f4a"), Color(pal.ui_accent, 0.25), 22, 16)
+	var card := _report_panel(Color("#2a1f4a"), Color(pal.ui_accent, 0.25), 22, 16)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	card.add_child(v)

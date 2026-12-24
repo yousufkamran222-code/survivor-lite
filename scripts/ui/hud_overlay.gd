@@ -18,6 +18,15 @@ var sim_ms := 0.0
 var fx_count := 0
 var cam_pos := Vector2.ZERO  # world position at the screen centre
 var cam_zoom := 1.0  # WorldView's camera zoom (arrows map world -> screen with it)
+## "Living Specimen" (overhaul builds): HP, XP and dash charges live on the
+## cell, the boss's HP rings the boss, the corners stay empty.
+var specimen := false
+var cell_r := 18.0  # the drawn cell's radius in world units (Main, from WorldView)
+var boss_r := 60.0  # ... and the boss's
+var popped := false  # the cell burst at death: no rings
+var _hp_seen := 1.0
+var _hp_ghost := 1.0  # the lost slice lingers a moment
+var _hp_hit := 0.0
 const XP_H := 22.0  # XP bar height
 # Danger readability: a red edge vignette at low HP that pulses with the
 # heartbeat (Main sets low_hp and calls beat()), and a soft glow at the screen
@@ -418,6 +427,13 @@ func _process(delta: float) -> void:
 			_up_pop = 1.0
 		_up_seen = world.pending_levelups
 	_xp_flash = maxf(0.0, _xp_flash - delta)
+	if specimen and world != null:
+		var hf := clampf(world.p_hp / maxf(world.p_max_hp, 1.0), 0.0, 1.0)
+		if hf < _hp_seen - 0.001:
+			_hp_hit = 1.0
+		_hp_seen = hf
+		_hp_hit = maxf(0.0, _hp_hit - delta * 3.0)
+		_hp_ghost = maxf(hf, _hp_ghost - delta * 0.45) if _hp_ghost > hf else hf
 	_update_streak(delta)
 	_beat = maxf(0.0, _beat - delta * 3.0)
 	var hl := float(juice.get("hurt_dir_s", 0.45))
@@ -489,7 +505,11 @@ func _draw_hud() -> void:
 	var tp := Prof.t()
 	_draw_danger()
 	_draw_hurt_info()
-	_draw_xp_live(w)
+	if not specimen:
+		_draw_xp_live(w)
+	elif not (quiet and evo_seq.is_empty()):
+		_draw_cell_rings()
+		_draw_boss_ring()
 	if world.def_on:
 		_draw_defense_live(w)
 	Prof.add("hud.danger_xp", tp)
@@ -755,15 +775,16 @@ func _under_player(below: float) -> float:
 
 func _draw_hurt_info() -> void:
 	var font := get_theme_default_font()
+	var drop := _ring_r() - 20.0 if specimen else 0.0  # clear of the membrane
 	if _hurt_by_t > 0.0 and _hurt_by != "":
 		_hurt_by_t -= get_process_delta_time()
 		var a := clampf(_hurt_by_t * 2.0, 0.0, 1.0)
-		var y := _under_player(64.0)
+		var y := _under_player(64.0 + drop)
 		draw_string_outline(font, Vector2(0, y), _hurt_by, HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(22), 6, Color(0, 0, 0, 0.7 * a))
 		draw_string(font, Vector2(0, y), _hurt_by, HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(22), Color(pal.player_hurt.lightened(0.3), a))
 	if low_hp > 0.35:
 		var a := 0.55 + 0.45 * _beat
-		var y := _under_player(98.0)
+		var y := _under_player(98.0 + drop)
 		draw_string_outline(font, Vector2(0, y), "LOW HP", HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(30), 8, Color(0, 0, 0, 0.7 * a))
 		draw_string(font, Vector2(0, y), "LOW HP", HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(30), Color(pal.player_hurt.lightened(0.55), a))
 
@@ -815,6 +836,143 @@ func _draw_xp_live(_w: float) -> void:
 		draw_rect(Rect2(sx - 30.0, r.position.y, 60.0, r.size.y), Color(1, 1, 1, 0.8 * k))
 
 
+## The cell's on-screen ring radius (membrane = HP).
+func _ring_r() -> float:
+	return maxf(cell_r * cam_zoom * 1.3 + 9.0, 44.0)
+
+
+## HP as the cell's membrane, XP as the arc around it, dash charges as pips
+## orbiting both; two lab annotations give the numbers.
+func _draw_cell_rings() -> void:
+	if popped or world.p_down > 0.0:
+		return
+	var c := (world.p_pos - cam_pos) * cam_zoom + size / 2.0
+	var t := Time.get_ticks_msec() / 1000.0
+	var hp_f := clampf(world.p_hp / maxf(world.p_max_hp, 1.0), 0.0, 1.0)
+	var col := SpecimenArt.hp_color(hp_f)
+	var r := _ring_r() * (1.0 + 0.012 * sin(t * 2.4) + (0.06 * _beat if hp_f <= 0.3 else 0.0))
+	# Membrane: the health you just lost stays pale for a moment.
+	var w_hp := 8.0 + 5.0 * _hp_hit
+	SpecimenArt.gauge(self, c, r, _hp_ghost, Color(1, 1, 1, 0.75), w_hp)
+	if hp_f > 0.0:
+		Strokes.arc(self, c, r, -PI / 2.0, -PI / 2.0 + TAU * hp_f, maxi(4, int(56 * hp_f)), col, w_hp)
+	SpecimenArt.ticks(self, c, r, [0.2, 0.4, 0.6, 0.8], w_hp, Color(SpecimenArt.INK, 0.85), 3.0)
+	# XP: a thinner arc outside it.
+	var xr := r + 13.0
+	var xf := clampf(world.xp / maxf(world.xp_next, 1.0), 0.0, 1.0)
+	SpecimenArt.gauge(self, c, xr, xf, pal.xp_bar, 4.0)
+	if _xp_flash > 0.0:
+		var k := _xp_flash / 0.4
+		Strokes.arc(self, c, xr + 14.0 * (1.0 - k), 0.0, TAU, 48, Color(1, 1, 1, k), 6.0 * k + 1.0)
+	# Dash charges: pips drifting around the outside.
+	var max_c := world.dash_max_charges()
+	for k in max_c:
+		var a := t * 0.55 + TAU * k / float(max_c) + PI / 2.0
+		var p := c + Vector2.from_angle(a) * (xr + 15.0)
+		_dot(self, p, 10.0, Color(SpecimenArt.INK, 0.9))
+		if k < world.p_dash_charges:
+			_dot(self, p, 7.0, Color.WHITE)
+			_dot(self, p, 4.0, IconArt.COLORS.dash)
+		elif k == world.p_dash_charges:
+			var f := 1.0 - world.p_dash_cd / maxf(world.dash_cooldown(), 0.01)
+			Strokes.arc(self, p, 6.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(f, 0.02, 1.0), 14, Color(SpecimenArt.RIM, 0.9), 3.0)
+	# Annotations: health to the upper left, level to the upper right.
+	_annotate(c, r, -1.0, str(ceili(world.p_hp)), col)
+	_annotate(c, xr, 1.0, "LV %d" % world.level, pal.xp_bar)
+
+
+## A lab annotation: a leader line off a ring and a short label at its end.
+func _annotate(c: Vector2, r: float, side: float, txt: String, col: Color) -> void:
+	var d := Vector2(side * 0.72, -0.69)
+	var a := c + d * (r + 3.0)
+	var b := c + d * (r + 24.0)
+	var e := b + Vector2(side * 14.0, 0)
+	draw_line(a, b, Color(col, 0.85), 2.0)
+	draw_line(b, e, Color(col, 0.85), 2.0)
+	_stext(txt, e + Vector2(side * 5.0, 7.0), 0 if side > 0.0 else 2, 22.0, 6.0, Color.WHITE, 0.85)
+
+
+## The boss's health rings the boss itself; off screen, a small gauge waits at
+## the screen edge in its direction.
+func _draw_boss_ring() -> void:
+	var bi := world.boss_index
+	if bi < 0 or bi >= world.e_hp.size():
+		return
+	var f := clampf(world.e_hp[bi] / maxf(world.e_maxhp[bi], 1.0), 0.0, 1.0)
+	var col := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
+	var bname := str(world.bal.rift.boss.name) if world.rift_state == World.RIFT_ACTIVE else str(world.enemy_defs[world.e_type[bi]].name)
+	var c := (world.e_pos[bi] - cam_pos) * cam_zoom + size / 2.0
+	var r := boss_r * cam_zoom + 14.0
+	var phases: Array = world.boss_def.get("phase_at", [])
+	var view := Rect2(Vector2.ZERO, size)
+	if view.grow(r * 0.4).has_point(c):  # enough of the ring is on screen
+		SpecimenArt.gauge(self, c, r, f, pal.hp_bar, 11.0, 72)
+		SpecimenArt.ticks(self, c, r, phases, 11.0, Color.WHITE, 4.0)
+		var y := c.y - r - 16.0
+		if y < 170.0:  # no room above (the timer is there): label under it
+			y = minf(c.y + r + 34.0, size.y - 24.0)
+		var x := clampf(c.x, 170.0, size.x - 170.0)
+		_stext("%s  %d%%" % [bname.to_upper(), ceili(f * 100.0)], Vector2(x, y), 1, 28.0, 7.0, col.lightened(0.45), 0.9)
+	else:
+		var half := size / 2.0
+		var dir := (c - half).normalized()
+		var box := Rect2(Vector2(96, 200), size - Vector2(192, 380))
+		var tx := INF
+		var ty := INF
+		if dir.x != 0.0:
+			tx = ((box.end.x if dir.x > 0.0 else box.position.x) - half.x) / dir.x
+		if dir.y != 0.0:
+			ty = ((box.end.y if dir.y > 0.0 else box.position.y) - half.y) / dir.y
+		var p := half + dir * minf(tx, ty)
+		_dot(self, p, 34.0, SpecimenArt.GLASS)
+		SpecimenArt.gauge(self, p, 34.0, f, pal.hp_bar, 8.0, 40)
+		_stext("BOSS", p + Vector2(0, 8), 1, 22.0, 5.0, col.lightened(0.45))
+
+
+## Specimen top: only the run clock, centred like a label on the eyepiece,
+## with the boss countdown and the run's two counters under it.
+func _draw_specimen_top(ci: CanvasItem) -> void:
+	var w := size.x
+	var mx := w / 2.0
+	SpecimenArt.plate(ci, Rect2(mx - 104.0, 6.0, 208.0, 88.0), 14, SpecimenArt.GLASS)
+	ci.draw_line(Vector2(mx - 176.0, 34.0), Vector2(mx - 112.0, 34.0), Color(SpecimenArt.RIM, 0.55), 2.0)
+	ci.draw_line(Vector2(mx + 112.0, 34.0), Vector2(mx + 176.0, 34.0), Color(SpecimenArt.RIM, 0.55), 2.0)
+	for k in 5:
+		ci.draw_line(Vector2(mx - 176.0 + k * 16.0, 34.0), Vector2(mx - 176.0 + k * 16.0, 42.0), Color(SpecimenArt.RIM, 0.55), 2.0)
+		ci.draw_line(Vector2(mx + 176.0 - k * 16.0, 34.0), Vector2(mx + 176.0 - k * 16.0, 42.0), Color(SpecimenArt.RIM, 0.55), 2.0)
+	_text(ci, Vector2(mx - 100.0, 52.0), UiKit.fmt_time(world.time), 200.0, 46, pal.player_hurt if world.final_minute else Color.WHITE, 6, HORIZONTAL_ALIGNMENT_CENTER)
+	var line := ""
+	var lcol := SpecimenArt.RIM
+	var vlev := int(world.bal.get("virulence", 1))
+	if world.bal.has("stage"):
+		var due := world.boss_due_t()
+		lcol = GameData.color(str(world.boss_def.get("color", "#ff2d55"))).lightened(0.35)
+		if due > 0.0 and not world.boss_killed and world.boss_spawn_t < 0.0:
+			var soon := world.boss_arrive_t > 0.0 or due - world.time < 1.0
+			line = "INCOMING!" if soon else "BOSS IN %s" % UiKit.fmt_time(maxf(due - world.time, 0.0))
+		else:
+			line = "CLEARED!" if world.boss_killed else "BOSS FIGHT!"
+	elif vlev > 1:
+		line = "%s %d" % [level_word, vlev]
+	if line != "":
+		_text(ci, Vector2(mx - 100.0, 82.0), line, 200.0, 20, lcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
+	# Kills and gold: one quiet line.
+	var kt := str(world.kills)
+	var gt := str(world.run_gold_now())
+	var fs := UiKit.fs(20)
+	var kw := font.get_string_size(kt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var gw := font.get_string_size(gt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var x := mx - (kw + gw + 76.0) / 2.0
+	IconArt.draw(ci, "bare_skull", Vector2(x + 10.0, 112.0), 20.0, Color("#cfd2ff"))
+	ci.draw_string_outline(font, Vector2(x + 24.0, 119.0), kt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, SpecimenArt.INK)
+	ci.draw_string(font, Vector2(x + 24.0, 119.0), kt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	x += 24.0 + kw + 18.0
+	var gcol: Color = pal.ui_accent if world.outbreak_t <= 0.0 else Color(1, 0.95, 0.6)
+	IconArt.draw(ci, "gold", Vector2(x + 10.0, 112.0), 20.0, pal.ui_accent)
+	ci.draw_string_outline(font, Vector2(x + 24.0, 119.0), gt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, SpecimenArt.INK)
+	ci.draw_string(font, Vector2(x + 24.0, 119.0), gt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, gcol)
+
+
 ## Top bars and readouts (bars layer): XP, level, timer, kills, mode readout,
 ## Nucleus bars, boss bar. Redrawn only when one of them changes.
 ## Top panel (bars layer): level badge, HP and XP bars, timer, kills and run
@@ -822,7 +980,10 @@ func _draw_xp_live(_w: float) -> void:
 ## below. Redrawn only when one of them changes.
 func _draw_bars(ci: CanvasItem) -> void:
 	var w := size.x
-	var o := UiKit.OUTLINE
+	if specimen:
+		_draw_specimen_top(ci)
+		_draw_mode_readout(ci)
+		return
 	# Panel.
 	_rrect(ci, TOP_PANEL, 22.0, Color(0.06, 0.03, 0.13, 0.9 if lean else 0.72))
 	# Level badge: a glossy gold disc with the level.
@@ -858,7 +1019,12 @@ func _draw_bars(ci: CanvasItem) -> void:
 		var tw := font.get_string_size(row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(24)).x
 		IconArt.draw(ci, "bare_" + str(row[0]) if row[0] == "skull" else str(row[0]), Vector2(600.0 - tw - 17.0, row[4]), 24.0, row[1])
 		_text(ci, Vector2(500, float(row[4]) + 9.0), row[2], 100.0, 24, row[3], 5, HORIZONTAL_ALIGNMENT_RIGHT)
-	# Second row, right: the mode's readout.
+	_draw_mode_readout(ci)
+
+
+## Second row, right: the mode's readout; then the Nucleus and boss bars.
+func _draw_mode_readout(ci: CanvasItem) -> void:
+	var w := size.x
 	var readout := ""
 	if world.conv_on:
 		readout = "SWARM %d/%d" % [world.ally_count, world._ally_cap()]
@@ -889,7 +1055,7 @@ func _draw_bars(ci: CanvasItem) -> void:
 	if world.def_on:
 		_draw_defense_bars(ci, w)
 		by = 248.0
-	if world.boss_index >= 0 and world.boss_index < world.e_hp.size():
+	if not specimen and world.boss_index >= 0 and world.boss_index < world.e_hp.size():
 		var f := world.e_hp[world.boss_index] / world.e_maxhp[world.boss_index]
 		var r := Rect2(60, by, w - 120, 20)
 		var bname := str(world.bal.rift.boss.name) if world.rift_state == World.RIFT_ACTIVE else str(world.enemy_defs[world.e_type[world.boss_index]].name)
@@ -1039,7 +1205,7 @@ func _draw_strip(ci: CanvasItem) -> void:
 	var uc := upgrade_center()
 	var n := world.pending_levelups
 	if n > 0:
-		_text(ci, uc + Vector2(-UPGRADE_R, 8.0), "UPGRADE", UPGRADE_R * 2.0, 18, Color("#3a2200"), 0, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(ci, uc + Vector2(-UPGRADE_R, 8.0), "UPGRADE", UPGRADE_R * 2.0, 18, pal.ui_accent if specimen else Color("#3a2200"), 0, HORIZONTAL_ALIGNMENT_CENTER)
 		var b := uc + Vector2(UPGRADE_R * 0.72, -UPGRADE_R * 0.72)
 		_dot(ci, b, 21.0, UiKit.OUTLINE)
 		_dot(ci, b, 18.0, pal.player_hurt)
@@ -1147,7 +1313,12 @@ func _draw_dash_button() -> void:
 	var c := dash_center()
 	var ready := world.can_dash()
 	var max_c := world.dash_max_charges()
-	_gloss_disc(self, c, dash_radius, Color(IconArt.COLORS.dash, 0.82) if ready else Color(0.24, 0.2, 0.38, 0.6))
+	if specimen:  # a glass lens: bright rim when ready
+		_dot(self, c, dash_radius, Color(0.08, 0.36, 0.46, 0.72) if ready else SpecimenArt.GLASS)
+		Strokes.arc(self, c, dash_radius, 0.0, TAU, 48, SpecimenArt.RIM if ready else Color(SpecimenArt.RIM, 0.28), 5.0 if ready else 3.0)
+		Strokes.arc(self, c, dash_radius - 10.0, PI * 1.05, PI * 1.45, 12, Color(1, 1, 1, 0.45 if ready else 0.15), 4.0)
+	else:
+		_gloss_disc(self, c, dash_radius, Color(IconArt.COLORS.dash, 0.82) if ready else Color(0.24, 0.2, 0.38, 0.6))
 	if world.p_dash_charges < max_c:
 		var f := 1.0 - world.p_dash_cd / world.dash_cooldown()
 		Strokes.arc(self, c, dash_radius - 6.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(f, 0.0, 1.0), 48, Color(pal.xp_bar, 0.8), 6.0)
@@ -1193,7 +1364,12 @@ func _draw_upgrade_button() -> void:
 		for s in 4:  # sparks circling while it waits
 			var a := Time.get_ticks_msec() / 520.0 + s * TAU / 4.0
 			_dot(self, c + Vector2.from_angle(a) * (UPGRADE_R + 9.0), 4.0, Color(1.0, 0.97, 0.8, 0.55 + 0.45 * pulse))
-	_gloss_disc(self, c, UPGRADE_R * (1.0 + 0.22 * _up_pop * _up_pop), Color(accent, 0.95))
+	if specimen:
+		var ur := UPGRADE_R * (1.0 + 0.22 * _up_pop * _up_pop)
+		_dot(self, c, ur, Color(SpecimenArt.INK, 0.85))
+		Strokes.arc(self, c, ur - 3.0, 0.0, TAU, 48, accent, 6.0)
+	else:
+		_gloss_disc(self, c, UPGRADE_R * (1.0 + 0.22 * _up_pop * _up_pop), Color(accent, 0.95))
 
 
 ## Lean HUD: the Surge meter as a ring around DASH (fills with kills, white
@@ -1248,7 +1424,10 @@ func _draw_owned(ci: CanvasItem) -> void:
 	# in a badge (the evolved icon carries its own star), then a "+N" chip for
 	# passives. Tapping it opens the paused build overlay (Main / BuildScreen).
 	var r := build_rect()
-	_rrect(ci, r, 20.0, Color(0.06, 0.03, 0.13, 0.86 if lean else 0.62))
+	if specimen:
+		SpecimenArt.plate(ci, r, 34, Color(SpecimenArt.INK, 0.4))  # barely there
+	else:
+		_rrect(ci, r, 20.0, Color(0.06, 0.03, 0.13, 0.86 if lean else 0.62))
 	var px := STRIP_PX
 	var x := r.position.x + STRIP_PAD + px / 2.0
 	var cy := r.position.y + r.size.y / 2.0
