@@ -265,6 +265,19 @@ func test_retired_daily_ids_reroll_the_day() -> void:
 	check_eq(again.ids.size(), st.ids.size())
 
 
+func test_starter_dailies_cannot_be_swapped() -> void:
+	# They sit in no group; SWAP on one crashed (found by the monkey, seed 17).
+	var cfg: Dictionary = data().missions.daily_campaign
+	var p := Profile.new()
+	var ctx := _ctx()
+	ctx["new_player"] = true
+	var st := Missions.today(p, cfg, "2026-12-05", ["classic"], ctx)
+	check_eq(st.ids, cfg.first_day_ids)
+	for id in st.ids:
+		check(not Missions.can_reroll(cfg, st, str(id)), "%s offers a swap" % id)
+		check(not Missions.reroll(p, cfg, st, str(id), ["classic"], ctx))
+
+
 func test_daily_style_bought_meanwhile_pays_its_price() -> void:
 	var cfg := _daily()
 	var p := Profile.new()

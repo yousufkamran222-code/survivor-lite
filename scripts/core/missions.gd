@@ -197,14 +197,15 @@ static func group_of(cfg: Dictionary, id: String) -> Dictionary:
 	return {}
 
 
-## Whether `id` can be swapped for another mission today.
-static func can_reroll(st: Dictionary, id: String) -> bool:
-	return int(st.get("rerolls", 0)) > 0 and st.get("ids", []).has(id) and not is_done(st, id)
+## Whether `id` can be swapped for another mission today (not the set
+## first-day ones: they belong to no group, so there is nothing to swap in).
+static func can_reroll(cfg: Dictionary, st: Dictionary, id: String) -> bool:
+	return int(st.get("rerolls", 0)) > 0 and st.get("ids", []).has(id) and not is_done(st, id) and not group_of(cfg, id).is_empty()
 
 
 ## Swaps one unfinished mission for another of the same difficulty.
 static func reroll(p: Profile, cfg: Dictionary, st: Dictionary, id: String, open_modes: Array, ctx: Dictionary) -> bool:
-	if not can_reroll(st, id):
+	if not can_reroll(cfg, st, id):
 		return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("reroll:%s:%s" % [str(st.day), id])

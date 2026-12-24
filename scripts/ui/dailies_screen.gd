@@ -57,7 +57,7 @@ func build(p_cfg: Dictionary, p_st: Dictionary, cosmetics: Dictionary, p_pal: Di
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cards.add_child(c)
 	var swaps := int(st.get("rerolls", 0))
-	if swaps > 0 and Array(st.ids).any(func(i: Variant) -> bool: return Missions.can_reroll(st, str(i))):  # said once, not on every card
+	if swaps > 0 and Array(st.ids).any(func(i: Variant) -> bool: return Missions.can_reroll(cfg, st, str(i))):  # said once, not on every card
 		add_child(UiKit.label("%d free swap%s today" % [swaps, "" if swaps == 1 else "s"], 18, Color(pal.text, 0.6)))
 	add_child(_chest_panel())
 
@@ -119,7 +119,7 @@ func _card_narrow(id: String) -> Control:
 		var cb := _claim_button(id, str(g.get("id", "")), 62)
 		cb.custom_minimum_size.x = 200
 		foot.add_child(cb)
-	elif Missions.can_reroll(st, id):
+	elif Missions.can_reroll(cfg, st, id):
 		var sw := _swap_button(id, str(g.get("id", "")), Vector2(130, 46))
 		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		foot.add_child(sw)
@@ -230,7 +230,7 @@ func _card(id: String) -> Control:
 		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_child(rw)
 		v.add_child(cb)
-	elif Missions.can_reroll(st, id):  # in CLAIM's place, so the arrow keys reach it along the row
+	elif Missions.can_reroll(cfg, st, id):  # in CLAIM's place, so the arrow keys reach it along the row
 		var slot := CenterContainer.new()
 		slot.custom_minimum_size.y = 72
 		slot.add_child(_swap_button(id, str(g.get("id", "")), Vector2(190, 52)))
