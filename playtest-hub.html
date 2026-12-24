@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One Cell Army: prototype playtest hub</title>
+<style>
+body{margin:0;background:#14101f;color:#eee;font:15px system-ui,sans-serif;text-align:center}
+nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;padding:10px}
+button,select,a{font:inherit;color:#eee;background:#2a2342;border:1px solid #5b4d8c;border-radius:8px;padding:7px 14px;cursor:pointer;text-decoration:none}
+button[aria-selected=true]{background:#ffcf5c;color:#1d1433;font-weight:700}
+#stage{margin:0 auto;aspect-ratio:16/9;background:#000;width:min(var(--w,1280px),100vw - 16px,(100vh - 120px)*16/9)}
+iframe{border:0;width:100%;height:100%;display:block}
+p{color:#a9a1c4;margin:8px}
+</style></head><body>
+<nav>
+<button data-v="a">A · Clear Lens</button><button data-v="b">B · Frenzy Cabinet</button><button data-v="c">C · Living Specimen</button>
+<select id="size" aria-label="Frame size"><option value="1280">1280×720</option><option value="907">907×510</option><option value="800">800×450</option></select>
+<button id="reload">Restart</button><a id="open" target="_blank">Open alone</a>
+</nav>
+<div id="stage"><iframe id="game" allow="autoplay; fullscreen" allowfullscreen></iframe></div>
+<p>Click the game first so it gets the keyboard. WASD / arrows move, Space dashes. Each variant keeps its own save. CrazyGames SDK and ads are off here.<br>A fresh save starts in the tutorial: press SKIP TUTORIAL to reach that variant's menu.</p>
+<script>
+const game = document.getElementById('game'), tabs = [...document.querySelectorAll('[data-v]')];
+function show(v){ const f = 'proto-' + v + '-artifact.html'; game.src = f; document.getElementById('open').href = f;
+  tabs.forEach(t => t.setAttribute('aria-selected', t.dataset.v === v)); location.hash = v; }
+tabs.forEach(t => t.onclick = () => show(t.dataset.v));
+document.getElementById('size').onchange = e => document.getElementById('stage').style.setProperty('--w', e.target.value + 'px');
+document.getElementById('reload').onclick = () => game.src = game.src;
+game.onload = () => game.focus();
+show(['a','b','c'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'a');
+</script></body></html>
