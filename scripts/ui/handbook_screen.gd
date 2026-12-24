@@ -37,7 +37,7 @@ func setup(game_data: Dictionary, palette: Dictionary, back: Callable, overhaul_
 		c.entries = open_first
 	_opts = {"tap": "Click" if UiKit.hover else "Tap", "dash": "Press SPACE" if UiKit.hover else "Tap DASH",
 		"outbreak": str(data.balance.get("overhaul", {}).get("text", {}).get("Outbreak", "Outbreak")) if overhaul else "Outbreak",
-		"move": "Use WASD or the arrow keys (or drag with the mouse)" if UiKit.hover else "Drag anywhere",
+		"move": UiKit.key_text("Use WASD or the arrow keys (or drag with the mouse)") if UiKit.hover else "Drag anywhere",
 		"slots": int(data.balance.upgrades.max_weapons)}
 	var wide := UiKit.wide
 	custom_minimum_size = Vector2(1240 if wide else 640, 0)

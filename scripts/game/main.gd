@@ -216,6 +216,7 @@ func _ready() -> void:
 		# tap would leave a phone's button stuck "hovered"). Not
 		# is_touchscreen_available(): mouse-to-touch emulation makes it true.
 		UiKit.hover = _fine_pointer()
+		UiKit.azerty = _guess_keyboard()
 		if UiKit.hover and campaign:
 			hud.dash_radius *= 0.72  # desktop plays with SPACE: a smaller button hides less of the dish (critic round 1)
 		if UiKit.hover:
@@ -329,6 +330,8 @@ func _bench_arg() -> String:
 func _input(event: InputEvent) -> void:
 	if crazygames and event is InputEventMouseMotion:
 		hud.hover_pos = event.position  # desktop: HUD button hover rings
+	elif crazygames and event is InputEventKey and event.pressed:
+		_learn_keyboard(event)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1808,7 +1811,26 @@ func _tagline() -> String:
 func _desk(txt: String) -> String:
 	if not hud.show_keys:
 		return txt
-	return str(bal.get("crazygames", {}).get("desktop_text", {}).get(txt, txt))
+	return UiKit.key_text(str(bal.get("crazygames", {}).get("desktop_text", {}).get(txt, txt)))
+
+
+## AZERTY keyboards print Z Q S D on the movement keys. The browser only says
+## which language it runs in, so that is the first guess; _learn_keyboard
+## corrects it from the first movement key pressed.
+func _guess_keyboard() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	return bool(JavaScriptBridge.eval("/^(fr(-FR|-BE)?|nl-BE)$/i.test(navigator.language || '')", true))
+
+
+func _learn_keyboard(e: InputEventKey) -> void:
+	match e.physical_keycode:
+		KEY_W:
+			if e.keycode in [KEY_W, KEY_Z]:
+				UiKit.azerty = e.keycode == KEY_Z
+		KEY_A:
+			if e.keycode in [KEY_A, KEY_Q]:
+				UiKit.azerty = e.keycode == KEY_Q
 
 
 ## A run started in the landscape layout sees more dish, so germs must spawn
@@ -4463,7 +4485,8 @@ func _upgrade_card(id: String) -> Button:
 			v.add_child(path)
 	if evo_ready:
 		var ev: Dictionary = _evo_by_weapon.get(id, _evo_by_passive.get(id, {}))
-		var chip := UiKit.chip("EVOLUTION READY: %s" % str(ev.get("name", "")).to_upper(), pal.ui_accent, Color(0.1, 0.06, 0.15), 17)
+		# The tall desktop card names the evolution just above; with the name the chip ran off the card.
+		var chip := UiKit.chip("EVOLUTION READY!" if tall else "EVOLUTION READY: %s" % str(ev.get("name", "")).to_upper(), pal.ui_accent, Color(0.1, 0.06, 0.15), 17)
 		v.add_child(chip)
 		chip.resized.connect(func() -> void: chip.pivot_offset = chip.size / 2.0)
 		var pulse := chip.create_tween().set_loops()
@@ -5610,7 +5633,7 @@ func _stage_progress_card(k: int) -> Control:
 			v.add_child(UiKit.label(short, 18, Color(pal.text, 0.8)))
 	elif not tip.is_empty():
 		var opts := {"tap": "Click" if UiKit.hover else "Tap", "dash": "Press SPACE" if UiKit.hover else "Tap DASH",
-			"outbreak": GameData.text(bal, "Outbreak"), "move": "Use WASD or the arrow keys" if UiKit.hover else "Drag anywhere",
+			"outbreak": GameData.text(bal, "Outbreak"), "move": UiKit.key_text("Use WASD or the arrow keys") if UiKit.hover else "Drag anywhere",
 			"slots": int(bal.upgrades.max_weapons)}
 		var tb := UiKit.label("TIP · %s: %s" % [str(tip.title).to_upper(), Handbook.fill(str(tip.body), opts)], 16, Color(pal.text, 0.75))
 		tb.custom_minimum_size.x = 440
@@ -5936,7 +5959,7 @@ func _story_card(won: bool, animate: bool) -> Control:
 		"deck": world.bal.get("deck", []).size(), "level": world.level}))
 	if not tip.is_empty():
 		var opts := {"tap": "Click" if UiKit.hover else "Tap", "dash": "Press SPACE" if UiKit.hover else "Tap DASH",
-			"outbreak": GameData.text(bal, "Outbreak"), "move": "Use WASD or the arrow keys" if UiKit.hover else "Drag anywhere",
+			"outbreak": GameData.text(bal, "Outbreak"), "move": UiKit.key_text("Use WASD or the arrow keys") if UiKit.hover else "Drag anywhere",
 			"slots": int(bal.upgrades.max_weapons)}
 		var tt := UiKit.label("%s: %s" % ["HANDBOOK TIP" if Onboarding.unlocked(data, Save.profile, "handbook") else "TIP", str(tip.title).to_upper()], 16, Color("#c8b8ff"))
 		tt.add_theme_font_override("font", UiKit.display_font())

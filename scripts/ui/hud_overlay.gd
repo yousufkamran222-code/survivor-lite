@@ -970,7 +970,7 @@ func _draw_keys() -> void:
 	if world.pending_levelups > 0:
 		btns.append([upgrade_center(), UPGRADE_R, "E"])
 	if outbreak_on():
-		btns.append([outbreak_center(), OUTBREAK_R, "Q"])
+		btns.append([outbreak_center(), OUTBREAK_R, UiKit.key_name("Q")])
 	if world.ability != "":
 		btns.append([ability_center(), POWER_R, "R"])
 	if orders_on() and not orders_open:
@@ -998,7 +998,7 @@ func _draw_key_chips(ci: CanvasItem) -> void:
 	if world.pending_levelups > 0:
 		btns.append([upgrade_center(), UPGRADE_R, "E"])
 	if outbreak_on():
-		btns.append([outbreak_center(), OUTBREAK_R, "Q"])
+		btns.append([outbreak_center(), OUTBREAK_R, UiKit.key_name("Q")])
 	if world.ability != "":
 		btns.append([ability_center(), POWER_R, "R"])
 	if orders_on() and not orders_open:
@@ -1779,7 +1779,7 @@ func _draw_coach(w: float) -> void:
 				var on := n == lit
 				draw_rect(r, Color(1, 1, 1, 0.28 if on else 0.1))
 				draw_rect(r, Color(1, 1, 1, 0.75 if on else 0.35), false, 3.0)
-				_text(self, Vector2(r.position.x, c.y + 10.0), keys[n][0], ks, 28, Color(1, 1, 1, 0.95 if on else 0.6), 4, HORIZONTAL_ALIGNMENT_CENTER)
+				_text(self, Vector2(r.position.x, c.y + 10.0), UiKit.key_name(keys[n][0]), ks, 28, Color(1, 1, 1, 0.95 if on else 0.6), 4, HORIZONTAL_ALIGNMENT_CENTER)
 		"move":
 			# Ghost finger dragging left and right, low on the screen.
 			var base := Vector2(w * 0.5, size.y * 0.72)

@@ -52,7 +52,7 @@ tests/               Headless tests: test_*.gd extends TestCase; the runner find
 tools/               build_assets.py (SFX synth), build_icon.py (app icon), build_store_art.py (Play screenshots/feature graphic),
                      footage/ (showcase.gd scripted gameplay recordings, edit.py clips/trailers, cover.py titles),
                      crazygames_build.sh, version_code.sh, ui/ui_shots.gd (screenshot every screen at a window size), ui/key_walk.gd (keyboard reachability of every screen),
-                     sim/balance_sim.gd (bot runs), sim/campaign_sim.gd (fresh account),
+                     sim/balance_sim.gd (bot runs), sim/campaign_sim.gd (fresh account), sim/stage_account_sim.gd (new accounts through the stage campaign),
                      sim/economy_sim.gd + economy_report.py (gold budgets x builds x Virulence -> docs/ECONOMY_REPORT.md),
                      sim/bench.gd / bench_render.gd (perf; the in-game benchmark prints BENCH + PROF lines)
 assets/processed/    Generated outputs (committed with their .import files). assets/raw/ = inputs.
@@ -115,6 +115,8 @@ See `docs/PIPELINE.md` "Milestones" for the current milestone, and `docs/SESSION
 **Trophy Room (2026-12-24, overhaul builds):** achievements are medals with bronze/silver/gold tiers (`data/online.json` `trophies`, `Trophies`, `TrophyScreen`, `MedalArt` drawn in code); each tier pays gold once when claimed and shows its cosmetic. **Every new achievement must go in a medal** (validated). Records has no achievement list in these builds. **Climaxes** (same day): boss breaks apart before the win, your death drains and shatters, results lead with rewards and unlock picture cards. Plan for the rest of the look: `docs/VISUAL_AUDIT_2026-12-24.md` (Steps 3-5 open).
 
 **Menu, intros, loading screen (2026-12-24, his picks from mockups):** the campaign menu is one column on every screen: title, the chosen boss + your cell (`StageArt`, tap = stage details), name + one line, five level tiles with stars (Relapse tabs above them), PLAY + start weapon, round buttons for what's open; the Handbook's button is **Guide in Settings**. He wants it simple and good looking for new players, not crowded. A short intro plays before every round (`RoundIntro`, `balance.overhaul.intro`: 3.2 s, 2.6 s on a replay, tap/key skips (his note: 1.8/1.1 was far too fast), not on a first launch), chosen in Style → Intro (Versus and Dive free, Heartbeat 600 gold, Case File after Stage 3); the world waits, and test tools set `Main.intro_enabled = false`. The web builds' loading screen is "focus" (`tools/web_loading/`: edit `template.js`, run `make.py`; the build scripts copy `loading.js`; it stays up until Main calls `window.ocReady`, and its ring moves by CSS transform because the engine start locks the page).
+
+**Now (2026-12-24): readiness for Jan 10.** CrazyGames takes submissions again on 2027-01-10; the plan is `docs/CG_READINESS_2026-12-24.md` (one step per "next"). Check any stage balance change with `tools/sim/stage_account_sim.gd` (whole new accounts: tries per stage; aim for 1-2.5 on every stage). Name keys through `UiKit.key_text/key_name` (AZERTY).
 
 **Menu rules (2026-12-23, his notes):** rebuilding the screen you are on must not animate (`UiKit.screen_in` only plays on a screen change); a phone page must fit 720x1280 without `_fit_overlays` shrinking it (it shrinks silently; check `_menu[1].get_parent().scale`); the phone Lab opens on an overview of the four branches.
 

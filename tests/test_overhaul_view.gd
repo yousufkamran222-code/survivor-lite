@@ -19,3 +19,14 @@ func test_overhaul_presentation_knobs_are_visual() -> void:
 	var ov: Dictionary = data().balance.overhaul
 	check(float(ov.get("germ_draw_scale", 1.0)) >= 1.0, "germs are never drawn smaller than their hit circle")
 	check(float(ov.get("player_draw_scale", 1.0)) >= 1.0, "the player is never drawn smaller than its hit circle")
+
+
+func test_key_names_follow_an_azerty_keyboard() -> void:
+	var kit: Variant = load("res://scripts/ui/ui_kit.gd")
+	var was: bool = kit.azerty
+	kit.azerty = false
+	check_eq(kit.key_text("WASD or arrow keys to move"), "WASD or arrow keys to move")
+	kit.azerty = true
+	check_eq(kit.key_text("WASD or arrow keys to move"), "ZQSD or arrow keys to move")
+	check_eq(["W", "A", "S", "D", "Q", "E"].map(func(k: String) -> String: return kit.key_name(k)), ["Z", "Q", "S", "D", "A", "E"])
+	kit.azerty = was

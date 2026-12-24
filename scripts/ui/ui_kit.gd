@@ -35,6 +35,10 @@ static var min_fs := 0
 ## Desktop hover feedback (CrazyGames build without a touchscreen; set by Main):
 ## every button grows a little and brightens under the mouse (`hover_feedback`).
 static var hover := false
+## The player's keyboard is AZERTY (Belgium, France): the same physical keys
+## move the cell, but they are printed Z Q S D. Main sets it (_guess_keyboard,
+## then the first movement key pressed settles it).
+static var azerty := false
 ## crazygamesv3 W7 polish (overhaul builds; set by Main): screens slide in,
 ## hovered controls tick, item names use the display font.
 static var motion := false
@@ -562,6 +566,16 @@ static func panel(bg: Color, border: Color = Color(0, 0, 0, 0), radius: int = 20
 
 
 ## Small pill with text ("NEW", "EVOLVES", "x2 picks").
+## What the key in a QWERTY position is called on this keyboard ("W" -> "Z").
+static func key_name(k: String) -> String:
+	return str({"W": "Z", "A": "Q", "Q": "A"}.get(k, k)) if azerty else k
+
+
+## A line that names keys, in this keyboard's names.
+static func key_text(txt: String) -> String:
+	return txt.replace("Press Q", "Press A").replace("WASD", "ZQSD") if azerty else txt
+
+
 static func chip(text: String, bg: Color, fg: Color = Color(0.1, 0.06, 0.15), size: int = 17) -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := _box(bg, 12, 8)

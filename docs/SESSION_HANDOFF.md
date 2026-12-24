@@ -460,6 +460,8 @@ Yousuf's feel overrides the bot; use the bot for relative comparisons and catchi
 
 ## 10. What's next (prioritised backlog)
 
+**Top priority (2026-12-24): get approved on Jan 10.** CrazyGames submissions are closed until 2027-01-10. `docs/CG_READINESS_2026-12-24.md` has the review against their current rules, the findings and an eight-step dated plan, one step per "next". Step 1 (difficulty curve, card tag, AZERTY labels) is built; **next: step 2, living floors**.
+
 **Top priority (2026-12-23): his playtest of the experimental overhaul** (`docs/EXPERIMENTAL_OVERHAUL.md` "Still to check" + the new cell shapes and colours), then resubmit to CrazyGames (`docs/CRAZYGAMES_SUBMISSION.md` "Resubmitting").
 
 **Latest (2026-12-24, after step 5):** he disliked the body map. Built from his picks: a simple one-column menu with five level tiles and stars, a short intro before every round with the stage's boss (a Style cosmetic, four of them) and a new web loading screen ("focus"). See CLAUDE.md "Menu, intros, loading screen". Waiting for his playtest.

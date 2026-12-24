@@ -607,8 +607,14 @@ func _tooltips() -> void:
 			_move_mouse(at)
 			await _frames(1)
 			_move_mouse(at + Vector2(1, 0))
-			await _secs(0.9)
-			var tip := _tooltip_rect()
+			var tip := Rect2()
+			for k in 10:  # up to 4 s: on a busy machine few frames pass in the usual 0.9
+				await _secs(0.4)
+				tip = _tooltip_rect()
+				if tip.size != Vector2.ZERO:
+					break
+			await _secs(0.5)  # settled
+			tip = _tooltip_rect()
 			if tip.size == Vector2.ZERO:
 				_bad("S3 %s: no tooltip appeared over '%s'" % [s[0], str((b as Control).get_meta("ui_tip")).get_slice("\n", 0)])
 				continue
