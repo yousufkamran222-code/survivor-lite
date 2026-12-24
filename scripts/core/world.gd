@@ -81,6 +81,7 @@ var boss_arrive_at := Vector2.ZERO
 var _entrance: Dictionary = {}  # bal.boss_entrance
 var _purge_r := -1.0  # campaign victory purge (balance.victory_purge): the death wave's radius, < 0 = none
 var _purge_at := Vector2.ZERO
+var _purge_wait := 0.0  # seconds before the wave starts
 var _land_wave_done := false
 var _land_g0 := 0  # gems below this index predate her landing
 var _landing_clear := false  # this step's deaths are her landing's: no streak, chests or Surge fill (critic round 3)
@@ -767,7 +768,10 @@ func step(dt: float, move: Vector2) -> void:
 			g_pull[g] = 1
 	_landing_clear = false
 	if _purge_r >= 0.0:
-		_update_purge(dt)
+		if _purge_wait > 0.0:
+			_purge_wait -= dt
+		else:
+			_update_purge(dt)
 	Prof.add("sim.dead", tb)
 	if not _streak_hits.is_empty():
 		_streak_rewards()
@@ -2390,6 +2394,7 @@ func _process_dead() -> void:
 				_cure_t = float(bal.get("boss_kill_delay_s", 1.5))
 				if not bal.get("victory_purge", {}).is_empty():  # round 5: her death wave pops the dish
 					_purge_r = 0.0
+					_purge_wait = float(bal.victory_purge.get("delay_s", 0.0))  # as her body breaks apart
 					_purge_at = pos
 			_drop_gem(pos, float(d.xp))
 			if not (bool(bal.get("boss_kill_wins", false)) and not def_on):  # campaign: the stage is won, her chest would only hijack the win beat (critic round 9)
@@ -2428,6 +2433,8 @@ func _process_dead() -> void:
 func _hurt(amount: float, cause: String, from: Vector2 = Vector2.INF) -> void:
 	if cheat_god or bal.get("debug", {}).get("invincible", false):
 		return
+	if _cure_t >= 0.0:
+		return  # the boss is dead: nothing takes the win back
 	var ev := float(stats.get("evasion", 0.0))  # Lab: Evasion (only while moving)
 	if ev > 0.0 and p_move.length_squared() > 0.04 and rng.randf() < ev:
 		dodges += 1

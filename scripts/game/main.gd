@@ -156,6 +156,7 @@ func _ready() -> void:
 	view = WorldView.new()
 	add_child(view)
 	view.setup(data)
+	view.boss_broke.connect(_on_boss_broke)
 
 	hud_layer = CanvasLayer.new()
 	add_child(hud_layer)
@@ -667,6 +668,9 @@ func _process(delta: float) -> void:
 			if beat > 0.0 and _death_beat < 0.0:
 				_death_beat = beat
 				view.player_burst(world.p_pos)
+				view.float_text(world.p_pos + Vector2(0, -90), "POPPED!", pal.player_hurt, 62)
+				hud.visible = false  # nothing over the moment
+				pause_btn.visible = false
 				return
 			if _death_beat > 0.0:
 				_death_beat -= delta
@@ -868,11 +872,8 @@ func _handle_events(events: Array) -> void:
 				Analytics.event("boss_killed", {"t": int(world.time)})
 				if campaign and bool(world.bal.get("boss_kill_wins", false)):  # the stage is won: say so in the dish
 					hud.clear_toasts()  # her last "ENRAGES!" doesn't sit under it
-					hud.toast("STAGE CLEARED!", pal.ui_accent, 2.0, 84.0)
-					view.mega_kill(ev.pos)
-					view.boss_burst(ev.pos)
-					Sfx.play("mega", 0.0)
-					Sfx.vibrate(120)
+					view.boss_die(ev.pos)  # she breaks apart a second later (_on_boss_broke)
+					Sfx.vibrate(80)
 			"death":
 				Sfx.play("death", 0.0)
 				Sfx.vibrate(200)
@@ -4820,6 +4821,18 @@ func _reroll() -> void:
 
 # ------------------------------------------------------------ death / end
 
+## The stage boss's body breaks apart: the moment the stage is won.
+func _on_boss_broke() -> void:
+	if screen in ["menu", "results"]:
+		return  # (paused mid-beat: the banner waits for the dish to come back)
+	hitstop = maxf(hitstop, 0.06)
+	hud.toast("STAGE CLEARED!", pal.ui_accent, 2.0, 84.0)
+	Sfx.play("mega", 0.0)
+	Sfx.play("bomb", 0.0, 0.8)
+	Sfx.play("chest", 0.0, 1.3)
+	Sfx.vibrate(160)
+
+
 func _on_death() -> void:
 	_set_screen("dead")
 	Analytics.event("death", {"t": int(world.time), "level": world.level, "cause": world.death_cause})
@@ -4923,8 +4936,11 @@ func _show_results(won: bool) -> void:
 func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void:
 	var col: VBoxContainer = _results[1]
 	UiKit.clear(col)
-	col.add_theme_constant_override("separation", 12)
 	var t := 0.25 if animate else 0.0
+	var unlocks := _unlock_items(campaign and _virulence_cleared > 0) if overhaul and not _prologue else []
+	# A phone page with unlock cards keeps the rest short, so nothing shrinks.
+	var tight := not landscape and not unlocks.is_empty()
+	col.add_theme_constant_override("separation", 9 if tight else 12)
 	# Outcome banner: a glossy ribbon (gold on a win, dark red on a loss).
 	var head := ("DISH CURED!" if world.cured else "YOU SURVIVED!") if won else "RUN OVER"
 	if world.def_on:
@@ -4936,7 +4952,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	# A title, not a box: a filled banner read as one more button (critic).
 	var bv := VBoxContainer.new()
 	bv.add_theme_constant_override("separation", -4)
-	var title := UiKit.display(UiKit.label(head, 62, pal.ui_accent if won else Color("#ff5a7a")), 14)
+	var title := UiKit.display(UiKit.label(head, 54 if tight else 62, pal.ui_accent if won else Color("#ff5a7a")), 14)  # (clear of the wallet)
 	bv.add_child(title)
 	var sub_text := "%s  ·  %s %d" % [str(_current_mode().name).to_upper(), str(data.difficulty.name).to_upper(), vl]
 	if campaign and stage_k >= 0:
@@ -4946,10 +4962,11 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	col.add_child(bv)
 	if campaign and stage_k >= 0 and won and overhaul:  # critic round 6: the boss you beat, stamped CURED
 		var holder := Control.new()
-		holder.custom_minimum_size = Vector2(0, 176)
-		var face := _boss_portrait(GameData.stage_def(data, stage_k), true, 280.0)
+		holder.custom_minimum_size = Vector2(0, 132 if tight else 176)
+		var face_px := 216.0 if tight else 280.0
+		var face := _boss_portrait(GameData.stage_def(data, stage_k), true, face_px)
 		holder.add_child(face)
-		holder.resized.connect(func() -> void: face.position = Vector2(holder.size.x / 2.0 - 140.0, -44.0))  # clear of the title above
+		holder.resized.connect(func() -> void: face.position = Vector2(holder.size.x / 2.0 - face_px / 2.0, -34.0 if tight else -44.0))  # clear of the title above
 		var stamp := PanelContainer.new()  # a rubber stamp slapped across her corner
 		var ink := UiKit._box(Color(0.03, 0.14, 0.07, 0.94), 12, 12)
 		ink.set_border_width_all(5)
@@ -4960,7 +4977,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		stamp.add_child(word)
 		holder.add_child(stamp)
 		stamp.rotation = -0.22
-		holder.resized.connect(func() -> void: stamp.position = Vector2(holder.size.x / 2.0 + 36.0, 108.0))  # below her eyes
+		holder.resized.connect(func() -> void: stamp.position = Vector2(holder.size.x / 2.0 + 36.0, 76.0 if tight else 108.0))  # below her eyes
 		if animate:
 			stamp.modulate.a = 0.0
 			var stw := stamp.create_tween()
@@ -5020,12 +5037,14 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	col.add_child(grid)
 	if campaign and stage_k >= 0 and not won:
 		col.add_child(_stage_progress_card(stage_k))  # how close you got to the boss (and her HP if you met her)
-	var hl := _highlights_card(animate)
+	var hl: Control = null if tight and won else _highlights_card(animate, tight)
 	if hl != null:
 		col.add_child(hl)
 	var daily_bars := _dailies_open() and Missions.is_v2(_missions_cfg())
 	if daily_bars and won and UiKit.wide:  # desktop: a win's right column is full of unlocks, the bars sit left
-		col.add_child(_daily_progress_card())
+		var bars := _daily_progress_card(not unlocks.is_empty())  # (the full card shrank the page)
+		if bars != null:
+			col.add_child(bars)
 	if overhaul and not stages_build:  # (not the campaign's side modes: too long for a phone)
 		col.add_child(_story_card(won, animate))
 	# Score (counts up), NEW BEST stamp.
@@ -5085,22 +5104,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	extra.add_theme_constant_override("separation", 10)
 	if Save.profile.last_genes > 0 and (not campaign or _feature_open("lab")):  # Genes feed the Lab
 		extra.add_child(UiKit.chip("+%d GENES" % Save.profile.last_genes, LabScreen.GENE, Color(0.04, 0.12, 0.08), 22))
-	if campaign and _virulence_cleared > 0:  # a first clear: the next organ opens, and maybe a weapon
-		var cst := GameData.stage_def(data, _virulence_cleared - 1)
-		var uw := str(cst.get("unlock_weapon", ""))
-		# What this clear gave you, one matching row each.
-		if uw != "":  # a real row for the new toy (critic round 1: a small chip was easy to miss)
-			var wd := Arsenal.def_of(data.upgrades, uw)
-			var wdesc: Variant = wd.get("short", wd.get("desc", ""))
-			rv.add_child(_unlock_row(UiKit.glow_icon(str(wd.get("icon", uw)), IconArt.color_for(wd), 52), "NEW WEAPON",
-				str(wd.get("name", uw)), str(wdesc[0] if wdesc is Array and not wdesc.is_empty() else wdesc), Color("#7cff9b")))
-		for it in _new_cosmetics:  # a new cell is a headline reward, shown as itself
-			if str(it.get("cat", "")) == "shape":
-				rv.add_child(_cell_card(it))
-		for f in Campaign.features_at(data, _virulence_cleared):  # content this clear brings back
-			if str(f.kind) != "menu":
-				rv.add_child(_feature_card(f))
-	elif _virulence_cleared > 0 and not campaign:
+	if _virulence_cleared > 0 and not campaign:
 		var txt := "V%d CLEARED!" % _virulence_cleared
 		if _virulence_cleared < Profile.MAX_VIRULENCE:
 			txt += "  V%d UNLOCKED" % (_virulence_cleared + 1)
@@ -5130,12 +5134,14 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 				UiKit.fade_in(ach, t + 1.3 + 0.2 * k)
 			k += 1
 		rv.add_child(flow)
-	if overhaul and not _prologue:
-		var tr := _trophy_results(animate, t)
-		if tr != null:
-			rv.add_child(tr)
+	if not unlocks.is_empty():
+		rv.add_child(_unlock_cards(unlocks, animate, t))
+	if overhaul and not _prologue and _new_achievements.is_empty():
+		var nt := _next_trophy_row()
+		if nt != null:
+			rv.add_child(nt)
 	# New cosmetics (challenge/prestige unlocks): equip them in STYLE.
-	if not _new_cosmetics.is_empty():
+	if not _new_cosmetics.is_empty() and not overhaul:
 		var cflow := HFlowContainer.new()
 		cflow.alignment = FlowContainer.ALIGNMENT_CENTER
 		cflow.add_theme_constant_override("h_separation", 8)
@@ -5170,11 +5176,15 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			mk += 1
 		rv.add_child(mflow)
 	rewards.add_child(rv)
-	var after_rewards: Control = _daily_progress_card() if daily_bars and not (won and UiKit.wide) else null
+	var after_rewards: Control = _daily_progress_card(tight) if daily_bars and not (won and UiKit.wide) else null
 	var split_at := col.get_child_count()  # desktop: rewards and what's next go in the right column
 	col.add_child(rewards)
 	if after_rewards != null:
 		col.add_child(after_rewards)
+	if not landscape:  # phone: the rewards come first (a win: right under the stars)
+		var before: Control = grid if won else hl
+		if before != null:
+			col.move_child(rewards, before.get_index())
 	# "What next": one or two concrete goals, so PLAY AGAIN has a reason.
 	var goals := _next_goals(won) if not stages_build else []
 	if not goals.is_empty():
@@ -5288,71 +5298,146 @@ func _passive_total(def: Dictionary, nl: int) -> String:
 
 
 ## Results: where today's three missions stand after this run.
-## The run's new trophy tiers as medals with their names (claimed in the
-## Trophy Room), or the one nearest to being earned.
-func _trophy_results(animate: bool, t: float) -> Control:
+## What this run unlocked, as picture cards (overhaul builds): the new weapon,
+## cell, styles and trophy tiers. Each is {kind, name, icon, accent}.
+func _unlock_items(stage_clear: bool) -> Array:
+	var out := []
+	var px := 76.0 if landscape else 62.0
+	if stage_clear:
+		var uw := str(GameData.stage_def(data, _virulence_cleared - 1).get("unlock_weapon", ""))
+		if uw != "":
+			var wd := Arsenal.def_of(data.upgrades, uw)
+			out.append({"kind": "NEW WEAPON", "name": str(wd.get("name", uw)), "accent": Color("#7cff9b"),
+				"icon": UiKit.glow_icon(str(wd.get("icon", uw)), IconArt.color_for(wd), int(px))})
+		for f in Campaign.features_at(data, _virulence_cleared):
+			if str(f.kind) != "menu":
+				var icons := {"dailies": "chest", "handbook": "handbook", "lab": "lab", "infection": "mode_swarm", "stasis": "stasis"}
+				out.append({"kind": "UNLOCKED", "name": str(f.name), "accent": pal.ui_accent,
+					"icon": UiKit.glow_icon(str(icons.get(str(f.id), "star")), pal.ui_accent, int(px))})
+	var look := Cosmetics.look(data.cosmetics, Save.profile)
+	var sets := {}
+	for it in _new_cosmetics:
+		var icon: Control
+		if str(it.get("cat", "")) == "shape":
+			var cell := CellIcon.new()
+			cell.shape = str(it.look.get("shape", ""))
+			cell.skin = look.get("skin", {})
+			cell.custom_minimum_size = Vector2(px, px)
+			icon = cell
+		else:
+			var key := str(it.get("set", it.get("id", it.name)))
+			if sets.has(key):
+				continue  # one card for a set of weapon styles
+			sets[key] = true
+			icon = TrophyScreen.swatch(it, px / 90.0, look, pal)
+		var cell_card := str(it.get("cat", "")) == "shape"
+		out.append({"kind": "NEW CELL" if cell_card else "NEW STYLE", "name": str(it.name), "accent": Color("#ff7ac8"), "icon": icon})
 	var medals := Trophies.list(data.online)
-	var got := []
 	for a in _new_achievements:
 		var f := Trophies.find(medals, str(a.id))
 		if not f.is_empty():
-			got.append(f)
+			out.append({"kind": "TROPHY", "name": str(f.tier.def.name), "accent": MedalArt.metal_color(f.tier.metal), "gold": int(f.tier.gold),
+				"icon": MedalArt.Medal.make(f.trophy.emblem, GameData.color(f.trophy.color), f.tier.metal, px - 2.0)})
+	return out
+
+
+## The cards, popping in one at a time, and where the trophy gold waits.
+func _unlock_cards(items: Array, animate: bool, t: float) -> Control:
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
-	if got.is_empty():
-		var c := Trophies.closest(Save.profile, medals)
-		if c.is_empty():
-			return null
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 10)
-		var m := MedalArt.Medal.make(c.trophy.emblem, GameData.color(c.trophy.color), c.tier.metal, 56.0, float(c.have) / maxf(float(c.goal), 1.0), false)
-		m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(m)
-		var l := UiKit.label("Next trophy: %s  %s / %s" % [c.tier.def.name, TrophyScreen._num(c.have), TrophyScreen._num(c.goal)], 20, Color(pal.text, 0.8))
-		l.autowrap_mode = TextServer.AUTOWRAP_OFF
-		row.add_child(l)
-		v.add_child(row)
-		return v
-	# One strip (the page has about 100 px to spare on a phone): the medals,
-	# then what they are and where the gold waits.
-	var strip := HBoxContainer.new()
-	strip.alignment = BoxContainer.ALIGNMENT_CENTER
-	strip.add_theme_constant_override("separation", 4)
-	var sum := 0
-	var names := PackedStringArray()
-	for f in got:
-		sum += int(f.tier.gold)
-		names.append(str(f.tier.def.name))
-		var k := names.size() - 1
-		if k < 3:
-			var m := MedalArt.Medal.make(f.trophy.emblem, GameData.color(f.trophy.color), f.tier.metal, 70.0 if got.size() > 1 else 84.0)
-			m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			strip.add_child(m)
-			if animate:
-				UiKit.fade_in(m, t + 1.3 + 0.25 * k)
-	var words := VBoxContainer.new()
-	words.add_theme_constant_override("separation", 0)
-	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	var head := UiKit.display(UiKit.label("TROPHY UNLOCKED!" if got.size() == 1 else "%d TROPHIES UNLOCKED!" % got.size(), 24, pal.ui_accent), 4)
-	if names.size() > 2:
-		names = PackedStringArray([names[0], "%d more" % (names.size() - 1)])
-	var lines := [head, UiKit.label(" · ".join(names), 19, Color.WHITE), UiKit.label("Claim +%d gold in TROPHIES" % sum, 18, Color(pal.text, 0.7))]
-	for l: Label in lines:
-		l.autowrap_mode = TextServer.AUTOWRAP_OFF
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		words.add_child(l)
-	var gap := Control.new()
-	gap.custom_minimum_size.x = 8
-	strip.add_child(gap)
-	strip.add_child(words)
-	v.add_child(strip)
+	v.add_theme_constant_override("separation", 8)
+	var flow := HFlowContainer.new()
+	flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 8)
+	# Up to five cards share one row; more wrap four to a row.
+	var room := 484.0 if landscape else 552.0  # inside the rewards panel
+	var width := floorf(minf(172.0, (room - 8.0 * (items.size() - 1)) / items.size())) if items.size() <= 5 else floorf((room - 24.0) / 4.0)
+	var narrow := width < 125.0
+	var shown := items.size() if items.size() <= 8 else 7
+	var gold := 0
+	for it in items:
+		gold += int(it.get("gold", 0))
+	for k in items.size():
+		var it: Dictionary = items[k]
+		if k >= shown:
+			it.icon.free()
+			continue
+		var card := PanelContainer.new()
+		var sb := UiKit._box(Color(it.accent.darkened(0.78), 0.97), 16, 4 if narrow else 8)
+		sb.set_border_width_all(3)
+		sb.border_color = it.accent
+		card.add_theme_stylebox_override("panel", sb)
+		card.custom_minimum_size.x = width
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 0)
+		card.add_child(cv)
+		var art := CenterContainer.new()
+		art.custom_minimum_size = Vector2(0, 94 if landscape else 78)
+		art.add_child(it.icon)
+		cv.add_child(art)
+		var tag := UiKit.label(str(it.kind).replace("NEW ", "") if narrow else it.kind, 13, it.accent.lightened(0.25))
+		tag.autowrap_mode = TextServer.AUTOWRAP_OFF
+		cv.add_child(tag)
+		var nm := UiKit.display(UiKit.label(str(it.name), 16 if narrow else 19, Color.WHITE), 3)
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD
+		nm.custom_minimum_size = Vector2(width - (8.0 if narrow else 16.0), 0)
+		cv.add_child(nm)
+		flow.add_child(card)
+		if animate:
+			_pop_card(card, t + 0.9 + 0.38 * k, k)
+	if items.size() > shown:
+		var more := UiKit.label("+%d more" % (items.size() - shown), 22, pal.ui_accent)
+		more.custom_minimum_size.x = width
+		flow.add_child(more)
+	v.add_child(flow)
+	if gold > 0:
+		v.add_child(UiKit.label("Claim +%d gold in TROPHIES" % gold, 18, Color(pal.text, 0.7)))
 	return v
 
 
-func _daily_progress_card() -> Control:
+func _pop_card(card: Control, at: float, k: int) -> void:
+	card.modulate.a = 0.0
+	card.resized.connect(func() -> void: card.pivot_offset = card.size / 2.0)
+	var tw := card.create_tween()
+	tw.tween_interval(at)
+	tw.tween_callback(func() -> void:
+		card.modulate.a = 1.0
+		card.scale = Vector2(0.3, 0.3)
+		Sfx.play("upgrade", 0.0, 1.0 + 0.09 * k)
+		Sfx.vibrate(30))
+	tw.tween_property(card, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## The trophy nearest to being earned, one line (null when none is under way).
+func _next_trophy_row() -> Control:
+	var c := Trophies.closest(Save.profile, Trophies.list(data.online))
+	if c.is_empty():
+		return null
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	var m := MedalArt.Medal.make(c.trophy.emblem, GameData.color(c.trophy.color), c.tier.metal, 56.0, float(c.have) / maxf(float(c.goal), 1.0), false)
+	m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(m)
+	var l := UiKit.label("Next trophy: %s  %s / %s" % [c.tier.def.name, TrophyScreen._num(c.have), TrophyScreen._num(c.goal)], 20, Color(pal.text, 0.8))
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.add_child(l)
+	return row
+
+
+func _daily_progress_card(compact: bool = false) -> Control:
 	var cfg := _missions_cfg()
 	var st := _missions_today()
+	if compact:  # a phone win is full of unlocks: one line
+		var done := 0
+		for id in st.ids:
+			if Missions.is_done(st, str(id)) and not Missions.is_claimed(st, str(id)):
+				done += 1
+		var say := "%d daily mission%s done: claim in DAILIES" % [done, "" if done == 1 else "s"]
+		if done == 0:
+			return null
+		var line := UiKit.label(say, 19, Color("#7cff9b"))
+		return line
 	var card := UiKit.panel(Color("#231a45"), Color(1, 1, 1, 0.1), 18, 14)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
@@ -5756,14 +5841,15 @@ func _story_card(won: bool, animate: bool) -> Control:
 	return card
 
 
-func _highlights_card(animate: bool) -> Control:
+func _highlights_card(animate: bool, compact: bool = false) -> Control:
 	var card := UiKit.panel(Color("#2a1f4a"), Color(pal.ui_accent, 0.25), 22, 16)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	card.add_child(v)
-	var head := UiKit.label("HIGHLIGHTS", 22, pal.ui_accent)
-	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	v.add_child(head)
+	if not compact:
+		var head := UiKit.label("HIGHLIGHTS", 22, pal.ui_accent)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		v.add_child(head)
 	var rows := []
 	var total := 0.0
 	for src in world.damage_by:
@@ -5778,7 +5864,7 @@ func _highlights_card(animate: bool) -> Control:
 	var k := 0
 	for r in rows:
 		var share: float = r[1] / maxf(total, 1.0)
-		if share < 0.01 or k >= 5:
+		if share < 0.01 or k >= (0 if compact else 5):
 			continue
 		var lab := _dmg_label(r[0])
 		var row := HBoxContainer.new()
@@ -6415,52 +6501,6 @@ func _stage_shape(n: int) -> Dictionary:
 	return {}
 
 
-## Results: one unlock, a row: icon, what kind, its name and a short line.
-func _unlock_row(icon: Control, kind: String, title: String, desc: String, accent: Color) -> Control:
-	var card := PanelContainer.new()
-	var sb := UiKit._box(Color(accent.darkened(0.8), 0.95), 16, 10)
-	sb.border_width_left = 6
-	sb.border_color = accent
-	card.add_theme_stylebox_override("panel", sb)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	card.add_child(row)
-	icon.custom_minimum_size = Vector2(56, 56)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(icon)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 0)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(v)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	var n := UiKit.item_name(UiKit.label(title.to_upper(), 24, Color.WHITE))
-	n.autowrap_mode = TextServer.AUTOWRAP_OFF
-	head.add_child(n)
-	var k := UiKit.label(kind, 15, accent)
-	k.autowrap_mode = TextServer.AUTOWRAP_OFF
-	k.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	k.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	head.add_child(k)
-	v.add_child(head)
-	var d := UiKit.label(desc, 15, Color(pal.text, 0.8))
-	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.max_lines_visible = 2
-	d.custom_minimum_size.x = 440 if UiKit.wide else 400
-	v.add_child(d)
-	return card
-
-
-## Results: a cell shape this clear opened, drawn in your colour.
-func _cell_card(it: Dictionary) -> Control:
-	var icon := CellIcon.new()
-	icon.shape = str(it.look.get("shape", ""))
-	icon.skin = Cosmetics.look(data.cosmetics, Save.profile).get("skin", {})
-	return _unlock_row(icon, "NEW CELL", str(it.name), "Put it on in STYLE.", Color("#ff7ac8"))
-
-
 ## A still cell (shape + colour), for unlock cards.
 class CellIcon extends Control:
 	var shape := ""
@@ -6573,13 +6613,6 @@ class Logo extends Control:
 			mouth.append(c + Vector2(cos(a) * r * 0.42, r * 0.3 + sin(a) * r * 0.45))
 		draw_colored_polygon(mouth, Color("#140a24"))
 		draw_circle(c + Vector2(0, r * 0.62), r * 0.14, Color("#ff6b8f"))
-
-
-## Results: the card for a feature this clear opened.
-func _feature_card(f: Dictionary) -> Control:
-	var icons := {"dailies": "chest", "handbook": "handbook", "lab": "lab", "infection": "mode_swarm", "stasis": "stasis"}
-	var icon := UiKit.glow_icon(str(icons.get(str(f.id), "star")), pal.ui_accent, 52)
-	return _unlock_row(icon, "UNLOCKED", str(f.name), str(f.desc), pal.ui_accent)
 
 
 ## The side modes: each with its own difficulty levels (the Virulence ladder

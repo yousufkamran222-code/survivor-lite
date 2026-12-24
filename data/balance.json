@@ -460,7 +460,7 @@
     "player_draw_scale": 1.68,
     "player_eyes": true,
     "_death_beat_s": "Experimental overhaul: on death the cell bursts (WorldView.player_burst) and the results wait this many real seconds (0 = straight to results). Not in Nucleus (you respawn there).",
-    "death_beat_s": 1.1,
+    "death_beat_s": 1.8,
     "enemy_colors": {"grunt": "#5dff8f", "swarm": "#c58bff", "runner": "#ffd84a", "brute": "#ff5a4a", "spitter": "#ffa040", "charger": "#ff4fd8", "splitter": "#3cf2e0", "boss": "#ff2d55"},
     "_weapon_fx_kill_flavor": "S5 (2026-11-28): a kill by an evolved weapon adds n particles of that weapon's own (Fever embers rising, Neural zap ring + sparks, Storm pink shards, Wall green motes drifting to the cell), at most per_frame kills a frame. Hit/kill events carry src (World._src). Visual only.",
     "_weapon_fx_neural": "S4 (2026-11-28): Neural Storm (evolved chain, weapon_fx.neural): jagged bolts (kinks per jump, offsets jag x segment length, reshaped every reshape_s so they crackle, a side twig with chance branch_p) that stay life_s and flicker; forks start stagger_s apart; every germ hit gets a node flash (node_r) and sparks; germs hit crackle (zap_col flicker) for zap_s; static arcs around the cell once the next storm is aura_from charged. Sound neural (build_assets.build_evolution_sfx), pitched up with the jumps. Visual only.",

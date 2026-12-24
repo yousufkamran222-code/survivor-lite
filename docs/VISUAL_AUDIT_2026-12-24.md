@@ -132,7 +132,12 @@ Shop colour by category and a purchase pop, a big Style preview, a Lab tree on p
 **Quick fixes that can ride along with Step 1:** scroll or tab so achievements show on phone; name the unlocked achievements on results; the antibodies-after-death bug; rewards above missions; a cosmetic unlock still says "all four weapons" though there are eight.
 
 ## Status (2026-12-24)
-**Step 1 is built** (see "Trophy Room" below) with the quick fixes. Steps 2-5 and "Later" are not started.
+**Steps 1 and 2 are built** (see below) with the quick fixes. Steps 3-5 and "Later" are not started.
+
+### Climaxes (Step 2, overhaul builds)
+- **Boss death** (`WorldView.boss_die`, `boss_broke`): her body stays 1.1 s flashing, swelling and shaking, then breaks into chunks with coins and gems; "STAGE CLEARED!" lands on the break. `stages.json`: `boss_kill_delay_s` 2.2 (was 1.6), `victory_purge.delay_s` 0.55 so the cure wave starts as she breaks. **Nothing can hurt you once the boss is dead** (World `_hurt`).
+- **Your death** (`WorldView.player_burst`): the dish drains grey, the camera pushes in, the cell breaks into pieces with its eyes and bandana, "POPPED!", the HUD hides. `death_beat_s` 1.8 (was 1.1).
+- **Results**: on a phone the rewards sit above the stats (win) and highlights (loss). Unlocks (weapon, cell, styles, trophies) are picture cards popping in one at a time (`Main._unlock_items/_unlock_cards`). With cards on a phone, highlights and missions shorten so the page fits 720x1280 without shrinking.
 
 ### Trophy Room (overhaul builds)
 - Data: `data/online.json` `trophies`: 17 medals (12 show in the campaign, 19 tiers) grouping all 28 achievements; `gold` per tier metal (150 / 300 / 500). A tier's cosmetic prize is read from `data/cosmetics.json` (same stat and goal), so it is never listed twice.
@@ -140,7 +145,7 @@ Shop colour by category and a purchase pop, a big Style preview, a Lab tree on p
 - Screens: `TrophyScreen` (wall, medal popup, CLAIM / CLAIM ALL; STATS opens Records, which has no achievement list in these builds), `MedalArt` (medals drawn in code around the shipped germ, boss, chest and pickup art: no new image files).
 - In a run: a "TROPHY UNLOCKED" banner as a tier is reached (`Main._watch_trophies`, `HudOverlay.trophy_toast`); results show the new medals, or the nearest one.
 - Quick fixes: antibodies no longer circle a burst cell; phone win results put Rewards above Today's Missions; the "all four weapons" text.
-- **Still open for Step 2:** a phone *win* with several unlocks is taller than the screen and the whole page shrinks to about 73% (it was about 75% before).
+- The phone win page that shrank to about 73% is fixed by Step 2.
 
 ## Decision (answered: yes)
 Should medals also pay gold or Genes? Recommendation: the cosmetic where one exists, plus a small gold amount on claim (and on the 10 without a cosmetic). Keep it small: stage gold was only just cut.

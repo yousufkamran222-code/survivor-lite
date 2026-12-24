@@ -43,7 +43,6 @@ var _prop_tint := Color.WHITE
 var _props_tex: Texture2D
 var _ab_tex: Texture2D  # the antibody (overhaul orbit orbs)
 var _type_scale := PackedFloat32Array()  # per germ type draw size (balance.overhaul.germ_type_scale)
-var _deaths: Array = []  # [time left, pos] queued bursts of a dying boss
 var _chest_tex: Texture2D  # the overhaul chest (CHEST_ATLAS)
 var _pickup_tex: Texture2D  # the overhaul pickups: heal, bomb, vacuum
 var _rays_tex: Texture2D
@@ -334,7 +333,8 @@ func set_world(w: World) -> void:
 		_prop_tint = GameData.color(look[1])
 	else:
 		_prop_kinds = []
-	_deaths.clear()
+	_dying = {}
+	_death_t = 0.0
 	_seq_zoom = 0.0
 	_seq_glow = 0.0
 	_claim_pending.clear()
@@ -912,45 +912,129 @@ func _draw_claim_wave(ci: CanvasItem) -> void:
 
 ## MEGA KILL (Main decides when): a white flash where the crowd died and a
 ## shockwave racing out across the screen (outline rings only: no big fills).
-## Round 6 critic: the stage boss bursts into a fountain of gem and gold
-## sparks (presentation only; the gold is already counted).
 func float_text(at: Vector2, text: String, c: Color, size: int = 40) -> void:
 	_add_fx({"kind": "tag", "pos": at, "text": text, "life": 1.2, "size": size, "color": c}, _fx_cap() + 8)
 
 
-func boss_burst(at: Vector2) -> void:
-	_deaths = [[0.14, at], [0.28, at], [0.43, at], [0.6, at], [0.8, at]]  # she breaks apart, then the cure sweeps out
-	add_shake(22.0)
-	var max_fx := _fx_cap() + 60
-	var gold := Color("#ffd166")
-	for n in 48:
-		var a := randf() * TAU
-		var c: Color = gold if n % 3 == 0 else (pal.gem_large if n % 3 == 1 else pal.gem_small)
-		_add_fx({"kind": "dot", "pos": at, "vel": Vector2(cos(a), sin(a)) * randf_range(220, 620), "drag": 2.2, "color": c, "r": randf_range(5.0, 9.0), "life": randf_range(0.7, 1.2)}, max_fx)
+## The stage boss dies (campaign): her body stays, flashing, swelling and
+## shaking while bits burst off it, then breaks into chunks with a shower of
+## gems and coins (`boss_broke`). Presentation only; the win waits
+## stages.json boss_kill_delay_s for it.
+signal boss_broke
+
+const BOSS_DIE_S := 1.1
+const GOLD := Color("#ffd166")
+const INK := Color("#140a24")
+
+var _dying := {}  # pos, t, size, face, color, next (the next small burst)
 
 
-func _update_deaths(delta: float) -> void:
-	var k := 0
-	while k < _deaths.size():
-		_deaths[k][0] -= delta
-		if _deaths[k][0] > 0.0:
-			k += 1
-			continue
-		var at: Vector2 = _deaths[k][1]
-		_deaths.remove_at(k)
+func boss_die(at: Vector2) -> void:
+	var r := 60.0
+	if _boss_type >= 0 and _boss_type < world.enemy_defs.size():
+		r = float(world.enemy_defs[_boss_type].get("radius", r))
+	var size := r * _blob_scale * _germ_scale * (_type_scale[_boss_type] if _boss_type >= 0 and _boss_type < _type_scale.size() else 1.0)
+	var col: Color = enemy_colors[_boss_type] if _boss_type >= 0 else Color("#ff2d55")
+	_dying = {"pos": at, "t": 0.0, "sz": size, "face": (world.p_pos - at).angle(), "color": col, "next": 0.0}
+	add_shake(14.0)
+	glance(at)
+
+
+func _update_dying(delta: float) -> void:
+	_dying.t += delta
+	_dying.next -= delta
+	var at: Vector2 = _dying.pos
+	var half: float = float(_dying.sz) * 0.3
+	if _dying.next <= 0.0:  # something bursts off her, faster and faster
+		_dying.next = lerpf(0.17, 0.06, _dying.t / BOSS_DIE_S)
+		var p := at + Vector2(randf_range(-half, half), randf_range(-half, half))
 		var max_fx := _fx_cap() + 90
-		if _deaths.is_empty():  # the last and biggest (the cure wave itself is drawn at World's purge radius)
-			add_shake(14.0)
-			_add_fx({"kind": "pop", "pos": at, "color": Color("#eafff4"), "r": 150.0, "life": 0.45}, max_fx)
-			continue
-		var p := at + Vector2(randf_range(-90, 90), randf_range(-90, 90))
-		add_shake(8.0)
-		_add_fx({"kind": "pop", "pos": p, "color": Color.WHITE, "r": 46.0, "life": 0.22}, max_fx)
-		_add_fx({"kind": "ring", "pos": p, "r": 120.0, "life": 0.3, "color": pal.ui_accent, "w": 8.0}, max_fx)
-		for n in 12:
-			var a := randf() * TAU
-			_add_fx({"kind": "dot", "pos": p, "vel": Vector2(cos(a), sin(a)) * randf_range(160, 420), "grav": 420.0,
-				"color": pal.gem_large if n % 2 == 0 else pal.gem_medium, "r": randf_range(4.0, 8.0), "life": 0.7}, max_fx)
+		add_shake(6.0)
+		_add_fx({"kind": "pop", "pos": p, "color": Color.WHITE, "r": 30.0, "life": 0.2}, max_fx)
+		for n in 3:
+			_add_fx({"kind": "coin", "pos": p, "vel": Vector2.from_angle(randf() * TAU) * randf_range(180, 380), "grav": 620.0, "r": randf_range(7.0, 10.0), "life": 0.8}, max_fx)
+	if _dying.t >= BOSS_DIE_S:
+		_break_boss()
+
+
+func _break_boss() -> void:
+	var at: Vector2 = _dying.pos
+	var size: float = _dying.sz
+	var col: Color = _dying.color
+	_dying = {}
+	var max_fx := _fx_cap() + 130
+	add_shake(26.0)
+	add_zoom_punch(0.12)
+	_add_fx({"kind": "pop", "pos": at, "color": Color.WHITE, "r": size * 0.45, "life": 0.4}, max_fx)
+	_add_fx({"kind": "ring", "pos": at, "r": size * 1.5, "life": 0.5, "color": GOLD, "w": 16.0}, max_fx)
+	_add_fx({"kind": "ring", "pos": at, "r": size * 1.0, "life": 0.35, "color": Color.WHITE, "w": 10.0}, max_fx)
+	for n in 16:  # pieces of her
+		var a := TAU * n / 16.0 + randf_range(-0.2, 0.2)
+		_add_fx({"kind": "chunk", "pos": at + Vector2.from_angle(a) * size * 0.15, "vel": Vector2.from_angle(a) * randf_range(260, 620) + Vector2(0, -160),
+			"grav": 760.0, "r": randf_range(0.05, 0.11) * size, "color": col if n % 3 else col.darkened(0.3), "life": randf_range(0.9, 1.3)}, max_fx)
+	for n in 30:
+		var a := randf() * TAU
+		_add_fx({"kind": "coin", "pos": at, "vel": Vector2.from_angle(a) * randf_range(200, 640) + Vector2(0, -320), "grav": 820.0,
+			"r": randf_range(9.0, 13.0), "life": randf_range(1.0, 1.5)}, max_fx)
+		_add_fx({"kind": "shard", "pos": at, "vel": Vector2.from_angle(a + 0.5) * randf_range(160, 520) + Vector2(0, -240), "grav": 700.0,
+			"r": randf_range(6.0, 10.0), "color": pal.gem_large if n % 2 else pal.gem_small, "life": randf_range(0.9, 1.4)}, max_fx)
+	boss_broke.emit()
+
+
+func _draw_dying(ci: CanvasItem) -> void:
+	if _dying.is_empty() or _boss_batch == null:
+		return
+	var k: float = clampf(_dying.t / BOSS_DIE_S, 0.0, 1.0)
+	var tex: Texture2D = _boss_batch.tex
+	var cell := tex.get_width() / float(ENEMY_DIRS)
+	var dir := posmod(roundi(float(_dying.face) / TAU * ENEMY_DIRS), ENEMY_DIRS)
+	var s: float = float(_dying.sz) * (1.0 + 0.28 * k * k)
+	var jit := Vector2(sin(_view_t * 71.0), cos(_view_t * 93.0)) * float(_dying.sz) * (0.012 + 0.05 * k)
+	var p: Vector2 = _dying.pos + jit
+	var rect := Rect2(p - Vector2(s, s) * 0.5, Vector2(s, s))
+	var flash := sin(_dying.t * (18.0 + 50.0 * k)) > 0.35
+	var body: Color = Color.WHITE if flash else _dying.color
+	_dot(ci, p, s * 0.34, Color(1, 1, 1, 0.1 + 0.3 * k))  # she lights up from inside
+	ci.draw_texture_rect_region(tex, rect, Rect2(dir * cell, 0, cell, cell), body)
+	ci.draw_texture_rect_region(tex, rect, Rect2(dir * cell, 2 * cell, cell, cell))  # her furious face
+
+
+func _draw_burst_piece(ci: CanvasItem, f: Dictionary, k: float) -> void:
+	var fade := 1.0 - maxf(0.0, (k - 0.7) / 0.3)
+	var p: Vector2 = f.pos
+	var r: float = f.r
+	match f.kind:
+		"coin":  # flips as it flies
+			var w := maxf(absf(cos(f.t * 9.0 + r)), 0.25)
+			ci.draw_set_transform(p, 0.0, Vector2(w, 1.0))
+			_dot(ci, Vector2.ZERO, r + 2.5, Color(INK, fade))
+			_dot(ci, Vector2.ZERO, r, Color(GOLD, fade))
+			_dot(ci, Vector2.ZERO, r * 0.55, Color(1.0, 0.93, 0.62, fade))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"shard":
+			ci.draw_set_transform(p, f.t * 7.0 + r, Vector2(0.62, 1.0))
+			ci.draw_rect(Rect2(-r, -r, r * 2.0, r * 2.0), Color(INK, fade))
+			ci.draw_rect(Rect2(-r * 0.68, -r * 0.68, r * 1.36, r * 1.36), Color(f.color.lightened(0.25), fade))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"eye":
+			_dot(ci, p, r + 3.0, Color(INK, fade))
+			_dot(ci, p, r, Color(1, 1, 1, fade))
+			_dot(ci, p + Vector2.from_angle(f.t * 8.0 + r) * r * 0.3, r * 0.45, Color(INK, fade))
+		"ribbon":  # the bandana flutters down
+			ci.draw_set_transform(p, sin(f.t * 9.0) * 0.8, Vector2(1.0, 0.7 + 0.3 * cos(f.t * 13.0)))
+			ci.draw_rect(Rect2(-r - 3.0, -r * 0.3 - 3.0, r * 2.0 + 6.0, r * 0.6 + 6.0), Color(INK, fade))
+			ci.draw_rect(Rect2(-r, -r * 0.3, r * 2.0, r * 0.6), Color(f.color, fade))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		_:  # "chunk": a gooey piece that tumbles and wobbles, with a blob stuck to it
+			var sq: float = 0.24 * sin(f.t * 11.0 + r)
+			ci.draw_set_transform(p, f.t * 5.0 + r, Vector2(1.0 + sq, 0.82 - sq * 0.6))
+			var nub := Vector2(r * 0.72, r * 0.35)
+			_dot(ci, Vector2.ZERO, r + 3.5, Color(INK, fade))
+			_dot(ci, nub, r * 0.52 + 3.5, Color(INK, fade))
+			_dot(ci, Vector2.ZERO, r, Color(f.color, fade))
+			_dot(ci, nub, r * 0.52, Color(f.color, fade))
+			_dot(ci, Vector2(-0.3, -0.34) * r, r * 0.3, Color(1, 1, 1, 0.7 * fade))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func mega_kill(at: Vector2) -> void:
@@ -965,21 +1049,42 @@ func mega_kill(at: Vector2) -> void:
 ## Experimental overhaul: the white cell bursts when the run ends in death
 ## (Main holds the results for balance.overhaul.death_beat_s). Presentation only.
 var player_popped := false
+var _death_t := 0.0  # seconds since the cell burst (wash, camera push, slow pieces)
 
 
 func player_burst(at: Vector2) -> void:
 	player_popped = true
-	var max_fx := _fx_cap() + 40
-	add_shake(16.0)
+	_death_t = 0.0
+	var max_fx := _fx_cap() + 90
+	var r := world.p_radius * _player_scale
+	var body := CosmeticArt.body_color(_skin, pal.player, _cell_t)
+	add_shake(20.0)
 	add_zoom_punch(float(juice.get("cam_punch_mega", 0.0)) * 1.4)
-	_add_fx({"kind": "pop", "pos": at, "color": Color.WHITE, "r": 60.0, "life": 0.35}, max_fx)
-	_add_fx({"kind": "ring", "pos": at, "r": 260.0, "life": 0.55, "color": pal.player_hurt, "w": 10.0}, max_fx)
-	_add_fx({"kind": "ring", "pos": at, "r": 150.0, "life": 0.4, "color": Color.WHITE, "w": 6.0}, max_fx)
+	_add_fx({"kind": "pop", "pos": at, "color": Color.WHITE, "r": 80.0, "life": 0.4}, max_fx)
+	_add_fx({"kind": "ring", "pos": at, "r": 330.0, "life": 0.6, "color": pal.player_hurt, "w": 14.0}, max_fx)
+	_add_fx({"kind": "ring", "pos": at, "r": 190.0, "life": 0.45, "color": Color.WHITE, "w": 8.0}, max_fx)
+	for k in 9:  # the membrane breaks into pieces
+		var a := TAU * k / 9.0 + randf_range(-0.2, 0.2)
+		_add_fx({"kind": "chunk", "pos": at + Vector2.from_angle(a) * r * 0.5, "vel": Vector2.from_angle(a) * randf_range(150, 440), "drag": 1.6,
+			"grav": 260.0, "r": r * randf_range(0.34, 0.58), "color": body, "life": randf_range(1.8, 2.4)}, max_fx)
+	for k in 2:
+		_add_fx({"kind": "eye", "pos": at + Vector2(-10.0 + 20.0 * k, -6.0), "vel": Vector2(-170.0 + 340.0 * k, randf_range(-430, -340)),
+			"grav": 700.0, "r": r * 0.5, "life": 2.4}, max_fx)
+	if _player_eyes and _shape == "bandana":
+		var band := GameData.color(str(_skin.get("band", "#ff2d55")))
+		_add_fx({"kind": "ribbon", "pos": at + Vector2(0, -r * 0.6), "vel": Vector2(-120.0, -360.0), "grav": 420.0, "drag": 1.4,
+			"r": r * 1.5, "color": band, "life": 2.4}, max_fx)
 	for k in 26:
 		var a := TAU * k / 26.0 + randf_range(-0.12, 0.12)
-		var c: Color = pal.player if k % 3 else pal.player_nucleus
+		var c: Color = body if k % 3 else pal.player_nucleus
 		_add_fx({"kind": "dot", "pos": at, "vel": Vector2(cos(a), sin(a)) * randf_range(220, 560), "drag": 3.2,
 			"color": c, "r": randf_range(4.0, 9.0), "life": randf_range(0.6, 1.0)}, max_fx)
+
+
+## The colour drains out of the dish while your pieces fly (drawn under them).
+func _draw_death_wash(ci: CanvasItem) -> void:
+	var k := clampf(_death_t / 0.7, 0.0, 1.0)
+	ci.draw_rect(_view_rect.grow(400.0), Color(0.11, 0.10, 0.15, 0.62 * k))
 
 
 ## crazygamesv2 V2: a Disinfection milestone (or the Mother Cell called):
@@ -1246,6 +1351,11 @@ func _process(delta: float) -> void:
 
 func _process_view(delta: float) -> void:
 	var tf := Prof.t()
+	var real_delta := delta
+	if player_popped:
+		_death_t += delta
+		if _death_t < 0.55:
+			delta *= 0.4  # the moment hangs
 	var i := 0
 	while i < fx.size():
 		var f: Dictionary = fx[i]
@@ -1265,8 +1375,8 @@ func _process_view(delta: float) -> void:
 			f.pos += f.vel * delta
 		i += 1
 	_update_dots(delta)
-	if not _deaths.is_empty():
-		_update_deaths(delta)
+	if not _dying.is_empty():
+		_update_dying(real_delta)
 	Prof.add("view.fx_update", tf)
 	tf = Prof.t()
 	_hurt_t = maxf(0.0, _hurt_t - delta)
@@ -1323,7 +1433,8 @@ func _process_view(delta: float) -> void:
 	var crowd_k := clampf((float(world.hostile_count()) - float(juice.get("cam_crowd_from", 60))) / maxf(float(juice.get("cam_crowd_span", 100)), 1.0), 0.0, 1.0)
 	_zoom_crowd = lerpf(_zoom_crowd, 1.0 - float(juice.get("cam_crowd_zoom", 0.0)) * crowd_k, 1.0 - exp(-0.8 * delta))
 	_zoom_punch = maxf(0.0, _zoom_punch - delta * float(juice.get("cam_punch_decay", 0.25)))
-	cam_zoom = base_zoom * _zoom_crowd * (1.0 + _zoom_punch) * (1.0 + _seq_zoom)
+	var push := 0.34 * (1.0 - pow(1.0 - clampf(_death_t / 1.2, 0.0, 1.0), 3.0)) if player_popped else 0.0
+	cam_zoom = base_zoom * _zoom_crowd * (1.0 + _zoom_punch) * (1.0 + _seq_zoom) * (1.0 + push)
 	cam.zoom = Vector2.ONE * cam_zoom
 	var focus := world.core_pos if world.p_down > 0.0 else world.p_pos + _look
 	if _glance_t > 0.0:
@@ -2149,8 +2260,8 @@ func _draw_top_layer() -> void:
 		_draw_wires(ci)
 	_draw_loot(ci, now)
 	_draw_mines(ci, now)
-	_draw_tcells(ci)
 	if not player_popped:
+		_draw_tcells(ci)
 		_draw_ray_charge(ci)
 	# Elite aura: pulsing ring so they read as "big target, big reward".
 	# Ally ring: thin outline in our colour so the swarm reads as ours.
@@ -2228,8 +2339,12 @@ func _draw_top_layer() -> void:
 	_draw_threats(ci)
 	if not world.hz_kind.is_empty() or world.boss_sig == 1 or world.boss_sig == 3 or world.boss_arrive_t > 0.0:
 		_draw_hazard_tells(ci, now)
-	_draw_clone(ci)
-	_draw_decoy(ci)
+	_draw_dying(ci)
+	if player_popped:
+		_draw_death_wash(ci)
+	else:
+		_draw_clone(ci)
+		_draw_decoy(ci)
 	_draw_player(ci)
 	Prof.add("view.player_threats", tp)
 	tp = Prof.t()
@@ -2237,6 +2352,8 @@ func _draw_top_layer() -> void:
 	for f in fx:
 		var k: float = f.t / f.life
 		match f.kind:
+			"chunk", "coin", "shard", "eye", "ribbon":
+				_draw_burst_piece(ci, f, k)
 			"ring":
 				var c: Color = f.get("color", pal.nova)
 				# Translucent fills are only for small rings: a big one (Fever
@@ -2364,8 +2481,9 @@ func _draw_top_layer() -> void:
 				var tp2: Vector2 = f.pos + Vector2(0, -50.0 * k)
 				var a := 1.0 - maxf(0.0, (k - 0.6) / 0.4)
 				var sz := int(f.size)
-				ci.draw_string_outline(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, _fs(sz), 8, Color(0, 0, 0, 0.7 * a))
-				ci.draw_string(font, tp2 + Vector2(-100, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, 200, _fs(sz), Color(f.color.lightened(0.4), a))
+				var tw2 := maxf(200.0, sz * 7.0)
+				ci.draw_string_outline(font, tp2 + Vector2(-tw2 / 2.0, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, tw2, _fs(sz), 8, Color(0, 0, 0, 0.7 * a))
+				ci.draw_string(font, tp2 + Vector2(-tw2 / 2.0, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, tw2, _fs(sz), Color(f.color.lightened(0.4), a))
 			"num":
 				if digits == null or not digits.baked:
 					var pos: Vector2 = f.pos + Vector2(0, -40.0 * k)

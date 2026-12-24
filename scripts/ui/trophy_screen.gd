@@ -226,18 +226,21 @@ func _prize_of(t: Dictionary, tier: Dictionary) -> Array:
 
 ## A cosmetic's picture (the Style screen's thumbnail), scaled to `k`.
 func _swatch(it: Dictionary, k: float) -> Control:
+	return swatch(it, k, Cosmetics.look(data.cosmetics, Save.profile), pal)
+
+
+static func swatch(it: Dictionary, k: float, look: Dictionary, palette: Dictionary) -> Control:
 	var box := Control.new()
 	box.custom_minimum_size = Vector2(150, 100) * k
 	box.size = box.custom_minimum_size
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.clip_contents = true
 	var sw := StyleScreen.Swatch.new()
-	var look := Cosmetics.look(data.cosmetics, Save.profile)
 	sw.item = it
 	sw.worn_skin = look.get("skin", {})
 	sw.worn_shape = HeroArt.shape_of(look.get("shape", {}))
 	sw.weapon = str(it.get("weapon", "bolt"))
-	sw.pal = pal
+	sw.pal = palette
 	sw.size = Vector2(150, 100)
 	sw.scale = Vector2(k, k)
 	sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
