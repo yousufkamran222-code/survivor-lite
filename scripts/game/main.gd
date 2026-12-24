@@ -288,17 +288,28 @@ func _ready() -> void:
 	var auto_bench := _bench_arg()
 	if auto_bench != "-":  # W8: `--bench` / `--bench=late` (also the web export's args) runs the benchmark at once
 		start_benchmark(auto_bench)
+		_web_loaded()
 		return
 	if not Onboarding.prologue_done(Save.profile) and Portal.state == "pending":
 		await Portal.resolved  # CrazyGames: a cloud save may say this isn't a first launch (≤ Portal.TIMEOUT_S, usually < 1 s)
 		_merge_cloud()
 	if campaign and not Onboarding.prologue_done(Save.profile):
 		_campaign_first_launch()
-		return
-	if Onboarding.prologue_done(Save.profile):
+	elif Onboarding.prologue_done(Save.profile):
 		_show_menu()
 	else:
 		_start_run(true)  # first launch: straight into the prologue, no menu
+	_web_loaded()
+
+
+## Web: tells the loading screen (tools/web_loading) that the first screen is
+## drawn, so its ring can fill and it can fade out over the game.
+func _web_loaded() -> void:
+	if not OS.has_feature("web"):
+		return
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	JavaScriptBridge.eval("window.ocReady && window.ocReady()", true)
 
 
 ## W8: "-" unless the game was launched with --bench ("" = the standard
@@ -1462,6 +1473,7 @@ func _play_intro(prologue: bool) -> void:
 	_intro.stage_name = info.stage_name
 	_intro.stage_label = info.stage_label
 	_intro.look = mine
+	_intro.hint = "CLICK OR PRESS A KEY TO SKIP" if UiKit.hover else "TAP TO SKIP"
 	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_intro.finished.connect(_end_intro)
 	if _intro_layer == null:

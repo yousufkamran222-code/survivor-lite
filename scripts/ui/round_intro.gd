@@ -13,7 +13,8 @@ const HOLD := 0.9  # the preview rests on the last frame before replaying
 static var _glow: Texture2D  # kept: a texture made inside _draw is freed before it renders
 
 var style := "versus"
-var duration := 1.8
+var duration := 3.2
+var hint := ""  # "TAP TO SKIP", shown once the picture has landed
 var loop := false  # the Style screen's preview: silent, replays
 var boss := {}  # {sprite, color, name}
 var stage_name := ""
@@ -152,6 +153,10 @@ func _draw() -> void:
 			_casefile()
 		_:
 			_versus()
+	if hint != "" and not loop:
+		var on := clampf((_t - 0.9) * 3.0, 0.0, 1.0) * 0.6
+		if on > 0.0:
+			_text(hint, Vector2(size.x / 2.0, size.y * 0.966), 24.0 * _unit(), Color(1, 1, 1, on))
 
 
 # ------------------------------------------------------------------ versus

@@ -287,5 +287,5 @@ Side modes, 20% shop: Disinfection 327 → 654, Swarm 269 → 674, Nucleus 263 �
 Built from his picks on mockups (he disliked the body map and the first loading screens).
 
 - **Menu** (`Main._build_campaign_menu`, `StageArt`; `BodyMap` removed): one column everywhere. Boss and your cell (tap for the stage's details), name and one line (the next star once cleared), five level tiles with stars, PLAY with the start weapon, round buttons for what's open. Relapse 6-10 behind a tab above the tiles. The Handbook moved to Settings → Guide.
-- **Round intros** (`RoundIntro`, cosmetic category `intro`, `balance.overhaul.intro`): Versus and Dive free, Heartbeat 600 gold, Case File after Stage 3. They show the stage's boss (side modes: the mode's name and the Mother Cell). 1.8 s, 1.1 s on a replay, tap or key skips, none on a first launch. The world does not step under one.
+- **Round intros** (`RoundIntro`, cosmetic category `intro`, `balance.overhaul.intro`): Versus and Dive free, Heartbeat 600 gold, Case File after Stage 3. They show the stage's boss (side modes: the mode's name and the Mother Cell). 3.2 s, 2.6 s on a replay (1.8/1.1 was too fast for him), tap or key skips, none on a first launch. The world does not step under one.
 - **Loading screen**: "focus" (`tools/web_loading/`), in the CrazyGames and Web exports. The zip is 19.88 MB.
