@@ -494,6 +494,7 @@ func _draw_hud() -> void:
 		_draw_defense_live(w)
 	Prof.add("hud.danger_xp", tp)
 	tp = Prof.t()
+	_draw_threats()
 	_draw_arrows()
 	Prof.add("hud.arrows", tp)
 	tp = Prof.t()
@@ -798,21 +799,16 @@ static func _make_blob_tex() -> Texture2D:
 ## a bright tip at the fill edge, a glow that pulses faster as the bar nears
 ## full, and a white flash + sweep when it fills.
 func _draw_xp_live(_w: float) -> void:
-	var r := XP_RECT
+	var r := xp_rect()
 	var f := clampf(world.xp / world.xp_next, 0.0, 1.0)
-	var t := Time.get_ticks_msec() / 1000.0
 	var x := r.size.x * f
-	if f > 0.0:
-		draw_rect(Rect2(r.position.x + maxf(x - 8.0, 0.0), r.position.y, minf(8.0, x), r.size.y), Color(1, 1, 1, 0.45))
 	if f >= 0.75:
-		var near := (f - 0.75) / 0.25
-		var pulse := 0.5 + 0.5 * sin(t * (6.0 + 10.0 * near))
-		draw_rect(Rect2(r.position, Vector2(x, r.size.y)), Color(1, 1, 1, 0.18 * near * pulse))
+		var t := Time.get_ticks_msec() / 1000.0
+		draw_rect(Rect2(r.position, Vector2(x, r.size.y)), Color(1, 1, 1, 0.22 * (f - 0.75) / 0.25 * (0.5 + 0.5 * sin(t * 8.0))))
+	if f > 0.0:
+		draw_rect(Rect2(maxf(x - 3.0, 0.0), 0.0, 3.0, r.size.y + 4.0), Color(1, 1, 1, 0.9))
 	if _xp_flash > 0.0:
-		var k := _xp_flash / 0.4
-		draw_rect(r.grow(3.0), Color(1, 1, 1, 0.6 * k))
-		var sx := r.position.x + r.size.x * (1.0 - k)
-		draw_rect(Rect2(sx - 30.0, r.position.y, 60.0, r.size.y), Color(1, 1, 1, 0.8 * k))
+		draw_rect(r.grow_side(SIDE_BOTTOM, 3.0), Color(1, 1, 1, 0.7 * _xp_flash / 0.4))
 
 
 ## Top bars and readouts (bars layer): XP, level, timer, kills, mode readout,
@@ -822,43 +818,43 @@ func _draw_xp_live(_w: float) -> void:
 ## below. Redrawn only when one of them changes.
 func _draw_bars(ci: CanvasItem) -> void:
 	var w := size.x
-	var o := UiKit.OUTLINE
-	# Panel.
-	_rrect(ci, TOP_PANEL, 22.0, Color(0.06, 0.03, 0.13, 0.9 if lean else 0.72))
-	# Level badge: a glossy gold disc with the level.
-	var bc := Vector2(58, 58)
-	_gloss_disc(ci, bc, 34.0, pal.ui_accent)
-	var lt := str(world.level)
-	var lfs := 36 if world.level < 100 else 28
-	_text(ci, bc + Vector2(-34, 13), lt, 68.0, lfs, Color("#3a2200"), 0, HORIZONTAL_ALIGNMENT_CENTER)
-	# HP bar (with the number) and XP bar.
+	var wide := size.x > size.y
+	# XP: a hairline across the top edge.
+	var xr := xp_rect()
+	ci.draw_rect(xr, Color(0, 0, 0, 0.55))
+	ci.draw_rect(Rect2(0, 0, xr.size.x * clampf(world.xp / world.xp_next, 0.0, 1.0), xr.size.y), ACCENT)
+	# Level and HP, top left.
+	_text(ci, Vector2(14, 40), "LV %d" % world.level, 62.0, 22, ACCENT, 6, HORIZONTAL_ALIGNMENT_LEFT)
 	var hp_f := clampf(world.p_hp / maxf(world.p_max_hp, 1.0), 0.0, 1.0)
-	_bar(ci, HP_RECT, hp_f, pal.hp_bar if hp_f > 0.3 else Color("#ff2e4d"))
-	_text(ci, HP_RECT.position + Vector2(10, 19), "%d / %d" % [ceili(world.p_hp), roundi(world.p_max_hp)], HP_RECT.size.x - 20.0, 18, Color.WHITE, 5, HORIZONTAL_ALIGNMENT_LEFT)
-	_bar(ci, XP_RECT, clampf(world.xp / world.xp_next, 0.0, 1.0), pal.xp_bar)
-	# Timer (red in the final minute) and the Virulence level under it.
-	_text(ci, Vector2(372, 74), UiKit.fmt_time(world.time), 156.0, 46, pal.player_hurt if world.final_minute else Color.WHITE, 9, HORIZONTAL_ALIGNMENT_CENTER)
+	_bar(ci, HP_RECT, hp_f, Color.WHITE if hp_f > 0.3 else Color("#ff3b56"))
+	_text(ci, Vector2(HP_RECT.end.x + 8.0, 39), str(ceili(world.p_hp)), 60.0, 20, Color.WHITE if hp_f > 0.3 else Color("#ff8a99"), 6, HORIZONTAL_ALIGNMENT_LEFT)
+	# Timer: plain type, top centre, with the goal under it.
+	_text(ci, Vector2(w / 2.0 - 80.0, 50), UiKit.fmt_time(world.time), 160.0, 38, pal.player_hurt if world.final_minute else Color.WHITE, 8, HORIZONTAL_ALIGNMENT_CENTER)
 	var vlev := int(world.bal.get("virulence", 1))
-	if world.bal.has("stage"):  # campaign: the stage, and how long until its boss (critic round 2: no visible goal)
+	var sub := ""
+	var sub_col := Color(1, 1, 1, 0.75)
+	if world.bal.has("stage"):
 		var due := world.boss_due_t()
-		var bcol := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
 		if due > 0.0 and not world.boss_killed and world.boss_spawn_t < 0.0:
-			var soon := world.boss_arrive_t > 0.0 or due - world.time < 1.0  # (critic round 4: "BOSS IN 0:00" sat through her telegraph)
-			_text(ci, Vector2(372, 100), "INCOMING!" if soon else "BOSS IN %s" % UiKit.fmt_time(maxf(due - world.time, 0.0)), 156.0, 20, bcol, 5, HORIZONTAL_ALIGNMENT_CENTER)
+			var soon := world.boss_arrive_t > 0.0 or due - world.time < 1.0
+			sub = "INCOMING" if soon else "BOSS %s" % UiKit.fmt_time(maxf(due - world.time, 0.0))
+			if soon or due - world.time < 30.0:
+				sub_col = GameData.color(str(world.boss_def.get("color", "#ff2d55"))).lightened(0.3)
 		elif world.boss_killed:
-			_text(ci, Vector2(372, 98), "CLEARED!", 156.0, 16, Color("#7cff9b"), 4, HORIZONTAL_ALIGNMENT_CENTER)
-		else:
-			_text(ci, Vector2(372, 98), "BOSS FIGHT!", 156.0, 16, bcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
+			sub = "CLEARED"
+			sub_col = Color("#7cff9b")
 	elif vlev > 1:
-		_text(ci, Vector2(372, 98), "%s %d" % [level_word, vlev], 156.0, 16, Color("#ff5a7a"), 4, HORIZONTAL_ALIGNMENT_CENTER)
-	# Kills and run gold, two matching rows (gold brightens in a frenzy).
-	var gcol: Color = pal.ui_accent if world.outbreak_t <= 0.0 else Color(1, 0.95, 0.6)
-	var rows := [["skull", Color("#cfd2ff"), str(world.kills), Color.WHITE, 46.0], ["gold", pal.ui_accent, str(world.run_gold_now()), gcol, 84.0]]
+		sub = "%s %d" % [level_word, vlev]
+	if sub != "":
+		_text(ci, Vector2(w / 2.0 - 100.0, 72), sub, 200.0, 17, sub_col, 5, HORIZONTAL_ALIGNMENT_CENTER)
+	# Gold and kills: two quiet lines left of the pause button.
+	var right := w - 102.0
+	var rows := [["gold", pal.ui_accent, str(world.run_gold_now()), Color.WHITE if world.outbreak_t <= 0.0 else Color(1, 0.95, 0.6), 36.0], ["skull", Color(0.75, 0.8, 0.95), str(world.kills), Color(1, 1, 1, 0.75), 62.0]]
 	for row in rows:
-		var tw := font.get_string_size(row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(24)).x
-		IconArt.draw(ci, "bare_" + str(row[0]) if row[0] == "skull" else str(row[0]), Vector2(600.0 - tw - 17.0, row[4]), 24.0, row[1])
-		_text(ci, Vector2(500, float(row[4]) + 9.0), row[2], 100.0, 24, row[3], 5, HORIZONTAL_ALIGNMENT_RIGHT)
-	# Second row, right: the mode's readout.
+		var tw := font.get_string_size(row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(20)).x
+		IconArt.draw(ci, "bare_skull" if row[0] == "skull" else str(row[0]), Vector2(right - tw - 15.0, float(row[4]) - 1.0), 19.0, row[1])
+		_text(ci, Vector2(right - 120.0, float(row[4]) + 6.0), row[2], 120.0, 20, row[3], 5, HORIZONTAL_ALIGNMENT_RIGHT)
+	# The mode's readout, under the gold.
 	var readout := ""
 	if world.conv_on:
 		readout = "SWARM %d/%d" % [world.ally_count, world._ally_cap()]
@@ -867,51 +863,52 @@ func _draw_bars(ci: CanvasItem) -> void:
 	elif world.terr != null:
 		readout = GameData.text(world.bal, "INFECTED %d%%") % roundi(world.terr.infected_fraction() * 100.0)
 	var goal: Dictionary = world.bal.territory.get("objective", {}) if world.terr != null else {}
-	if readout != "" and not goal.is_empty():
-		# crazygamesv2 V2: Disinfection progress bar under the readout (fills
-		# to the last milestone, a tick per milestone; red once the Mother
-		# Cell is called).
-		_text(ci, Vector2(w - 330.0, 154), readout, 314.0, 24, pal.player_nucleus, 6, HORIZONTAL_ALIGNMENT_RIGHT)
-		var ms: Array = goal.get("milestones", [])
-		var top := float(ms[ms.size() - 1].at) if not ms.is_empty() else 1.0
-		var f := clampf(world.terr.infected_fraction() / top, 0.0, 1.0)
-		var done := world.clean_goal >= ms.size() and not ms.is_empty()
-		var bar := Rect2(w - 236.0, 166.0, 220.0, 14.0)
-		ci.draw_rect(bar.grow(3.0), Color(0, 0, 0, 0.6))
-		if f > 0.0:
-			ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), pal.player_hurt if done else pal.player_nucleus)
-		for k in ms.size():
-			var x := bar.position.x + bar.size.x * float(ms[k].at) / top
-			ci.draw_line(Vector2(x, bar.position.y - 5.0), Vector2(x, bar.end.y + 5.0), Color.WHITE if k < world.clean_goal else Color(1, 1, 1, 0.5), 3.0)
-	elif readout != "":
-		_text(ci, Vector2(w - 330.0, 154), readout, 314.0, 24, pal.player_nucleus, 6, HORIZONTAL_ALIGNMENT_RIGHT)
-	var by := 214.0
+	if readout != "":
+		_text(ci, Vector2(w - 318.0, 130), readout, 300.0, 20, pal.player_nucleus, 6, HORIZONTAL_ALIGNMENT_RIGHT)
+		if not goal.is_empty():
+			var ms: Array = goal.get("milestones", [])
+			var top := float(ms[ms.size() - 1].at) if not ms.is_empty() else 1.0
+			var tf := clampf(world.terr.infected_fraction() / top, 0.0, 1.0)
+			var done := world.clean_goal >= ms.size() and not ms.is_empty()
+			var bar := Rect2(w - 218.0, 142.0, 200.0, 6.0)
+			ci.draw_rect(bar.grow(2.0), Color(0, 0, 0, 0.6))
+			ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * tf, bar.size.y)), pal.player_hurt if done else pal.player_nucleus)
+			for k in ms.size():
+				var mx := bar.position.x + bar.size.x * float(ms[k].at) / top
+				ci.draw_line(Vector2(mx, bar.position.y - 4.0), Vector2(mx, bar.end.y + 4.0), Color.WHITE if k < world.clean_goal else Color(1, 1, 1, 0.5), 2.0)
+	var by := 190.0
 	if world.def_on:
 		_draw_defense_bars(ci, w)
 		by = 248.0
 	if world.boss_index >= 0 and world.boss_index < world.e_hp.size():
 		var f := world.e_hp[world.boss_index] / world.e_maxhp[world.boss_index]
-		var r := Rect2(60, by, w - 120, 20)
 		var bname := str(world.bal.rift.boss.name) if world.rift_state == World.RIFT_ACTIVE else str(world.enemy_defs[world.e_type[world.boss_index]].name)
-		if lean and size.x > size.y:  # campaign desktop: in the top strip beside the panel, out of the fight (critic round 2)
-			r = Rect2(TOP_PANEL.end.x + 40.0, 58.0, w - TOP_PANEL.end.x - 40.0 - 150.0, 20.0)
-			_rrect(ci, Rect2(r.position.x - 16.0, 16.0, r.size.x + 32.0, 76.0), 20.0, Color(0.06, 0.03, 0.13, 0.86))  # damage numbers ran through her name
-			_text(ci, Vector2(r.position.x, 46.0), bname.to_upper(), r.size.x, 24, GameData.color(str(world.boss_def.get("color", "#ffffff"))).lightened(0.3), 6, HORIZONTAL_ALIGNMENT_CENTER)
-			_bar(ci, r, f, pal.hp_bar)
-			for ph in world.boss_def.get("phase_at", []):  # her phase marks
-				var x := r.position.x + r.size.x * float(ph)
-				ci.draw_line(Vector2(x, r.position.y - 3.0), Vector2(x, r.end.y + 3.0), Color(1, 1, 1, 0.7), 3.0)
-			return
-		_text(ci, Vector2(0, by - 8.0), bname.to_upper(), w, 22, Color.WHITE, 6, HORIZONTAL_ALIGNMENT_CENTER)
+		if not world.def_on:
+			by = 96.0 if wide else 138.0
+		var bw := minf(w - 80.0, 520.0)
+		var r := Rect2((w - bw) / 2.0, by + 12.0, bw, 8.0)
+		ci.draw_rect(Rect2(r.position.x - 12.0, by - 14.0, r.size.x + 24.0, 40.0), Color(INK, 0.6))  # her name stays readable over her
+		_text(ci, Vector2(0, by + 4.0), bname.to_upper(), w, 17, GameData.color(str(world.boss_def.get("color", "#ffffff"))).lightened(0.35), 5, HORIZONTAL_ALIGNMENT_CENTER)
 		_bar(ci, r, f, pal.hp_bar)
+		for ph in world.boss_def.get("phase_at", []):
+			var px := r.position.x + r.size.x * float(ph)
+			ci.draw_line(Vector2(px, r.position.y - 2.0), Vector2(px, r.end.y + 2.0), Color(1, 1, 1, 0.8), 2.0)
 
 
 # ---- HUD drawing helpers (glossy chunky look, no textures)
 
-const TOP_PANEL := Rect2(10, 8, 604, 102)
+# Variant A "Clear Lens": no panels. The XP bar is a hairline across the very
+# top, everything else is small type and thin bars hugging the edges.
+const TOP_PANEL := Rect2(10, 8, 604, 102)  # (the area the top readouts use)
 const BARS_H := 290.0  # the baked top area: panel, weapon strip, mode readout, boss / nucleus bars
-const HP_RECT := Rect2(102, 24, 262, 26)
-const XP_RECT := Rect2(102, 60, 262, 16)
+const HP_RECT := Rect2(78, 26, 168, 10)
+const XP_H_THIN := 8.0
+const ACCENT := Color("#7ce8ff")
+const INK := Color(0.02, 0.04, 0.08)
+
+
+func xp_rect() -> Rect2:
+	return Rect2(0, 0, size.x, XP_H_THIN)
 
 
 ## A rounded rectangle (a few rects + 4 circles: cheap, batched).
@@ -926,13 +923,10 @@ func _rrect(ci: CanvasItem, r: Rect2, rad: float, col: Color) -> void:
 
 ## A chunky bar: dark outline, dark track, coloured fill with a light band.
 func _bar(ci: CanvasItem, r: Rect2, f: float, col: Color) -> void:
-	var rad := r.size.y / 2.0
-	_rrect(ci, r.grow(3.0), rad + 3.0, UiKit.OUTLINE)
-	_rrect(ci, r, rad, Color(0.16, 0.11, 0.27))
+	ci.draw_rect(r.grow(2.0), Color(INK, 0.75))
+	ci.draw_rect(r, Color(1, 1, 1, 0.16))
 	if f > 0.0:
-		var fw := maxf(r.size.x * f, r.size.y)
-		_rrect(ci, Rect2(r.position, Vector2(fw, r.size.y)), rad, col)
-		_rrect(ci, Rect2(r.position + Vector2(rad * 0.5, 3.0), Vector2(maxf(fw - rad, 2.0), r.size.y * 0.3)), r.size.y * 0.15, Color(1, 1, 1, 0.3))
+		ci.draw_rect(Rect2(r.position, Vector2(r.size.x * f, r.size.y)), col)
 
 
 ## Text with an optional dark outline (outline 0 = none).
@@ -954,13 +948,9 @@ func _dot(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 ## A glossy disc button face: dark outline, a darker lower edge (3D), the
 ## face, and a soft highlight on top.
 func _gloss_disc(ci: CanvasItem, c: Vector2, r: float, face: Color) -> void:
-	_dot(ci, c + Vector2(0, 3), r + 4.0, Color(0, 0, 0, 0.35 * face.a))
-	_dot(ci, c, r + 3.0, Color(UiKit.OUTLINE, face.a))
-	_dot(ci, c, r, Color(face.darkened(0.35), face.a))
-	_dot(ci, c - Vector2(0, r * 0.1), r * 0.9, face)
-	ci.draw_set_transform(c - Vector2(0, r * 0.42), 0.0, Vector2(1.0, 0.5))
-	_dot(ci, Vector2.ZERO, r * 0.62, Color(1, 1, 1, 0.3 * face.a))
-	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Flat "lens": a dark see-through disc with one thin ring in the face colour.
+	_dot(ci, c, r, Color(INK, 0.5 * minf(face.a * 1.4, 1.0)))
+	Strokes.arc(ci, c, r - 1.5, 0.0, TAU, 48, Color(face.lightened(0.3), face.a), 3.0)
 
 
 ## Desktop (show_keys): a small key chip under each button and a soft ring
@@ -1105,7 +1095,7 @@ func _bars_urgent() -> bool:
 ## Arrows at the screen edge pointing to off-screen chests, elites and boss.
 func _draw_arrows() -> void:
 	var half := size / 2.0
-	var inset := Rect2(Vector2(36, 150), size - Vector2(72, 330))
+	var inset := Rect2(Vector2(30, 120), size - Vector2(60, 260))
 	var targets := []
 	for p in world.c_pos:
 		targets.append([p, pal.gem_large, true])
@@ -1113,7 +1103,7 @@ func _draw_arrows() -> void:
 		if world.is_elite(i):
 			targets.append([world.e_pos[i], elite_color, false])
 	if world.boss_index >= 0 and world.boss_index < world.e_pos.size():
-		targets.append([world.e_pos[world.boss_index], GameData.color(str(world.boss_def.get("color", "#ff2d55"))), false, 2.0])  # big: where the fight is
+		targets.append([world.e_pos[world.boss_index], GameData.color(str(world.boss_def.get("color", "#ff2d55"))), false, 1.7])
 	if world.def_on:
 		targets.append([world.core_pos, pal.core, false])
 	if world.rift_state == World.RIFT_OPEN:
@@ -1123,24 +1113,65 @@ func _draw_arrows() -> void:
 		if Rect2(Vector2.ZERO, size).grow(-10).has_point(sp):
 			continue
 		var dir := (sp - half).normalized()
-		# Walk from the centre to the inset rect edge along dir.
-		var tx := INF
-		var tyy := INF
-		if dir.x != 0.0:
-			tx = ((inset.end.x if dir.x > 0.0 else inset.position.x) - half.x) / dir.x
-		if dir.y != 0.0:
-			tyy = ((inset.end.y if dir.y > 0.0 else inset.position.y) - half.y) / dir.y
-		var edge := half + dir * minf(tx, tyy)
+		var edge := _edge_point(dir, inset)
 		var c: Color = tg[1]
-		var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 120.0)
+		var pulse := 0.8 + 0.2 * sin(Time.get_ticks_msec() / 150.0)
 		var sc: float = tg[3] if tg.size() > 3 else 1.0
-		var tip := edge + dir * 18.0 * sc
-		var side := dir.orthogonal() * 13.0 * sc
-		if sc > 1.0:
-			draw_primitive(PackedVector2Array([tip + dir * 4.0, edge - dir * 12.0 + side * 1.25, edge - dir * 12.0 - side * 1.25]), PackedColorArray([Color(0, 0, 0, 0.6 * pulse)]), PackedVector2Array())
-		draw_primitive(PackedVector2Array([tip, edge - dir * 8.0 * sc + side, edge - dir * 8.0 * sc - side]), PackedColorArray([Color(c, pulse)]), PackedVector2Array())
+		var tip := edge + dir * 14.0 * sc
+		var side := dir.orthogonal() * 12.0 * sc
+		var back := edge - dir * 4.0 * sc
+		draw_polyline(PackedVector2Array([back + side, tip, back - side]), Color(INK, 0.7), 8.0 * sc)
+		draw_polyline(PackedVector2Array([back + side, tip, back - side]), Color(c, pulse), 4.0 * sc)
 		if tg[2]:
-			draw_rect(Rect2(edge - dir * 28.0 - Vector2(9, 7), Vector2(18, 14)), Color(c, pulse))
+			draw_rect(Rect2(edge - dir * 22.0 - Vector2(7, 6), Vector2(14, 12)), Color(c, pulse), false, 3.0)
+
+
+func _edge_point(dir: Vector2, inset: Rect2) -> Vector2:
+	var half := size / 2.0
+	var tx := INF
+	var ty := INF
+	if dir.x != 0.0:
+		tx = ((inset.end.x if dir.x > 0.0 else inset.position.x) - half.x) / dir.x
+	if dir.y != 0.0:
+		ty = ((inset.end.y if dir.y > 0.0 else inset.position.y) - half.y) / dir.y
+	return half + dir * minf(tx, ty)
+
+
+## Where the pressure is coming from: hostiles just off screen, counted into
+## 24 directions, shown as short red dashes on the screen edge (brighter and
+## thicker the more there are).
+var _threat := PackedInt32Array()
+const THREAT_N := 24
+
+
+func _draw_threats() -> void:
+	if quiet or world.rift_state == World.RIFT_ACTIVE:
+		return
+	if _threat.size() != THREAT_N:
+		_threat.resize(THREAT_N)
+	_threat.fill(0)
+	var half := size / 2.0
+	var screen := half / maxf(cam_zoom, 0.01)
+	var far := screen * 2.0
+	for i in world.e_pos.size():
+		if world.e_team[i] != 0:
+			continue
+		var d := world.e_pos[i] - cam_pos
+		var ax := absf(d.x)
+		var ay := absf(d.y)
+		if (ax <= screen.x and ay <= screen.y) or ax > far.x or ay > far.y:
+			continue
+		_threat[posmod(roundi(d.angle() / TAU * THREAT_N), THREAT_N)] += 1
+	var inset := Rect2(Vector2(8, 16), size - Vector2(16, 24))
+	for k in THREAT_N:
+		var n := _threat[k]
+		if n == 0:
+			continue
+		var dir := Vector2.from_angle(TAU * k / THREAT_N)
+		var at := _edge_point(dir, inset)
+		var side := Vector2.RIGHT if (at.y <= inset.position.y + 1.0 or at.y >= inset.end.y - 1.0) else Vector2.DOWN
+		var len := 14.0 + minf(n, 10) * 3.0
+		draw_line(at - side * len, at + side * len, Color(1.0, 0.3, 0.38, clampf(0.3 + n * 0.08, 0.3, 0.85)), 4.0 + minf(n, 8) * 0.5)
 
 
 func _draw_dash_button() -> void:
@@ -1190,10 +1221,10 @@ func _draw_upgrade_button() -> void:
 		if _up_pop > 0.0:
 			var k := 1.0 - _up_pop
 			Strokes.arc(self, c, UPGRADE_R + 8.0 + 46.0 * k, 0.0, TAU, 40, Color(accent, _up_pop), 7.0 * _up_pop + 1.0)
-		for s in 4:  # sparks circling while it waits
+		for s in 0:  # (no circling sparks: the ring is enough)
 			var a := Time.get_ticks_msec() / 520.0 + s * TAU / 4.0
 			_dot(self, c + Vector2.from_angle(a) * (UPGRADE_R + 9.0), 4.0, Color(1.0, 0.97, 0.8, 0.55 + 0.45 * pulse))
-	_gloss_disc(self, c, UPGRADE_R * (1.0 + 0.22 * _up_pop * _up_pop), Color(accent, 0.95))
+	_dot(self, c, UPGRADE_R * (1.0 + 0.16 * _up_pop * _up_pop), Color(accent, 0.95))
 
 
 ## Lean HUD: the Surge meter as a ring around DASH (fills with kills, white
@@ -1248,7 +1279,6 @@ func _draw_owned(ci: CanvasItem) -> void:
 	# in a badge (the evolved icon carries its own star), then a "+N" chip for
 	# passives. Tapping it opens the paused build overlay (Main / BuildScreen).
 	var r := build_rect()
-	_rrect(ci, r, 20.0, Color(0.06, 0.03, 0.13, 0.86 if lean else 0.62))
 	var px := STRIP_PX
 	var x := r.position.x + STRIP_PAD + px / 2.0
 	var cy := r.position.y + r.size.y / 2.0
@@ -1268,23 +1298,18 @@ func _draw_owned(ci: CanvasItem) -> void:
 		if not evo:
 			var lv := int(world.owned[u.id])
 			var full := lv >= Upgrades.max_level(u)
-			var b := c + Vector2(px * 0.34, px * 0.32)
-			_dot(ci, b, 14.0, UiKit.OUTLINE)
-			_dot(ci, b, 11.5, pal.ui_accent if full else Color("#3a2866"))
-			_text(ci, b + Vector2(-14, 6.5), str(lv), 28.0, 18, Color("#2a1600") if full else Color.WHITE, 0, HORIZONTAL_ALIGNMENT_CENTER)
+			var b := c + Vector2(px * 0.34, px * 0.34)
+			_text(ci, b + Vector2(-14, 6.0), str(lv), 28.0, 16, pal.ui_accent if full else Color.WHITE, 6, HORIZONTAL_ALIGNMENT_CENTER)
 		x += px + STRIP_GAP
 	if passives > 0:
 		var c := Vector2(x, cy)
-		_dot(ci, c, px / 2.0, UiKit.OUTLINE)
-		_dot(ci, c, px / 2.0 - 3.0, Color("#2b1c50"))
-		Strokes.arc(ci, c, px / 2.0 - 4.5, 0, TAU, 28, Color(pal.ui_accent, 0.85), 2.5)
-		_text(ci, c + Vector2(-px / 2.0, 8.0), "+%d" % passives, px, 22, Color.WHITE, 4, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(ci, c + Vector2(-px / 2.0, 7.0), "+%d" % passives, px, 19, Color(1, 1, 1, 0.8), 6, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-const STRIP_PX := 56.0
-const STRIP_GAP := 10.0
-const STRIP_PAD := 9.0
-const BUILD_RECT := Rect2(12, 116, 284, 70)  # second row, left (tap: build overlay)
+const STRIP_PX := 38.0
+const STRIP_GAP := 8.0
+const STRIP_PAD := 4.0
+const BUILD_RECT := Rect2(10, 50, 200, 48)  # second row, left (tap: build overlay)
 
 
 ## The weapon strip's rect, as wide as its chips (weapons + the passives chip).
@@ -1465,7 +1490,7 @@ func _draw_streak(w: float) -> void:
 	if lean and _big_toast():
 		return  # a boss name card is up: the combo counter waits (critic round 4: they collided on phones)
 	var right := w - 24.0
-	var base_y := 380.0  # right edge, below the toasts and the boss bar
+	var base_y := 200.0 if size.x > size.y else 340.0  # right edge
 	# The last streak floats up and fades after it breaks.
 	if _streak_end_t < 0.6 and world.streak < streak_show:
 		var k := _streak_end_t / 0.6
@@ -1477,12 +1502,12 @@ func _draw_streak(w: float) -> void:
 	var st := _streak_style(n)
 	var col: Color = st[0]
 	var tier: int = st[2]
-	var fs := _streak_font(n) * (1.0 + 0.32 * _streak_pop * _streak_pop) * (0.6 if lean else 1.0)  # campaign: quieter than the fight (critic round 3)
+	var fs := _streak_font(n) * (1.0 + 0.12 * _streak_pop * _streak_pop) * 0.5
 	var jit := Vector2.ZERO
 	if _streak_pop > 0.0:
-		jit = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (1.0 + tier * 1.3) * _streak_pop
+		jit = Vector2.ZERO
 	var pos := Vector2(right, base_y) + jit
-	if _streak_burst > 0.0 and not lean:
+	if false:  # (Clear Lens: no burst ring)
 		var tw := _stext_w("x%d" % n, fs)
 		var c := pos + Vector2(-tw / 2.0, -fs * 0.35)
 		var rk := 1.0 - _streak_burst
@@ -1492,17 +1517,17 @@ func _draw_streak(w: float) -> void:
 	var name: String = st[1]
 	if name != "":
 		# The tier name swells on a milestone (that's the milestone call-out).
-		_stext(name, pos + Vector2(0, 30.0 + 18.0 * _streak_burst), 2, 20.0 + 22.0 * _streak_burst, 6.0, col)
+		_stext(name, pos + Vector2(0, 26.0), 2, 18.0, 5.0, col)
 	# The streak's power (balance.skill.streak_buffs) under the bar.
 	if world.streak_buff >= 0:
 		var bt := "+%d%% DMG  +%d%% SPD" % [roundi(world.skill_buff("damage") * 100.0), roundi(world.skill_buff("speed") * 100.0)]
-		_rtext(bt, pos + Vector2(0, 78.0 + 18.0 * _streak_burst), 22, 6, Color(col, 0.95))
+		_rtext(bt, pos + Vector2(0, 66.0), 18, 5, Color(1, 1, 1, 0.75))
 	# Time left before the streak breaks.
 	var left := clampf(1.0 - world.streak_t / float(world.bal.streak.window_s), 0.0, 1.0)
-	var bw := 150.0
-	var br := Rect2(right - bw, base_y + 44.0 + 18.0 * _streak_burst, bw, 6)
+	var bw := 100.0
+	var br := Rect2(right - 100.0, base_y + 36.0, 100.0, 3)
 	draw_rect(br, Color(0, 0, 0, 0.45))
-	draw_rect(Rect2(br.position + Vector2(bw * (1.0 - left), 0), Vector2(bw * left, 6)), Color(col, 0.9))
+	draw_rect(Rect2(br.position + Vector2(bw * (1.0 - left), 0), Vector2(bw * left, 3)), Color(col, 0.9))
 
 
 func _streak_number(n: int, at: Vector2, fs: float, col: Color) -> void:
@@ -1625,10 +1650,6 @@ func _draw_toast_card(w: float, ty: float, tsc: float) -> void:
 			var bs := (world.e_pos[world.boss_index] - cam_pos) * cam_zoom + size / 2.0
 			if card.grow(world.e_rad[world.boss_index] * cam_zoom * 0.6).has_point(bs):
 				see = minf(see, 0.6)
-	var sb := UiKit._box(Color(0.07, 0.04, 0.13, 0.86 * a * see), 22, 0)
-	sb.set_border_width_all(3)
-	sb.border_color = Color(head.color, 0.85 * a * see)
-	draw_style_box(sb, card)
 	var cx := w / 2.0 + medal_w / 2.0
 	if not medal.is_empty():
 		var mr := card.size.y * 0.36
@@ -1642,6 +1663,7 @@ func _draw_toast_card(w: float, ty: float, tsc: float) -> void:
 		_stext(t.text, Vector2(cx, y), 1, shown, 7.0 * px / 40.0, Color(t.color, a), 0.6)
 		if i + 1 < toasts.size():
 			y += px * 0.45 + float(sizes[i + 1])
+	draw_rect(Rect2(cx - 36.0, y + 14.0, 72.0, 3.0), Color(head.color, 0.9 * a * see))
 
 
 func _toast_lane(w: float, tsc: float) -> float:
@@ -1719,19 +1741,15 @@ func _draw_hint(w: float) -> void:
 	var width := minf(w - 220.0, 540.0)  # the right column holds the buttons
 	if lean and size.y > size.x and world != null and world.ability != "":
 		width = minf(width, ability_center().x - POWER_R - 16.0 - 24.0)  # beside the ability button, not under it
-	var fs := 26
+	var fs := maxi(22, UiKit.min_fs)
 	var sz := font.get_multiline_string_size(_hint_text, HORIZONTAL_ALIGNMENT_CENTER, width - 40.0, fs)
 	# Above the DASH/UPGRADE buttons; higher when the Nucleus tower bar is up.
 	var bottom := size.y - (660.0 if tower_bar_visible() else (520.0 if orders_on() else 360.0))  # above the Swarm order fan
 	if lean:
 		bottom = size.y - (150.0 if size.y > size.x else 28.0)  # campaign: low in the corner, out of the fight (critic round 3)
 	var rect := Rect2(24.0, bottom - sz.y - 28.0 + 12.0 * (1.0 - a), width, sz.y + 28.0)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.05, 0.14, 0.88 * a)
-	sb.set_corner_radius_all(18)
-	sb.set_border_width_all(2)
-	sb.border_color = Color(pal.ui_accent, 0.7 * a)
-	draw_style_box(sb, rect)
+	draw_rect(rect, Color(INK, 0.72 * a))
+	draw_rect(Rect2(rect.position, Vector2(4.0, rect.size.y)), Color(ACCENT, a))
 	draw_multiline_string(font, rect.position + Vector2(20, 14 + fs * 0.85), _hint_text, HORIZONTAL_ALIGNMENT_CENTER, width - 40.0, fs, -1, Color(1, 1, 1, a))
 
 

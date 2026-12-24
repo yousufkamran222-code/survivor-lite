@@ -98,7 +98,7 @@ func _draw_hero() -> void:
 func _draw_info() -> void:
 	var p := Vector2(size.x / 2.0 + size.y * 0.66, size.y - 34.0)
 	p.x = minf(p.x, size.x - 34.0)
-	_info.draw_circle(p, 23.0, Color("#140a24"))
-	_info.draw_circle(p, 19.0, Color("#6a54c8"))
+	_info.draw_circle(p, 20.0, Color(0.03, 0.05, 0.1, 0.8))
+	_info.draw_arc(p, 19.0, 0.0, TAU, 32, Color(1, 1, 1, 0.45), 2.0, true)
 	_info.draw_circle(p + Vector2(0, -8), 3.6, Color.WHITE)
 	_info.draw_rect(Rect2(p + Vector2(-3.2, -2), Vector2(6.4, 13)), Color.WHITE)

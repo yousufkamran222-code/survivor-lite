@@ -207,6 +207,9 @@ func _ready() -> void:
 	view.digits = digits
 
 	pause_btn = UiKit.button("II", _pause_run, 72)
+	_flat(pause_btn)
+	pause_btn.add_theme_font_override("font", UiKit.display_font())
+	pause_btn.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
 	pause_btn.custom_minimum_size = Vector2(72, 72)
 	pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	pause_btn.position = Vector2(-90, 28)
@@ -246,6 +249,7 @@ func _ready() -> void:
 	_menu = UiKit.overlay(ui_root, 0.0)
 	_menu_bg = MenuBackground.new()
 	_menu_bg.setup(pal, data.enemies, overhaul and str(bal.overhaul.get("art", "")) == "darkfield")
+	_menu_bg.calm = overhaul
 	_menu[0].add_child(_menu_bg)
 	_menu[0].move_child(_menu_bg, 0)
 	_levelup = UiKit.overlay(ui_root)
@@ -1976,114 +1980,145 @@ var _stage_shown := 0
 var _stage_pop = null  # the stage's DETAILS (a UiKit.overlay), built on demand
 
 
-## The whole menu in the campaign, one column on every screen (his notes,
-## 2026-12-24: simple and good looking, not overwhelming): title, the chosen
-## stage's boss with your cell (tap it for the details), its name, the five
-## levels with their stars, PLAY, and a row of round buttons for what you've
-## opened.
+## Clear Lens menu: a quiet page. One white PLAY, the level picker as five
+## thin numbered segments, and everything else as a rail of plain text links.
+## Desktop: type on the left, the boss and your cell large on the right.
 func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	_menu_bg.show_hero = false  # it stands in the picture
 	_stage_shown = _stage_idx()
 	var wide := landscape
-	var view_h := get_viewport().get_visible_rect().size.y
+	var view := get_viewport().get_visible_rect().size
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6 if wide else 10)
-	col.custom_minimum_size.x = 900.0 if wide else 670.0
+	col.custom_minimum_size.x = minf(view.x - 90.0, 1240.0) if wide else 670.0
 	col.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	menu_col.add_child(col)
-	if wide:
-		_menu_left = col  # the drifting germs keep clear of it
+	# Top line: the name, small; gold and settings on the right.
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 14)
+	var title := UiKit.display(UiKit.label(str(bal.title).to_upper(), 30, Color.WHITE), 0)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(title)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(gap)
+	top.add_child(_gold_pill())
 	var gear := _icon_button("settings", pal.player_nucleus, _show_settings)
 	gear.set_meta("nav_id", "settings")
 	if _feature_open("handbook"):
 		_handbook_badge(gear)  # the guide lives in Settings
-	var title := Logo.new()
-	title.word = str(bal.title).to_upper()
-	title.fs = 56 if wide else 82
-	title.centred = true
-	title.gold = pal.ui_accent
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 12)
-	gear.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_flat(gear)
 	top.add_child(gear)
-	var mid: Control = title if wide else Control.new()  # a phone's title has its own row
-	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(mid)
-	var gold := _gold_pill()
-	gold.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	top.add_child(gold)
 	col.add_child(top)
-	if not wide:
-		col.add_child(title)
 	var relapse_open := _stages_cleared() >= _base_stage_count() and _stage_count() > _base_stage_count()
-	# The picture takes what's left.
 	var next := _next_opening()
-	var extra := (60.0 if relapse_open else 0.0) + (36.0 if next != "" else 0.0)
-	var art_h := clampf(view_h - (615.0 if wide else 865.0) - extra, 190.0, 520.0)
+	var body: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
+	body.add_theme_constant_override("separation", 30 if wide else 12)
+	col.add_child(body)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 8 if wide else 10)
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	if wide:
+		left.custom_minimum_size.x = 620
+		_menu_left = left  # the drifting germs keep clear of it
 	_stage_art = StageArt.new()
 	_stage_art.look = _menu_bg.look
-	_stage_art.custom_minimum_size = Vector2(0, art_h)
 	_stage_art.set_meta("nav_id", "stage_details")
 	_stage_art.pressed.connect(func() -> void:
 		Sfx.play("click", 0.0)
 		_open_stage_details())
-	col.add_child(_stage_art)
 	_menu_hero = _stage_art
+	if wide:
+		_stage_art.custom_minimum_size = Vector2(0, clampf(view.y - 250.0, 300.0, 560.0))
+		_stage_art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(left)
+		body.add_child(_stage_art)
+	else:
+		var extra := (66.0 if relapse_open else 0.0) + (36.0 if next != "" else 0.0)
+		_stage_art.custom_minimum_size = Vector2(0, clampf(view.y - 830.0 - extra, 190.0, 520.0))
+		body.add_child(_stage_art)
+		body.add_child(left)
+	var align := HORIZONTAL_ALIGNMENT_LEFT if wide else HORIZONTAL_ALIGNMENT_CENTER
+	var box_align := BoxContainer.ALIGNMENT_BEGIN if wide else BoxContainer.ALIGNMENT_CENTER
 	_stage_line = UiKit.label(" ", 21, Color.WHITE)
 	_stage_line.autowrap_mode = TextServer.AUTOWRAP_OFF
-	col.add_child(_stage_line)
-	_stage_name = UiKit.display(UiKit.label(" ", 40 if wide else 46, Color.WHITE), 10)
+	_stage_line.horizontal_alignment = align
+	left.add_child(_stage_line)
+	_stage_name = UiKit.display(UiKit.label(" ", 68 if wide else 52, Color.WHITE), 0)
 	_stage_name.autowrap_mode = TextServer.AUTOWRAP_OFF
-	col.add_child(_stage_name)
+	_stage_name.horizontal_alignment = align
+	left.add_child(_stage_name)
 	if relapse_open:
 		var tabs := HBoxContainer.new()
-		tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+		tabs.alignment = box_align
 		tabs.add_theme_constant_override("separation", 10)
 		for t: Button in _relapse_tabs():
 			tabs.add_child(t)
-		col.add_child(tabs)
-	# The levels.
+		left.add_child(tabs)
 	var levels := HBoxContainer.new()
-	levels.alignment = BoxContainer.ALIGNMENT_CENTER
-	levels.add_theme_constant_override("separation", 10)
-	col.add_child(levels)
+	levels.alignment = box_align
+	levels.add_theme_constant_override("separation", 8)
+	left.add_child(levels)
 	_stage_nodes = []
 	var nb := _base_stage_count()
 	var from := nb if _stage_shown >= nb else 0
 	for k in range(from, mini(from + nb, _stage_count())):
-		var tile := _level_tile(k, 126.0, 108.0 if wide else 136.0)
+		var tile := _level_tile(k, 112.0, 76.0 if wide else 92.0)
 		levels.add_child(tile)
 		_stage_nodes.append(tile)
+	var space := Control.new()
+	space.custom_minimum_size.y = 10
+	left.add_child(space)
 	# PLAY, with the starting weapon beside it.
 	_stage_play = _play_button()
-	_stage_play.custom_minimum_size = Vector2(440, 110 if wide else 132)
+	_stage_play.custom_minimum_size = Vector2(462, 112 if wide else 132)
 	var play_row := HBoxContainer.new()
-	play_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	play_row.alignment = box_align
 	play_row.add_theme_constant_override("separation", 10)
 	play_row.add_child(_stage_play)
 	_stage_start = VBoxContainer.new()
 	play_row.add_child(_stage_start)
 	KeyNav.first(_stage_play)
-	col.add_child(play_row)
-	# What you've opened.
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 4)
-	col.add_child(row)
-	row.add_child(_round_button("shop", "gold", "Upgrades", _show_shop))
-	row.add_child(_round_button("style", "style", "Style", _show_style))
-	if int(Save.profile.stats.get("runs", 0)) > 0:  # trophies (records inside), once there's something in them
-		row.add_child(_round_button("trophies", "trophy", "Trophies", _show_trophies))
-	for f in [["dailies", "chest", "Daily", _show_missions], ["infection", "mode_swarm", "Modes", _show_side_modes], ["lab", "lab", "Lab", _show_lab]]:
-		if _feature_open(f[0]):  # locked ones are the line below, not padlocked buttons
-			row.add_child(_round_button(f[0], f[1], f[2], f[3]))
+	left.add_child(play_row)
 	if next != "":
-		col.add_child(UiKit.label(next, 17, Color(pal.text, 0.6)))
+		var nl := UiKit.label(next, 17, Color(pal.text, 0.55))
+		nl.horizontal_alignment = align
+		left.add_child(nl)
+	# The rail: what you've opened, as plain links along the bottom.
+	var line := ColorRect.new()
+	line.color = Color(1, 1, 1, 0.12)
+	line.custom_minimum_size = Vector2(0, 2)
+	col.add_child(line)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_BEGIN if wide else FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 14 if wide else 8)
+	row.add_theme_constant_override("v_separation", 6)
+	col.add_child(row)
+	row.add_child(_rail_button("shop", "gold", "Upgrades", _show_shop))
+	row.add_child(_rail_button("style", "style", "Style", _show_style))
+	if int(Save.profile.stats.get("runs", 0)) > 0:  # trophies (records inside), once there's something in them
+		row.add_child(_rail_button("trophies", "trophy", "Trophies", _show_trophies))
+	for f in [["dailies", "chest", "Daily", _show_missions], ["infection", "mode_swarm", "Modes", _show_side_modes], ["lab", "lab", "Lab", _show_lab]]:
+		if _feature_open(f[0]):  # locked ones are the line above, not padlocked buttons
+			row.add_child(_rail_button(f[0], f[1], f[2], f[3]))
 	var build := UiKit.label(_build_label(), 14, Color(pal.text, 0.3))
 	build.mouse_filter = Control.MOUSE_FILTER_STOP
 	build.gui_input.connect(_on_build_label_input)
 	col.add_child(build)
 	_refresh_stage_card()
+
+
+## Strips a button down to nothing but a faint outline on hover and focus.
+func _flat(b: Button) -> void:
+	var none := StyleBoxEmpty.new()
+	var over := UiKit._box(Color(1, 1, 1, 0.1), 10, 0)
+	over.set_border_width_all(2)
+	over.border_color = Color("#7ce8ff")
+	for st in ["normal", "disabled"]:
+		b.add_theme_stylebox_override(st, none)
+	for st in ["hover", "focus", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, over)
 
 
 ## One level: its boss, its number and your stars (a lock while you can't play it).
@@ -2095,24 +2130,21 @@ func _level_tile(k: int, w: float, h: float) -> Button:
 	b.set_meta("nav_id", "stage_%d" % k)
 	b.set_meta("stage", k)
 	b.disabled = not open
-	var fz := h * 0.78  # the sprite keeps a wide margin of its own
-	var face := _boss_portrait(st, open, fz)
-	face.position = Vector2((w - fz) / 2.0, h * 0.02)
-	b.add_child(face)
-	var n := UiKit.display(UiKit.label(str(k + 1), 24, Color.WHITE if open else Color(1, 1, 1, 0.45)), 7)
+	var n := UiKit.display(UiKit.label(str(k + 1), 32, Color.WHITE if open else Color(1, 1, 1, 0.3)), 0)
 	n.autowrap_mode = TextServer.AUTOWRAP_OFF
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	n.position = Vector2(10, 2)
+	n.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	n.offset_top = 6.0
 	b.add_child(n)
 	var foot: Control
 	if open:
-		foot = StarRow.make(Campaign.stars_of(Save.profile, str(st.id)), h * 0.19)
+		foot = StarRow.make(Campaign.stars_of(Save.profile, str(st.id)), 17.0)
 	else:
-		foot = UpgradeIcon.make("lock", Color(0.6, 0.55, 0.75), int(h * 0.24))
+		foot = UpgradeIcon.make("lock", Color(0.5, 0.55, 0.65), 22)
 	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fm := foot.get_combined_minimum_size()
 	foot.size = fm
-	foot.position = Vector2((w - fm.x) / 2.0, h - fm.y - 6.0)
+	foot.position = Vector2((w - fm.x) / 2.0, h - fm.y - 8.0)
 	b.add_child(foot)
 	UiKit.press_feedback(b)
 	b.pressed.connect(func() -> void:
@@ -2125,30 +2157,42 @@ func _level_tile(k: int, w: float, h: float) -> Button:
 
 ## The tile's frame: gold = the chosen level, green = cleared, dim = locked.
 func _style_level(b: Button, open: bool, done: bool, selected: bool) -> void:
-	var sb := UiKit._box(Color("#4a3a86") if selected else (Color("#2a2150") if open else Color(0.1, 0.08, 0.18, 0.85)), 20, 0)
-	sb.set_border_width_all(6 if selected else 3)
-	sb.border_color = Color("#ffd166") if selected else (Color("#3cc96b") if done else (Color("#6a54c8") if open else Color("#3b3358")))
-	for st in ["normal", "hover", "focus", "pressed", "hover_pressed", "disabled"]:
+	var sb := UiKit._box(Color(1, 1, 1, 0.14) if selected else Color(1, 1, 1, 0.04), 8, 0)
+	sb.border_width_bottom = 6 if selected else 3
+	sb.border_color = Color.WHITE if selected else (Color("#3cc96b") if done else Color(1, 1, 1, 0.28 if open else 0.08))
+	for st in ["normal", "pressed", "hover_pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, sb)
+	var hov: StyleBoxFlat = sb.duplicate()
+	hov.set_border_width_all(2)
+	hov.border_width_bottom = sb.border_width_bottom
+	hov.bg_color = Color(1, 1, 1, 0.18)
+	for st in ["hover", "focus"]:
+		b.add_theme_stylebox_override(st, hov)
 
 
-## A round button with its name under it (the menu's feature row).
-func _round_button(id: String, icon_key: String, text: String, on_press: Callable) -> Control:
+## A text link with a small icon (the menu's rail).
+func _rail_button(id: String, icon_key: String, text: String, on_press: Callable) -> Control:
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
-	box.custom_minimum_size.x = 108
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(84, 84)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	for st in ["normal", "hover", "focus", "pressed", "hover_pressed", "disabled"]:
-		b.add_theme_stylebox_override(st, UiKit.orb(Color("#6a54c8"), Color(0, 0, 0, 0)))
+	b.custom_minimum_size = Vector2(160, 62)
+	_flat(b)
 	UiKit.press_feedback(b)
 	b.set_meta("nav_id", "feature_%s" % id)
-	var ic := UpgradeIcon.make(icon_key, pal.ui_accent, 50)
+	var h := HBoxContainer.new()
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var ic := UpgradeIcon.make(icon_key, pal.ui_accent, 30)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ic.position = Vector2(17, 15)
-	ic.size = Vector2(50, 50)
-	b.add_child(ic)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(ic)
+	var l := UiKit.display(UiKit.label(text, 23, Color(1, 1, 1, 0.9)), 0)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(l)
 	var seen: Array = Save.profile.settings.get("seen_features", [])
 	b.pressed.connect(func() -> void:
 		Sfx.play("click", 0.0)
@@ -2159,9 +2203,6 @@ func _round_button(id: String, icon_key: String, text: String, on_press: Callabl
 			Save.write()
 		on_press.call())
 	box.add_child(b)
-	var l := UiKit.label(text, 18, Color(1, 1, 1, 0.85))
-	l.autowrap_mode = TextServer.AUTOWRAP_OFF
-	box.add_child(l)
 	match id:
 		"shop":
 			_shop_nudge(b, "shop")
@@ -2207,7 +2248,11 @@ func _start_button(pool: Array) -> Button:
 	var wd := Arsenal.def_of(data.upgrades, str(pool[0]))
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(132, _stage_play.custom_minimum_size.y)
-	UiKit.style_button(b, "secondary")
+	_flat(b)
+	var edge := UiKit._box(Color(1, 1, 1, 0.06), 10, 0)
+	edge.set_border_width_all(2)
+	edge.border_color = Color(1, 1, 1, 0.25)
+	b.add_theme_stylebox_override("normal", edge)
 	UiKit.press_feedback(b)
 	b.set_meta("nav_id", "start_pick")
 	var v := VBoxContainer.new()
@@ -2217,11 +2262,11 @@ func _start_button(pool: Array) -> Button:
 	v.add_theme_constant_override("separation", 0)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
-	var ic := UpgradeIcon.make(str(pool[0]), IconArt.color_for(wd), 68)
+	var ic := UpgradeIcon.make(str(pool[0]), IconArt.color_for(wd), 54)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(ic)
-	var l := UiKit.display(UiKit.label("WEAPON", 18, pal.ui_accent), 5)
+	var l := UiKit.display(UiKit.label("WEAPON", 17, Color(1, 1, 1, 0.75)), 0)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
@@ -2360,43 +2405,30 @@ func _base_stage_count() -> int:
 ## the first thing the eye finds.
 func _play_button() -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 132)
-	UiKit.style_button(b, "primary")
+	b.custom_minimum_size = Vector2(0, 112)
+	for st in ["normal", "hover", "focus", "pressed", "hover_pressed", "disabled"]:
+		var sb := UiKit._box(Color("#d9f8ff") if st in ["hover", "pressed", "hover_pressed"] else Color.WHITE, 10, 0)
+		if st == "focus":  # keyboard: a clear ring outside the white block
+			sb.set_expand_margin_all(6.0)
+			sb.draw_center = false
+			sb.set_border_width_all(3)
+			sb.border_color = Color("#7ce8ff")
+		b.add_theme_stylebox_override(st, sb)
+	UiKit.press_feedback(b)
 	b.set_meta("nav_id", "hub_play")
 	b.set_meta("nav_no_bump", true)
 	b.pressed.connect(func() -> void:
 		Sfx.play("click", 0.0)
 		_start_run())
-	var h := HBoxContainer.new()
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	h.offset_bottom = -8.0
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_theme_constant_override("separation", 22)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(h)
-	var tri := Control.new()
-	tri.custom_minimum_size = Vector2(54, 62)
-	tri.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	tri.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tri.draw.connect(func() -> void:
-		var pts := PackedVector2Array([Vector2(6, 4), Vector2(52, 31), Vector2(6, 58)])
-		tri.draw_colored_polygon(pts, Color("#3a2200"))
-		tri.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color("#3a2200"), 6.0, true))
-	h.add_child(tri)
-	var l := UiKit.display(UiKit.label("PLAY", 68, Color("#2a1a00")), 0)
+	var l := UiKit.display(UiKit.label("PLAY", 64, Color("#06101c")), 0)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(l)
-	b.resized.connect(func() -> void: b.pivot_offset = b.size / 2.0)
-	var pulse := b.create_tween().set_loops()
-	pulse.tween_property(b, "scale", Vector2(1.025, 1.025), 0.8).set_trans(Tween.TRANS_SINE)
-	pulse.tween_property(b, "scale", Vector2.ONE, 0.8).set_trans(Tween.TRANS_SINE)
-	b.set_meta("_hover_fb", true)  # its own feedback: the grow would fight the breath
+	b.add_child(l)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.mouse_entered.connect(func() -> void:
-		Sfx.play("click", 0.0, 1.8)
-		b.self_modulate = Color(1.12, 1.12, 1.12))
-	b.mouse_exited.connect(func() -> void: b.self_modulate = Color.WHITE)
+	b.set_meta("_hover_fb", true)
+	b.mouse_entered.connect(func() -> void: Sfx.play("click", 0.0, 1.8))
 	return b
 
 
@@ -4016,7 +4048,7 @@ func _show_levelup() -> void:
 	var col: VBoxContainer = _levelup[1]
 	UiKit.clear(col)
 	col.add_theme_constant_override("separation", 16)
-	var title := UiKit.label("MUTATION!" if world.mutation_all else "LEVEL UP!", 66, LabScreen.GENE if world.mutation_all else pal.ui_accent)
+	var title := UiKit.display(UiKit.label("MUTATION" if world.mutation_all else "PICK ONE", 44, LabScreen.GENE if world.mutation_all else Color.WHITE), 0)
 	col.add_child(title)
 	if world.mutation_all:  # W9 overhaul Lab: every card on this level-up gives 2 levels
 		col.add_child(UiKit.label("Every card gives 2 levels", 24, LabScreen.GENE))
@@ -4343,6 +4375,7 @@ func _fmt_stat(key: String, v: float) -> String:
 ## One level-up offer: a chunky card framed in its category colour with a
 ## glowing icon, name + tags, a level bar, "now → next" stats (or the
 ## description for a new card) and evolution hints. Picking animates.
+## One level-up offer, readable in a second: icon, name, one big line.
 func _upgrade_card(id: String) -> Button:
 	var def: Dictionary = world.upgrade_defs[id]
 	var nl := world.next_level_of(id)
@@ -4352,22 +4385,23 @@ func _upgrade_card(id: String) -> Button:
 	var evo_ready := _completes_evolution(id, nl)
 	var mutated: bool = world.is_mutated(id) and nl < total  # x2 only shows with 2+ levels left
 	var frame: Color = pal.ui_accent if evo_ready else (LabScreen.GENE if mutated else accent)
-	var tall := _tall_cards()  # W7 desktop: three tall cards side by side
+	var tall := _tall_cards()  # W7 desktop: three cards side by side
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 176)
 	b.focus_mode = Control.FOCUS_NONE
-	var sb := UiKit.card(Color("#2b2158"), frame, 22, 12)
-	sb.set_border_width_all(5 if (evo_ready or mutated) else 4)
-	if tall:
-		sb.border_width_top = 12
-	else:
-		sb.border_width_left = 12
-	var sbp := sb.duplicate()
-	sbp.bg_color = Color("#3c2f7a")
+	var sb := UiKit._box(Color(0.035, 0.055, 0.1, 0.95), 8, 0)
+	sb.set_border_width_all(2)
+	sb.border_color = frame if (evo_ready or mutated) else Color(1, 1, 1, 0.16)
+	sb.border_width_top = 6
+	if not (evo_ready or mutated):
+		sb.border_color = Color(accent, 0.75)
+	var sbh: StyleBoxFlat = sb.duplicate()
+	sbh.bg_color = Color(0.09, 0.14, 0.23, 0.98)
+	sbh.border_color = Color.WHITE
 	b.add_theme_stylebox_override("normal", sb)
-	b.add_theme_stylebox_override("hover", sb)
-	b.add_theme_stylebox_override("pressed", sbp)
 	b.add_theme_stylebox_override("disabled", sb)
+	b.add_theme_stylebox_override("hover", sbh)
+	b.add_theme_stylebox_override("pressed", sbh)
 	b.pressed.connect(func() -> void:
 		Sfx.play("click", 0.0)
 		_pick_animated(id, b))
@@ -4376,14 +4410,13 @@ func _upgrade_card(id: String) -> Button:
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 14)
-	m.add_theme_constant_override("margin_left", 14 if tall else 22)
+		m.add_theme_constant_override("margin_" + side, 22 if tall else 18)
 	b.add_child(m)
 	var h: BoxContainer = VBoxContainer.new() if tall else HBoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_theme_constant_override("separation", 10 if tall else 16)
+	h.add_theme_constant_override("separation", 18)
 	m.add_child(h)
-	var ic := UiKit.glow_icon(id, accent, 110 if tall else 100)
+	var ic := UiKit.glow_icon(id, accent, 96 if tall else 88)
 	ic.name = "Icon"
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -4392,105 +4425,53 @@ func _upgrade_card(id: String) -> Button:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 8)
 	h.add_child(v)
-	var top := HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_theme_constant_override("separation", 8)
-	var name := UiKit.display(UiKit.label(def.name, 30, Color.WHITE))
-	name.autowrap_mode = TextServer.AUTOWRAP_OFF
-	name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if tall:  # a tall card is narrow: the name takes its own line (it pushed "NEW DASH" off the card)
-		name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(name)
-	else:
-		top.add_child(name)
-	var boosts := false  # a permanent upgrade already gives this card's effect
-	for key in def.levels[0]:
-		boosts = boosts or float(world.meta_bonus.get(key, 0.0)) > 0.0
+	var align := HORIZONTAL_ALIGNMENT_CENTER if tall else HORIZONTAL_ALIGNMENT_LEFT
+	var line := func(text: String, size: int, col: Color) -> Label:
+		var l := UiKit.label(text, size, col)
+		l.horizontal_alignment = align
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+		return l
+	var tag := "NEW" if nl == 1 else "LV %d" % nl
 	if mutated:
-		top.add_child(UiKit.chip("MUTATED +2 LV", LabScreen.GENE))
-	elif nl == 1 and boosts and def.type != "weapon" and not campaign:  # (the campaign: one tag per card, critic round 2)
-		top.add_child(UiKit.chip("BOOST", Color(1, 1, 1, 0.85)))
-	elif nl == 1:
-		top.add_child(UiKit.chip("NEW", accent))
+		tag = "MUTATED +2 LV"
+	line.call("%s  ·  %s" % [tag, kind[0]], 17, LabScreen.GENE if mutated else accent.lightened(0.2))
+	UiKit.display(line.call(def.name, 30, Color.WHITE), 0)
+	var lines := _stat_lines(def, nl)
+	var big := str(lines[0]) if not lines.is_empty() else ""
+	if big != "":  # the one number that changes
+		UiKit.display(line.call(big, 30, Color("#9dffc4")), 0)
 	else:
-		top.add_child(UiKit.chip("LV %d" % nl, Color(1, 1, 1, 0.9)))
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sp.visible = not tall
-	top.add_child(sp)
-	if tall:
-		top.alignment = BoxContainer.ALIGNMENT_CENTER
-	var tag := UiKit.label(kind[0], 14, Color(accent, 0.85))
-	tag.add_theme_font_override("font", UiKit.display_font())
-	tag.autowrap_mode = TextServer.AUTOWRAP_OFF
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(tag)
-	v.add_child(top)
-	if total > 1:
+		var what := GameData.text(world.bal, str(def.get("short", "")))
+		if what == "":
+			what = Upgrades.describe(def, nl)
+		line.call(what, 23 if what.length() < 48 else 19, Color("#c9f4ff"))
+	if evo_ready:
+		var ev: Dictionary = _evo_by_weapon.get(id, _evo_by_passive.get(id, {}))
+		var chip := UiKit.chip("EVOLVES: %s" % str(ev.get("name", "")).to_upper(), pal.ui_accent, Color(0.1, 0.06, 0.15), 17)
+		chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if tall else Control.SIZE_SHRINK_BEGIN
+		v.add_child(chip)
+	elif _evo_by_weapon.has(id) and not world.evolved.has(id):
+		var ev: Dictionary = _evo_by_weapon[id]
+		var need := str(ev.get("requires", ""))
+		var goal := "max: %s" % str(ev.name) if need == "" else "max + %s: %s" % [world.upgrade_defs[need].name, str(ev.name)]
+		line.call(goal, 17, Color(pal.ui_accent, 0.8))
+	else:  # new players: what this card is for (data/onboarding.json card_hints)
+		var bh := Onboarding.card_hint(data, Save.profile, id, _prologue)
+		if bh != "":
+			line.call(bh, 17, Color(1, 1, 1, 0.55))
+	if total > 1:  # progress: thin segments along the bottom of the text
 		var bar := MetaShop.TierBar.new()
 		bar.have = nl - 1
 		bar.total = total
 		bar.color = accent
 		bar.pulse_index = nl - 1
-		bar.custom_minimum_size = Vector2(0, 10)
+		bar.custom_minimum_size = Vector2(0, 6)
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(bar)
-	var align := HORIZONTAL_ALIGNMENT_CENTER if tall else HORIZONTAL_ALIGNMENT_LEFT
-	var lines := _stat_lines(def, nl)
-	if lines.is_empty():
-		var body := UiKit.label(Upgrades.describe(def, nl), 20, Color(1, 1, 1, 0.85))
-		body.horizontal_alignment = align
-		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(body)
-		var tot := _passive_total(def, nl)
-		if tot != "":  # where this card takes you (critic round 2: passive cards were half empty)
-			var tl := UiKit.label(tot, 22, Color("#9dffc4"))
-			tl.horizontal_alignment = align
-			tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			v.add_child(tl)
-	else:
-		for line in lines:
-			var l := UiKit.label(line, 22, Color("#9dffc4"))
-			l.horizontal_alignment = align
-			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			v.add_child(l)
-	if tall:
-		var path := _evo_path(id, accent)
-		if path != null:
-			v.add_child(path)
-	if evo_ready:
-		var ev: Dictionary = _evo_by_weapon.get(id, _evo_by_passive.get(id, {}))
-		var chip := UiKit.chip("EVOLUTION READY: %s" % str(ev.get("name", "")).to_upper(), pal.ui_accent, Color(0.1, 0.06, 0.15), 17)
-		v.add_child(chip)
-		chip.resized.connect(func() -> void: chip.pivot_offset = chip.size / 2.0)
-		var pulse := chip.create_tween().set_loops()
-		pulse.tween_property(chip, "scale", Vector2(1.06, 1.06), 0.45).set_trans(Tween.TRANS_SINE)
-		pulse.tween_property(chip, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_SINE)
-	else:
-		var goal: Control = null if tall else _evo_goal(id)
-		var hint := "" if goal != null else _evolution_hint(id, nl)
-		if goal != null:
-			v.add_child(goal)
-		elif hint != "":
-			v.add_child(UiKit.chip(hint.replace("* ", ""), Color(pal.ui_accent, 0.75), Color(0.1, 0.06, 0.15), 15))
-		else:
-			# New players: what this card is for in a build (data/onboarding.json card_hints).
-			var bh := Onboarding.card_hint(data, Save.profile, id, _prologue)
-			if bh != "":
-				var hl := UiKit.label(bh, 17, Color("#c8b8ff"))
-				hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-				hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				v.add_child(hl)
 	m.name = "Content"  # _card_slot grows the card to fit this once it knows its width
-	if tall:
-		top.alignment = BoxContainer.ALIGNMENT_CENTER
-		sp.visible = false
-		for c in v.get_children():
-			if c is PanelContainer:
-				c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return b
 
 

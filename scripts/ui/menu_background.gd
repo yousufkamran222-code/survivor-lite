@@ -25,6 +25,7 @@ var _df_floor: Texture2D
 var _df_germs: Texture2D
 var _germ_rows := 1
 var show_hero := true
+var calm := false  # Clear Lens: a flat, still page behind the menus
 var floor_tex: Texture2D = null  # the campaign: the chosen organ's floor behind the menu
 var quiet := Rect2()  # where the desktop menu's title and buttons are (fractions): germs fade out there
 var deck_colors: Array = []  # W2 desktop hub: one orbiting disc per equipped weapon, in its colour (empty = 3 antibodies)
@@ -82,6 +83,20 @@ func _draw() -> void:
 	if pal.is_empty():
 		return
 	var s := size
+	if calm:
+		draw_rect(Rect2(Vector2.ZERO, s), Color("#070c16"))
+		if floor_tex != null:  # the chosen organ, barely there
+			var tw := float(floor_tex.get_width())
+			var y := 0.0
+			while y < s.y:
+				var x := 0.0
+				while x < s.x:
+					draw_texture_rect(floor_tex, Rect2(x, y, tw, tw), false, Color(0.55, 0.62, 0.75, 0.16))
+					x += tw
+				y += tw
+		if show_hero:
+			_draw_hero()
+		return
 	draw_rect(Rect2(Vector2.ZERO, s), pal.background)
 	var dc := Vector2(s.x / 2.0, s.y * 0.5)
 	var dr := s.x * 0.62
