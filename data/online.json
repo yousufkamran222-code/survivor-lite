@@ -10,7 +10,7 @@
   ],
   "trophies": {
     "_doc": "Trophy Room (overhaul builds; scripts/core/trophies.gd). Each medal groups achievements into tiers (same order as metals). Claiming a tier pays gold[metal] once (settings.trophies). Cosmetics with the same stat and goal show as its prize. emblem: germ:<enemy id>, boss, hero, champion, dash, pickup:heart|bomb, chest, gem, antibody, calendar. A tier a build drops (campaign: false) is hidden.",
-    "gold": {"bronze": 100, "silver": 200, "gold": 400},
+    "gold": {"bronze": 150, "silver": 300, "gold": 500},
     "list": [
       {"id": "germ_slayer", "name": "Germ Slayer",  "emblem": "germ:grunt",   "color": "#5fd07a", "tiers": ["first_blood", "exterminator", "pandemic"], "metals": ["bronze", "silver", "gold"]},
       {"id": "streak",      "name": "Chain Master", "emblem": "pickup:bomb",  "color": "#ff9f43", "tiers": ["streak_100", "streak_250", "streak_500"], "metals": ["bronze", "silver", "gold"]},

@@ -34,13 +34,13 @@ func test_a_tier_pays_once_and_only_when_earned() -> void:
 	check(Trophies.claim(p, medals, "first_blood", 1).is_empty(), "claimed a locked tier")
 	p.achievements["first_blood"] = 1
 	check_eq(Trophies.state(p, "first_blood"), "ready")
-	check_eq(Trophies.ready_gold(p, medals), 100)
+	check_eq(Trophies.ready_gold(p, medals), 150)
 	var got := Trophies.claim(p, medals, "first_blood", 2)
-	check_eq(int(got.get("gold", 0)), 100)
-	check_eq(p.gold, 100)
+	check_eq(int(got.get("gold", 0)), 150)
+	check_eq(p.gold, 150)
 	check_eq(Trophies.state(p, "first_blood"), "claimed")
 	check(Trophies.claim(p, medals, "first_blood", 3).is_empty(), "claimed twice")
-	check_eq(p.gold, 100, "paid twice")
+	check_eq(p.gold, 150, "paid twice")
 
 
 func test_claim_all_and_medal_level() -> void:
@@ -51,7 +51,7 @@ func test_claim_all_and_medal_level() -> void:
 	check_eq(Trophies.level(p, germ), 2)
 	check_eq(str(Trophies.next_tier(p, germ).id), "pandemic")
 	check_eq(Trophies.claim_all(p, medals, 5).size(), 3)
-	check_eq(p.gold, 100 + 200 + 100)
+	check_eq(p.gold, 150 + 300 + 150)
 	check_eq(Trophies.ready_tiers(p, medals).size(), 0)
 
 
