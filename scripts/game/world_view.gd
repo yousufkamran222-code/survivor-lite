@@ -2150,7 +2150,8 @@ func _draw_top_layer() -> void:
 	_draw_loot(ci, now)
 	_draw_mines(ci, now)
 	_draw_tcells(ci)
-	_draw_ray_charge(ci)
+	if not player_popped:
+		_draw_ray_charge(ci)
 	# Elite aura: pulsing ring so they read as "big target, big reward".
 	# Ally ring: thin outline in our colour so the swarm reads as ours.
 	# Perf: one tight pass over the packed arrays (no per-germ function
@@ -2178,32 +2179,33 @@ func _draw_top_layer() -> void:
 			var tr := world.tower_orb_r[j]
 			_dot(ci, world.tower_orbs[j] + Vector2(0.18, 0.22) * tr, tr * 0.72, Color(tc.darkened(0.25), 0.5))
 			_dot(ci, world.tower_orbs[j] + Vector2(-0.32, -0.36) * tr, tr * 0.3, Color(1, 1, 1, 0.8))
+	var orbs := PackedVector2Array() if player_popped else world.orbit_points  # nothing circles a burst cell
 	var oc: Color = _wcolor("orbit", pal.orbit)
 	var orbit_evo := _evo("orbit")
 	var orb_tex := CosmeticArt.tex(_orb_shape) if _orb_shape != "disc" else null
 	var ofx: Dictionary = _wfx.get("orbit", {})
-	if not ofx.is_empty() and world.orbit_points.size() > 0:  # R5: a faint glowing track the orbs ride
-		var orad := world.orbit_points[0].distance_to(world.p_pos)
+	if not ofx.is_empty() and orbs.size() > 0:  # R5: a faint glowing track the orbs ride
+		var orad := orbs[0].distance_to(world.p_pos)
 		var ow := world.orbit_size * float(ofx.get("track_w", 1.2)) * (1.5 if orbit_evo else 1.0)
 		Strokes.arc(ci, world.p_pos, orad, 0, TAU, 48, Color(oc, float(ofx.get("track_alpha", 0.1)) * (1.6 if orbit_evo else 1.0)), ow)
 	var antibody := _darkfield and orb_tex == null and _ab_tex != null  # the default look: real Y antibodies
 	if antibody:  # all the glows and trails first, then every Y: two batches, not two per orb
-		for p in world.orbit_points:
+		for p in orbs:
 			var out: Vector2 = p - world.p_pos
 			for k in [3, 2, 1]:  # a short trail behind the way it flies
 				_dot(ci, world.p_pos + out.rotated(-0.17 * k), world.orbit_size * (1.0 - 0.18 * k), Color(oc, 0.26 - 0.06 * k))
 			_dot(ci, p, world.orbit_size * 1.6, Color(oc, 0.16 if orbit_evo else 0.14))
 		var sz := world.orbit_size * (3.9 if orbit_evo else 3.4)
-		for k in world.orbit_points.size():
-			var p: Vector2 = world.orbit_points[k]
+		for k in orbs.size():
+			var p: Vector2 = orbs[k]
 			var out: Vector2 = p - world.p_pos
 			ci.draw_set_transform(p, out.angle() + PI / 2.0 + sin(_view_t * 9.0 + k * 2.1) * 0.18, Vector2.ONE)
 			ci.draw_texture_rect(_ab_tex, Rect2(-sz / 2.0, -sz / 2.0, sz, sz), false, oc.lightened(0.15))
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if orbit_evo:  # Immune Wall: white cores
-			for p in world.orbit_points:
+			for p in orbs:
 				_dot(ci, p, world.orbit_size * 0.4, Color(1, 1, 1, 0.9))
-	for p in ([] if antibody else Array(world.orbit_points)):
+	for p in ([] if antibody else Array(orbs)):
 		if not ofx.is_empty() and not orbit_evo:
 			_dot(ci, p, world.orbit_size * float(ofx.get("halo", 1.9)), Color(oc, float(ofx.get("halo_alpha", 0.16))))
 		if orbit_evo:  # evolved: a wide soft halo and a white core

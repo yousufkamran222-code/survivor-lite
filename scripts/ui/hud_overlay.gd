@@ -149,6 +149,10 @@ func toast(text: String, color: Color, life: float = 2.0, px: float = 40.0) -> v
 		toasts.append(line)
 	elif _rank(px) > _rank(float(toasts[0].px)):
 		_lane_low = -1
+		if toasts[0].has("medal"):  # a trophy card waits its turn again rather than vanishing
+			for l in toasts:
+				l.t = 0.0
+			_toast_wait.push_front({"lines": toasts, "born": frame, "age": -4.0})
 		toasts = [line]
 	else:
 		for g in _toast_wait:
@@ -156,11 +160,26 @@ func toast(text: String, color: Color, life: float = 2.0, px: float = 40.0) -> v
 				return
 		_toast_wait.append({"lines": [line], "born": frame, "age": 0.0})
 		if _toast_wait.size() > 2:
-			_toast_wait.pop_front()
+			for i in _toast_wait.size():  # the oldest goes, never a trophy
+				if not _toast_wait[i].lines[0].has("medal"):
+					_toast_wait.remove_at(i)
+					break
 
 
 static func _rank(px: float) -> int:
 	return 2 if px >= 50.0 else (1 if px > 30.0 else 0)
+
+
+## A trophy tier reached: a gold card with its medal, queued like any big
+## message (`medal`: emblem, color, metal).
+func trophy_toast(name: String, medal: Dictionary) -> void:
+	var lines := [{"text": "TROPHY UNLOCKED", "color": Color("#ffd166"), "t": 0.0, "life": 3.2, "px": 31.0, "medal": medal},
+		{"text": name, "color": Color.WHITE, "t": 0.0, "life": 3.2, "px": 40.0}]
+	if toasts.is_empty():
+		_lane_low = -1
+		toasts = lines
+	else:
+		_toast_wait.push_front({"lines": lines, "born": Engine.get_process_frames(), "age": -4.0})  # next, and not stale
 
 
 ## Ages the queue and shows the next card when the screen is free.
@@ -1589,6 +1608,11 @@ func _draw_toast_card(w: float, ty: float, tsc: float) -> void:
 		wide_px = maxf(wide_px, tw)
 		hgt += px * 1.3
 	var card := Rect2(w / 2.0 - wide_px / 2.0 - 30.0, ty - float(sizes[0]) * 0.95 - 8.0, wide_px + 60.0, hgt + 18.0)
+	var medal: Dictionary = head.get("medal", {})
+	var medal_w := 0.0
+	if not medal.is_empty():  # a trophy card: the medal sits left of its two lines
+		medal_w = card.size.y + 4.0
+		card = Rect2(card.position.x - medal_w / 2.0, card.position.y, card.size.x + medal_w, card.size.y)
 	var see := 1.0
 	if world != null:
 		var me := (world.p_pos - cam_pos) * cam_zoom + size / 2.0
@@ -1602,13 +1626,17 @@ func _draw_toast_card(w: float, ty: float, tsc: float) -> void:
 	sb.set_border_width_all(3)
 	sb.border_color = Color(head.color, 0.85 * a * see)
 	draw_style_box(sb, card)
+	var cx := w / 2.0 + medal_w / 2.0
+	if not medal.is_empty():
+		var mr := card.size.y * 0.36
+		MedalArt.draw(self, Vector2(card.position.x + medal_w / 2.0 + 10.0, card.position.y + card.size.y * 0.42), mr, str(medal.emblem), medal.color, str(medal.metal))
 	var y := ty
 	for i in toasts.size():
 		var t: Dictionary = toasts[i]
 		var px: float = sizes[i]
 		var pop := 1.0 + 0.18 * maxf(0.0, 1.0 - float(t.t) * 6.0)
 		var shown := minf(px * pop, px * (w - 80.0) / maxf(_stext_w(t.text, px), 1.0))
-		_stext(t.text, Vector2(w / 2.0, y), 1, shown, 7.0 * px / 40.0, Color(t.color, a), 0.6)
+		_stext(t.text, Vector2(cx, y), 1, shown, 7.0 * px / 40.0, Color(t.color, a), 0.6)
 		if i + 1 < toasts.size():
 			y += px * 0.45 + float(sizes[i + 1])
 

@@ -96,6 +96,10 @@ func _build_steps() -> void:
 			[prefix + "style", func() -> void: _menu_screen(main._show_style)],
 			[prefix + "handbook", func() -> void: _menu_screen(main._show_handbook)],
 			[prefix + "profile", func() -> void: _menu_screen(main._show_profile)],
+			[prefix + "trophies", func() -> void: _menu_screen(main._show_trophies)],
+			[prefix + "trophy_popup", func() -> void:
+				_menu_screen(main._show_trophies)
+				main._trophy_screen.open("streak")],
 			[prefix + "missions", func() -> void: _menu_screen(main._show_missions)],
 			[prefix + "style_lash", func() -> void:  # WD D3: a weapon tab (icon row + that weapon's styles)
 				_menu_screen(main._show_style)

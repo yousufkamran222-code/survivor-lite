@@ -48,6 +48,8 @@ func _initialize() -> void:
 		["arsenal", func() -> void: main._show_arsenal(), true],
 		["style", func() -> void: main._show_style(), true],
 		["handbook", func() -> void: main._show_handbook(), true],
+		["trophies", func() -> void: main._show_trophies(), true],
+		["trophy_popup", func() -> void: main._trophy_screen.open("germ_slayer"), true],
 		["profile", func() -> void: main._show_profile(), true],
 		["missions", func() -> void: main._show_missions(), true],
 		["settings", func() -> void: main._show_settings(), true],

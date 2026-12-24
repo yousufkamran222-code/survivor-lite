@@ -609,6 +609,34 @@ static func color(hex: String) -> Color:
 
 
 ## Returns a list of human-readable problems. Empty list = data is consistent.
+## Trophy Room medals: every achievement sits in exactly one, each tier has a
+## metal that pays gold, and the emblem is one the screen can draw. (A tier
+## may name an achievement this build dropped.)
+static func _validate_trophies(d: Dictionary, ach_ids: Dictionary, enemy_ids: Variant, errors: Array) -> void:
+	var cfg: Dictionary = d.online.get("trophies", {})
+	if cfg.is_empty():
+		return
+	var seen := {}
+	for t in cfg.get("list", []):
+		if (t.tiers as Array).size() != (t.get("metals", []) as Array).size():
+			errors.append("trophy %s: tiers and metals differ in length" % t.id)
+		for m in t.get("metals", []):
+			if int(cfg.get("gold", {}).get(str(m), 0)) <= 0:
+				errors.append("trophy %s: metal '%s' pays nothing" % [t.id, m])
+		for id in t.tiers:
+			if seen.has(id):
+				errors.append("achievement %s is in two trophies" % id)
+			seen[id] = true
+		var emblem := str(t.get("emblem", "")).split(":")
+		if not (emblem[0] in ["germ", "boss", "hero", "champion", "dash", "pickup", "chest", "gem", "antibody", "calendar"]):
+			errors.append("trophy %s: unknown emblem '%s'" % [t.id, t.get("emblem", "")])
+		elif emblem[0] == "germ" and not enemy_ids.has(emblem[1]):
+			errors.append("trophy %s: unknown germ '%s'" % [t.id, emblem[1]])
+	for id in ach_ids:
+		if not seen.has(id):
+			errors.append("achievement %s is in no trophy" % id)
+
+
 static func validate(d: Dictionary) -> Array:
 	var errors := []
 	var enemy_ids := {}
@@ -700,6 +728,7 @@ static func validate(d: Dictionary) -> Array:
 			ach_ids[a.id] = true
 			if float(a.goal) <= 0.0:
 				errors.append("achievement %s needs a positive goal" % a.id)
+		_validate_trophies(d, ach_ids, enemy_ids, errors)
 	_validate_defense(d, enemy_ids, errors)
 	_validate_hints(d, errors)
 	_validate_lab(d, errors)

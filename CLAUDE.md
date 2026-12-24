@@ -111,6 +111,8 @@ See `docs/PIPELINE.md` "Milestones" for the current milestone, and `docs/SESSION
 
 **The game is "One Cell Army"** (his call, 2026-12-23; `balance.title`, menu `Logo` in main.gd, web loading screen). Covers and trailers still show the old name: re-render them only when he asks.
 
+**Trophy Room (2026-12-24, overhaul builds):** achievements are medals with bronze/silver/gold tiers (`data/online.json` `trophies`, `Trophies`, `TrophyScreen`, `MedalArt` drawn in code); each tier pays gold once when claimed and shows its cosmetic. **Every new achievement must go in a medal** (validated). Records has no achievement list in these builds. Plan for the rest of the look: `docs/VISUAL_AUDIT_2026-12-24.md` (Steps 2-5 open).
+
 **Menu rules (2026-12-23, his notes):** rebuilding the screen you are on must not animate (`UiKit.screen_in` only plays on a screen change); a phone page must fit 720x1280 without `_fit_overlays` shrinking it (it shrinks silently; check `_menu[1].get_parent().scale`); the phone Lab opens on an overview of the four branches.
 
 **Now (2026-12-21): the experimental overhaul, part 2 = a campaign.** Overhaul builds play five organ stages (`data/stages.json`, `GameData.apply_stage`, `Main.campaign`) instead of modes + Virulence; level-ups wait behind an UPGRADE button (they open by themselves only until the player has pressed it once), the Surge fires itself, DASH is the only button; the menu is a stage map + PLAY + Upgrades + Style + Settings; Lab/Arsenal/Dailies/Handbook/modes are cut from the campaign (code kept, other builds unchanged). Stage progress = Classic's Virulence records (no save change). Details, balance and open questions: `docs/EXPERIMENTAL_OVERHAUL.md` "Part 2".

@@ -64,7 +64,7 @@ func to_dict() -> Dictionary:
 ## loaded save is dropped, so the default applies).
 const SETTING_TYPES := {"cosmetics": TYPE_DICTIONARY, "deck": TYPE_ARRAY, "lab_repriced": TYPE_DICTIONARY,
 	"menu_ads": TYPE_DICTIONARY, "missions": TYPE_DICTIONARY, "virulence": TYPE_DICTIONARY,
-	"hints_seen": TYPE_ARRAY, "mode": TYPE_STRING}
+	"hints_seen": TYPE_ARRAY, "mode": TYPE_STRING, "trophies": TYPE_ARRAY}
 
 
 static func from_dict(d: Dictionary) -> Profile:
@@ -622,5 +622,11 @@ static func merge(a: Profile, b: Profile, lab_cfg: Dictionary = {}) -> Profile:
 	for id in older.achievements:
 		if not m.achievements.has(id):
 			m.achievements[id] = older.achievements[id]
+	var claimed: Array = (m.settings.get(Trophies.CLAIMED, []) as Array).duplicate()
+	for id in older.settings.get(Trophies.CLAIMED, []):  # a medal claimed on either copy stays claimed
+		if not claimed.has(id):
+			claimed.append(id)
+	if not claimed.is_empty():
+		m.settings[Trophies.CLAIMED] = claimed
 	return m
 

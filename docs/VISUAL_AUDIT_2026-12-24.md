@@ -131,5 +131,16 @@ Shop colour by category and a purchase pop, a big Style preview, a Lab tree on p
 
 **Quick fixes that can ride along with Step 1:** scroll or tab so achievements show on phone; name the unlocked achievements on results; the antibodies-after-death bug; rewards above missions; a cosmetic unlock still says "all four weapons" though there are eight.
 
-## Decision needed
+## Status (2026-12-24)
+**Step 1 is built** (see "Trophy Room" below) with the quick fixes. Steps 2-5 and "Later" are not started.
+
+### Trophy Room (overhaul builds)
+- Data: `data/online.json` `trophies`: 17 medals (12 show in the campaign, 19 tiers) grouping all 28 achievements; `gold` per tier metal (100 / 200 / 400). A tier's cosmetic prize is read from `data/cosmetics.json` (same stat and goal), so it is never listed twice.
+- Logic: `scripts/core/trophies.gd` (claim once, `settings.trophies`, merged with older saves; no save-version bump). Tests: `tests/test_trophies.gd`. A new achievement must be put in a medal (`GameData._validate_trophies` fails otherwise).
+- Screens: `TrophyScreen` (wall, medal popup, CLAIM / CLAIM ALL; STATS opens Records, which has no achievement list in these builds), `MedalArt` (medals drawn in code around the shipped germ, boss, chest and pickup art: no new image files).
+- In a run: a "TROPHY UNLOCKED" banner as a tier is reached (`Main._watch_trophies`, `HudOverlay.trophy_toast`); results show the new medals, or the nearest one.
+- Quick fixes: antibodies no longer circle a burst cell; phone win results put Rewards above Today's Missions; the "all four weapons" text.
+- **Still open for Step 2:** a phone *win* with several unlocks is taller than the screen and the whole page shrinks to about 73% (it was about 75% before).
+
+## Decision (answered: yes)
 Should medals also pay gold or Genes? Recommendation: the cosmetic where one exists, plus a small gold amount on claim (and on the 10 without a cosmetic). Keep it small: stage gold was only just cut.

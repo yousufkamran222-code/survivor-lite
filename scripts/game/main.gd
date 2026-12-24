@@ -61,6 +61,11 @@ var _results_doubled := false
 var _summary := {}
 var _menu_bg: MenuBackground
 var _new_achievements: Array = []
+var _trophy_screen: TrophyScreen = null
+var _trophy_watch: Array = []  # medals, while a run can still earn one of their tiers (the banner)
+var _trophy_seen := {}  # tier ids already announced this run
+var _trophy_flat := {}  # lifetime numbers at run start
+var _trophy_wait := 0.0
 var _new_cosmetics: Array = []  # cosmetic items this run unlocked (results screen)
 var _daily_page: DailiesScreen
 var _chest_pop: Variant
@@ -129,6 +134,7 @@ func _ready() -> void:
 	if stages_build:
 		GameData.apply_campaign_wording(data)
 	GameData.apply_web_build(data, OS.has_feature("web"))
+	MedalArt.enemies = data.enemies
 	Sfx.configure(data.balance.get("sfx", {}))  # W8: the web starts fewer frequent sounds (balance.web.sfx)
 	# The Lab was reshaped (2026-11-05): refund Genes for removed/repriced nodes.
 	var lab_back := Save.profile.migrate_lab(data.lab, Save.now())
@@ -466,6 +472,11 @@ func _menu_back() -> void:
 		_start_pop[0].visible = false
 	elif _chest_pop != null and is_instance_valid(_chest_pop[0]) and _chest_pop[0].visible:
 		_chest_pop[0].visible = false
+	elif _menu_page == "trophies" and is_instance_valid(_trophy_screen) and _trophy_screen.popup_open():
+		_trophy_screen.close_popup()
+	elif _menu_page == "profile" and overhaul:
+		Save.write()
+		_show_trophies()
 	elif _menu_page == "abilities":
 		_show_lab()
 	elif _menu_page == "lab" and _lab_go_up():
@@ -615,6 +626,7 @@ func _process(delta: float) -> void:
 	hud.fx_count = view.fx_count()
 	var te := Prof.t()
 	_handle_events(world.events)
+	_watch_trophies(delta)
 	Prof.add("ev.handle", te)
 	var tc := Prof.t()
 	view.consume(world.events)
@@ -1372,6 +1384,11 @@ func _start_run(prologue: bool = false) -> void:
 	Sfx.play_music("run")
 	_life_best_streak = int(Save.profile.stats.get("best_streak", 0))
 	_streak_best_called = false
+	_trophy_watch = Trophies.list(data.online) if overhaul and not prologue else []
+	_trophy_seen = {}
+	_trophy_flat = Save.profile.flat()
+	_trophy_wait = 0.0
+	MedalArt.look = Cosmetics.look(data.cosmetics, Save.profile)
 	Analytics.event("run_start", {"run": Save.runs + 1, "mode": mode_id})
 	_load_hints(mode_id)
 	_moments = []
@@ -1617,6 +1634,8 @@ func _fit_overlays() -> void:
 		all.append(_start_pop)
 	if _chest_pop != null and is_instance_valid(_chest_pop[0]):
 		all.append(_chest_pop)
+	if _menu_page == "trophies" and is_instance_valid(_trophy_screen) and not _trophy_screen.popup().is_empty():
+		all.append(_trophy_screen.popup())
 	if _menu_hero != null and is_instance_valid(_menu_hero) and _menu_bg.size.x > 0.0:
 		var hc := _menu_hero.get_global_rect().get_center()  # the hero follows its slot (also in the two-column menu)
 		_menu_bg.hero_x = hc.x / _menu_bg.size.x
@@ -1751,6 +1770,9 @@ func _show_menu() -> void:
 	_menu_bg.visible = true
 	_menu_bg.show_hero = true
 	_menu_bg.look = Cosmetics.look(data.cosmetics, Save.profile)
+	MedalArt.look = _menu_bg.look
+	if overhaul and not Save.profile.check_achievements(data.online.achievements, Save.now()).is_empty():
+		Save.write()  # a goal the numbers already meet (an older save)
 	_menu_page = "home"
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
@@ -1834,7 +1856,7 @@ func _show_menu() -> void:
 		if Onboarding.visible(data, Save.profile, str(g[0])):  # WF: locked tiles hidden in the first session
 			bottom.add_child(_shop_nudge(_gated_tile(g[0], g[1], g[2], g[3], g[4]), str(g[0])))
 	if Onboarding.unlocked(data, Save.profile, "profile"):
-		bottom.add_child(_tile_button("trophy", pal.ui_accent, "PROFILE", _show_profile))
+		bottom.add_child(_tile_button("trophy", pal.ui_accent, "TROPHIES" if overhaul else "PROFILE", _show_trophies if overhaul else _show_profile))
 	col.add_child(bottom)
 	var teaser := _next_teaser()
 	if teaser != null:
@@ -1886,9 +1908,12 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		hb.set_meta("nav_id", "handbook")
 		_handbook_badge(hb)
 		top.add_child(hb)
-	if int(Save.profile.stats.get("runs", 0)) > 0:  # records and achievements, once there's something in them
-		var pb := _corner_button("trophy", pal.ui_accent, "RECORDS" if wide else "", _show_profile)
-		pb.set_meta("nav_id", "records")
+	if int(Save.profile.stats.get("runs", 0)) > 0:  # trophies (records inside), once there's something in them
+		var pb := _corner_button("trophy", pal.ui_accent, "TROPHIES", _show_trophies)
+		pb.set_meta("nav_id", "trophies")
+		var waiting := Trophies.ready_tiers(Save.profile, Trophies.list(data.online)).size()
+		if waiting > 0:
+			_badge(pb, str(waiting))
 		top.add_child(pb)
 	top.add_child(gap)
 	top.add_child(_gold_pill())
@@ -1925,7 +1950,7 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	if _short_menu:
 		title.fs = 60
 		title.update_minimum_size()  # the height was reserved for the bigger size
-	if tight:
+	if tight or short_phone:  # (a three-line stage card pushed the page 22 px past a 16:9 phone)
 		col.add_theme_constant_override("separation", 4)
 		right.add_theme_constant_override("separation", 6)
 		left.add_theme_constant_override("separation", 4)
@@ -2545,7 +2570,7 @@ func _build_hub(menu_col: VBoxContainer) -> void:
 		_handbook_badge(hb)
 		left.add_child(hb)
 	if Onboarding.unlocked(data, Save.profile, "profile"):
-		left.add_child(_hub_button("trophy", pal.ui_accent, "PROFILE", _show_profile))
+		left.add_child(_hub_button("trophy", pal.ui_accent, "TROPHIES" if overhaul else "PROFILE", _show_trophies if overhaul else _show_profile))
 	left.add_child(_hub_button("settings", pal.player_nucleus, "SETTINGS", _show_settings))
 	var build := UiKit.label(_build_label(), 15, Color(pal.text, 0.3))
 	build.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -3698,16 +3723,53 @@ func _tile_button(icon_key: String, accent: Color, text: String, on_press: Calla
 	return b
 
 
-## Lifetime stats, per-mode records and achievements (ProfileScreen).
+## Lifetime stats and per-mode records (ProfileScreen). Outside the overhaul
+## it also lists the achievements; with it they are the Trophy Room.
 func _show_profile() -> void:
 	_menu_page = "profile"
 	_menu_bg.show_hero = false
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
 	var ps := ProfileScreen.new()
-	ps.setup(pal, data, _show_menu)
+	ps.setup(pal, data, _show_trophies if overhaul else _show_menu, not overhaul)
 	col.add_child(ps)
 	UiKit.screen_in(ps, "profile")
+
+
+## The Trophy Room: the medal wall (TrophyScreen).
+func _show_trophies() -> void:
+	_menu_page = "trophies"
+	_menu_bg.show_hero = false
+	MedalArt.look = Cosmetics.look(data.cosmetics, Save.profile)
+	if not Save.profile.check_achievements(data.online.achievements, Save.now()).is_empty():
+		Save.write()
+	var col: VBoxContainer = _menu[1]
+	UiKit.clear(col)
+	_trophy_screen = TrophyScreen.new()
+	_trophy_screen.setup(pal, data, _menu[0], _show_menu, _show_profile)
+	col.add_child(_trophy_screen)
+	UiKit.screen_in(_trophy_screen, "trophies")
+
+
+## A tier reached mid-run gets its banner at once (it is recorded with the
+## run; Trophies.live_flat mirrors what record_run will add).
+func _watch_trophies(delta: float) -> void:
+	_trophy_wait -= delta
+	if _trophy_wait > 0.0 or _trophy_watch.is_empty() or world == null or screen != "playing":
+		return
+	_trophy_wait = 0.5
+	var numbers := Trophies.live_flat(_trophy_flat, Save.profile.stats.evolved_ids, {
+		"kills": world.kills, "elites": world.elites_killed, "bosses": 1 if world.boss_killed else 0,
+		"dashes": world.dashes, "conversions": world.conversions, "level": world.level,
+		"best_streak": world.best_streak, "evolved": world.evolved.values(), "kills_by_type": world.kills_by_type})
+	for id in Trophies.reached(Save.profile, _trophy_watch, numbers):
+		if _trophy_seen.has(id):
+			continue
+		_trophy_seen[id] = true
+		var f := Trophies.find(_trophy_watch, id)
+		hud.trophy_toast(str(f.tier.def.name), {"emblem": f.trophy.emblem, "color": GameData.color(f.trophy.color), "metal": f.tier.metal})
+		Sfx.play("evolve", 0.0, 1.25)
+		Sfx.vibrate(60)
 
 
 func _current_mode() -> Dictionary:
@@ -4962,7 +5024,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	if hl != null:
 		col.add_child(hl)
 	var daily_bars := _dailies_open() and Missions.is_v2(_missions_cfg())
-	if daily_bars and won:  # a win's right column is full of unlocks: the bars sit on the left
+	if daily_bars and won and UiKit.wide:  # desktop: a win's right column is full of unlocks, the bars sit left
 		col.add_child(_daily_progress_card())
 	if overhaul and not stages_build:  # (not the campaign's side modes: too long for a phone)
 		col.add_child(_story_card(won, animate))
@@ -5052,14 +5114,10 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			for f in Campaign.features_at(data, _virulence_cleared):
 				if str(f.kind) == "menu":
 					also.append(str(f.name).capitalize())
-		if _new_achievements.size() == 1:
-			also.append("Achievement: %s" % _new_achievements[0].name)
-		elif _new_achievements.size() > 1:
-			also.append("%d achievements" % _new_achievements.size())
 		if not also.is_empty():
 			var al := UiKit.label("Also unlocked: " + " · ".join(also), 19, Color(pal.text, 0.75))
 			rv.add_child(al)
-	elif not _new_achievements.is_empty():
+	elif not overhaul and not _new_achievements.is_empty():
 		var flow := HFlowContainer.new()
 		flow.alignment = FlowContainer.ALIGNMENT_CENTER
 		flow.add_theme_constant_override("h_separation", 8)
@@ -5072,6 +5130,10 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 				UiKit.fade_in(ach, t + 1.3 + 0.2 * k)
 			k += 1
 		rv.add_child(flow)
+	if overhaul and not _prologue:
+		var tr := _trophy_results(animate, t)
+		if tr != null:
+			rv.add_child(tr)
 	# New cosmetics (challenge/prestige unlocks): equip them in STYLE.
 	if not _new_cosmetics.is_empty():
 		var cflow := HFlowContainer.new()
@@ -5108,7 +5170,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			mk += 1
 		rv.add_child(mflow)
 	rewards.add_child(rv)
-	var after_rewards: Control = _daily_progress_card() if daily_bars and not won else null
+	var after_rewards: Control = _daily_progress_card() if daily_bars and not (won and UiKit.wide) else null
 	var split_at := col.get_child_count()  # desktop: rewards and what's next go in the right column
 	col.add_child(rewards)
 	if after_rewards != null:
@@ -5226,6 +5288,68 @@ func _passive_total(def: Dictionary, nl: int) -> String:
 
 
 ## Results: where today's three missions stand after this run.
+## The run's new trophy tiers as medals with their names (claimed in the
+## Trophy Room), or the one nearest to being earned.
+func _trophy_results(animate: bool, t: float) -> Control:
+	var medals := Trophies.list(data.online)
+	var got := []
+	for a in _new_achievements:
+		var f := Trophies.find(medals, str(a.id))
+		if not f.is_empty():
+			got.append(f)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	if got.is_empty():
+		var c := Trophies.closest(Save.profile, medals)
+		if c.is_empty():
+			return null
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 10)
+		var m := MedalArt.Medal.make(c.trophy.emblem, GameData.color(c.trophy.color), c.tier.metal, 56.0, float(c.have) / maxf(float(c.goal), 1.0), false)
+		m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(m)
+		var l := UiKit.label("Next trophy: %s  %s / %s" % [c.tier.def.name, TrophyScreen._num(c.have), TrophyScreen._num(c.goal)], 20, Color(pal.text, 0.8))
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		row.add_child(l)
+		v.add_child(row)
+		return v
+	# One strip (the page has about 100 px to spare on a phone): the medals,
+	# then what they are and where the gold waits.
+	var strip := HBoxContainer.new()
+	strip.alignment = BoxContainer.ALIGNMENT_CENTER
+	strip.add_theme_constant_override("separation", 4)
+	var sum := 0
+	var names := PackedStringArray()
+	for f in got:
+		sum += int(f.tier.gold)
+		names.append(str(f.tier.def.name))
+		var k := names.size() - 1
+		if k < 3:
+			var m := MedalArt.Medal.make(f.trophy.emblem, GameData.color(f.trophy.color), f.tier.metal, 70.0 if got.size() > 1 else 84.0)
+			m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			strip.add_child(m)
+			if animate:
+				UiKit.fade_in(m, t + 1.3 + 0.25 * k)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	var head := UiKit.display(UiKit.label("TROPHY UNLOCKED!" if got.size() == 1 else "%d TROPHIES UNLOCKED!" % got.size(), 24, pal.ui_accent), 4)
+	if names.size() > 2:
+		names = PackedStringArray([names[0], "%d more" % (names.size() - 1)])
+	var lines := [head, UiKit.label(" · ".join(names), 19, Color.WHITE), UiKit.label("Claim +%d gold in TROPHIES" % sum, 18, Color(pal.text, 0.7))]
+	for l: Label in lines:
+		l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		words.add_child(l)
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 8
+	strip.add_child(gap)
+	strip.add_child(words)
+	v.add_child(strip)
+	return v
+
+
 func _daily_progress_card() -> Control:
 	var cfg := _missions_cfg()
 	var st := _missions_today()

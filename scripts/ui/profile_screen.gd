@@ -10,7 +10,7 @@ var pal: Dictionary
 var data: Dictionary
 
 
-func setup(palette: Dictionary, game_data: Dictionary, back: Callable) -> void:
+func setup(palette: Dictionary, game_data: Dictionary, back: Callable, achievements: bool = true) -> void:
 	pal = palette
 	data = game_data
 	var wide := UiKit.wide
@@ -25,9 +25,9 @@ func setup(palette: Dictionary, game_data: Dictionary, back: Callable) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
 	add_child(row)
-	for i in (2 if wide else 1):
+	for i in (2 if wide and achievements else 1):
 		var scroll := DragScroll.new()
-		scroll.custom_minimum_size = Vector2(690, 730) if wide else Vector2(660, UiKit.tall(1000, 0.7))
+		scroll.custom_minimum_size = Vector2(690 if achievements else 1400, 730) if wide else Vector2(660, UiKit.tall(1000, 0.7))
 		var list := VBoxContainer.new()
 		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		list.add_theme_constant_override("separation", 12)
@@ -36,7 +36,8 @@ func setup(palette: Dictionary, game_data: Dictionary, back: Callable) -> void:
 		lists.append(list)
 	_lifetime(lists[0])
 	_best_runs(lists[0])
-	_achievements(lists[-1])
+	if achievements:
+		_achievements(lists[-1])
 
 
 func _section(text: String) -> Label:

@@ -8,6 +8,29 @@
     {"id": "conversions",     "name": "Swarm: most converted",     "mode": "swarm",     "metric": "conversions"},
     {"id": "score_nucleus",   "name": "Nucleus: best score",       "mode": "nucleus",   "metric": "score"}
   ],
+  "trophies": {
+    "_doc": "Trophy Room (overhaul builds; scripts/core/trophies.gd). Each medal groups achievements into tiers (same order as metals). Claiming a tier pays gold[metal] once (settings.trophies). Cosmetics with the same stat and goal show as its prize. emblem: germ:<enemy id>, boss, hero, champion, dash, pickup:heart|bomb, chest, gem, antibody, calendar. A tier a build drops (campaign: false) is hidden.",
+    "gold": {"bronze": 100, "silver": 200, "gold": 400},
+    "list": [
+      {"id": "germ_slayer", "name": "Germ Slayer",  "emblem": "germ:grunt",   "color": "#5fd07a", "tiers": ["first_blood", "exterminator", "pandemic"], "metals": ["bronze", "silver", "gold"]},
+      {"id": "streak",      "name": "Chain Master", "emblem": "pickup:bomb",  "color": "#ff9f43", "tiers": ["streak_100", "streak_250", "streak_500"], "metals": ["bronze", "silver", "gold"]},
+      {"id": "champion",    "name": "Champion",     "emblem": "champion",     "color": "#ffd166", "tiers": ["survivor", "veteran"], "metals": ["bronze", "silver"]},
+      {"id": "cure",        "name": "The Cure",     "emblem": "pickup:heart", "color": "#ff6b8f", "tiers": ["virulence_5", "virulence_10"], "metals": ["silver", "gold"]},
+      {"id": "evolution",   "name": "Evolution",    "emblem": "antibody",     "color": "#c8a6ff", "tiers": ["evolved", "full_genome"], "metals": ["bronze", "gold"]},
+      {"id": "slayer",      "name": "Giant Slayer", "emblem": "boss",         "color": "#ff4d6d", "tiers": ["mother_slayer"], "metals": ["bronze"]},
+      {"id": "elite",       "name": "Elite Hunter", "emblem": "germ:brute",   "color": "#e05a47", "tiers": ["elite_hunter"], "metals": ["silver"]},
+      {"id": "lancer",      "name": "Lancer Bane",  "emblem": "germ:charger", "color": "#f15bb5", "tiers": ["lancer_bane"], "metals": ["silver"]},
+      {"id": "growth",      "name": "Overgrowth",   "emblem": "gem",          "color": "#5ce1e6", "tiers": ["level_30"], "metals": ["silver"]},
+      {"id": "dasher",      "name": "Flagellum",    "emblem": "dash",         "color": "#4fc3ff", "tiers": ["dasher"], "metals": ["silver"]},
+      {"id": "regular",     "name": "Regular",      "emblem": "calendar",     "color": "#8ea7ff", "tiers": ["regular"], "metals": ["bronze"]},
+      {"id": "nest_egg",    "name": "Nest Egg",     "emblem": "chest",        "color": "#ffc04d", "tiers": ["rich"], "metals": ["bronze"]},
+      {"id": "adaptable",   "name": "Adaptable",    "emblem": "hero",         "color": "#7cff9b", "tiers": ["all_modes"], "metals": ["gold"]},
+      {"id": "colonist",    "name": "Colonist",     "emblem": "germ:splitter","color": "#2ec4b6", "tiers": ["infected_25", "infected_50"], "metals": ["bronze", "silver"]},
+      {"id": "hive",        "name": "Hive",         "emblem": "germ:swarm",   "color": "#c5f277", "tiers": ["converts_500"], "metals": ["silver"]},
+      {"id": "minimalist",  "name": "Minimalist",   "emblem": "hero",         "color": "#e8e4ff", "tiers": ["purist", "duet", "minimalist"], "metals": ["bronze", "bronze", "silver"]},
+      {"id": "lone",        "name": "Lone Survivor","emblem": "champion",     "color": "#ff7ac8", "tiers": ["lone_survivor", "one_cell_army"], "metals": ["silver", "gold"]}
+    ]
+  },
   "achievements": [
     {"id": "first_blood",   "name": "First Blood",      "desc": "Kill 100 germs",                 "stat": "kills",              "goal": 100},
     {"id": "exterminator",  "name": "Exterminator",     "desc": "Kill 5,000 germs",               "stat": "kills",              "goal": 5000},
