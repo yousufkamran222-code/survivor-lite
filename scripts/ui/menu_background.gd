@@ -25,6 +25,7 @@ var _df_floor: Texture2D
 var _df_germs: Texture2D
 var _germ_rows := 1
 var show_hero := true
+var floor_tex: Texture2D = null  # the campaign: the chosen organ's floor behind the menu
 var quiet := Rect2()  # where the desktop menu's title and buttons are (fractions): germs fade out there
 var deck_colors: Array = []  # W2 desktop hub: one orbiting disc per equipped weapon, in its colour (empty = 3 antibodies)
 var look := {}  # equipped cosmetics (Cosmetics.look): the hero wears your skin colours and weapon style
@@ -87,13 +88,14 @@ func _draw() -> void:
 	if darkfield:
 		# The slide floor, tiled by hand (a repeat-enabled node would shift the
 		# other small textures) and drifting slowly.
-		var tw := float(_df_floor.get_width())
+		var slide := floor_tex if floor_tex != null else _df_floor
+		var tw := float(slide.get_width())
 		var off := Vector2(fposmod(_t * 6.0, tw), fposmod(_t * 3.0, tw))
 		var y := -off.y
 		while y < s.y:
 			var x := -off.x
 			while x < s.x:
-				draw_texture_rect(_df_floor, Rect2(x, y, tw, tw), false)
+				draw_texture_rect(slide, Rect2(x, y, tw, tw), false, Color.WHITE if floor_tex == null else Color(0.82, 0.82, 0.86))
 				x += tw
 			y += tw
 	else:

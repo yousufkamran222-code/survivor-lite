@@ -132,7 +132,9 @@ Shop colour by category and a purchase pop, a big Style preview, a Lab tree on p
 **Quick fixes that can ride along with Step 1:** scroll or tab so achievements show on phone; name the unlocked achievements on results; the antibodies-after-death bug; rewards above missions; a cosmetic unlock still says "all four weapons" though there are eight.
 
 ## Status (2026-12-24)
-**Steps 1, 2, 3 and 4 are built** (see below) with the quick fixes. Step 5 and "Later" are not started.
+**Steps 1 to 5 are built** (see below) with the quick fixes. "Later" is not started, except P6 (the phone start-weapon picker is two across now).
+
+Step 5 (menu): the stage map is a body (`BodyMap`, drawn in code) with an organ landmark per stage, a route between them and your cell standing on the chosen one; the Relapse is the same body, feverish, behind a tab in each top corner. The stage card is name, boss, rule, stars and DETAILS (the rest is a popup); the start weapon is a square beside PLAY. Feature tiles each have a colour, the phone's corner buttons are labelled, and the backdrop is the chosen organ's floor.
 
 Step 4 (effects and life): rings are soft shockwaves (`Shockwave`: one unit mesh per band width, one draw call, only the band filled) for pulses, surges, boss and elite auras and telegraphs; acid, mucus and clots are goo blobs (`ShapeTextures.goo`, built while loading); germs breathe (`juice.germ_wobble`, overhaul only, off in Stasis and while stunned); damage numbers step up out of each other's way (`WorldView._space_numbers`; none are hidden).
 
