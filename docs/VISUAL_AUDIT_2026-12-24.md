@@ -132,7 +132,9 @@ Shop colour by category and a purchase pop, a big Style preview, a Lab tree on p
 **Quick fixes that can ride along with Step 1:** scroll or tab so achievements show on phone; name the unlocked achievements on results; the antibodies-after-death bug; rewards above missions; a cosmetic unlock still says "all four weapons" though there are eight.
 
 ## Status (2026-12-24)
-**Steps 1, 2 and 3 are built** (see below) with the quick fixes. Steps 4, 5 and "Later" are not started.
+**Steps 1, 2, 3 and 4 are built** (see below) with the quick fixes. Step 5 and "Later" are not started.
+
+Step 4 (effects and life): rings are soft shockwaves (`Shockwave`: one unit mesh per band width, one draw call, only the band filled) for pulses, surges, boss and elite auras and telegraphs; acid, mucus and clots are goo blobs (`ShapeTextures.goo`, built while loading); germs breathe (`juice.germ_wobble`, overhaul only, off in Stasis and while stunned); damage numbers step up out of each other's way (`WorldView._space_numbers`; none are hidden).
 
 Step 3 (icons): `IconArt` redraws every key (ink outline, shading, shine) through `IconMesh`, which builds one triangle list per icon (one draw call, cached; no image files). The 8 evolutions have their own drawings; shop upgrades and Lab nodes each have a different glyph (`data/lab.json` node `icon`). HUD weapon strip: 56 px icons with a level badge. Phone level-up cards name the evolution. `tests/test_icons.gd` fails if the data names an icon with no drawing.
 

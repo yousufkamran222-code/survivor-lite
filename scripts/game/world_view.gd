@@ -233,6 +233,8 @@ func setup(game_data: Dictionary) -> void:
 	_shots = _batch(disc, int(perf.max_enemy_shots) * 3)
 	_darkfield = bool(bal.get("overhaul_on", false)) and str(bal.get("overhaul", {}).get("art", "")) == "darkfield"
 	if _darkfield:  # R1: one atlas row per germ type, so each type has its own shape
+		ShapeTextures.goo(0)  # the hazard puddles: built while loading, not mid-fight
+		ShapeTextures.goo(1)
 		_bg_tex = load("res://assets/processed/overhaul/bg_df.png")
 		var atlas: Texture2D = load("res://assets/processed/overhaul/germs_df.png")
 		# Two sprites per germ (tinted body, then untinted eyes + gloss from the detail rows below).
@@ -756,7 +758,7 @@ func _draw_weapon_auras_back(ci: CanvasItem, p: Vector2, r: float) -> void:
 			if _inhale > 0.0:
 				var ik := 1.0 - _inhale / maxf(float(fc.get("inhale_s", 0.3)), 0.01)  # 0 -> 1
 				var ir := lerpf(_inhale_r * 0.6, r * 1.2, ik * ik)
-				Strokes.arc(ci, p, ir, 0, TAU, 48, Color(GameData.color(str(fc.get("front2", "#ffe27a"))), 0.25 + 0.6 * ik), 3.0 + 7.0 * ik)
+				Shockwave.draw(ci, p, ir, Color(GameData.color(str(fc.get("front2", "#ffe27a"))), 0.3 + 0.65 * ik), 4.0 + 8.0 * ik)
 				var g := r * (1.4 + 0.8 * ik)
 				ci.draw_texture_rect(_disc_tex, Rect2(p - Vector2(g, g), Vector2(g, g) * 2.0), false, Color(GameData.color(str(fc.get("core2", "#ffffff"))), 0.3 * ik))
 	if world.wstats.has("orbit"):
@@ -1538,8 +1540,8 @@ func _draw_glows() -> void:
 		draw_texture_rect(_glow_tex, Rect2(world.e_pos[bi] - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(bc, 0.35))
 		# A pulsing ground ring in her colour (critic round 1: bosses blended into the crowd).
 		var pr := world.e_rad[bi] * (1.35 + 0.08 * sin(_view_t * 4.0))
-		Strokes.arc(self, world.e_pos[bi], pr, 0, TAU, 48, Color(bc, 0.55), 5.0)
-		Strokes.arc(self, world.e_pos[bi], pr + 14.0 + 10.0 * fmod(_view_t, 1.0), 0, TAU, 48, Color(bc, 0.35 * (1.0 - fmod(_view_t, 1.0))), 3.0)
+		Shockwave.draw(self, world.e_pos[bi], pr * 1.12, Color(bc, 0.7), pr * 0.12, true)
+		Shockwave.draw(self, world.e_pos[bi], pr * (1.1 + 0.4 * fmod(_view_t, 1.0)), Color(bc, 0.45 * (1.0 - fmod(_view_t, 1.0))), 6.0)
 	if not world.trait_cfg.is_empty():
 		_draw_trait_marks()
 
@@ -1901,6 +1903,8 @@ func _fill_enemies(view: Rect2) -> void:
 	# aligned, so it stays one rect) and springs back as the knock decays.
 	var sq_max := float(juice.get("hit_squash", 0.0))
 	var sq_ref := 1.0 / maxf(float(juice.get("hit_squash_ref", 350.0)), 1.0)
+	var wobble := 0.0 if world.stasis_on() else float(juice.get("germ_wobble", 0.0))
+	var wob_t := _view_t * TAU * float(juice.get("germ_wobble_hz", 0.9))
 	# Allies wear the current order's colour (Guard = our plain colour) and
 	# shimmer during an Outbreak frenzy (they're boosted too).
 	var ally_base: Color = pal.player_nucleus
@@ -2023,6 +2027,8 @@ func _fill_enemies(view: Rect2) -> void:
 			var m := minf(kn.length() * sq_ref, 1.0) * sq_max
 			var kl := absf(kn.x) + absf(kn.y)
 			asp = 1.0 - m * (absf(kn.x) - absf(kn.y)) / kl  # pushed sideways = narrower and taller
+		if wobble > 0.0 and e_stun[i] <= 0.0:  # alive even when it isn't hit: each germ breathes on its own beat
+			asp *= 1.0 + (wobble * 0.4 if t == _boss_type else wobble) * sin(wob_t + float(e_uid[i]) * 2.4)
 		var face := (pp - p).angle()
 		var sz := r * _blob_scale * pulse * _germ_scale * (_type_scale[t] if t < _type_scale.size() else 1.0)
 		if t == _boss_type and _boss_batch != null:
@@ -2253,8 +2259,9 @@ func _draw_top_layer() -> void:
 	var tp := Prof.t()
 	if world._purge_r > 0.0 and _darkfield:  # the cure: the ring is where germs are popping right now
 		var fade := clampf(1.0 - world._purge_r / 2200.0, 0.0, 1.0)
-		Strokes.arc(ci, world._purge_at, world._purge_r, 0, TAU, 72, Color(0.55, 1.0, 0.75, 0.75 * fade), 46.0)
-		Strokes.arc(ci, world._purge_at, world._purge_r + 26.0, 0, TAU, 72, Color(1, 1, 1, 0.9 * fade), 8.0)
+		var pr := world._purge_r + 30.0
+		Shockwave.draw(ci, world._purge_at, pr, Color(0.55, 1.0, 0.75, 0.95 * fade), pr * 0.1)
+		Shockwave.draw(ci, world._purge_at, pr, Color(1, 1, 1, 0.8 * fade), 8.0)
 	_draw_trail(ci, now)
 	if not world.e_link.is_empty():
 		_draw_wires(ci)
@@ -2356,12 +2363,11 @@ func _draw_top_layer() -> void:
 				_draw_burst_piece(ci, f, k)
 			"ring":
 				var c: Color = f.get("color", pal.nova)
-				# Translucent fills are only for small rings: a big one (Fever
+				# The faint fill is only for small rings: a big one (Fever
 				# Spike, vacuum, bomb) covers the screen and costs phones a lot
 				# of fill rate, which showed up as frame-time spikes.
-				if f.r < 160.0:
-					_dot(ci, f.pos, f.r * (0.4 + 0.6 * k), Color(c, 0.18 * (1.0 - k)))
-				Strokes.arc(ci, f.pos, f.r * (0.4 + 0.6 * k), 0, TAU, 40, Color(c, 0.9 * (1.0 - k) * float(f.get("a", 1.0))), float(f.get("w", 5.0)))
+				var out := 1.0 - (1.0 - k) * (1.0 - k)  # a wave: fast out, then easing
+				Shockwave.draw(ci, f.pos, f.r * (0.35 + 0.65 * out), Color(c, 0.95 * (1.0 - k) * float(f.get("a", 1.0))), float(f.get("w", 5.0)) * 1.4, f.r < 160.0)
 			"zap":  # S4 Neural Storm: a lingering, crackling, jagged bolt
 				var zt: float = f.t - float(f.delay)
 				if zt < 0.0:
@@ -2395,11 +2401,8 @@ func _draw_top_layer() -> void:
 				var hw: float = f.w
 				var hc: Color = f.color
 				var fade := 1.0 - k
-				if q_glow:  # W1 auto quality: the lowest tier drops the faint wide under-glow
-					Strokes.arc(ci, f.pos, hr - hw * 0.7, 0, TAU, 64, Color(hc, 0.08 * fade), hw * 2.4)
-				Strokes.arc(ci, f.pos, hr * 0.8, 0, TAU, 56, Color(hc, 0.3 * fade), hw * 0.45)
-				Strokes.arc(ci, f.pos, hr, 0, TAU, 64, Color(hc, 0.9 * (1.0 - k * k)), hw)
-				Strokes.arc(ci, f.pos, hr + hw * 0.3, 0, TAU, 64, Color(f.core, fade), maxf(2.0, hw * 0.3))
+				Shockwave.draw(ci, f.pos, hr + hw * 0.5, Color(hc, 0.95 * (1.0 - k * k)), hw * (2.2 if q_glow else 1.2))
+				Shockwave.draw(ci, f.pos, hr + hw * 0.5, Color(f.core, 0.8 * fade), maxf(2.0, hw * 0.3))
 			"chain":
 				var pts: PackedVector2Array = f.points
 				var c: Color = f.get("color", pal.chain)
@@ -2499,6 +2502,7 @@ func _draw_top_layer() -> void:
 		var crit_k := float(juice.get("num_crit_scale", 0.0))
 		var base_px := float(juice.get("num_base_px", 26.0))
 		var small_a := float(juice.get("num_small_alpha", 1.0))  # ordinary chip hits sit back a little
+		var shown: Array = []  # [number, height, colour], oldest first
 		for f in fx:
 			if f.kind == "num":
 				var k: float = f.t / f.life
@@ -2521,7 +2525,11 @@ func _draw_top_layer() -> void:
 				col.a = 1.0 - maxf(0.0, (k - 0.75) / 0.25)
 				if big < 0.2 and not f.killed and not f.crit and not f.get("boss", false):
 					col.a *= small_a
-				digits.draw_number(ci, int(f.value), f.pos, h, col)
+				shown.append([f, h, col])
+		_space_numbers(shown)
+		for e in shown:
+			var f: Dictionary = e[0]
+			digits.draw_number(ci, int(f.value), f.pos - Vector2(0, f.get("lift", 0.0)), e[1], e[2])
 	Prof.add("view.fx_draw", tp)
 	var bi := world.boss_index
 	if bi >= 0 and bi < world.e_pos.size() and not _darkfield:  # (the overhaul shows her health on the HUD only)
@@ -2609,9 +2617,9 @@ func _draw_player(ci: CanvasItem) -> void:
 		ci.draw_texture_rect(_cell_tex, Rect2(-q, -q, q * 2.0, q * 2.0), false, body)
 		CosmeticArt.draw_pattern(ci, _disc_tex, r, _skin, _cell_t)
 	if float(world.stats.get("shield", 0.0)) > 0.0 and world.shield_cd <= 0.0:
-		Strokes.arc(ci, Vector2.ZERO, r * 1.45, 0, TAU, 28, Color("#7cc6ff", 0.55 + 0.2 * sin(_cell_t * 3.0)), 3.0)  # Lab: Biofilm is up
+		Shockwave.draw(ci, Vector2.ZERO, r * 1.55, Color("#7cc6ff", 0.75 + 0.2 * sin(_cell_t * 3.0)), r * 0.1, true)  # Lab: Biofilm is up
 	if world.slip_t > 0.0:
-		Strokes.arc(ci, Vector2.ZERO, r * 1.3, 0, TAU, 24, Color(IconArt.COLORS.dash, 0.6), 2.0)  # Lab: Slipstream
+		Shockwave.draw(ci, Vector2.ZERO, r * 1.4, Color(IconArt.COLORS.dash, 0.7), 4.0)  # Lab: Slipstream
 	if not _player_eyes:  # the classic look's nucleus leads the turn, with a small highlight
 		ci.draw_set_transform(p, 0.0, Vector2(sx * 0.5 + 0.5, sy * 0.5 + 0.5))
 		ci.draw_texture_rect(_disc_tex, Rect2(nc - Vector2(nr, nr), Vector2(nr, nr) * 2.0), false, CosmeticArt.nucleus_color(_skin, pal.player_nucleus))
@@ -2736,13 +2744,12 @@ func _draw_threats(ci: CanvasItem) -> void:
 		ci.draw_rect(Rect2(at, Vector2(bw * f, 6)), elite_color)
 		var pd := p.distance_to(world.p_pos)  # critic round 1: big aura rings only when they concern you
 		if cmd_r > 0.0 and pd < cmd_r:  # W6 Commander: the aura it rallies germs in
-			ci.draw_circle(p, cmd_r, Color(cmd_col, 0.07))  # a soft zone, not a stray arc (critic round 4)
-			Strokes.arc(ci, p, cmd_r, 0, TAU, 48, Color(cmd_col, 0.14 + 0.06 * sin(t * 3.0)), 2.0)
+			Shockwave.draw(ci, p, cmd_r, Color(cmd_col, 0.34 + 0.1 * sin(t * 3.0)), cmd_r * 0.06, true)  # a soft zone
 		if cmd_r > 0.0:  # what that crown is (critic round 4: unexplained circles)
 			ci.draw_string_outline(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, _fs(22), 7, Color(0, 0, 0, 0.75))
 			ci.draw_string(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, _fs(22), cmd_col)
 		if world.affix2_id(i) == "magnet" and pd < float(aff.magnet.radius):  # W6 Twin affixes: a passive second affix
-			Strokes.arc(ci, p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
+			_draw_pull(ci, p, float(aff.magnet.radius), t)
 		if world.e_affix[i] == World.AFFIX_NONE:
 			continue
 		match world.affix_id(i):
@@ -2757,19 +2764,26 @@ func _draw_threats(ci: CanvasItem) -> void:
 			"volley":
 				if world.e_aphase[i] == 1:
 					var k := 1.0 - world.e_atimer[i] / maxf(float(aff.volley.windup_s), 0.01)
-					Strokes.arc(ci, p, r * (2.2 - 0.9 * k), 0, TAU, 28, Color(1.0, 0.85, 0.3, 0.4 + 0.5 * k), 4.0)
+					Shockwave.draw(ci, p, r * (2.3 - 0.9 * k), Color(1.0, 0.85, 0.3, 0.5 + 0.5 * k), 7.0)
 			"magnet":
 				if pd < float(aff.magnet.radius):  # only while it pulls you (critic round 3)
-					Strokes.arc(ci, p, float(aff.magnet.radius), 0, TAU, 48, Color(0.75, 0.55, 1.0, 0.22 + 0.08 * sin(t * 4.0)), 4.0)
+					_draw_pull(ci, p, float(aff.magnet.radius), t)
 	if world.boss_slam == 1:
 		var d := world.boss_def
 		var k := 1.0 - world.boss_slam_t / maxf(float(d.slam_windup_s), 0.01)
 		var sr := float(d.slam_radius)
 		_dot(ci, world.boss_slam_at, sr * k, Color(red, 0.22))
-		Strokes.arc(ci, world.boss_slam_at, sr, 0, TAU, 40, Color(red, 0.5 + 0.4 * sin(t * 18.0)), 4.0)
+		Shockwave.draw(ci, world.boss_slam_at, sr, Color(red, 0.7 + 0.3 * sin(t * 18.0)), sr * 0.07, true)
 	var bi := world.boss_index
 	if bi >= 0 and bi < world.e_pos.size() and world.boss_def.has("pull_radius") and world.bal.get("stage", -1) == -1:  # (the campaign skips it: too many big rings)
 		Strokes.arc(ci, world.e_pos[bi], float(world.boss_def.pull_radius), 0, TAU, 64, Color(red, 0.05 + 0.03 * sin(t * 3.0)), 2.0)
+
+
+## A magnet elite's pull: soft waves drawn inwards.
+func _draw_pull(ci: CanvasItem, p: Vector2, radius: float, t: float) -> void:
+	for n in 2:
+		var ph := fmod(t * 0.6 + n * 0.5, 1.0)
+		Shockwave.draw(ci, p, radius * (1.0 - 0.65 * ph), Color(0.75, 0.55, 1.0, 0.4 * sin(PI * ph)), 5.0)
 
 
 ## Mitosis clone (Lab ability): a paler copy of the cell beside you.
@@ -2996,6 +3010,39 @@ func _number_near(at: Vector2) -> Variant:
 	return null
 
 
+## Keeps live numbers from piling into an unreadable block: the newest stays
+## where it is and an older one it would cover steps up above it (eased, never
+## back down, and never hidden). `shown`: [number, height, colour], oldest first.
+const NUMBER_LIFT_MAX := 130.0
+var _num_boxes: Array[Rect2] = []
+
+
+func _space_numbers(shown: Array) -> void:
+	_num_boxes.clear()
+	for i in range(shown.size() - 1, -1, -1):
+		var f: Dictionary = shown[i][0]
+		var h: float = shown[i][1]
+		var w := digits.width_of(digits.compact(int(f.value)), h / digits.cell.y)
+		var lift := float(f.get("lift", 0.0))
+		var box := Rect2(f.pos.x - w * 0.5 - 4.0, f.pos.y - h * 0.34 - lift, w + 8.0, h * 0.68)  # the glyphs, plus a gap beside them
+		var want := lift
+		for pass_i in 3:
+			var moved := false
+			for other in _num_boxes:
+				if box.intersects(other):
+					var up := box.end.y - other.position.y + 1.0
+					box.position.y -= up
+					want += up
+					moved = true
+			if not moved:
+				break
+		want = minf(want, NUMBER_LIFT_MAX)
+		if want > lift:
+			f["lift"] = minf(want, lift + 9.0)  # slides up over a few frames
+		box.position.y = f.pos.y - h * 0.34 - float(f.get("lift", 0.0))
+		_num_boxes.append(box)
+
+
 ## The first spot near `at` where a new number doesn't cover a live one:
 ## here, above, to either side, then further up.
 const NUMBER_SPOTS: Array[Vector2] = [Vector2.ZERO, Vector2(0, -30), Vector2(52, -8), Vector2(-52, -8), Vector2(40, -40), Vector2(-40, -40), Vector2(0, -60)]
@@ -3122,7 +3169,7 @@ func _draw_telegraph(ci: CanvasItem, i: int) -> void:
 			if world.e_timer[i] > tele:
 				return
 			var k := clampf(1.0 - world.e_timer[i] / tele, 0.0, 1.0)
-			Strokes.arc(ci, p, r * (2.6 - 1.4 * k), 0, TAU, 48, Color(pal.enemy_shot, 0.25 + 0.6 * k), 3.0 + 4.0 * k)
+			Shockwave.draw(ci, p, r * (2.7 - 1.4 * k), Color(pal.enemy_shot, 0.35 + 0.65 * k), 4.0 + 5.0 * k)
 
 
 ## The Plague Trail: soft green blobs that fade as they age (one batch).
@@ -3247,34 +3294,30 @@ func _draw_pools() -> void:
 		if kind != World.HZ_SLOW and kind != World.HZ_ACID:
 			continue
 		var c := hazard_color(kind)
+		if kind == World.HZ_SLOW and str(world.org.get("kind", "")) != "mucus":  # a clot: dark red gel
+			c = Color(0.86, 0.1, 0.22)
 		var a := world.hz_a[k]
 		var r := world.hz_r[k]
-		if world.hz_warm[k] > 0.0:
+		var spot := a.x * 0.013 + a.y * 0.007  # its shape and turn (stable while it lies there)
+		var tex := ShapeTextures.goo(posmod(int(a.x + a.y), 2))
+		var half := r / ShapeTextures.GOO_BODY
+		draw_set_transform(a, spot, Vector2.ONE)
+		if world.hz_warm[k] > 0.0:  # announced: it seeps in, inside a pulsing ring of its full size
 			var g := 1.0 - world.hz_warm[k] / world.hz_warm0[k]
-			_dot(self, a, r * g, Color(c, 0.14))
-			for n in 12:  # dashed while announced (solid once live)
-				var a0 := TAU * n / 12.0 + _view_t * 0.8
-				Strokes.arc(self, a, r, a0, a0 + TAU / 24.0, 6, Color(c, 0.55 + 0.3 * sin(_view_t * 16.0)), 4.0)
+			var hg := half * (0.35 + 0.65 * g)
+			draw_texture_rect(tex, Rect2(-hg, -hg, hg * 2.0, hg * 2.0), false, Color(c, 0.2 + 0.3 * g))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			Shockwave.draw(self, a, r, Color(c, 0.6 + 0.3 * sin(_view_t * 14.0)), 7.0)
 			continue
 		var fade := clampf(minf(world.hz_life[k] / 0.8, (world.hz_life0[k] - world.hz_life[k]) / 0.25), 0.0, 1.0)
-		if kind == World.HZ_SLOW and str(world.org.get("kind", "")) != "mucus":  # a clot: a lumpy red gel, not a UI circle
-			_dot(self, a, r * 1.05, Color(0.42, 0.02, 0.1, 0.6 * fade))
-			for n in 6:
-				var ang := TAU * n / 6.0 + k
-				var lump := a + Vector2.from_angle(ang) * r * (0.62 + 0.06 * sin(_view_t * 3.0 + n * 2.0 + k))
-				_dot(self, lump, r * 0.42, Color(0.72, 0.06, 0.17, 0.55 * fade))
-			_dot(self, a, r * 0.66, Color(0.86, 0.12, 0.24, 0.5 * fade))
-			Strokes.arc(self, a, r, 0, TAU, 40, Color(1.0, 0.55, 0.62, 0.6 * fade), 3.0)
-			_dot(self, a + Vector2(-0.3, -0.34) * r, r * 0.16, Color(1.0, 0.8, 0.84, 0.55 * fade))
-			continue
-		_dot(self, a, r * 1.08, Color(c.darkened(0.4), 0.22 * fade))
-		_dot(self, a, r * 0.92, Color(c, 0.26 * fade))
-		Strokes.arc(self, a, r, 0, TAU, 40, Color(c, 0.55 * fade), 3.0)
-		if kind == World.HZ_ACID:
+		var breathe := half * (1.0 + 0.018 * sin(_view_t * 2.6 + spot))
+		draw_texture_rect(tex, Rect2(-breathe, -breathe, breathe * 2.0, breathe * 2.0), false, Color(c, 0.9 * fade))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if kind == World.HZ_ACID:  # bubbles rising and popping
 			for b in 3:
-				var ph := fmod(_view_t * 0.9 + b * 0.37 + k * 0.21, 1.0)
-				var bp := a + Vector2.from_angle(b * 2.1 + k) * r * 0.55 * (0.3 + 0.7 * fposmod(sin(b * 3.3 + k) * 91.7, 1.0))
-				Strokes.arc(self, bp, 4.0 + 8.0 * ph, 0, TAU, 12, Color(c.lightened(0.4), 0.7 * (1.0 - ph) * fade), 2.0)
+				var ph := fmod(_view_t * 0.9 + b * 0.37 + spot, 1.0)
+				var bp := a + Vector2.from_angle(b * 2.1 + spot) * r * 0.55 * (0.3 + 0.7 * fposmod(sin(b * 3.3 + spot) * 91.7, 1.0))
+				Shockwave.draw(self, bp, 5.0 + 10.0 * ph, Color(c.lightened(0.5), 0.8 * (1.0 - ph) * fade), 2.0)
 
 
 ## Telegraphs over the germs: spore bursts (a circle filling up), synapse
@@ -3289,7 +3332,7 @@ func _draw_hazard_tells(ci: CanvasItem, now: float) -> void:
 		var g := 1.0 - world.hz_warm[k] / world.hz_warm0[k]
 		if kind == World.HZ_BURST:
 			_dot(ci, world.hz_a[k], world.hz_r[k] * g, Color(c, 0.25))
-			Strokes.arc(ci, world.hz_a[k], world.hz_r[k], 0, TAU, 40, Color(c, 0.55 + 0.35 * sin(now * 18.0)), 4.0)
+			Shockwave.draw(ci, world.hz_a[k], world.hz_r[k], Color(c, 0.65 + 0.35 * sin(now * 18.0)), world.hz_r[k] * 0.07)
 		else:
 			# A crackling line of lightning that thickens as it charges (critic
 			# round 2: the flat band read as debug drawing).
@@ -3312,13 +3355,13 @@ func _draw_hazard_tells(ci: CanvasItem, now: float) -> void:
 		var g0 := 1.0 - world.boss_arrive_t / maxf(wn, 0.01)
 		var br := float(world.boss_def.get("radius", 84.0)) * 1.3
 		_dot(ci, world.boss_arrive_at, br * g0, Color(bc0, 0.3))
-		Strokes.arc(ci, world.boss_arrive_at, br, 0, TAU, 48, Color(bc0, 0.6 + 0.35 * sin(now * 20.0)), 6.0)
-		Strokes.arc(ci, world.boss_arrive_at, br * (2.2 - 1.2 * g0), 0, TAU, 48, Color(bc0, 0.5 * g0), 4.0)
+		Shockwave.draw(ci, world.boss_arrive_at, br, Color(bc0, 0.65 + 0.35 * sin(now * 20.0)), br * 0.08)
+		Shockwave.draw(ci, world.boss_arrive_at, br * (2.2 - 1.2 * g0), Color(bc0, 0.7 * g0), 8.0)
 	if world.boss_sig == 3 and world.boss_index >= 0 and world.boss_index < world.e_pos.size():  # round 8: dazed and open (stars over her, a gold ring)
 		var bp := world.e_pos[world.boss_index]
 		var brr := world.e_rad[world.boss_index]
 		var gold := Color("#ffd166")
-		Strokes.arc(ci, bp, brr + 14.0, 0, TAU, 48, Color(gold, 0.55 + 0.3 * sin(now * 14.0)), 5.0)
+		Shockwave.draw(ci, bp, brr + 22.0, Color(gold, 0.75 + 0.25 * sin(now * 14.0)), brr * 0.09, true)
 		for n in 4:
 			var a := now * 5.0 + TAU * n / 4.0
 			var sp := bp + Vector2(cos(a) * brr * 0.8, -brr - 18.0 + sin(a) * 10.0)
@@ -3347,4 +3390,4 @@ func _draw_hazard_tells(ci: CanvasItem, now: float) -> void:
 			"blink":
 				var r := 90.0
 				_dot(ci, world.boss_sig_at, r * g, Color(bc, 0.25))
-				Strokes.arc(ci, world.boss_sig_at, r, 0, TAU, 40, Color(bc, 0.6 + 0.3 * sin(now * 18.0)), 5.0)
+				Shockwave.draw(ci, world.boss_sig_at, r * 1.05, Color(bc, 0.75 + 0.25 * sin(now * 18.0)), 8.0, true)

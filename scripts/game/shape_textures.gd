@@ -148,6 +148,67 @@ static func splat(size: int = 64) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## A puddle for the organ hazards (acid, mucus, clot): a wobbly blob with a
+## dark rim, a lit inner lip, bubbles and a few droplets. Grey levels, so the
+## hazard's colour tints it. The body reaches GOO_BODY of the half-width.
+const GOO_BODY := 0.84
+static var _goo := {}
+
+
+static func goo(variant: int, size: int = 128) -> ImageTexture:
+	if _goo.has(variant):
+		return _goo[variant]
+	var data := PackedByteArray()
+	data.resize(size * size * 2)  # luminance + alpha
+	var h := size / 2.0
+	var px := 1.6 / h
+	var seed_f := float(variant) * 1.9
+	var bubbles: Array = []
+	for n in 6:
+		var a := n * 2.4 + seed_f
+		var d := 0.18 + 0.42 * fposmod(sin(n * 12.9 + seed_f) * 43758.5, 1.0)
+		bubbles.append([Vector2.from_angle(a) * d, 0.045 + 0.075 * fposmod(sin(n * 7.7 + seed_f) * 24634.6, 1.0)])
+	var drops: Array = []
+	for n in 4:
+		var a := n * 1.7 + seed_f * 2.0 + 0.6
+		drops.append([Vector2.from_angle(a) * 0.9, 0.05 + 0.025 * (n % 2)])
+	var light := Vector2(-0.6, -0.8)
+	for y in size:
+		for x in size:
+			var p := Vector2((x + 0.5 - h) / h, (y + 0.5 - h) / h)
+			var ang := atan2(p.y, p.x)
+			var edge := GOO_BODY * (1.0 + 0.07 * sin(3.0 * ang + seed_f) + 0.045 * sin(5.0 * ang + seed_f * 3.0) + 0.02 * sin(9.0 * ang))
+			var d := p.length()
+			var inside := edge - d  # > 0 inside the blob
+			for dr in drops:
+				inside = maxf(inside, float(dr[1]) - p.distance_to(dr[0]))
+			var alpha := clampf(inside / px + 0.5, 0.0, 1.0)
+			var v := 0.0
+			if alpha > 0.0:
+				var a_body := 0.5 + 0.12 * clampf(d / edge, 0.0, 1.0)
+				v = 0.74 - 0.16 * p.y
+				if inside < 0.055:  # the dark rim
+					v = 0.42
+					a_body = 0.92
+				elif inside < 0.13:  # the lit lip, brightest toward the light
+					var facing := clampf(p.normalized().dot(light), 0.0, 1.0)
+					v = 0.86 + 0.14 * facing
+					a_body = 0.6 + 0.3 * facing
+				for b in bubbles:
+					var bd := p.distance_to(b[0]) / float(b[1])
+					if bd < 1.0:
+						v = 1.0 if bd > 0.6 or (p - b[0]).dot(light) > float(b[1]) * 0.35 else 0.62
+						a_body = 0.82 if bd > 0.6 else 0.5
+				alpha *= a_body
+			var o := (y * size + x) * 2
+			data[o] = int(clampf(v, 0.0, 1.0) * 255.0)
+			data[o + 1] = int(alpha * 255.0)
+	var img := Image.create_from_data(size, size, false, Image.FORMAT_LA8, data)
+	img.convert(Image.FORMAT_RGBA8)
+	_goo[variant] = ImageTexture.create_from_image(img)
+	return _goo[variant]
+
+
 ## The player cell (tinted by the player colour): a soft outer glow, a bright
 ## membrane rim, a slightly darker cytoplasm and a few small organelles. The nucleus is drawn separately so it can lead turns.
 const CELL_BODY := 0.78  # body radius as a fraction of the texture half-width
