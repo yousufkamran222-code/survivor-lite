@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/bg_gut.png-b21dd1e312d63d82bc0b59136b6ef117.c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.98
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

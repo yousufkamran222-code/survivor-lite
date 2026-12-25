@@ -40,6 +40,11 @@ var _flow: SpriteBatch  # the current's cells and streaks (node rotated to the f
 var _props: Node2D  # drifting organ scenery behind everything
 var _prop_kinds: Array = []  # [atlas cell, ...] for this floor
 var _prop_tint := Color.WHITE
+var _land_tex: Texture2D  # this organ's floor landmarks (null: the old faint scenery)
+var _land_key := ""
+var _land_cfg: Dictionary = {}  # balance.overhaul.landmarks
+var _land_off := Vector2.ZERO  # each run lays them out differently
+var _land_order: Array = [0, 1, 2, 3, 4, 5]
 var _props_tex: Texture2D
 var _ab_tex: Texture2D  # the antibody (overhaul orbit orbs)
 var _type_scale := PackedFloat32Array()  # per germ type draw size (balance.overhaul.germ_type_scale)
@@ -333,8 +338,10 @@ func set_world(w: World) -> void:
 		var look: Array = PROPS.get(key, PROPS[""])
 		_prop_kinds = look[0]
 		_prop_tint = GameData.color(look[1])
+		_setup_landmarks(key)
 	else:
 		_prop_kinds = []
+		_land_tex = null
 	_dying = {}
 	_death_t = 0.0
 	_seq_zoom = 0.0
@@ -3194,6 +3201,9 @@ const PROP_CELL := 560.0  # one piece of scenery per this square of the dish
 ## Big, faint shapes of the organ drifting and slowly turning under the fight:
 ## placed from the square they sit in, so they stay put as you move.
 func _draw_props() -> void:
+	if world != null and _land_tex != null:
+		_draw_landmarks()
+		return
 	if world == null or _prop_kinds.is_empty() or _props_tex == null:
 		return
 	var vp := get_viewport_rect().size / cam_zoom
@@ -3215,6 +3225,106 @@ func _draw_props() -> void:
 			_props.draw_texture_rect_region(_props_tex, Rect2(-sz / 2.0, -sz / 2.0, sz, sz),
 				Rect2((kind % 4) * 128, (kind / 4) * 128, 128, 128), Color(_prop_tint, (0.13 + 0.08 * h) * (0.6 if kind in [2, 3] else 1.0)))  # (sacs and villi read as walls when strong)
 	_props.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Floor landmarks (tools/build_landmarks.py): painted pieces of the organ, fixed
+## to the ground, one big piece or a scatter of bits per square of a jittered grid,
+## over soft light and dark patches that hide the tile's repeat. The layout
+## comes from the run's seed. One texture, so one draw call.
+func _setup_landmarks(key: String) -> void:
+	_land_cfg = world.bal.get("overhaul", {}).get("landmarks", {})
+	var path := "res://assets/processed/overhaul/land_%s.png" % key
+	_land_tex = load(path) if bool(_land_cfg.get("enabled", false)) and key != "" and ResourceLoader.exists(path) else null
+	_land_key = key
+	var g: float = float(_land_cfg.get("gain", {}).get(key, 1.0)) if _land_tex != null else 1.0  # the floors are lifted too (floor_gain)
+	_props.self_modulate = Color(g, g, g)
+	var r := RandomNumberGenerator.new()  # its own: the run's rng must not move
+	r.seed = world.rng.seed
+	_land_off = Vector2(r.randi_range(0, 997), r.randi_range(0, 997))
+	_land_order = [0, 1, 2, 3, 4, 5]
+	for i in range(5, 0, -1):
+		var j := r.randi_range(0, i)
+		var t: int = _land_order[i]
+		_land_order[i] = _land_order[j]
+		_land_order[j] = t
+	if key == "brain":  # its two cortex pieces (2 and 5) look alike: half the cycle apart, never next to each other
+		var far := (_land_order.find(2) + 3) % 6
+		_land_order[_land_order.find(5)] = _land_order[far]
+		_land_order[far] = 5
+
+
+## The size of a landmark right now (x and y scale): every organ is alive in
+## its own way. `ph` 0..1 sets neighbours apart.
+static func land_pulse(key: String, t: float, ph: float) -> Vector2:
+	match key:
+		"blood":  # a heartbeat (lub-dub), everywhere at once
+			var b := fmod(t, 1.1) / 1.1
+			var k := 1.0 + 0.045 * exp(-pow((b - 0.12) / 0.06, 2.0)) + 0.03 * exp(-pow((b - 0.36) / 0.07, 2.0))
+			return Vector2(k, k)
+		"lungs":  # slow breathing
+			var k := 1.0 + 0.035 * sin(t * 1.5 + ph * 1.2)
+			return Vector2(k, k)
+		"gut":  # squirming: wider as it gets shorter
+			var k := 0.04 * sin(t * 1.3 + ph * TAU)
+			return Vector2(1.0 + k, 1.0 - k)
+	return Vector2.ONE * (1.0 + 0.012 * sin(t * 2.4 + ph * TAU))
+
+
+func _draw_landmarks() -> void:
+	var cell := float(_land_cfg.get("cell", 480.0))
+	var sizes: Array = _land_cfg.get("size", [260.0, 380.0])
+	var tint := Color(str(_land_cfg.get("tint", "#ffffff")), float(_land_cfg.get("alpha", 1.0)))
+	var start := float(_land_cfg.get("start_size", 460.0))
+	var opener := world.terr == null and not world.def_on  # the run opens on a big one (the Wound has its gash)
+	var clear := 330.0 if opener or _cut != null else 0.0
+	var big := 0.0 if world.def_on else float(_land_cfg.get("big_share", 0.7))  # Nucleus: big pieces hid its build pads
+	var tl := cam.position - get_viewport_rect().size / cam_zoom / 2.0
+	var vp := get_viewport_rect().size / cam_zoom
+	var x0 := int(floorf(tl.x / cell)) - 1
+	var y0 := int(floorf(tl.y / cell)) - 1
+	var x1 := int(floorf((tl.x + vp.x) / cell)) + 1
+	var y1 := int(floorf((tl.y + vp.y) / cell)) + 1
+	var soft := Rect2(768, 256, 256, 256)
+	for ty in range(y0, y1 + 1):  # light and shade first
+		for tx in range(x0, x1 + 1):
+			var h := _land_hash(tx, ty, 41.3)
+			var at := Vector2(tx + h, ty + _land_hash(tx, ty, 7.7)) * cell
+			var r := cell * (0.7 + 0.5 * h)
+			var c := Color(_prop_tint, 0.1) if h > 0.6 else Color(0.0, 0.0, 0.02, 0.3)
+			_props.draw_texture_rect_region(_land_tex, Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0), soft, c)
+	for ty in range(y0, y1 + 1):
+		for tx in range(x0, x1 + 1):
+			var h := _land_hash(tx, ty, 0.0)
+			var h2 := _land_hash(tx, ty, 19.1)
+			var at := Vector2(tx + 0.2 + 0.6 * h, ty + 0.2 + 0.6 * h2) * cell
+			var kind := 6
+			var sz := cell * 0.7
+			if fposmod(h * 7.0 + h2 * 3.0, 1.0) < big:
+				kind = _land_order[posmod(tx + ty * 2, 6)]  # never the same piece next to itself or two squares up (tall phones)
+				sz = lerpf(float(sizes[0]), float(sizes[1]), h2)
+			if clear > 0.0 and absf(at.x) < clear + sz * 0.5 + (180.0 if _cut != null else 0.0) and absf(at.y) < clear * 0.75 + sz * 0.35:
+				continue
+			if not _view_rect.grow(sz * 0.7).has_point(at):
+				continue
+			_land_piece(kind, at, sz, h * TAU if kind != 1 or _land_key != "blood" else 0.0, h, tint)
+	if opener and _cut == null:
+		_land_piece(0 if _land_key == "brain" else 1, Vector2(0, 26), start, 0.0, 0.0, tint)
+	_props.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _land_piece(kind: int, at: Vector2, sz: float, rot: float, ph: float, tint: Color) -> void:
+	var src := Rect2((kind % 4) * 256, (kind / 4) * 256, 256, 256)
+	if _land_key == "brain" and kind in [0, 1, 3, 4]:  # a signal passes: a glow behind the cell
+		var k := pow(maxf(0.0, sin(_view_t * 1.7 + ph * TAU)), 6.0)
+		if k > 0.02:
+			_props.draw_set_transform(at, 0.0, Vector2.ONE)
+			_props.draw_texture_rect_region(_land_tex, Rect2(-sz * 0.6, -sz * 0.6, sz * 1.2, sz * 1.2), Rect2(768, 256, 256, 256), Color(1.0, 0.45, 0.95, 0.3 * k))
+	_props.draw_set_transform(at, rot, land_pulse(_land_key, _view_t, ph))
+	_props.draw_texture_rect_region(_land_tex, Rect2(-sz / 2.0, -sz / 2.0, sz, sz), src, tint)
+
+
+func _land_hash(x: int, y: int, k: float) -> float:
+	return fposmod(sin((x + _land_off.x) * 127.1 + (y + _land_off.y) * 311.7 + k) * 43758.5453, 1.0)
 
 
 const HZ_COLORS := {"clot": "#f4efe6", "mucus": "#cfe86a", "acid": "#f4ff3a", "spore": "#7cffc4", "zap": "#7df9ff"}  # critic round 1: never the floor hue

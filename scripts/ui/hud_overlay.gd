@@ -1317,8 +1317,9 @@ func _draw_defense_bars(ci: CanvasItem, w: float) -> void:
 		txt = "FREE MODE  WAVE %d" % wd.wave
 	else:
 		txt = "FINAL WAVE" if wd.wave >= wd.wave_count else "WAVE %d / %d" % [wd.wave, wd.wave_count]
-	_text(ci, Vector2(w - 330.0, 142), txt, 314.0, 24, pal.core, 6, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(ci, Vector2(w - 330.0, 168), "BIOMASS %d" % floori(wd.biomass), 314.0, 20, pal.pad, 5, HORIZONTAL_ALIGNMENT_RIGHT)
+	var tw := 246.0 if show_keys else 314.0  # desktop: clear of the pause button's P chip
+	_text(ci, Vector2(w - 330.0, 142), txt, tw, 24, pal.core, 6, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(ci, Vector2(w - 330.0, 168), "BIOMASS %d" % floori(wd.biomass), tw, 20, pal.pad, 5, HORIZONTAL_ALIGNMENT_RIGHT)
 	var f := wd.core_hp / maxf(wd.core_max, 1.0)
 	var r := Rect2(60, 204, w - 120, 18)
 	var low := f < 0.3 and fmod(Time.get_ticks_msec() / 1000.0, 0.5) < 0.25

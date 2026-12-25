@@ -35,7 +35,7 @@ One step per "next". Each ends with tests, checks and a playtest build.
 | # | Step | Fixes | Target |
 |---|---|---|---|
 | 1 | Difficulty curve, clipped card, AZERTY keys | 1, 7 | **done 2026-12-24** |
-| 2 | **Living floors:** landmarks scattered through every stage (more gashes and scabs; vessels and blood cells; alveoli; villi and food; neurons), stable per run, drawn in one batch | 2 | Dec 27 |
+| 2 | **Living floors:** painted landmarks through every stage, laid out anew each run | 2 | **done 2026-12-25** |
 | 3 | **First two minutes:** fuller screen sooner, fewer and better-spaced level-ups with the same total power, calmer first results screen | 3, 4, 5 | Dec 29 |
 | 4 | **Readable fights:** damage number sizes and colours by strength, LOW HP warning, banners and tips kept off the action | 6, 7 | Dec 31 |
 | 5 | **Real people:** 5-10 strangers or friends play with no help; watch where they stop. Yousuf's sound pass; a Chromebook and an iPhone | 8 | Jan 1-4 |
@@ -58,3 +58,10 @@ Steps 5 and 7 matter most: they are the two things a reviewer sees that no tool 
   All ten stages: 52-79 min of play before, 58-75 now, every account finishes. The sim leaves out trophy gold, so real players are a little stronger.
 - Level-up cards on desktop say "EVOLUTION READY!" (the evolution is named just above).
 - AZERTY: prompts and key chips show Z Q S D (guessed from the browser language, settled by the first key pressed).
+
+## Step 2 (built)
+- Seven painted landmarks per organ (`tools/build_landmarks.py` → `assets/processed/overhaul/land_<organ>.png`): stitched cuts, scabs, a splinter, hairs, blisters; red cells, vessel openings, clots, plaque, veins, valves; air sacs, airways, soot; villi, glands, corn, a burst capsule, folds, sores; neurons, a synapse, cortex folds, a star cell.
+- `WorldView._draw_landmarks` puts one per 480 px square, never the same one side by side, laid out from the run's seed, over soft light and dark patches that hide the tile's repeat. Each stage opens on its own big one (the Wound keeps its gash). They move with the organ: heartbeat, breathing, squirming, nerve flashes. Numbers: `balance.overhaul.landmarks`.
+- Side modes use them too; Nucleus only gets the small bits, since big pieces hid its build pads.
+- Cost (bench_cost, stages 2 and 5): draw calls unchanged, no extra view time. The floor tiles are now stored lossy (0.98), which made room for the new art.
+- Also fixed: on desktop, Nucleus' wave counter ran under the pause button's P chip.

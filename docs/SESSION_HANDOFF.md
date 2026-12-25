@@ -460,7 +460,7 @@ Yousuf's feel overrides the bot; use the bot for relative comparisons and catchi
 
 ## 10. What's next (prioritised backlog)
 
-**Top priority (2026-12-24): get approved on Jan 10.** CrazyGames submissions are closed until 2027-01-10. `docs/CG_READINESS_2026-12-24.md` has the review against their current rules, the findings and an eight-step dated plan, one step per "next". Step 1 (difficulty curve, card tag, AZERTY labels) is built; **next: step 2, living floors**.
+**Top priority (2026-12-24): get approved on Jan 10.** CrazyGames submissions are closed until 2027-01-10. `docs/CG_READINESS_2026-12-24.md` has the review against their current rules, the findings and an eight-step dated plan, one step per "next". Steps 1 (difficulty curve, card tag, AZERTY labels) and 2 (living floors: painted landmarks per organ) are built; **next: step 3, the first two minutes** (fuller screen sooner, fewer early level-ups, calmer first results).
 
 **Top priority (2026-12-23): his playtest of the experimental overhaul** (`docs/EXPERIMENTAL_OVERHAUL.md` "Still to check" + the new cell shapes and colours), then resubmit to CrazyGames (`docs/CRAZYGAMES_SUBMISSION.md` "Resubmitting").
 

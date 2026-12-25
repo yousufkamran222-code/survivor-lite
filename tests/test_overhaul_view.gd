@@ -30,3 +30,14 @@ func test_key_names_follow_an_azerty_keyboard() -> void:
 	check_eq(kit.key_text("WASD or arrow keys to move"), "ZQSD or arrow keys to move")
 	check_eq(["W", "A", "S", "D", "Q", "E"].map(func(k: String) -> String: return kit.key_name(k)), ["Z", "Q", "S", "D", "A", "E"])
 	kit.azerty = was
+
+
+func test_every_stage_floor_has_its_landmarks() -> void:
+	var d := GameData.load_all()
+	for st in d.stages.stages:
+		var key := str(st.get("floor_tex", ""))
+		var tex: Texture2D = load("res://assets/processed/overhaul/land_%s.png" % key)
+		check(tex != null, "%s has a landmark sheet (tools/build_landmarks.py)" % st.id)
+		if tex != null:
+			check_eq(Vector2i(tex.get_size()), Vector2i(1024, 512), "%s: 4x2 cells of 256 px" % st.id)
+		check(d.balance.overhaul.landmarks.gain.has(key), "%s has a brightness" % key)
