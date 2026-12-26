@@ -47,7 +47,7 @@ func build(p_cfg: Dictionary, p_st: Dictionary, cosmetics: Dictionary, p_pal: Di
 	if wallet != null:
 		right.append(wallet)
 	# (a phone's header with CLAIM ALL and a big wallet must not widen the page)
-	add_child(UiKit.header("DAILY MISSIONS", pal.ui_accent, on_back, right, 46 if UiKit.wide else (32 if right.size() < 2 else 27)))
+	add_child(UiKit.header("DAILY MISSIONS", pal.ui_accent, on_back, right, 46 if UiKit.wide else (32 if right.size() < 2 else 23)))
 	var cards: BoxContainer = HBoxContainer.new() if UiKit.wide else VBoxContainer.new()
 	cards.add_theme_constant_override("separation", 18 if UiKit.wide else 14)
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER

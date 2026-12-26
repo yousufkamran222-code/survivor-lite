@@ -163,5 +163,6 @@ static func effect_text(node: Dictionary, lv: int) -> String:
 	var k: String = node.effects.keys()[0]
 	var v := float(node.effects[k]) * lv
 	if node.get("fmt", "flat") == "pct":
-		return "+%d%% %s" % [roundi(v * 100.0), node.label]
-	return "+%s %s" % [str(roundi(v)) if is_equal_approx(v, roundf(v)) else str(snappedf(v, 0.01)), node.label]
+		return "%s%d%% %s" % ["" if bool(node.get("plain", false)) else "+", roundi(v * 100.0), node.label]  # plain: "20% less damage", not "+20% less"
+	var label: String = node.get("label_one", node.label) if is_equal_approx(v, 1.0) else node.label
+	return "+%s %s" % [str(roundi(v)) if is_equal_approx(v, roundf(v)) else str(snappedf(v, 0.01)), label]

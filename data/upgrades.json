@@ -105,7 +105,7 @@
 
   {"id": "multishot", "type": "passive", "name": "Replication", "weight": 0.6,
    "levels": [{"amount": 1}, {"amount": 1}],
-   "desc": ["+1 bolt, antibody and spark jump"]},
+   "desc": ["+1 bolt, antibody, spark jump, T-cell and mine"]},
 
   {"id": "viral", "type": "passive", "name": "Viral Load", "weight": 1.1, "modes": ["swarm"],
    "levels": [{"convert": 0.03, "convert_heal": 1}, {"convert": 0.03, "convert_heal": 1}, {"convert": 0.03, "convert_heal": 1}, {"convert": 0.03, "convert_heal": 1}, {"convert": 0.03, "convert_heal": 1}],

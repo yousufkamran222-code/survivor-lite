@@ -55,6 +55,8 @@ static func earned(item: Dictionary, p: Profile, flat: Dictionary = {}) -> bool:
 				flat = p.flat()
 			if float(flat.get(str(item.unlock.stat), 0)) >= float(item.unlock.goal):
 				return true
+			if item.unlock.has("or_stat") and float(flat.get(str(item.unlock.or_stat), 0)) >= float(item.unlock.or_goal):
+				return true  # earned by its old goal, before the campaign
 			# Earned when its goal was lower (the campaign raised the streak goals): stays yours.
 			return p.achievements.has(str(item.unlock.get("or_achievement", "-")))
 	return false

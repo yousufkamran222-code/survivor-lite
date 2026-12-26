@@ -134,6 +134,10 @@ func _act() -> void:
 			main.world._open_chest(1 + rng.randi() % 3)
 			main._show_chest()
 			_log("chest")
+		elif r < 0.23 and main.world.ability != "":
+			main.world.ab_kills = main.world.ability_cost()
+			main._use_ability()
+			_log("ability %s" % main.world.ability)
 		elif r < 0.40:
 			_move()
 		elif r < 0.65:
@@ -158,6 +162,19 @@ func _end_run() -> void:
 	if w.def_on:
 		w._hurt_core(1e9)
 		_log("end: nucleus lost")
+	elif bool(w.bal.get("boss_kill_wins", false)) and k < 2 and w.state == "playing":  # the campaign: beat the stage's boss
+		var b: int = w.boss_index
+		if b < 0:
+			for e in w.enemy_defs:
+				if str(e.behavior) == "boss":
+					w._add_enemy(str(e.id), w.p_pos + Vector2(0, -260))
+			w.boss_arrive_t = -9.0
+			w.boss_spawn_t = w.time
+			b = w.e_pos.size() - 1
+			w._rebuild_grid()
+		w._damage(b, 1.0e9, Vector2.ZERO)
+		w._process_dead()
+		_log("end: boss killed")
 	elif k == 0:
 		w.time = w.run_length - 0.5
 		_log("end: clock to 5:00")
@@ -303,6 +320,14 @@ func _watch(delta: float) -> void:
 func _check() -> void:
 	for e in errors.take():
 		_fail("S1 SCRIPT ERROR %s" % e)
+	var w = main.world
+	if w != null:
+		if (w.mutation_all or w.mutated_offer != "") and float(w.stats.get("mutation", 0.0)) <= 0.0:
+			_fail("S2 MUTATION level-up without the Lab's keystone")
+		if not is_finite(w.p_hp) or not w.p_pos.is_finite() or w.p_hp > w.p_max_hp + 0.01:
+			_fail("S2 HP %f of %f at %s" % [w.p_hp, w.p_max_hp, w.p_pos])
+	if save.profile.gold < 0 or save.profile.genes < 0:
+		_fail("S2 WALLET gold %d genes %d" % [save.profile.gold, save.profile.genes])
 	if _empty_s > 4.0:
 		_fail("S1 EMPTY screen '%s' has nothing pressable for %.1f s" % [main.screen, _empty_s])
 	var vis: Array = []

@@ -78,7 +78,6 @@ func _initialize() -> void:
 	main.name = "Main"
 	root.add_child(main)
 	main.intro_enabled = false  # the pre-round screen would cover what this checks
-	_build_steps()
 
 
 func _build_steps() -> void:
@@ -163,6 +162,23 @@ func _build_steps() -> void:
 				scr.call("_build_cats")
 				scr.call("_build_list")
 				scr.call("_build_page")])
+	for id in ["tox_lysis", "tox_stasis", "mem_biofilm", "gen_mitosis"]:  # the Lab's tallest popups, with the buy button
+		steps.append(["lab_pop_" + id, func() -> void: _lab_popup(id)])
+	for id in ["meta_hp", "meta_outbreak", "meta_evo_orbit"]:
+		steps.append(["shop_pop_" + id, func() -> void: _shop_popup(id)])
+	if main.stages_build:  # 2026-12-26: the campaign's own pages and popups were never opened here
+		steps += [
+			["side_modes", func() -> void: _menu_screen(main._show_side_modes)],
+			["stage_details", func() -> void:
+				main._show_menu()
+				main._open_stage_details()],
+			["start_picker", func() -> void:
+				main._show_menu()
+				main._open_start_picker()],
+			["daily_chest", func() -> void:
+				_menu_screen(main._show_missions)
+				main._open_daily_chest({"cosmetic": "candy_lash", "paid": true}, 3300, 12, true, 100)],
+		]
 	if main.cheats_on:
 		steps.append(["cheats", func() -> void:
 			main._show_menu()
@@ -179,6 +195,23 @@ func _build_steps() -> void:
 	]
 	if only != "":
 		steps = steps.filter(func(s: Array) -> bool: return s[0].begins_with("@") or s[0] == only or s[0].begins_with(only + "_"))
+
+
+func _lab_popup(id: String) -> void:
+	save.profile.lab = Lab.full_owned(main.data.lab)
+	save.profile.lab.erase(id)
+	_menu_screen(main._show_lab)
+	var n := Lab.find(main.data.lab, id)
+	if not n.is_empty():
+		main._menu[1].get_child(main._menu[1].get_child_count() - 1).call("_open", n, Lab.branch_of(main.data.lab, id))
+
+
+func _shop_popup(id: String) -> void:
+	save.profile.meta_levels.erase(id)
+	_menu_screen(main._show_shop)
+	for m in main.data.meta:
+		if str(m.id) == id:
+			main._menu[1].get_child(main._menu[1].get_child_count() - 1).call("_open", m)
 
 
 func _run_steps(m: String) -> Array:
@@ -221,7 +254,7 @@ func _run_steps(m: String) -> Array:
 
 
 func _menu_screen(show: Callable) -> void:
-	if main.screen != "menu":
+	if main.screen != "menu" or main.stages_build:  # (the campaign's popups close with it)
 		main._show_menu()
 	for p in [main._quit_pop, main._mode_pick]:
 		if p != null and is_instance_valid(p[0]):
@@ -276,6 +309,7 @@ func _process(delta: float) -> bool:
 	if not _started:
 		_started = true
 		nav = main.nav
+		_build_steps()  # (not in _initialize: Main hasn't run _ready there, so it looked like the plain build)
 		Input.warp_mouse(Vector2(DisplayServer.window_get_size()) - Vector2(2, 2))  # the sandbox's real cursor sits mid-window: its tooltip would cover controls
 		tag = "%dx%d %s" % [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y, "crazygames" if main.crazygames else "plain"]
 		print("LAYOUT %s  canvas %s" % [tag, root.get_visible_rect().size])
@@ -370,6 +404,9 @@ func _check(name: String) -> void:
 		_labels(scope, vp, probs)
 	if main.landscape:
 		_tiny(main.ui_root, probs)
+	for p: Control in main.ui_root.find_children("*", "PanelContainer", true, false):  # a popup's panel, its border included
+		if p.get_parent() is CenterContainer and p.is_visible_in_tree() and not vp.grow(1.0).encloses(nav._grect(p)):
+			probs.append([2, "POPUP bigger than the screen: %s" % _r(nav._grect(p))])
 	for o in [main._menu, main._levelup, main._dead, main._results, main._pause, main._chest, main._victory, main._build]:
 		var center: Control = o[1].get_parent()
 		if o[0].visible and o[1].get_combined_minimum_size().x * center.scale.x > vp.size.x + 1.0:

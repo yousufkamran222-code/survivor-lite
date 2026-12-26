@@ -1134,7 +1134,7 @@ func _handle_events(events: Array) -> void:
 			"outbreak_ready":
 				Sfx.play("chest", 0.0, 1.2)
 				Sfx.vibrate(40)
-				if not (campaign and bool(world.bal.get("outbreak", {}).get("auto", false))):  # it fires itself next frame in the campaign
+				if not bool(world.bal.get("outbreak", {}).get("auto", false)):  # it fires itself next frame in the campaign and its side modes
 					hud.toast(GameData.text(bal, "OUTBREAK READY"), pal.outbreak, 1.6)
 			"outbreak_start":
 				_moments.append([world.time, "outbreak"])
@@ -2362,9 +2362,7 @@ func _equip_campaign_ability() -> void:
 ## Abilities the campaign hands out ({id: levels}); a Lab level adds on top.
 func _free_abilities() -> Dictionary:
 	if stages_build and _feature_open("stasis"):
-		var node := Lab.ability_node(data.lab, "stasis")
-		var extra := Lab.ability_level(data.lab, Save.profile.lab, "stasis") < int(node.get("costs", []).size())
-		return {"stasis": 1 if extra else 0}
+		return {"stasis": 1}  # (its 4th level row, overhaul.lab.abilities, is there so the last Lab level still adds one: B-017)
 	return {}
 
 
@@ -3894,6 +3892,7 @@ func _show_lab() -> void:
 	UiKit.clear(col)
 	var lab := LabScreen.new()
 	LabScreen.stage_genes = stages_build
+	AbilitiesScreen.free_levels = _free_abilities()  # the Lab shows real ability levels too
 	lab.setup(data.lab, pal, _menu[0], _show_menu, _show_abilities)
 	col.add_child(lab)
 	UiKit.screen_in(lab, "lab")
@@ -3976,6 +3975,8 @@ func _guide_data() -> Dictionary:
 			for e in c.get("entries", []):
 				if str(e.id) == "virulence":
 					e["title"] = str(data.difficulty.name)
+				if e.has("locked"):
+					e["locked"] = str(e.locked).replace("Virulence", str(data.difficulty.name))
 	var over: Dictionary = data.stages.get("handbook", {})
 	for c in g.categories:
 		for e in c.get("entries", []):
@@ -4005,7 +4006,7 @@ func _show_abilities() -> void:
 	var col: VBoxContainer = _menu[1]
 	UiKit.clear(col)
 	var scr := AbilitiesScreen.new()
-	AbilitiesScreen.free = _free_abilities()
+	AbilitiesScreen.free_levels = _free_abilities()
 	scr.setup(data.lab, pal, _show_lab)
 	col.add_child(scr)
 	UiKit.screen_in(scr, "abilities")
@@ -4371,8 +4372,8 @@ func _upgrade_card(id: String) -> Button:
 	var total := Upgrades.max_level(def)
 	var kind := _card_kind(def)
 	var accent: Color = kind[1]
-	var evo_ready := _completes_evolution(id, nl)
 	var mutated: bool = world.is_mutated(id) and nl < total  # x2 only shows with 2+ levels left
+	var evo_ready := _completes_evolution(id, nl) or (mutated and _completes_evolution(id, nl + 1))
 	var frame: Color = pal.ui_accent if evo_ready else (LabScreen.GENE if mutated else accent)
 	var tall := _tall_cards()  # W7 desktop: three tall cards side by side
 	var b := Button.new()
@@ -5299,7 +5300,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			mk += 1
 		rv.add_child(mflow)
 	rewards.add_child(rv)
-	var after_rewards: Control = _daily_progress_card(tight) if daily_bars and not (won and UiKit.wide) else null
+	var after_rewards: Control = _daily_progress_card(tight or (landscape and unlocks.size() > 4)) if daily_bars and not (won and UiKit.wide) else null
 	var split_at := col.get_child_count()  # desktop: rewards and what's next go in the right column
 	col.add_child(rewards)
 	if after_rewards != null:
@@ -5342,8 +5343,9 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	_results_gold_tween = null
 	_results_flown = false
 	if _results_gold > 0:  # no press needed: "0" beside "+31 gold" read as not paid
+		var wid := wallet.get_instance_id()  # (ids, not nodes: a lambda holding a freed node logs an error when you leave early)
 		get_tree().create_timer(t + (2.0 if animate or gold_from > 0 else 0.2)).timeout.connect(func() -> void:
-			if _results[0].visible and is_instance_valid(wallet) and wallet == _results_wallet and is_instance_valid(gold_icon) and not _collecting and not _results_flown:
+			if _results[0].visible and is_instance_valid(_results_wallet) and _results_wallet.get_instance_id() == wid and is_instance_valid(_results_gold_icon) and not _collecting and not _results_flown:
 				_results_flown = true
 				_gold_fly_in(_results_gold, false))
 	if animate or gold_from > 0:
@@ -5383,6 +5385,8 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		glow.tween_property(again, "modulate", Color.WHITE, 0.55).set_trans(Tween.TRANS_SINE)
 	if campaign and Save.gold >= _cheapest_upgrade():  # spend the gold first (also after a win: the next stage is a wall without it)
 		var ub := UiKit.button("UPGRADES", func() -> void:
+			if _collecting:
+				return  # a double click must not open the shop over the results
 			await _collect(false)
 			_show_shop(), 84, "secondary")
 		col.add_child(ub)
@@ -5841,9 +5845,8 @@ func _gold_fly_in(amount: int, leaving: bool = true) -> void:
 	if _results_gold_tween != null and _results_gold_tween.is_valid():
 		_results_gold_tween.kill()
 	if leaving:  # on the way out the run's total counts down and the buttons wait
-		for c in _results[1].get_children():
-			if c is Button:
-				c.disabled = true
+		for c in _results[1].find_children("*", "BaseButton", true, false):  # (desktop: they sit in the right column)
+			c.disabled = true
 	var root: Control = _results[0]
 	var origin := root.get_global_rect().position
 	var src := _results_gold_icon.get_global_rect().get_center() - origin
@@ -5904,7 +5907,8 @@ func _gold_fly_in(amount: int, leaving: bool = true) -> void:
 ## Results highlights: damage share per weapon/source as animated bars, plus
 ## chips for the biggest hit, the best streak and the most-killed germ.
 const DMG_LABELS := {"allies": ["Swarm allies", "mode_swarm"], "towers": ["Towers", "mode_nucleus"], "dash": ["Dash", "lunge"],
-	"land": ["Infected land", "mode_infection"], "bomb": ["Bombs", "volatile"], "outbreak": ["Plague", "outbreak"], "symptom": ["Antibiotics", "outbreak"]}
+	"land": ["Infected land", "mode_infection"], "bomb": ["Bombs", "volatile"], "outbreak": ["Plague", "outbreak"], "symptom": ["Antibiotics", "outbreak"],
+	"devour": ["Swallowed", "lunge"], "lysis": ["Lysis", "lysis"], "overkill": ["Overkill", "volatile"], "lab": ["Lab perks", "lab"]}
 
 
 func _dmg_label(src: String) -> Array:
@@ -5913,6 +5917,8 @@ func _dmg_label(src: String) -> Array:
 		if world.evolved.has(src) and _evo_by_weapon.has(src):
 			nm = _evo_by_weapon[src].name
 		return [nm, src, world.evolved.has(src)]
+	if src == "ability" and world.ability != "":
+		return [str(data.lab.abilities[world.ability].get("name", world.ability)), world.ability, false]
 	var l: Array = DMG_LABELS.get(src, [src.capitalize(), "outbreak"])
 	return [GameData.text(bal, l[0]), l[1], false]
 
@@ -6172,7 +6178,7 @@ func _build_pause() -> void:
 			if quit.text == "QUIT RUN":
 				quit.text = "%s AGAIN TO QUIT" % ("CLICK" if UiKit.hover else "TAP")
 			else:
-				_show_results(false))
+				_show_results(world.boss_kill_t >= 0.0 and world.cure_running()))  # quitting while her body still breaks apart is a win
 		btns.add_child(quit)
 	if not _pause[0].visible:
 		UiKit.reveal(_pause)

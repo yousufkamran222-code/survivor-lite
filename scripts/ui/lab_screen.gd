@@ -618,14 +618,16 @@ func _fill_popup(flash: int) -> void:
 	var halo := MetaShop.Halo.new()
 	halo.name = "Halo"
 	halo.color = col
-	halo.custom_minimum_size = Vector2(0, 190)
+	var low := UiKit.wide and n.has("ability")  # its long text made the popup taller than a desktop screen
+	halo.custom_minimum_size = Vector2(0, 118 if low else 190)
 	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ic := UpgradeIcon.make(_icon_key(n, b), col, 132)
+	var px := 96.0 if low else 132.0
+	var ic := UpgradeIcon.make(_icon_key(n, b), col, int(px))
 	ic.name = "Icon"
 	ic.set_anchors_preset(Control.PRESET_CENTER)
-	ic.position = Vector2(-66, -66)
-	ic.size = Vector2(132, 132)
-	ic.pivot_offset = Vector2(66, 66)
+	ic.position = Vector2(-px, -px) / 2.0
+	ic.size = Vector2(px, px)
+	ic.pivot_offset = ic.size / 2.0
 	halo.add_child(ic)
 	body.add_child(halo)
 	var kind := "KEYSTONE" if keystone else ("FORK: PICK ONE" if n.has("fork") else ("ABILITY" if n.has("ability") else str(b.name).to_upper()))
@@ -649,7 +651,7 @@ func _fill_popup(flash: int) -> void:
 		if maxed:
 			fx.add_child(_effect_box("YOUR BONUS", _fx_text(n, lv), pal.ui_accent, true))
 		else:
-			fx.add_child(_effect_box("NOW", _fx_text(n, lv), Color.WHITE if lv > 0 else Color(1, 1, 1, 0.45), false))
+			fx.add_child(_effect_box("NOW", _fx_text(n, lv), Color.WHITE if lv > 0 or int(AbilitiesScreen.free_levels.get(str(n.get("ability", "")), 0)) > 0 else Color(1, 1, 1, 0.45), false))
 			var arrow := MetaShop.Chevron.new()
 			arrow.color = GENE
 			arrow.custom_minimum_size = Vector2(28, 0)
@@ -905,7 +907,7 @@ func _icon_key(n: Dictionary, b: Dictionary) -> String:
 
 
 func _fx_text(n: Dictionary, lv: int) -> String:
-	return Lab.ability_text(cfg, str(n.ability), lv) if n.has("ability") else Lab.effect_text(n, lv)
+	return Lab.ability_text(cfg, str(n.ability), lv + int(AbilitiesScreen.free_levels.get(str(n.ability), 0))) if n.has("ability") else Lab.effect_text(n, lv)
 
 
 func _fixed_label(text: String, px: int, col: Color) -> Label:

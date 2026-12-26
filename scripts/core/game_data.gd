@@ -59,7 +59,13 @@ static func apply_campaign_wording(d: Dictionary) -> void:
 		if it.has("unlock") and u.has("campaign_text"):
 			u["text"] = u.campaign_text
 		if u.has("campaign_goal"):  # stages are crowded: a first run chained 700 kills, so all three streak prizes fell at once
+			if u.has("campaign_stat"):  # B-020: a goal the campaign can't reach (one-weapon decks, the old tutorial's medal) becomes one it can
+				u["or_stat"] = u.stat
+				u["or_goal"] = u.goal
+				u["stat"] = u.campaign_stat
 			u["goal"] = u.campaign_goal
+		if it.has("campaign_desc"):
+			it["desc"] = it.campaign_desc
 	var out := []
 	for a in d.online.achievements:
 		if not bool(a.get("campaign", true)):
@@ -345,6 +351,7 @@ static func _overhaul_lab(d: Dictionary, cfg: Dictionary) -> void:
 				_merge(n, patches[n.id].duplicate(true))
 	_merge(d.lab.tuning, cfg.get("tuning", {}).duplicate(true))
 	_merge(d.lab.genes, cfg.get("genes", {}).duplicate(true))
+	_merge(d.lab.abilities, cfg.get("abilities", {}).duplicate(true))
 
 
 ## crazygamesv2 balance pass 1: the new weapons' evolution upgrades join the
@@ -949,8 +956,8 @@ static func _validate_lab(d: Dictionary, errors: Array) -> void:
 				var ab: Dictionary = d.lab.get("abilities", {}).get(str(n.ability), {})
 				if ab.is_empty():
 					errors.append("lab node %s unlocks unknown ability '%s'" % [n.id, n.ability])
-				elif ab.levels.size() != n.costs.size():
-					errors.append("lab node %s needs one cost per level of %s" % [n.id, n.ability])
+				elif ab.levels.size() < n.costs.size():  # (more is fine: the campaign's free Stasis sits under its Lab levels)
+					errors.append("lab node %s has more levels than %s" % [n.id, n.ability])
 			elif n.effects.is_empty():
 				errors.append("lab node %s has no effects" % n.id)
 			for k in n.effects:

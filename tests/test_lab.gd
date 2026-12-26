@@ -104,7 +104,7 @@ func test_full_lab_costs_and_bonus() -> void:
 
 
 func test_effect_text() -> void:
-	check_eq(Lab.effect_text(_node("tox_burst"), 2), "+10% big hit chance (x2 damage)")
+	check_eq(Lab.effect_text(_node("tox_burst"), 2), "10% big hit chance (x2 damage)")
 	check_eq(Lab.effect_text(_node("mem_feed"), 2), "+0.1 HP per kill")
 	check_eq(Lab.effect_text(_node("mem_last_stand"), 0), "None yet")
 

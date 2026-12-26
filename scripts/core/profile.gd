@@ -64,7 +64,8 @@ func to_dict() -> Dictionary:
 ## loaded save is dropped, so the default applies).
 const SETTING_TYPES := {"cosmetics": TYPE_DICTIONARY, "deck": TYPE_ARRAY, "lab_repriced": TYPE_DICTIONARY,
 	"menu_ads": TYPE_DICTIONARY, "missions": TYPE_DICTIONARY, "virulence": TYPE_DICTIONARY,
-	"hints_seen": TYPE_ARRAY, "mode": TYPE_STRING, "trophies": TYPE_ARRAY}
+	"hints_seen": TYPE_ARRAY, "mode": TYPE_STRING, "trophies": TYPE_ARRAY,
+	"stage_stars": TYPE_DICTIONARY, "seen_features": TYPE_ARRAY, "start_weapon": TYPE_STRING, "fresh_weapon": TYPE_STRING}
 
 
 static func from_dict(d: Dictionary) -> Profile:
@@ -246,6 +247,7 @@ func respec_lab(cfg: Dictionary, now: int) -> int:
 	gold -= price
 	genes += back
 	lab = {}
+	settings["lab_reset_at"] = now  # merge(): an older copy must not bring the refunded nodes back
 	updated_at = now
 	return back
 
@@ -590,7 +592,10 @@ static func merge(a: Profile, b: Profile, lab_cfg: Dictionary = {}) -> Profile:
 	# Lab: nodes keep the higher level, unless the older copy took the other
 	# side of a fork (the newer copy's choice wins). Genes are spendable, so
 	# they come from the newer copy like gold.
+	var respecced := int(m.settings.get("lab_reset_at", 0)) >= older.updated_at and m.settings.has("lab_reset_at")
 	for id in older.lab:
+		if respecced:
+			break  # the Lab was reset after that copy was saved: its nodes were refunded (B-019)
 		var other_side := false
 		for nid in m.lab:
 			var na := Lab.find(lab_cfg, id)
@@ -610,6 +615,17 @@ static func merge(a: Profile, b: Profile, lab_cfg: Dictionary = {}) -> Profile:
 			dst[id] = true
 		if not dst.is_empty():
 			m.onboarding[k] = dst
+	var stars: Variant = older.settings.get("stage_stars", {})  # stage stars: earned on either copy
+	if stars is Dictionary and not stars.is_empty():
+		var mine: Dictionary = m.settings.stage_stars if m.settings.get("stage_stars") is Dictionary else {}
+		for sid in stars:
+			var a_got: Array = mine.get(sid, []) if mine.get(sid) is Array else []
+			var b_got: Array = stars[sid] if stars[sid] is Array else []
+			var both := []
+			for k in maxi(a_got.size(), b_got.size()):
+				both.append((k < a_got.size() and bool(a_got[k])) or (k < b_got.size() and bool(b_got[k])))
+			mine[sid] = both
+		m.settings["stage_stars"] = mine
 	var chests := maxi(Missions.chests(m), Missions.chests(older))  # the Daily Chest track never goes backwards
 	if chests > 0:
 		m.settings["daily_chests"] = chests

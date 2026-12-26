@@ -52,7 +52,7 @@ static func feature_open(d: Dictionary, p: Profile, id: String, cleared: int) ->
 		return true
 	if f.has("or_runs") and int(p.stats.runs) >= int(f.or_runs):
 		return true
-	if id == "lab" and not p.lab.is_empty():
+	if id == "lab" and (not p.lab.is_empty() or p.settings.has("lab_reset_at")):  # (a respec must not close it with your Genes inside)
 		return true
 	return str(f.kind) == "mode" and int(p.record(id).get("runs", 0)) > 0
 

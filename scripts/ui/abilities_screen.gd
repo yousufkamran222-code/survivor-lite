@@ -5,7 +5,7 @@ extends VBoxContainer
 ## Locked ones say which branch unlocks them. main.gd only creates this node.
 
 ## Abilities the campaign hands out ({id: extra levels}).
-static var free: Dictionary = {}
+static var free_levels: Dictionary = {}
 var cfg: Dictionary
 var pal: Dictionary
 var on_back: Callable
@@ -50,8 +50,8 @@ func _card(id: String) -> Control:
 	var a: Dictionary = cfg.abilities[id]
 	var col := GameData.color(a.color)
 	var lab_lv := Lab.ability_level(cfg, Save.profile.lab, id)
-	var lv := lab_lv + int(free.get(id, 0))
-	var equipped := Save.profile.equipped_ability(cfg) == id or (Save.profile.equipped_ability(cfg) == "" and free.has(id))
+	var lv := lab_lv + int(free_levels.get(id, 0))
+	var equipped := Save.profile.equipped_ability(cfg) == id or (Save.profile.equipped_ability(cfg) == "" and free_levels.has(id))
 	var p := PanelContainer.new()
 	var sb := UiKit._box(MetaShop.TILE_BG, 22, 16)
 	sb.set_border_width_all(4 if equipped else 2)

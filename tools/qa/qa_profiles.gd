@@ -49,5 +49,8 @@ static func make(kind: String, data: Dictionary) -> Profile:
 		p.meta_levels[m.id] = (m.costs as Array).size()
 	for c in data.cosmetics.get("items", []):
 		p.cosmetics[c.id] = 1
+	p.lab = Lab.full_owned(data.lab)  # (2026-12-26: it owned no Lab, so no check ever ran with its perks on)
+	p.settings["equipped_ability"] = "mitosis"
+	p.settings["used_upgrade"] = true  # (Early Bloom's level-ups must not open by themselves under a check)
 	p.settings["dev_all_virulence"] = true
 	return p

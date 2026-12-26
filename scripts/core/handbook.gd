@@ -93,11 +93,15 @@ static func _auto(d: Dictionary, p: Profile, flat: Dictionary, kind: String, c: 
 				if str(m.id) == "classic" and GameData.campaign_on(d):
 					continue  # the campaign has no Classic mode
 				var open := Onboarding.unlocked(d, p, str(m.id))
+				var how := Onboarding.unlock_text(d, p, str(m.id)) + "."
+				if GameData.campaign_on(d):  # the side modes open with the stages
+					open = Campaign.feature_open(d, p, str(m.id), p.virulence_cleared("classic"))
+					how = "Clear Stage %d to open it." % int(Campaign.feature(d, str(m.id)).get("stage", 0))
 				var w := int(flat.get("wins_" + str(m.id), 0))
 				var r := int(flat.get("runs_" + str(m.id), 0))
 				out.append({"id": "m_" + str(m.id), "title": str(m.name), "icon": str(m.get("icon", "mode_classic")),
 					"body": str(m.get("desc", "")) + ("\nRuns: %d  ·  Wins: %d" % [r, w] if r > 0 else ""),
-					"locked": not open, "locked_text": Onboarding.unlock_text(d, p, str(m.id)) + ".", "kind": "mode"})
+					"locked": not open, "locked_text": how, "kind": "mode"})
 		"virulence":
 			if not Onboarding.unlocked(d, p, "virulence"):
 				return out
@@ -121,6 +125,14 @@ static func _curveball_line(d: Dictionary, lv: Dictionary) -> String:
 
 
 static func _weapon_status(d: Dictionary, p: Profile, u: Dictionary) -> String:
+	if GameData.campaign_on(d):  # weapons come from the stages, there is no Arsenal to buy them in (B-021)
+		if GameData.stage_weapons(d, p.virulence_cleared("classic"), p.weapons.keys()).has(str(u.id)):
+			return "Owned"
+		var stages: Array = d.stages.get("stages", [])
+		for i in stages.size():
+			if str(stages[i].get("unlock_weapon", "")) == str(u.id):
+				return "Clear Stage %d (%s) to unlock it" % [i + 1, _place(stages[i])]
+		return ""
 	var st := Arsenal.status(d.upgrades, p, str(u.id))
 	match st:
 		"owned":
@@ -133,6 +145,15 @@ static func _weapon_status(d: Dictionary, p: Profile, u: Dictionary) -> String:
 	return ""
 
 
+## A stage's name inside a sentence: "the Lungs", "the Bloodstream".
+static func _place(st: Dictionary) -> String:
+	return "the " + str(st.get("name", "")).capitalize().trim_prefix("The ")
+
+
+static func _sentence(s: String) -> String:
+	return s.left(1).to_upper() + s.substr(1)
+
+
 ## Campaign: each organ's own germ and boss, opening as you reach the organ.
 static func _organ_germs(d: Dictionary, p: Profile) -> Array:
 	var out := []
@@ -141,17 +162,17 @@ static func _organ_germs(d: Dictionary, p: Profile) -> Array:
 	for i in stages.size():
 		var st: Dictionary = stages[i]
 		var open := reached > i
-		var locked_text := "Reach %s to learn about it." % str(st.get("name", "the next organ"))
+		var locked_text := "Reach %s to learn about it." % _place(st)
 		var color := str(st.get("boss", {}).get("color", "#ff2d55"))
 		var tr: Dictionary = st.get("trait", {})
 		if not tr.is_empty():
 			out.append({"id": "g_t_" + str(tr.id), "title": str(tr.name).capitalize(), "icon": "germ", "color": str(st.get("accent", color)),
-				"body": "%s. Lives in the %s." % [str(tr.get("desc", "")), str(st.get("name", ""))], "locked": not open, "locked_text": locked_text, "kind": "germ",
+				"body": "%s. Lives in %s." % [str(tr.get("desc", "")), _place(st)], "locked": not open, "locked_text": locked_text, "kind": "germ",
 				"art": {"row": _enemy_row(d, str(tr.get("enemy", {"clot": "swarm", "puffer": "brute"}.get(str(tr.id), "grunt"))))}})
 		if i > 0:  # stage 1's boss is the Mother Cell above
 			var boss: Dictionary = st.get("boss", {})
 			out.append({"id": "g_b_" + str(st.id), "title": str(boss.get("name", "Boss")).capitalize(), "icon": "germ", "color": color,
-				"body": "The boss of the %s: %s." % [str(st.get("name", "")), str(boss.get("intro", ""))], "locked": not open, "locked_text": locked_text, "kind": "germ",
+				"body": "The boss of %s. %s." % [_place(st), _sentence(str(boss.get("intro", "")))], "locked": not open, "locked_text": locked_text, "kind": "germ",
 				"art": {"boss": str(boss.get("sprite", ""))}})
 	return out
 

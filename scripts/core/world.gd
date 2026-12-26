@@ -1037,6 +1037,11 @@ func next_level_of(id: String) -> int:
 	return int(owned.get(id, 0)) + 1
 
 
+## The stage's boss is dead and the win is on its way.
+func cure_running() -> bool:
+	return _cure_t >= 0.0
+
+
 func enemy_count() -> int:
 	return e_pos.size()
 
@@ -1127,7 +1132,7 @@ func _recompute_stats() -> void:
 			if w.has("heal_on_hit"):
 				w.heal_on_hit *= ep
 		var dmg_mult := 1.0 + float(stats.might) + float(stats.get("arsenal", 0.0)) * _weapons_owned()  # Lab: Arsenal
-		var cd_mult := maxf(0.35, 1.0 - float(stats.haste))
+		var cd_mult := haste_mult(float(stats.haste))
 		if w.has("damage"):
 			w.damage *= dmg_mult
 		if w.has("cooldown"):
@@ -1141,6 +1146,13 @@ func _recompute_stats() -> void:
 			cooldowns[id] = 0.5
 	if ability == "mitosis" and ab_t > 0.0:
 		_build_clone_weapons()
+
+
+## Cooldown multiplier for a weapon speed bonus. The shop and the cards reach
+## +65% (x0.35); anything past that (the Lab's Overclock) still helps, by a
+## smaller step each time, instead of doing nothing (B-018).
+static func haste_mult(h: float) -> float:
+	return 1.0 - h if h <= 0.65 else 0.35 * maxf(0.5, 1.0 - (h - 0.65))
 
 
 func _update_player(dt: float, move: Vector2) -> void:
@@ -1976,7 +1988,8 @@ func _update_weapons(dt: float) -> void:
 				if not _cloning:
 					_update_tcells(w, dt)
 			"mines":  # crazygamesv2 V5: Interferon Mines
-				_update_mines(w, dt)
+				if not _cloning:  # one shared list of mines: the clone only drops into it (B-016: they aged twice as fast)
+					_update_mines(w, dt)
 				cooldowns[id] -= dt
 				if cooldowns[id] > 0.0:
 					continue
@@ -3574,11 +3587,9 @@ func _burst_ring() -> void:
 func _pick_mutation() -> void:
 	mutated_offer = ""
 	mutation_all = false
-	var every := int(bal.get("mutation_every", 0))  # campaign: built into the level-up pacing
-	if float(stats.get("mutation", 0.0)) <= 0.0 and every <= 0:
-		return
-	if every <= 0:
-		every = int(lab_cfg.get("mutation_every", 0))
+	if float(stats.get("mutation", 0.0)) <= 0.0:
+		return  # only ever from the Lab's keystone (B-015: the campaign used to hand them to everyone)
+	var every := int(lab_cfg.get("mutation_every", 0))
 	if every > 0:  # overhaul Lab: every Nth level-up mutates every card instead
 		mutation_all = _lu_count > 0 and _lu_count % every == 0
 		return
@@ -4966,7 +4977,7 @@ func tower_stats(k: int) -> Dictionary:
 	var w: Dictionary = tower_defs[pad_tower[k]].levels[pad_level[k] - 1].duplicate()
 	# Towers grow with the waves (enemy HP does too), plus the player's might.
 	w.damage = float(w.damage) * (1.0 + float(stats.might)) * (1.0 + float(dcfg.tower_growth_per_wave) * maxi(wave - 1, 0))
-	w.cooldown = maxf(0.1, float(w.cooldown) * maxf(0.35, 1.0 - float(stats.haste)))
+	w.cooldown = maxf(0.1, float(w.cooldown) * haste_mult(float(stats.haste)))
 	return w
 
 

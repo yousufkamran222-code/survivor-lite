@@ -28,7 +28,7 @@ func test_overhaul_lab_numbers() -> void:
 	var cfg: Dictionary = _data().lab
 	check_near(float(Lab.find(cfg, "tox_burst").effects.crit), 0.10)
 	check_near(float(Lab.find(cfg, "tox_streak").effects.streak_dmg), 0.03)
-	check_near(float(Lab.find(cfg, "tox_overkill").effects.overkill), 0.34, 0.001, "Overkill unchanged")
+	check_near(float(Lab.find(cfg, "tox_overkill").effects.overkill), 0.3334, 0.001, "Overkill: a third of the excess per level")
 	check_near(float(Lab.find(cfg, "tox_arsenal").effects.arsenal), 0.04)
 	check_near(float(Lab.find(cfg, "tox_overclock").effects.haste), 0.2)
 	check_near(float(Lab.find(cfg, "tox_overclock").effects.max_hp_pct), -0.1)

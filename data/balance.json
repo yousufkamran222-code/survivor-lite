@@ -366,7 +366,9 @@
         "ram_every_s": 0.15,
         "mutation_every": 3
       },
-      "genes": {"boss_kill": 1}
+      "genes": {"boss_kill": 1},
+      "_abilities": "The campaign gives Stasis level 1 to everyone after Stage 2, so its three Lab levels reach a 4th row.",
+      "abilities": {"stasis": {"levels": [{"duration_s": 3.0, "kills": 240}, {"duration_s": 3.5, "kills": 215}, {"duration_s": 4.0, "kills": 190}, {"duration_s": 4.5, "kills": 165}]}}
     },
     "tagline": "You are the white cell. Pop every germ.",
     "_text": "crazygamesv2 V0 (2026-11-29, Yousuf: one fantasy, the white cell fighting germs; Infection is shown as Disinfection, claimed land is clean land). Exact string -> replacement, applied to every data file and to code-built labels (GameData.text) when the overhaul is on. Mode/record ids stay 'infection'.",
