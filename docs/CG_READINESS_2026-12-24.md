@@ -37,7 +37,7 @@ One step per "next". Each ends with tests, checks and a playtest build.
 | 1 | Difficulty curve, clipped card, AZERTY keys | 1, 7 | **done 2026-12-24** |
 | 2 | **Living floors:** painted landmarks through every stage, laid out anew each run | 2 | **done 2026-12-25** |
 | 3 | **First two minutes:** a crowd that refills, half the early pauses, a calm first results screen | 3, 4, 5 | **done 2026-12-26** |
-| 4 | **Readable fights:** damage number sizes and colours by strength, LOW HP warning, banners and tips kept off the action | 6, 7 | Dec 31 |
+| 4 | **Readable fights:** numbers sized by how hard you hit, a real low-health alert, pop-ups off the action | 6, 7 | **done 2026-12-26** |
 | 5 | **Real people:** 5-10 strangers or friends play with no help; watch where they stop. Yousuf's sound pass; a Chromebook and an iPhone | 8 | Jan 1-4 |
 | 6 | Fix what step 5 shows | | Jan 5-7 |
 | 7 | New covers and both trailers in the final look and name | covers | Jan 7-8 |
@@ -83,3 +83,9 @@ Measured with `tools/sim/opening_probe.gd` (new: germs in view each second and l
 - **Rebalanced around it:** Stage 1 damage 1.0 → 0.45 (more, weaker hits), Gut ramp 2.2, Brain 2.7, Relapse 5.2 + 0.6 per stage; gold per kill 0.07 → 0.035, since runs have more kills (gold per run 2,484 → 2,550). Tries per stage on the final numbers, 8 casual accounts: 1.1, 1.6, 2.1, 1.5, 1.8 | Relapse 1.2, 1.9, 2.2, 2.0, 1.9; 63-83 min for all ten.
 - **Results:** in the first three runs at most three unlock cards, the most useful first, then "+N more". "12 READY" on UPGRADES is just "READY" above five.
 - **Streak goals** in the campaign: 300 / 1,500 / 4,000 (were 100 / 250 / 500; a first run often passed all three). Saves that already earned a style keep it (`unlock.or_achievement`). Daily streak goals went up too.
+
+## Step 4 (built)
+- **Damage numbers by strength** (`juice.num_strength`, `WorldView.num_power`): size and colour (white, yellow, orange, red-orange) come from the hit against the run's usual hit (a slow average), so it reads the same at 10 damage and at 10,000. Before, size was the share of the germ's health, so every popped speck printed the biggest orange number and a boss hit the smallest white one. Every hit still shows one; crits and boss openings always stand out; ordinary ones leave sooner and strong ones are drawn on top.
+- **Low health:** a red LOW HEALTH plate under your cell for 1.8 s as you drop under 30% (at most every 5 s), then a big blinking health bar under the cell while it lasts. It was plain grey text.
+- **Pop-ups:** with no boss up, message cards sit at the top (a trophy card used to land under your cell on phones); on desktop the streak counter sits under the pause button instead of mid-screen.
+- Words in the dish (COMMANDER, POPPED!, pad prices) use the game's font.

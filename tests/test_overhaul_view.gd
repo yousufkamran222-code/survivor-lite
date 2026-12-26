@@ -41,3 +41,15 @@ func test_every_stage_floor_has_its_landmarks() -> void:
 		if tex != null:
 			check_eq(Vector2i(tex.get_size()), Vector2i(1024, 512), "%s: 4x2 cells of 256 px" % st.id)
 		check(d.balance.overhaul.landmarks.gain.has(key), "%s has a brightness" % key)
+
+
+func test_numbers_grow_with_the_strength_of_the_hit() -> void:
+	var v: Variant = load("res://scripts/game/world_view.gd")
+	check_near(v.num_power(20, 20, false, false), 0.0, 0.001, "a usual hit is small")
+	check(v.num_power(80, 20, false, false) > 0.4, "four usual hits at once stand out")
+	check_near(v.num_power(400, 20, false, false), 1.0, 0.001, "twenty is huge")
+	check_near(v.num_power(4000, 200, false, false), v.num_power(400, 20, false, false), 0.001, "the same late in a run")
+	check(v.num_power(20, 20, true, false) > 0.6, "a crit always stands out")
+	check(v.num_power(20, 20, false, true) > 0.1, "a boss hit is never the smallest")
+	var j: Dictionary = GameData.load_all().balance.overhaul.juice
+	check(bool(j.num_strength) and float(j.num_small_scale) >= 1.0, "usual hits keep a readable size (his rule: every hit shows)")

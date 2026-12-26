@@ -753,6 +753,12 @@ func _under_player(below: float) -> float:
 	return ((world.p_pos - cam_pos) * cam_zoom).y + size.y * 0.5 + below
 
 
+const LOW_ALERT_S := 1.8
+const LOW_REST_S := 5.0
+var _low_t := 0.0
+var _low_rest := 0.0
+
+
 func _draw_hurt_info() -> void:
 	var font := get_theme_default_font()
 	if _hurt_by_t > 0.0 and _hurt_by != "":
@@ -761,7 +767,27 @@ func _draw_hurt_info() -> void:
 		var y := _under_player(64.0)
 		draw_string_outline(font, Vector2(0, y), _hurt_by, HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(22), 6, Color(0, 0, 0, 0.7 * a))
 		draw_string(font, Vector2(0, y), _hurt_by, HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(22), Color(pal.player_hurt.lightened(0.3), a))
-	if low_hp > 0.35:
+	if lean:  # campaign: a clear alert as you drop low, then the big bar under your cell carries on
+		var dt := get_process_delta_time()
+		_low_rest = maxf(0.0, _low_rest - dt)
+		if low_hp > 0.0:
+			if _low_rest <= 0.0:
+				_low_t = LOW_ALERT_S
+			_low_rest = LOW_REST_S  # not again while you hover around the line
+		_low_t = maxf(0.0, _low_t - dt)
+		if _low_t > 0.0 and low_hp > 0.0:
+			var t := LOW_ALERT_S - _low_t
+			var a := minf(_low_t / 0.3, 1.0)
+			var fs := 34.0 * (1.0 + 0.5 * exp(-9.0 * t))
+			var tw := _stext_w("LOW HEALTH", fs) + 48.0
+			var px := ((world.p_pos - cam_pos) * cam_zoom).x + size.x / 2.0 if world != null else size.x / 2.0
+			var c := Vector2(clampf(px, tw / 2.0 + 12.0, size.x - tw / 2.0 - 12.0), _under_player(118.0))
+			var sb := UiKit._box(Color(0.72, 0.05, 0.16, 0.94 * a), 20, 0)
+			sb.set_border_width_all(3)
+			sb.border_color = Color(1, 1, 1, (0.55 + 0.45 * _beat) * a)
+			draw_style_box(sb, Rect2(c.x - tw / 2.0, c.y - fs * 1.02, tw, fs * 1.45))
+			_stext("LOW HEALTH", c, 1, fs, 6.0, Color(1, 1, 1, a))
+	elif low_hp > 0.35:
 		var a := 0.55 + 0.45 * _beat
 		var y := _under_player(98.0)
 		draw_string_outline(font, Vector2(0, y), "LOW HP", HORIZONTAL_ALIGNMENT_CENTER, size.x, UiKit.fs(30), 8, Color(0, 0, 0, 0.7 * a))
@@ -1467,6 +1493,8 @@ func _draw_streak(w: float) -> void:
 		return  # a boss name card is up: the combo counter waits (critic round 4: they collided on phones)
 	var right := w - 24.0
 	var base_y := 380.0  # right edge, below the toasts and the boss bar
+	if lean and size.x > size.y:
+		base_y = 232.0  # desktop: tucked under the pause button, out of the lane germs come from
 	# The last streak floats up and fades after it breaks.
 	if _streak_end_t < 0.6 and world.streak < streak_show:
 		var k := _streak_end_t / 0.6
@@ -1672,7 +1700,9 @@ func _toast_lane(w: float, tsc: float) -> float:
 				her = me + (at.y - world.p_pos.y) * cam_zoom
 		var clear := func(c: float) -> float: return minf(absf(c - me), absf(c - her))
 		var half := hgt * 0.5 - first * 0.5
-		_lane_low = 1 if float(clear.call(low + half)) > float(clear.call(top + half)) else 0
+		# With no boss up, cards belong at the top: low only if you are right there.
+		var bias := 0.0 if her != me else 160.0
+		_lane_low = 1 if float(clear.call(low + half)) > float(clear.call(top + half)) + bias else 0
 	return low if _lane_low == 1 else top
 
 

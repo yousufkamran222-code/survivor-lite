@@ -202,6 +202,11 @@ func setup(game_data: Dictionary) -> void:
 		_windup.append(float(e.get("windup_s", 1.0)))
 		_fire_range.append(float(e.get("keep_distance", 0.0)) + 220.0)
 	font = ThemeDB.fallback_font
+	if bool(bal.get("overhaul_on", false)):  # the game's own chunky face for words in the dish (not UiKit: benchmarks compile this without autoloads)
+		var df: FontFile = load("res://assets/raw/lilita_one/LilitaOne-Regular.ttf")
+		if df != null:
+			df.fallbacks = [ThemeDB.fallback_font]
+			font = df
 	for ev in game_data.get("evolutions", []):
 		evo_colors[ev.weapon] = GameData.color(ev.color)
 	elite_color = GameData.color(game_data.waves.elites.color)
@@ -307,6 +312,8 @@ func set_world(w: World) -> void:
 	var wj: Dictionary = w.bal.get("juice", {})
 	_num_big = bool(wj.get("num_only_big", false))  # campaign: numbers only for crits, elites and bosses (critic round 4)
 	_num_cap = int(wj.get("num_max", juice.get("num_max", 999)))
+	_num_strength = bool(juice.get("num_strength", false))
+	_num_ref = 0.0
 	if _boss_batch != null:  # campaign: each stage boss has her own silhouette (stages.json boss.sprite)
 		var spr := str(w.boss_def.get("sprite", ""))
 		var path := "res://assets/processed/overhaul/boss_df%s.png" % ("_" + spr if spr != "" else "")
@@ -2517,6 +2524,14 @@ func _draw_top_layer() -> void:
 				# Springy pop: starts big, squashes a little below size, settles.
 				var x: float = f.t / 0.22
 				var punch := pop * exp(-5.0 * x) * cos(9.0 * x)
+				if _num_strength:
+					var p := num_power(float(f.value), _num_ref, f.crit or f.get("gold", false), f.get("boss", false))
+					var ph := base_px * lerpf(float(juice.get("num_small_scale", 1.0)), float(juice.get("num_huge_scale", 2.1)), p) * (1.0 + punch * (0.4 + 0.6 * p))
+					ph *= 1.0 - 0.6 * maxf(0.0, (k - 0.75) / 0.25)
+					var pc := gold if f.crit or f.get("gold", false) else num_power_color(p, f.killed)
+					pc.a = (1.0 - maxf(0.0, (k - 0.75) / 0.25)) * lerpf(small_a, 1.0, minf(p * 3.0, 1.0))
+					shown.append([f, ph, pc, p])
+					continue
 				var h := base_px * (1.0 + big_k * big) * (1.0 + punch)
 				if f.killed:
 					h *= 1.0 + kill_k
@@ -2534,6 +2549,8 @@ func _draw_top_layer() -> void:
 					col.a *= small_a
 				shown.append([f, h, col])
 		_space_numbers(shown)
+		if _num_strength:  # the strongest on top
+			shown.sort_custom(func(a: Array, b: Array) -> bool: return a[3] < b[3])
 		for e in shown:
 			var f: Dictionary = e[0]
 			digits.draw_number(ci, int(f.value), f.pos - Vector2(0, f.get("lift", 0.0)), e[1], e[2])
@@ -2638,10 +2655,15 @@ func _draw_player(ci: CanvasItem) -> void:
 		Strokes.arc(ci, p, r * 1.22, 0, TAU, 32, Color(0.02, 0.02, 0.08, 0.45 * busy), 8.0)
 		Strokes.arc(ci, p, r * 1.22, 0, TAU, 32, Color(1, 1, 1, 0.55 * busy), 3.0)
 	if world.p_hp < world.p_max_hp:
-		var w := 48.0
+		var hf := world.p_hp / world.p_max_hp
+		var low := _num_strength and hf < float(juice.get("lowhp_frac", 0.3))  # nearly dead: a big bar right under your cell, blinking
+		var w := 84.0 if low else 48.0
+		var bh := 11.0 if low else 6.0
 		var pos := p + Vector2(-w / 2.0, r + 10.0)
-		ci.draw_rect(Rect2(pos, Vector2(w, 6)), Color(0, 0, 0, 0.55))
-		ci.draw_rect(Rect2(pos, Vector2(w * world.p_hp / world.p_max_hp, 6)), pal.hp_bar)
+		if low:
+			ci.draw_rect(Rect2(pos - Vector2(3, 3), Vector2(w + 6.0, bh + 6.0)), Color.WHITE if fmod(_view_t, 0.5) < 0.25 else Color("#7a0f22"))
+		ci.draw_rect(Rect2(pos, Vector2(w, bh)), Color(0, 0, 0, 0.9 if low else 0.55))
+		ci.draw_rect(Rect2(pos, Vector2(w * hf, bh)), Color("#ff2e4d") if low else Color(pal.hp_bar))
 
 
 ## A filled circle as one textured quad (perf: draw_circle builds a polygon
@@ -2952,6 +2974,8 @@ func _draw_trail(ci: CanvasItem, now: float) -> void:
 ## instead of a spray), and each hit throws a couple of sparks (budgeted per
 ## frame).
 func _on_hit(ev: Dictionary, max_fx: int) -> void:
+	var amt := maxf(float(ev.get("amount", 0.0)), 1.0)
+	_num_ref = amt if _num_ref <= 0.0 else _num_ref * pow(amt / _num_ref, 0.02)  # what a usual hit is right now
 	if world != null and world.boss_sig == 3 and world.boss_index >= 0 and world.boss_index < world.e_uid.size() and int(ev.get("uid", -1)) == world.e_uid[world.boss_index]:
 		ev["gold"] = true  # her opening: hits on her read gold (size by damage, like any hit)
 	if juice.damage_numbers and (not _num_big or ev.get("crit", false) or ev.get("gold", false) or ev.get("big", false)):
@@ -2987,6 +3011,8 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 				"value": roundi(ev.amount), "frac": float(ev.get("frac", 0.0)), "uid": uid, "life": float(juice.get("num_life_s", 0.55)),
 				"vel": Vector2(randf_range(-spread, spread), -float(juice.get("num_rise", 0.0))), "grav": float(juice.get("num_grav", 0.0)), "killed": false,
 				"crit": ev.get("crit", false), "gold": ev.get("gold", false)}
+			if _num_strength:  # ordinary hits clear the view sooner, big ones linger
+				f.life = float(f.life) * lerpf(0.75, 1.25, num_power(float(f.value), _num_ref, bool(f.crit) or bool(f.gold), on_boss))
 			_add_fx(f, max_fx)
 			_num_by_uid[uid] = f
 			_last_nums.append(f)
@@ -3003,6 +3029,30 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 		for n in 2:
 			var a := dir.angle() + randf_range(-0.7, 0.7) if dir != Vector2.ZERO else randf() * TAU
 			_add_fx({"kind": "dot", "pos": ev.pos, "vel": Vector2(cos(a), sin(a)) * randf_range(180, 320), "color": Color(1, 0.95, 0.75), "r": 2.5, "life": 0.14}, max_fx + 20)
+
+
+var _num_ref := 0.0  # a usual hit (slow geometric average of this run's hits)
+var _num_strength := false  # juice.num_strength: size and colour by how hard the hit was
+
+
+## How big a number reads, 0 (a usual hit) .. 1 (huge): its size against the
+## run's usual hit, so it means the same at 10 damage as at 10,000. (Share of
+## the germ's health put every popped speck at full size and a boss hit at the
+## smallest.)
+static func num_power(value: float, ref: float, special: bool, on_boss: bool) -> float:
+	var p := clampf(log(maxf(value, 1.0) / maxf(ref, 1.0) / 1.5) / log(8.0), 0.0, 1.0)
+	if special:
+		p = maxf(p, 0.65)
+	return maxf(p, 0.2) if on_boss else p
+
+
+## Pale for usual hits, then yellow, orange, red-orange.
+static func num_power_color(p: float, killed: bool) -> Color:
+	if p < 0.3:
+		return Color("#ffffff").lerp(Color("#ffe066"), maxf(p / 0.3, 0.25 if killed else 0.0))
+	if p < 0.65:
+		return Color("#ffe066").lerp(Color("#ffa52e"), (p - 0.3) / 0.35)
+	return Color("#ffa52e").lerp(Color("#ff5a2a"), (p - 0.65) / 0.35)
 
 
 ## A number that only just appeared on this spot (a packed crowd used to print
