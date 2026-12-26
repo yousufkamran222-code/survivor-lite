@@ -116,13 +116,15 @@ func _secs(s: float) -> void:
 		await process_frame
 
 
-func _until(f: Callable, s: float = 5.0) -> bool:
+func _until(cond: Callable, s: float = 5.0) -> bool:
 	var t := Time.get_ticks_msec() + int(s * 1000.0)
-	while not f.call():
-		if Time.get_ticks_msec() > t:
-			return false
+	var left := ceili(s * 60.0)  # frames too, like _secs
+	while Time.get_ticks_msec() < t or left > 0:
+		if cond.call():
+			return true
+		left -= 1
 		await process_frame
-	return true
+	return cond.call()
 
 
 # --------------------------------------------------------------- events
