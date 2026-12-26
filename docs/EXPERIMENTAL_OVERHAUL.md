@@ -28,7 +28,7 @@ A review of the whole game (with fresh eyes) said CrazyGames would not take it; 
 - **Signature move:** a dash **swallows** small germs (`balance.devour`, overhaul only): it heals a little, brings the next dash sooner, the cell swells, gulp sound, "GULP xN".
 - **A first stage casual players can win:** the casual bot won Stage 1 2% of the time, now about 9 in 10; passive players dead inside a minute 79% -> about 6%. Stages 2-5 about 35-60% with the upgrades a player has by then. First-pass stages are softened (`stages[].first_overrides`); Relapse keeps its old strength. The casual bot now flees from germ edges, dodges close shots and half the boss slams (`--player casual|wander|bot`).
 - **First screen:** closer desktop camera (`landscape_view_height` 620), bigger germs and cell, brighter floors, violet spores, a crowd from second 0.
-- **Clutter and pacing:** numbers only for crits/elites/bosses, no skill tips for two runs, about a third fewer level-ups (every third is a MUTATION: 2 levels), one-line death tip.
+- **Clutter and pacing:** numbers only for crits/elites/bosses, no skill tips for two runs, about a third fewer level-ups (every third was a MUTATION: 2 levels; taken out 2026-12-26, they belong to the Lab's keystone), one-line death tip.
 - **Menu:** locked buttons replaced by one "Clear Stage N to open ..." line.
 - **Not done:** the shop's per-tier values (changing them would undo the balance above; a first visit already buys ~20 tiers), and nothing about sound or real-device frame rate, which this sandbox can't judge.
 

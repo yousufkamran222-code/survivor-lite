@@ -8,6 +8,8 @@ extends SceneTree
 ## Split over processes with --part k/n. Exit code 1 if a step does nothing.
 
 const DT := 1.0 / 30.0
+## Luck or a rare moment: a short fight often shows no difference. tests/test_lab.gd checks these.
+const BY_TESTS := ["gen_treasure", "fla_phase"]
 const STAGE := 6  # a Relapse stage: enough hits taken for the defensive perks to matter
 
 var data := {}
@@ -29,6 +31,8 @@ func _initialize() -> void:
 	GameData.apply_overhaul(data, true)
 	var jobs := []  # [label, what it has at n - 1, what it has at n]
 	for node in Lab.nodes(data.lab):
+		if BY_TESTS.has(str(node.id)):
+			continue
 		for lv in range(1, Lab.max_level(node) + 1):
 			jobs.append(["lab", "%s %d" % [node.id, lv], {"lab": {node.id: lv - 1}}, {"lab": {node.id: lv}}])
 	for m in data.meta:

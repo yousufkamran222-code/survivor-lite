@@ -89,3 +89,10 @@ Measured with `tools/sim/opening_probe.gd` (new: germs in view each second and l
 - **Low health:** a red LOW HEALTH plate under your cell for 1.8 s as you drop under 30% (at most every 5 s), then a big blinking health bar under the cell while it lasts. It was plain grey text.
 - **Pop-ups:** with no boss up, message cards sit at the top (a trophy card used to land under your cell on phones); on desktop the streak counter sits under the pause button instead of mid-screen.
 - Words in the dish (COMMANDER, POPPED!, pad prices) use the game's font.
+
+## Bug sweep (2026-12-26, his request; between steps 4 and 5)
+He noticed MUTATION level-ups every third level with nothing in the Lab. They were built into every stage (12-22), so the whole game was searched for the same kind of fault: something shown, sold or promised that the campaign gives away, ignores or can't deliver. All fixed; the list is `docs/BUGS.md` B-015 to B-026.
+- **Balance without the free mutations:** XP 5 + 5n + 0.05n² (was 5 + 9n + 0.15n² with every 2nd level-up doubled), Lungs XP x1.0, Gut x0.74, damage taken on the first pass of Stage 1 0.38 and Stage 2 0.47, Relapse ramp 4.8 + 0.6 per stage. More level-ups than before: about one every 8 s in Stage 1's first two minutes (was every 12 s, half of them doubled); the first four still come at 6, 17, 26 and 36 s. Tries per stage, 8 casual accounts: 1.2, 1.2, 1.5, 1.9, 2.0 | Relapse 2.1, 1.5, 1.2, 2.0, 2.9.
+- **New check:** `tools/qa/perk_audit.gd` plays the same fight with and without every level of every Lab node, shop item and card and reports any that change nothing. Run it after changing a stage override, a perk or a cap.
+- **Checks that were blind:** `run_tests.gd` now fails on a script error inside a test; the QA tools' rich profile owns a full Lab; the layout checker opens the campaign's own pages and popups; the monkey beats bosses, uses abilities and watches for free mutations.
+
