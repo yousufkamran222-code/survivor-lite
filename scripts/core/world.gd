@@ -569,6 +569,7 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	for e in enemy_defs:
 		by_id[e.id] = e
 	director = SpawnDirector.new(data.waves, by_id, rng)
+	director.crowd_count = _near_crowd
 	if bal.has("territory") and bal.territory.get("enabled", false):
 		terr = Territory.new(bal.territory)
 		dish_r = terr.radius
@@ -1043,6 +1044,19 @@ func enemy_count() -> int:
 ## Hostile enemies only (excludes converted allies).
 func hostile_count() -> int:
 	return e_pos.size() - ally_count
+
+
+## Hostiles on screen or about to be (SpawnDirector's minimum crowd): those you
+## have outrun still live far behind, but they don't fill the screen.
+func _near_crowd() -> int:
+	var bx := float(bal.perf.get("spawn_box_x", 0.0))
+	var half := Vector2(bx, float(bal.perf.get("spawn_box_y", bx))) if bx > 0.0 else Vector2(480.0, 760.0)  # landscape: the spawn box; else a phone's view and a margin
+	var r := Rect2(p_pos - half, half * 2.0).grow(130.0)
+	var n := 0
+	for i in e_pos.size():
+		if e_team[i] == 0 and r.has_point(e_pos[i]):
+			n += 1
+	return n
 
 
 func is_ally(i: int) -> bool:

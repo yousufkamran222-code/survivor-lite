@@ -53,7 +53,10 @@ static func earned(item: Dictionary, p: Profile, flat: Dictionary = {}) -> bool:
 		"challenge", "prestige":
 			if flat.is_empty():
 				flat = p.flat()
-			return float(flat.get(str(item.unlock.stat), 0)) >= float(item.unlock.goal)
+			if float(flat.get(str(item.unlock.stat), 0)) >= float(item.unlock.goal):
+				return true
+			# Earned when its goal was lower (the campaign raised the streak goals): stays yours.
+			return p.achievements.has(str(item.unlock.get("or_achievement", "-")))
 	return false
 
 

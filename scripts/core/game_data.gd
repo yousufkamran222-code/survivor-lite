@@ -58,6 +58,8 @@ static func apply_campaign_wording(d: Dictionary) -> void:
 		var u: Dictionary = it.get("unlock", {})
 		if it.has("unlock") and u.has("campaign_text"):
 			u["text"] = u.campaign_text
+		if u.has("campaign_goal"):  # stages are crowded: a first run chained 700 kills, so all three streak prizes fell at once
+			u["goal"] = u.campaign_goal
 	var out := []
 	for a in d.online.achievements:
 		if not bool(a.get("campaign", true)):
@@ -65,6 +67,7 @@ static func apply_campaign_wording(d: Dictionary) -> void:
 		var c: Dictionary = a.duplicate()
 		c["name"] = a.get("campaign_name", a.name)
 		c["desc"] = a.get("campaign_desc", a.desc)
+		c["goal"] = a.get("campaign_goal", a.goal)
 		out.append(c)
 	d.online.achievements = out
 

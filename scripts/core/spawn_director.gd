@@ -90,10 +90,50 @@ func update(dt: float, t: float, alive: int) -> Array:
 		var ev: Dictionary = waves.events[i]
 		if not _done_events.has(i) and t >= float(ev.t):
 			_done_events[i] = true
-			out.append({"id": ev.enemy, "count": int(ev.count), "pattern": ev.get("pattern", "ring")})
+			out.append({"id": ev.enemy, "count": int(ev.count), "pattern": ev.get("pattern", "ring"), "radius": float(ev.get("radius", 0.0))})
 	budget = minf(budget + budget_rate(t) * budget_mult * lull_mult * script_mult * dt, float(waves.max_budget_bank))
 	_spend(pool_at(t), alive, out)
+	_fill_crowd(dt, t, alive, out)
 	return out
+
+
+var _crowd_t := 0.0
+var crowd_count := Callable()  # World: germs around the player (stragglers far off screen fill nothing)
+
+
+## The smallest crowd a moment should have (waves.crowd: curve [[t, germs]]),
+## so clearing the screen never leaves it empty: while fewer germs are alive,
+## a small group of cheap ones joins every `every_s`, whatever the budget says.
+## Off without `waves.crowd` (no RNG draws: other builds stay byte-identical),
+## and while a stage boss lives.
+func _fill_crowd(dt: float, t: float, alive: int, out: Array) -> void:
+	var c: Dictionary = waves.get("crowd", {})
+	if c.is_empty() or no_elites:
+		return
+	_crowd_t += dt
+	if _crowd_t < float(c.get("every_s", 0.5)):
+		return
+	_crowd_t = 0.0
+	var ordered := 0
+	for o in out:
+		ordered += int(o.count)
+	var want := crowd_floor(t) * minf(lull_mult, 1.0) * script_mult * minf(budget_mult, 1.0)
+	var near: int = crowd_count.call() if crowd_count.is_valid() else alive
+	var miss := mini(ceili(want) - near - ordered, int(waves.max_alive) - alive - ordered)
+	if miss <= 0:
+		return
+	var types: Array = c.types
+	out.append({"id": types[rng.randi() % types.size()], "count": mini(miss, int(c.get("group", 6))), "pattern": "cluster"})
+
+
+func crowd_floor(t: float) -> float:
+	var curve: Array = waves.get("crowd", {}).get("curve", [])
+	if curve.is_empty():
+		return 0.0
+	for i in range(1, curve.size()):
+		if t <= float(curve[i][0]):
+			return remap(maxf(t, float(curve[0][0])), float(curve[i - 1][0]), float(curve[i][0]), float(curve[i - 1][1]), float(curve[i][1]))
+	return float(curve[-1][1])
 
 
 # ------------------------------------------------- Nucleus mode: wave table

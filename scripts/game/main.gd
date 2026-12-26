@@ -5255,7 +5255,10 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			k += 1
 		rv.add_child(flow)
 	if not unlocks.is_empty():
-		rv.add_child(_unlock_cards(unlocks, animate, t))
+		var few := campaign and int(Save.profile.stats.runs) <= 3
+		if few:  # the most useful first: weapon and modes, cell, trophies (they pay gold), then styles
+			unlocks.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return UNLOCK_ORDER.find(str(a.kind)) < UNLOCK_ORDER.find(str(b.kind)))
+		rv.add_child(_unlock_cards(unlocks, animate, t, few))
 	if overhaul and not _prologue and _new_achievements.is_empty():
 		var nt := _next_trophy_row()
 		if nt != null:
@@ -5383,7 +5386,8 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			await _collect(false)
 			_show_shop(), 84, "secondary")
 		col.add_child(ub)
-		_badge(ub, "%d READY" % _affordable_upgrades())  # (critic round 4: say what the gold buys)
+		var ready := _affordable_upgrades()
+		_badge(ub, "%d READY" % ready if ready <= 5 else "READY")  # (critic round 4: say what the gold buys; "12 READY" after one death read as homework)
 	var menu := _text_button("Menu", _collect.bind(false))
 	col.add_child(menu)
 	_two_columns(col, split_at)
@@ -5420,6 +5424,9 @@ func _passive_total(def: Dictionary, nl: int) -> String:
 ## Results: where today's three missions stand after this run.
 ## What this run unlocked, as picture cards (overhaul builds): the new weapon,
 ## cell, styles and trophy tiers. Each is {kind, name, icon, accent}.
+const UNLOCK_ORDER := ["NEW WEAPON", "UNLOCKED", "NEW CELL", "TROPHY", "NEW STYLE"]
+
+
 func _unlock_items(stage_clear: bool) -> Array:
 	var out := []
 	var px := 76.0 if landscape else 62.0
@@ -5462,7 +5469,9 @@ func _unlock_items(stage_clear: bool) -> Array:
 
 
 ## The cards, popping in one at a time, and where the trophy gold waits.
-func _unlock_cards(items: Array, animate: bool, t: float) -> Control:
+## `few`: a new player's first runs show three and count the rest (a wall of
+## six cards after a first death hid the gold and the TRY AGAIN).
+func _unlock_cards(items: Array, animate: bool, t: float, few: bool = false) -> Control:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	var flow := HFlowContainer.new()
@@ -5474,6 +5483,10 @@ func _unlock_cards(items: Array, animate: bool, t: float) -> Control:
 	var width := floorf(minf(172.0, (room - 8.0 * (items.size() - 1)) / items.size())) if items.size() <= 5 else floorf((room - 24.0) / 4.0)
 	var narrow := width < 125.0
 	var shown := items.size() if items.size() <= 8 else 7
+	if few and items.size() > 3:
+		shown = 3
+		width = 156.0
+		narrow = false
 	var gold := 0
 	for it in items:
 		gold += int(it.get("gold", 0))
@@ -5516,7 +5529,7 @@ func _unlock_cards(items: Array, animate: bool, t: float) -> Control:
 			_pop_card(card, t + 0.9 + 0.38 * k, k)
 	if items.size() > shown:
 		var more := UiKit.label("+%d more" % (items.size() - shown), 22, pal.ui_accent)
-		more.custom_minimum_size.x = width
+		more.custom_minimum_size.x = room if few else width
 		flow.add_child(more)
 	v.add_child(flow)
 	if gold > 0:

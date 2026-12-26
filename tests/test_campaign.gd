@@ -187,3 +187,61 @@ func test_campaign_handbook_and_wording() -> void:
 	check_eq(str(d.difficulty.name), "Difficulty")
 	for it in d.cosmetics.items:
 		check(not str(it.get("unlock", {}).get("text", "")).contains("Virulence"), "stage wording: %s" % it.id)
+
+
+func _fresh_stage(k: int) -> World:
+	var d := GameData.load_all()
+	GameData.apply_crazygames_build(d, true)
+	GameData.apply_overhaul(d, true)
+	var sd := GameData.apply_stage(d, k)
+	GameData.apply_deck(sd, GameData.stage_weapons(d, k, []))
+	var w := World.new(sd, 77, {})
+	w.emit_events = false
+	return w
+
+
+func test_a_stage_opens_with_germs_around_you() -> void:
+	var w := _fresh_stage(0)
+	for i in 6:
+		w.step(1.0 / 30.0, Vector2.ZERO)
+	var close := 0
+	for p in w.e_pos:
+		close += 1 if p.distance_to(w.p_pos) < 460.0 else 0
+	check(close >= 30, "the opening rings use their radius (%d germs close by)" % close)
+
+
+func test_the_crowd_refills_after_a_clear() -> void:
+	var w := _fresh_stage(0)
+	w.bal.debug["invincible"] = true
+	w.time = 60.0
+	var want := w.director.crowd_floor(60.0)
+	check(want >= 40.0, "minute two has a minimum crowd (%.0f)" % want)
+	w.director.budget_mult = 1.0
+	var n := 0
+	for i in 8:  # orders only: nobody dies in between
+		for o in w.director.update(0.3, 60.0, 0):
+			n += int(o.count)
+	check(n >= 30, "an empty screen gets a crowd in about 2 s (%d ordered)" % n)
+	w.director.no_elites = true  # a boss is up
+	w.director.budget = 0.0
+	w.director._next_pick = {}
+	var quiet := w.director.update(0.3, 60.0, 0).filter(func(o: Dictionary) -> bool: return int(o.count) == 7)
+	check(quiet.is_empty(), "no refill during a boss fight")
+
+
+func test_streak_prizes_are_spread_out_and_never_taken_back() -> void:
+	var d := GameData.load_all()
+	var rainbow := Cosmetics.find(d.cosmetics, "rainbow")
+	var had := Profile.new()
+	had.stats["best_streak"] = 667
+	had.achievements["streak_500"] = 1  # earned at the old goal
+	GameData.apply_overhaul(d, true)
+	GameData.apply_campaign_wording(d)
+	var goals: Array = d.online.achievements.filter(func(a: Dictionary) -> bool: return str(a.stat) == "best_streak").map(func(a: Dictionary) -> int: return int(a.goal))
+	check_eq(goals, [300, 1500, 4000])
+	rainbow = Cosmetics.find(d.cosmetics, "rainbow")
+	check_eq(int(rainbow.unlock.goal), 4000, "the prize follows its trophy")
+	check(Cosmetics.earned(rainbow, had), "a save that already had it keeps it")
+	var fresh := Profile.new()
+	fresh.stats["best_streak"] = 667
+	check(not Cosmetics.earned(rainbow, fresh), "a new player still has it to chase")

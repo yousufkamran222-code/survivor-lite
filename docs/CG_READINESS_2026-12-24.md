@@ -36,7 +36,7 @@ One step per "next". Each ends with tests, checks and a playtest build.
 |---|---|---|---|
 | 1 | Difficulty curve, clipped card, AZERTY keys | 1, 7 | **done 2026-12-24** |
 | 2 | **Living floors:** painted landmarks through every stage, laid out anew each run | 2 | **done 2026-12-25** |
-| 3 | **First two minutes:** fuller screen sooner, fewer and better-spaced level-ups with the same total power, calmer first results screen | 3, 4, 5 | Dec 29 |
+| 3 | **First two minutes:** a crowd that refills, half the early pauses, a calm first results screen | 3, 4, 5 | **done 2026-12-26** |
 | 4 | **Readable fights:** damage number sizes and colours by strength, LOW HP warning, banners and tips kept off the action | 6, 7 | Dec 31 |
 | 5 | **Real people:** 5-10 strangers or friends play with no help; watch where they stop. Yousuf's sound pass; a Chromebook and an iPhone | 8 | Jan 1-4 |
 | 6 | Fix what step 5 shows | | Jan 5-7 |
@@ -65,3 +65,21 @@ Steps 5 and 7 matter most: they are the two things a reviewer sees that no tool 
 - Side modes use them too; Nucleus only gets the small bits, since big pieces hid its build pads.
 - Cost (bench_cost, stages 2 and 5): draw calls unchanged, no extra view time. The floor tiles are now stored lossy (0.98), which made room for the new art.
 - Also fixed: on desktop, Nucleus' wave counter ran under the pause button's P chip.
+
+## Step 3 (built)
+Measured with `tools/sim/opening_probe.gd` (new: germs in view each second and level-up times for a fresh casual account, desktop or phone view).
+
+| Stage 1, desktop | Before | Now |
+|---|---|---|
+| Nearly empty screen (< 10 germs), 1:00-2:00 | 30-66% of the time | 5-30% |
+| Germs in view, 1:00-2:00 | 15-30 | 28-43 |
+| Level-ups in the first 41 s / first minute | 6 / 8 | 3 / 5 |
+| Trophies and styles after a typical first death | 6 | 3 |
+| Trophy gold waiting after it | 1,100 | 300 |
+
+- **Minimum crowd** (`waves.crowd` in `stages.json` `waves_overrides`, `SpawnDirector._fill_crowd`): while fewer germs are around you than the curve asks, cheap ones join. Counts only germs near the screen (`World._near_crowd`). Off in boss fights. Builds without `waves.crowd` are unchanged.
+- **Bug:** the opening rings' `radius` was never passed on, so every stage opened empty. Now you start surrounded. Later rings come from the edge (no pop-ins); the second and third arrive at 5 and 17 s. The lulls are shorter and shallower.
+- **Levels:** XP 3 + 3n + 0.35n² → 5 + 9n + 0.15n², and every 2nd level-up (was 3rd) is a MUTATION, so fewer stops give about the same power by the boss.
+- **Rebalanced around it:** Stage 1 damage 1.0 → 0.45 (more, weaker hits), Gut ramp 2.2, Brain 2.7, Relapse 5.2 + 0.6 per stage; gold per kill 0.07 → 0.035, since runs have more kills (gold per run 2,484 → 2,550). Tries per stage, 8 casual accounts: 1.2, 1.1, 2.1, 1.6, 1.4 | 1.8, 1.6, 2.2, 1.6, 1.4. (Run before the last XP change; Stages 1 and 3 re-checked with it: 14/16 and 11/16 wins, against 19/20 and 12/16.)
+- **Results:** in the first three runs at most three unlock cards, the most useful first, then "+N more". "12 READY" on UPGRADES is just "READY" above five.
+- **Streak goals** in the campaign: 300 / 1,500 / 4,000 (were 100 / 250 / 500; a first run often passed all three). Saves that already earned a style keep it (`unlock.or_achievement`). Daily streak goals went up too.

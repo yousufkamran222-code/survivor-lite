@@ -207,7 +207,7 @@ func test_daily_rewards_wait_to_be_claimed_then_pay_once() -> void:
 	check(Missions.claim(p, cfg, st, "s_streak_600", 7, _ctx()).is_empty(), "not done yet")
 	var again := Missions.record_run(p, cfg, _run2({"won": true, "kills": 4000}), day, ["classic"], 8, _ctx())
 	check(again.is_empty(), "a finished daily never completes twice")
-	var last := Missions.record_run(p, cfg, _run2({"best_streak": 700}), day, ["classic"], 9, _ctx())
+	var last := Missions.record_run(p, cfg, _run2({"best_streak": 1700}), day, ["classic"], 9, _ctx())
 	check_eq(last.size(), 2, "the last one + the all-done bonus (both waiting)")
 	check(Missions.bonus_ready(st))
 	var all := Missions.claim_all(p, cfg, st, 10, _ctx())
