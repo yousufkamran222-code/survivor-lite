@@ -106,9 +106,13 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
+## Real seconds and as many frames: animations count frames under --fixed-fps,
+## so on a busy machine a wall-clock wait alone tapped cards still sliding in.
 func _secs(s: float) -> void:
 	var t := Time.get_ticks_msec() + int(s * 1000.0)
-	while Time.get_ticks_msec() < t:
+	var left := ceili(s * 60.0)
+	while Time.get_ticks_msec() < t or left > 0:
+		left -= 1
 		await process_frame
 
 
