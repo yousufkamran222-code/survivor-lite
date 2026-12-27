@@ -149,7 +149,7 @@ func _build_steps() -> void:
 			main._ask_quit()],
 	]
 	var gd := GameData.load_all()
-	var cats: Array = Handbook.categories(gd, Profiles.make("rich", gd), main.overhaul)
+	var cats: Array = Handbook.categories(main._guide_data(), Profiles.make("rich", gd), main.overhaul)  # the pages this build shows
 	for ci in cats.size():
 		steps.append(["handbook_%d" % ci, func() -> void:
 			if main._quit_pop != null:
@@ -256,14 +256,14 @@ func _run_steps(m: String) -> Array:
 func _menu_screen(show: Callable) -> void:
 	if main.screen != "menu" or main.stages_build:  # (the campaign's popups close with it)
 		main._show_menu()
-	for p in [main._quit_pop, main._mode_pick]:
+	for p in [main._quit_pop, main._mode_pick, main._stage_pop, main._start_pop, main._chest_pop]:
 		if p != null and is_instance_valid(p[0]):
 			p[0].visible = false
 	show.call()
 
 
 func _fresh_run(m: String) -> void:
-	for p in [main._quit_pop, main._mode_pick]:
+	for p in [main._quit_pop, main._mode_pick, main._stage_pop, main._start_pop, main._chest_pop]:
 		if p != null and is_instance_valid(p[0]):
 			p[0].visible = false
 	if main._cheat_menu != null:
