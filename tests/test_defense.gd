@@ -368,8 +368,25 @@ func test_wave_finishes_spawning_with_unaffordable_leftover() -> void:
 	var by_id := {}
 	for e in data().enemies:
 		by_id[e.id] = e
-	var sd := SpawnDirector.new(data().waves, by_id, RandomNumberGenerator.new())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var sd := SpawnDirector.new(data().waves, by_id, rng)
 	sd.start_wave({"duration": 1.0, "budget": 4.5, "enemies": ["grunt", "brute"], "vents": [0]})
 	for i in 200:
 		sd.update_wave(1.0 / 60.0, 0)
 	check(sd.wave_spawned(), "wave ends even if the leftover can't buy the picked enemy")
+
+
+func test_bolt_spire_damage_is_the_towers() -> void:
+	var w := _world()
+	for i in w.tower_defs.size():
+		if w.tower_defs[i].weapon == "bolt":
+			w.pad_tower[0] = i
+	w.p_pos = w.pad_pos[0] + Vector2(0, 5000)
+	w._add_enemy("brute", w.pad_pos[0] + Vector2(80, 0))
+	for i in 240:
+		w._rebuild_grid()
+		w._update_towers(DT)
+		w._update_bullets(DT)
+	check(float(w.damage_by.get("towers", 0.0)) > 0.0, "it hits")
+	check(not w.damage_by.has("bolt"), "and never as your Pulse Bolt")

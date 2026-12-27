@@ -64,7 +64,7 @@ static func features_at(d: Dictionary, cleared: int) -> Array:
 
 static func stars_of(p: Profile, stage_id: String) -> Array:
 	var all: Dictionary = p.settings.get("stage_stars", {})
-	var got: Array = all.get(stage_id, [])
+	var got: Array = all[stage_id] if all.get(stage_id) is Array else []
 	var out := []
 	for k in 3:
 		out.append(k < got.size() and bool(got[k]))

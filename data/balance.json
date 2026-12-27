@@ -653,6 +653,7 @@
     "splat_alpha": 0.6,
     "num_pop": 0.7,
     "num_merge_s": 0.3,
+    "num_merge_max_s": 0.6,
     "num_big_scale": 0.7,
     "num_life_s": 0.7,
     "num_rise": 260,

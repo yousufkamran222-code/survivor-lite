@@ -77,6 +77,11 @@ func _run_all() -> void:
 	await _scenario("mouse only: every screen and back", _mouse_screens)
 	await _scenario("Backspace / Esc leaves every screen", _keys_back)
 	await _scenario("tooltips never cover their button", _tooltips)
+	await _scenario("a closing shop / Lab popup can't be bought from", _fading_popup)
+	await _scenario("Enter opens a tile after a mouse drag", _drag_then_enter)
+	await _scenario("Side Effect card locked while a pick flies", _side_mid_pick)
+	await _scenario("Android Back: pause settings -> pause", _back_from_settings)
+	await _scenario("results UPGRADES still opens after an ad", _upgrades_after_ad)
 	print("INPUT %s: %d scenario(s) failed" % ["FAIL" if fails > 0 else "ok", fails])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save.path))
 	quit(1 if fails > 0 else 0)
@@ -648,3 +653,134 @@ func _tooltip_rect() -> Rect2:
 	if t is Control and (t as Control).visible:
 		return (t as Control).get_global_rect()
 	return Rect2()
+
+
+# ---------------------------------------------- the 2026-12-27 audit's fixes
+
+func _screen_of(n: Node, cls: String) -> Node:
+	for ch in n.get_children():
+		if ch is Control and ch.is_visible_in_tree() and ch.get_script() != null and ch.get_script().get_global_name() == cls:
+			return ch
+		var r := _screen_of(ch, cls)
+		if r != null:
+			return r
+	return null
+
+
+func _fading_popup() -> void:  # B-031
+	main._hide_all()
+	main._show_menu()
+	await _frames(10)
+	for which in ["MetaShop", "LabScreen"]:
+		save.profile.meta_levels.clear()
+		save.profile.lab.clear()
+		var scr: Node
+		if which == "MetaShop":
+			main._show_shop()
+			await _frames(10)
+			scr = _screen_of(main, which)
+			scr._open(GameData.shop_items(main.data, save.profile)[0])
+		else:
+			main._show_lab()
+			await _frames(10)
+			scr = _screen_of(main, which)
+			var br: Dictionary = main.data.lab.branches[0]
+			scr._open(br.nodes[0], br)
+		await _secs(0.4)
+		var buy: Button = _all_buttons(scr._popup, []).filter(func(b: Button) -> bool: return b.size.y > 100.0).back()
+		var had := [save.gold, save.profile.genes]
+		var at := _center(buy)
+		scr._close_popup(true)
+		await _click(at)
+		if had != [save.gold, save.profile.genes]:
+			_bad("S2 %s: its fading popup still spent %s -> %s" % [which, had, [save.gold, save.profile.genes]])
+		await _secs(0.3)
+	main._show_menu()
+
+
+func _drag_then_enter() -> void:  # B-032
+	await _frames(10)
+	main._show_shop()
+	await _secs(0.4)
+	var scr := _screen_of(main, "MetaShop")
+	var from := _center(scr._scroll)
+	for k in 5:  # press, three moves, release
+		var e: InputEventMouse
+		if k in [0, 4]:
+			e = InputEventMouseButton.new()
+			(e as InputEventMouseButton).button_index = MOUSE_BUTTON_LEFT
+			(e as InputEventMouseButton).pressed = k == 0
+		else:
+			e = InputEventMouseMotion.new()
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT if k < 4 else 0
+		e.position = _win(from + Vector2(0, -30.0 * mini(k, 3)))
+		e.global_position = e.position
+		Input.parse_input_event(e)
+		await _frames(2)
+	if scr._popup != null:
+		_bad("S2 letting go of a drag opened the tile under it")
+	for k in 8:
+		if main.nav.cur != null and scr._scroll.is_ancestor_of(main.nav.cur):
+			break
+		await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	await _frames(5)
+	if scr._popup == null:
+		_bad("S2 Enter on a shop tile did nothing after a drag")
+	else:
+		scr._close_popup()
+	main._show_menu()
+
+
+func _side_mid_pick() -> void:  # B-033
+	await _run("swarm")
+	var w: World = main.world
+	w.pending_levelups = 1
+	w._open_levelup()
+	w.side_offer = "glass"
+	main._show_levelup()
+	await _secs(1.0)
+	var n := _levels()
+	main._cards[0].pressed.emit()
+	await _frames(2)
+	await _key(KEY_1 + main._cards.size())
+	await _secs(0.6)
+	if not w.side_taken.is_empty() or _levels() <= n:
+		_bad("S2 the Side Effect replaced the card already picked (levels %d -> %d, sides %s)" % [n, _levels(), w.side_taken])
+	main._hide_all()
+	main._show_menu()
+
+
+func _back_from_settings() -> void:
+	await _run()
+	main._pause_run()
+	await _frames(5)
+	_find(main._pause[1], "SETTINGS").pressed.emit()
+	await _frames(5)
+	main._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _frames(5)
+	if main.screen != "paused" or _screen_of(main._pause[0], "SettingsScreen") != null:
+		_bad("S3 Back in the pause settings went to '%s'" % main.screen)
+	main._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	if main.screen != "playing":
+		_bad("S3 a second Back did not resume")
+	main._hide_all()
+	main._show_menu()
+
+
+func _upgrades_after_ad() -> void:
+	await _run()
+	main.world.state = "dead"
+	if not await _until(func() -> bool: return main.screen in ["results", "dead"], 6.0):
+		_bad("S2 no results after dying")
+		return
+	await _secs(0.5)
+	save.profile.stats.deaths = int(main.bal.ads.interstitial_every_deaths) * 3
+	save.profile.stats.runs = 99
+	main._collect(false, main._show_shop)
+	if not await _until(func() -> bool: return main._menu_page == "shop" and not root.get_node("Ads").busy, 8.0):
+		_bad("S3 the shop did not open (page '%s')" % main._menu_page)
+	await _secs(0.5)
+	if main._menu_page != "shop":
+		_bad("S3 the ad's end left the shop for '%s'" % main._menu_page)
+	main._show_menu()

@@ -16,5 +16,6 @@ if [ "${CHEATS:-0}" = 1 ]; then
   sed -i 's/"cheats": false,/"cheats": true,/' data/balance.json
 fi
 tools/crazygames_build.sh
+if [ "${CHEATS:-0}" = 1 ]; then rm -f build/crazygames.zip; fi  # that name is the one to submit
 "$BUTLER" push build/crazygames "$TARGET" --userversion "$(git rev-parse --short=7 HEAD)"
 "$BUTLER" status "$TARGET"

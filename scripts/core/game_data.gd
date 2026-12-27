@@ -391,8 +391,13 @@ static func default_mode(d: Dictionary) -> String:
 
 
 static func shop_items(d: Dictionary, p: Profile) -> Array:
-	var cut: Array = d.get("stages", {}).get("shop_cut", []) if campaign_on(d) else []  # campaign: no items for cut modes
 	var camp := campaign_on(d)
+	var cut := []  # campaign: items for a side mode that isn't open yet
+	if camp:
+		var needs: Dictionary = d.get("stages", {}).get("shop_with", {})
+		for id in needs:
+			if not Campaign.feature_open(d, p, str(needs[id]), p.virulence_cleared("classic")):
+				cut.append(id)
 	return d.meta.filter(func(m: Dictionary) -> bool:
 		if camp and str(m.stat).begins_with("evo_"):
 			# Campaign: an evolution's upgrade shows once you have seen that evolution (critic

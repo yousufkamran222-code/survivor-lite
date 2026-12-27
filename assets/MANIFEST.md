@@ -12,9 +12,9 @@ Every asset file must be listed here with its source and licence. **CC0 or self-
 | `web/music/*.mp3` | The same five tracks as MP3 (`ffmpeg -c:a libmp3lame -q:a 5` from the OGGs), served beside the web build for browsers without Ogg (`tools/web_music.sh`) | CC0 |
 | `icon.svg` | Hand-written SVG in this repo (old placeholder icon, kept for reference) | Original work (project-owned) |
 | `assets/processed/icon/*.png` | Drawn by `tools/build_icon.py` (numpy + Pillow; not part of `build_assets.py`) (app icon: full 512/192 + adaptive foreground/background/monochrome) | Original work (project-owned) |
+| `assets/raw/lilita_one/LilitaOne-Regular.ttf` + `OFL.txt` | Lilita One by Juan Montoreano, from the Google Fonts repository (github.com/google/fonts, `ofl/lilitaone`); unmodified (the name "Lilita" is a Reserved Font Name, so the file must not be altered) | SIL Open Font License 1.1 |
 
 Raw third-party inputs (e.g. Kenney CC0 packs) go in `assets/raw/<pack-name>/`, together with the pack's licence file and a row in this table.
-| `assets/raw/lilita_one/LilitaOne-Regular.ttf` + `OFL.txt` | Lilita One by Juan Montoreano, from the Google Fonts repository (github.com/google/fonts, `ofl/lilitaone`); unmodified (the name "Lilita" is a Reserved Font Name, so the file must not be altered) | SIL Open Font License 1.1 |
 
 ## Third-party code
 | Path | Source | Licence |

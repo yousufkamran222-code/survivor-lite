@@ -36,7 +36,7 @@ func _initialize() -> void:
 		for lv in range(1, Lab.max_level(node) + 1):
 			jobs.append(["lab", "%s %d" % [node.id, lv], {"lab": {node.id: lv - 1}}, {"lab": {node.id: lv}}])
 	for m in data.meta:
-		if (data.stages.get("shop_cut", []) as Array).has(str(m.id)):
+		if (data.stages.get("shop_with", {}) as Dictionary).has(str(m.id)):  # helps a side mode only
 			continue
 		var step := Progression.meta_step(m)
 		for lv in range(step, m.costs.size() + step, step):

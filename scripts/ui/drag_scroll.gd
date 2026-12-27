@@ -82,7 +82,7 @@ static func _let_through(n: Node) -> void:
 		n.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
-## True if the current/last press moved far enough to count as a scroll.
+## True while a press that moved far enough to count as a scroll is being released.
 func was_dragged() -> bool:
 	return _dragging
 
@@ -98,6 +98,7 @@ func _gui_input(e: InputEvent) -> void:
 			_vel = 0.0
 		else:
 			_pressing = false
+			set_deferred("_dragging", false)  # after this release's own `pressed`: Enter on a tile is no drag (B-032)
 			# A finger that stopped before lifting shouldn't fling.
 			if (Time.get_ticks_usec() - _last_us) > 80000:
 				_vel = 0.0

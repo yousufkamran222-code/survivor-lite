@@ -576,7 +576,7 @@ func _notification(what: int) -> void:
 		elif screen == "playing":
 			_pause_run()
 		elif screen == "paused":
-			_resume()
+			_nav_back()  # from Settings back to the pause menu (saved), else resume
 		elif screen == "build":
 			_close_build()
 		elif screen == "levelup":
@@ -3274,6 +3274,7 @@ func _merge_cloud() -> void:
 		return
 	Save.profile = Profile.merge(Save.profile, _cloud_wait, data.lab)
 	_cloud_wait = null
+	Portal.cloud_merged()  # from here on saves may replace the cloud copy
 	Save.write()
 	Analytics.event("cloud_merged", {"runs": int(Save.profile.stats.runs)})
 
@@ -4596,7 +4597,7 @@ func _pick_animated(id: String, card: Button) -> void:
 			for cc in c.get_children():
 				if cc is Button:
 					cc.disabled = true
-	for c in _cards:
+	for c in _pick_keys:  # the cards and the Side Effect under them (B-033: it could still be taken mid-pick)
 		if not is_instance_valid(c):
 			continue
 		c.disabled = true
@@ -5387,8 +5388,7 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 		var ub := UiKit.button("UPGRADES", func() -> void:
 			if _collecting:
 				return  # a double click must not open the shop over the results
-			await _collect(false)
-			_show_shop(), 84, "secondary")
+			_collect(false, _show_shop), 84, "secondary")
 		col.add_child(ub)
 		var ready := _affordable_upgrades()
 		_badge(ub, "%d READY" % ready if ready <= 5 else "READY")  # (critic round 4: say what the gold buys; "12 READY" after one death read as homework)
@@ -5817,7 +5817,8 @@ func _stat_tile(caption: String, value: float, kind: String, delay: float) -> Co
 	return p
 
 
-func _collect(again: bool) -> void:
+## `to`: where to go instead of the menu (after the ad, if one is due).
+func _collect(again: bool, to: Callable = Callable()) -> void:
 	if _collecting:
 		return
 	if not again and not _results_flown and _results_gold > 0 and is_instance_valid(_results_wallet) and is_instance_valid(_results_gold_icon):  # retry is instant
@@ -5829,6 +5830,10 @@ func _collect(again: bool) -> void:
 	_results_gold = 0  # already in the wallet (credited in _show_results)
 	Save.write()
 	var next := _start_run if again else _show_menu
+	if to.is_valid():
+		next = func() -> void:
+			_show_menu()
+			to.call()
 	var a: Dictionary = bal.ads
 	var due := Save.deaths > 0 and Save.deaths % int(a.interstitial_every_deaths) == 0
 	if due and Save.runs >= int(a.min_runs_before_interstitial) and not _results_doubled and Onboarding.ads_allowed(data, Save.profile):

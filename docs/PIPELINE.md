@@ -4,11 +4,11 @@
 | Claude Code (cloud) | Yousuf | GitHub Actions |
 |---|---|---|
 | Code, data tables, tests, tools | Playtests on phone, judges feel | Tests on every push and PR |
-| Balance sims, asset generation | Account steps (Play, AdMob, keystore) | Web build to Pages on `main` |
+| Balance sims, asset generation | Account steps (Play, AdMob, keystore) | Web builds to itch.io (`tools/web_push.sh`, `tools/cg_push.sh`) |
 | PRs with sim numbers | Merges PRs, art-direction calls | APK on demand and on `v*` tags |
 
 ## The daily loop (about 1 hour)
-1. Open the Pages link on your phone and play 2-3 runs. Check that the build SHA at the bottom of the menu matches the latest merge.
+1. Open the itch.io page on your phone and play 2-3 runs. Check that the build SHA at the bottom of the menu matches the latest merge.
 2. Write short, specific notes: "Lancer dash unreadable", "too quiet before 1:00", "level-up every 5 s is too often at 2:00".
 3. Paste the notes into a Claude Code session. Claude turns them into data or code changes, runs the tests and the sim, and opens a PR quoting before/after numbers.
 4. Merge the PR. About 3 minutes later the new web build is live. Repeat.

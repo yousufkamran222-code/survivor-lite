@@ -10,6 +10,7 @@ const PINK := Color("#ff7ac8")
 
 ## Looks this build can't earn (hidden unless already unlocked).
 static var hidden_ids: Array = []
+var _free_label: Label  # "pick one for FREE", until the pick is used
 var cfg: Dictionary
 var pal: Dictionary
 var on_back: Callable
@@ -49,6 +50,7 @@ func setup(cosmetics_cfg: Dictionary, palette: Dictionary, back: Callable) -> vo
 		on_back.call(), [_gold_pill()]))
 	if Onboarding.free_pick(Save.profile):
 		var fp := UiKit.label("Pick any item up to %s gold for FREE!" % Cosmetics._thousands(_free_cap()), 22, Color("#7cff9b"))
+		_free_label = fp
 		add_child(fp)
 	# Desktop: the preview and what it is on the left, the shelves on the right.
 	var cols: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
@@ -404,6 +406,8 @@ func _take_free() -> void:
 	Sfx.play("upgrade", 0.0)
 	Sfx.vibrate(60)
 	Analytics.event("cosmetic_free_pick", {"id": _sel})
+	if is_instance_valid(_free_label):
+		_free_label.visible = false
 	_build_grid(false)
 	_show_selected()
 

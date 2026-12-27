@@ -38,7 +38,7 @@ window.__cg = window.__cg || {calls: [], data: {}};
     game: {gameplayStart: log('start'), gameplayStop: log('stop'), happytime: log('happy'),
            loadingStart: log('loading_start'), loadingStop: log('loading_stop')},
     data: {
-      getItem: function(k){ return (k in window.__cg.data) ? window.__cg.data[k] : null; },
+      getItem: function(k){ if (window.__cg.fail) { throw new Error('data module'); } return (k in window.__cg.data) ? window.__cg.data[k] : null; },
       setItem: function(k, v){ window.__cg.data[k] = String(v); window.__cg.calls.push(['save', performance.now()]); },
       removeItem: function(k){ delete window.__cg.data[k]; }, clear: function(){ window.__cg.data = {}; }
     },
@@ -102,13 +102,13 @@ async function waitFor(page, js, s) {
   return false;
 }
 
-async function openGame(browser, url, profile, slow, errors) {
+async function openGame(browser, url, profile, slow, errors, fail = false) {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   page.on('pageerror', (e) => errors.push('page error: ' + e.message));
   page.on('console', (m) => { if (m.text().includes('SCRIPT ERROR')) errors.push('console: ' + m.text().split('\n')[0]); });
   let sdkRequests = 0;
   await page.route('https://sdk.crazygames.com/**', (r) => { sdkRequests++; r.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_SDK }); });
-  await page.addInitScript(INIT + (profile ? `window.__cg.data['petri_profile'] = ${JSON.stringify(profile)};` : ''));
+  await page.addInitScript(INIT + (profile ? `window.__cg.data['petri_profile'] = ${JSON.stringify(profile)};` : '') + (fail ? 'window.__cg.fail = true;' : ''));
   page.sdkRequests = () => sdkRequests;
   if (slow) {
     const cdp = await page.context().newCDPSession(page);
@@ -158,6 +158,20 @@ async function openGame(browser, url, profile, slow, errors) {
   if (!ctx2.includes('running')) probs.push('S2 no sound after the first tap (audio context ' + ctx2.join(',') + ')');
   result('audio unlocks on the first tap', probs, notes);
   await page.context().close();
+
+  // 2b. The cloud save can't be read (the SDK throws) or isn't valid JSON: the
+  // game must start, and must not write its fresh local save over it (B-034).
+  for (const [how, text] of [['throws', ''], ['damaged', '{"gold": 987']]) {
+    const errs = [];
+    page = await openGame(browser, url, text || null, false, errs, how === 'throws');
+    probs = []; notes = [];
+    if (!(await waitFor(page, "window.__cg.calls.some(c => c[0] === 'start')", 90))) probs.push('S1 the game did not start');
+    await page.waitForTimeout(3000);
+    const saves = (await calls(page, 'save')).length;
+    if (saves) probs.push(`S1 wrote over the unread cloud save ${saves} time(s)`);
+    result(`cloud save ${how}: left alone`, probs, notes);
+    await page.context().close();
+  }
 
   // 3-4. A returning player (rich cloud save): start a run, lose focus, resize.
   const errors2 = [];

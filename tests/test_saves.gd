@@ -178,3 +178,14 @@ func test_merge_never_loses_progress() -> void:
 	check(m2.weapons.has("lash") and m2.cosmetics.has("neon"))
 	check_eq(m2.meta_level("meta_hp"), 4, "shop levels keep the max")
 	check(bool(m2.onboarding.get("prologue_done", false)), "what one copy unlocked stays unlocked")
+
+
+func test_damaged_settings_never_reach_the_screens() -> void:
+	var d := GameData.load_all()
+	GameData.apply_overhaul(d, true)
+	var cfg: Dictionary = d.missions.daily
+	var p := Profile.from_dict({"version": Profile.VERSION, "settings": {"handbook_seen": 5, "stage_stars": {"wound": 7}, "missions": {"day": "2026-12-27", "v": 2, "ids": 7}}})
+	check(not p.settings.has("handbook_seen"))
+	check_eq(Campaign.stars_of(p, "wound"), [false, false, false])
+	var st := Missions.today(p, cfg, "2026-12-27", ["classic"], {"weapons": ["bolt"]})
+	check(st.ids is Array and not st.ids.is_empty(), "a fresh day of dailies")

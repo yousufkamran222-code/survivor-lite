@@ -245,3 +245,43 @@ func test_streak_prizes_are_spread_out_and_never_taken_back() -> void:
 	var fresh := Profile.new()
 	fresh.stats["best_streak"] = 667
 	check(not Cosmetics.earned(rainbow, fresh), "a new player still has it to chase")
+
+
+func test_every_relapse_stage_has_symptoms() -> void:
+	# B-027: Relapse Brain copied the first Brain's "off".
+	var d := _ov()
+	for k in GameData.stage_list(d).size():
+		var w := World.new(GameData.apply_stage(d, k), 1)
+		check_eq(w.sym_on, bool(GameData.stage_def(d, k).get("relapse", false)), "stage %d" % (k + 1))
+
+
+func test_viral_memory_is_sold_once_swarm_is_open() -> void:
+	var d := _ov()
+	var p := Profile.new()
+	var sold := func() -> bool: return GameData.shop_items(d, p).any(func(m: Dictionary) -> bool: return m.id == "meta_convert")
+	check(not sold.call(), "not before Swarm")
+	p._record("classic").virulence = int(Campaign.feature(d, "swarm").stage)
+	check(sold.call(), "with Swarm")
+
+
+func test_a_dead_boss_leaves_no_moves_behind() -> void:
+	# B-029: her slam's warning ring stayed on the floor in modes that go on after her.
+	var w := World.new(GameData.apply_mode(_ov(), "swarm"), 3)
+	w._add_enemy("boss", w.p_pos + Vector2(200, 0))
+	w.boss_slam = 1
+	w.boss_phase = 3
+	w.daughter_spawned = true
+	w._damage(0, 1.0e6, Vector2.ZERO)
+	w._process_dead()
+	check(w.boss_killed, "she died")
+	check_eq([w.boss_slam, w.boss_sig, w.boss_phase, w.daughter_spawned], [0, 0, 1, false])
+
+
+func test_a_popped_germ_gets_no_last_shot() -> void:
+	var w := World.new(GameData.apply_mode(_ov(), "classic"), 5)
+	w._add_enemy("spitter", w.p_pos + Vector2(200, 0))
+	w.e_timer[0] = 0.0
+	w._damage(0, 1.0e6, Vector2.ZERO)
+	w._rebuild_grid()
+	w._update_enemies(1.0 / 60.0)
+	check_eq(w.s_pos.size(), 0)

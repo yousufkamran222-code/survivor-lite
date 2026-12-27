@@ -65,7 +65,7 @@ func to_dict() -> Dictionary:
 const SETTING_TYPES := {"cosmetics": TYPE_DICTIONARY, "deck": TYPE_ARRAY, "lab_repriced": TYPE_DICTIONARY,
 	"menu_ads": TYPE_DICTIONARY, "missions": TYPE_DICTIONARY, "virulence": TYPE_DICTIONARY,
 	"hints_seen": TYPE_ARRAY, "mode": TYPE_STRING, "trophies": TYPE_ARRAY,
-	"stage_stars": TYPE_DICTIONARY, "seen_features": TYPE_ARRAY, "start_weapon": TYPE_STRING, "fresh_weapon": TYPE_STRING}
+	"stage_stars": TYPE_DICTIONARY, "seen_features": TYPE_ARRAY, "handbook_seen": TYPE_ARRAY, "start_weapon": TYPE_STRING, "fresh_weapon": TYPE_STRING}
 
 
 static func from_dict(d: Dictionary) -> Profile:

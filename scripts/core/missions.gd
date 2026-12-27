@@ -83,7 +83,7 @@ static func today(p: Profile, cfg: Dictionary, day: String, open_modes: Array, c
 	var st: Variant = p.settings.get("missions", {})
 	var v := 2 if is_v2(cfg) else 1
 	if v == 2 and st is Dictionary and str(st.get("day", "")) == day and int(st.get("v", 1)) == 2:
-		if st.ids.any(func(id: Variant) -> bool: return find(cfg, str(id)).is_empty()):
+		if not (st.get("ids") is Array) or st.ids.any(func(id: Variant) -> bool: return find(cfg, str(id)).is_empty()):
 			st = {}  # a daily from an older pool (renamed/retuned): roll the day again
 		elif not st.has("claimed"):
 			st["claimed"] = st.get("done", []).duplicate()  # before claiming by hand: those were paid at once

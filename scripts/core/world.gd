@@ -1608,6 +1608,10 @@ func _update_enemies(dt: float) -> void:
 	for i in e_pos.size():
 		var t := e_type[i]
 		var beh := _tbeh[t]
+		if e_hp[i] <= 0.0:  # popped earlier this step (dash, hazard ...), removed at its end: no last shot
+			if beh == BEH_BOSS and e_team[i] == 0:
+				boss_index = i
+			continue
 		var pos := e_pos[i]
 		var tgt := p_pos
 		if cloaked and e_team[i] == 0:
@@ -2168,9 +2172,10 @@ func _update_mines(w: Dictionary, dt: float) -> void:
 	var arm := float(w.get("arm_s", 0.5))
 	var life := float(w.life)
 	var trig := float(w.trigger)
+	for j in mine_t.size():
+		mine_t[j] += dt  # (once a step: the loop below starts over after a burst)
 	var k := 0
 	while k < mine_pos.size():
-		mine_t[k] += dt
 		if mine_t[k] >= life:
 			mine_pos.remove_at(k)
 			mine_t.remove_at(k)
@@ -2428,6 +2433,12 @@ func _process_dead() -> void:
 				_drop_chest(pos, int(bal.chests.boss_items))
 			if boss_kill_t < 0.0:
 				boss_kill_t = time
+			# Her moves die with her (B-029): the slam's warning ring stayed on the floor, and
+			# Nucleus's next boss started where this one stopped.
+			boss_phase = 1
+			boss_slam = 0
+			boss_sig = 0
+			daughter_spawned = false
 			_emit({"type": "boss_killed", "pos": pos})
 		else:
 			if e_cb[i] & CB_FRAG == 0:  # fragments drop nothing
@@ -5020,7 +5031,10 @@ func _update_towers(dt: float) -> void:
 		var n := int(w.get("count", 1))
 		for j in n:
 			var ang := deg_to_rad(9.0) * (j - (n - 1) / 2.0)
+			var had := b_pos.size()
 			_spawn_bullet(base.rotated(ang) * float(w.speed), w, pad_pos[k])
+			if b_pos.size() > had:
+				b_ally[-1] = 2  # BULLET_SRC "towers": not your Pulse Bolt's damage, buffs or resistance (B-030)
 		_emit({"type": "shoot", "tower": k})
 
 

@@ -144,9 +144,8 @@ func _build_cats() -> void:
 			_cat = i
 			_pick_first()
 			_build_cats()
-			_build_list()
-			_build_page()
-			_scroll.scroll_vertical = 0)
+			_build_list(false)
+			_build_page())
 		# Phones: icon over the name, so long names don't break mid-word.
 		var h: BoxContainer = HBoxContainer.new() if UiKit.wide else VBoxContainer.new()
 		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -186,8 +185,8 @@ func _dot(t: Control, text: String) -> void:
 
 # ------------------------------------------------------------------ list
 
-func _build_list() -> void:
-	var keep := _scroll.scroll_vertical
+func _build_list(keep_place: bool = true) -> void:
+	var keep := _scroll.scroll_vertical if keep_place else 0
 	UiKit.clear(_list)
 	var c: Dictionary = cats[_cat]
 	for e in c.entries:

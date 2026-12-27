@@ -53,3 +53,41 @@ func test_numbers_grow_with_the_strength_of_the_hit() -> void:
 	check(v.num_power(20, 20, false, true) > 0.1, "a boss hit is never the smallest")
 	var j: Dictionary = GameData.load_all().balance.overhaul.presentation.juice
 	check(bool(j.num_strength) and float(j.num_small_scale) >= 1.0, "usual hits keep a readable size (his rule: every hit shows)")
+
+
+## B-028: under steady fire a boss's number used to live on, hop by hop, until it
+## floated far from her. Every number must appear, and stay, by the hits.
+func test_boss_numbers_stay_where_she_is_hit() -> void:
+	var d := GameData.load_all()
+	GameData.apply_overhaul(d, true)
+	var sd := GameData.apply_stage(d, 4)
+	var w := World.new(sd, 7)
+	w._add_enemy("boss", Vector2(400, 0))
+	w.boss_index = 0
+	var v: Variant = load("res://scripts/game/world_view.gd").new()
+	v.setup(sd)
+	v.set_world(w)
+	seed(5)
+	var far := 0.0
+	var newest := 0.0
+	var made := 0
+	var last: Variant = null
+	for i in 300:  # 5 s: a hit every 0.1 s from her left while she walks away
+		w.e_pos[0] += Vector2(2, 0)
+		if i % 6 == 0:
+			v._on_hit({"type": "hit", "pos": w.e_pos[0], "amount": 40.0, "uid": w.e_uid[0], "frac": 0.01, "dir": Vector2.RIGHT, "big": true}, 100)
+			var hit: Vector2 = v.boss_hit_spot(w.e_pos[0], Vector2.RIGHT, w.e_rad[0])
+			var f: Dictionary = v._num_by_uid[w.e_uid[0]]
+			newest = maxf(newest, f.pos.distance_to(hit))
+			if not is_same(f, last):
+				made += 1
+				last = f
+		for f in v.fx:
+			if f.kind == "num":
+				far = maxf(far, f.pos.distance_to(w.e_pos[0]))
+		v._process_view(1.0 / 60.0)
+	check(newest < 90.0, "a hit's number shows where it landed (%d px off)" % newest)
+	check(far < w.e_rad[0] + 260.0, "no number drifts away from her (%d px)" % far)
+	check(made >= 5, "steady fire makes new numbers (%d)" % made)
+	check(v.boss_hit_spot(Vector2.ZERO, Vector2.RIGHT, 80.0).x < -80.0, "on the side the shot came from")
+	v.free()

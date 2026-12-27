@@ -733,15 +733,21 @@ func _buy_button(cost: int, can_buy: bool) -> Button:
 
 
 func _try_buy(b: Button) -> void:
+	if _popup_body == null:
+		return  # the popup is fading out: its button must not spend anything (B-031)
 	var n := _node
 	var before := Save.profile.genes
 	if Save.profile.buy_lab(cfg, n, Save.now()) <= 0:
 		Sfx.play("deny", 0.0)
 		Sfx.vibrate(25)
+		if b.has_meta("shaking"):
+			return  # (a second shake would start off-centre and leave the button there)
+		b.set_meta("shaking", true)
 		var x0 := b.position.x
 		var tw := b.create_tween()
 		for dx in [14.0, -12.0, 8.0, -5.0, 0.0]:
 			tw.tween_property(b, "position:x", x0 + dx, 0.05)
+		tw.tween_callback(b.remove_meta.bind("shaking"))
 		return
 	Save.write()
 	var lv := Lab.level(Save.profile.lab, n.id)

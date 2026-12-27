@@ -45,6 +45,7 @@ jobs:
           mkdir -p build/web
           godot --headless --path . --export-release "Web" build/web/index.html
           tools/web_music.sh build/web
+          cp tools/web_loading/loading.js build/web/  # the startup screen (export_presets head_include)
           touch build/web/.nojekyll
           cp site/privacy.html build/web/privacy.html  # the store privacy policy: .../survivor-lite/privacy.html
           ls -la build/web

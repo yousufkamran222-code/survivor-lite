@@ -23,12 +23,14 @@ signal cloud_profile(p: Profile)  # the cloud copy, once (null if there is none)
 signal resolved  # the SDK finished starting (active or not)
 
 const KEY := "petri_profile"
+const READ_ERROR := "!error"  # what the page returns when reading the cloud save throws
 const TIMEOUT_S := 6.0  # a slow or blocked SDK never holds the game longer than this
 
 var state := "off"  # off (not this build) / pending / ready / disabled
 var env := ""  # the SDK's environment once ready: crazygames or local
 var _playing := false
 var _wait := 0.0
+var _hold := false  # don't write to the cloud: its copy isn't merged yet, or couldn't be read
 
 
 func _ready() -> void:
@@ -80,19 +82,30 @@ func _call(expr: String) -> void:
 
 
 func _load_cloud() -> void:
-	var text: Variant = JavaScriptBridge.eval("(function(){try{return window.CrazyGames.SDK.data.getItem(%s)}catch(e){return null}})()" % JSON.stringify(KEY), true)
+	var text: Variant = JavaScriptBridge.eval("(function(){try{return window.CrazyGames.SDK.data.getItem(%s)}catch(e){return '%s'}})()" % [JSON.stringify(KEY), READ_ERROR], true)
 	var cloud: Profile = null
-	if text is String and text != "":
+	if text is String and text != "" and text != READ_ERROR:
 		var parsed: Variant = JSON.parse_string(text)
 		if parsed is Dictionary:
 			cloud = Profile.from_dict(parsed)
+	# A failed or unreadable read is not "no save yet": uploading the local one over it could
+	# wipe the player's progress (B-034), so this session leaves the cloud copy alone.
+	var unread: bool = cloud == null and text is String and text != ""
+	_hold = cloud != null or unread
+	if unread:
+		Analytics.event("cloud_unreadable", {"error": text == READ_ERROR})
 	cloud_profile.emit(cloud)
-	if cloud == null:
+	if cloud == null and not unread:
 		_push(JSON.stringify(Save.profile.to_dict()))  # first time on the SDK: upload the local progress
 
 
+## Main merged the cloud copy into the save: writes go to the cloud again.
+func cloud_merged() -> void:
+	_hold = false
+
+
 func _on_written(json: String) -> void:
-	if active():
+	if active() and not _hold:
 		_push(json)
 
 

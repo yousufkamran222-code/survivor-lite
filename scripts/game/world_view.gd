@@ -381,8 +381,20 @@ func set_world(w: World) -> void:
 	_sp_col.clear()
 	_sp_t.clear()
 	_sp_next = 0
-	_damage_numbers = 0
 	player_popped = false
+	# Short effects tied to the last run's germs or places.
+	_zapped.clear()
+	_heat.clear()
+	_inhale = 0.0
+	_hurt_t = 0.0
+	_swell = 0.0
+	_chomp = 0.0
+	_zoom_punch = 0.0
+	_zoom_crowd = 1.0
+	_glance_t = 0.0
+	_look = Vector2.ZERO
+	_edge = PackedVector2Array()
+	_lost.clear()
 	_gh_pos.clear()
 	_gh_type.clear()
 	_gh_size.clear()
@@ -2982,17 +2994,22 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 		var uid := int(ev.get("uid", -1))
 		var bi := world.boss_index if world != null else -1
 		var on_boss: bool = bi >= 0 and bi < world.e_uid.size() and world.e_uid[bi] == uid
+		# Where the hit lands: the ordinary spot over a germ, but on a boss the side of her body it came
+		# from (B-028: all her numbers sat over her head, wherever you were shooting her).
+		var at: Vector2 = boss_hit_spot(ev.pos, ev.get("dir", Vector2.ZERO), world.e_rad[bi]) if on_boss else ev.pos
 		var old: Variant = _num_by_uid.get(uid)
-		if old == null or old.t >= float(juice.get("num_merge_s", 0.0)) or old.killed:
-			old = _number_near(ev.pos)
+		if old == null or not _num_open(old):
+			old = _number_near(at)
 			if old != null and on_boss and not old.get("boss", false):
 				old = null  # her hits never adopt a germ's number (it would sit on her face)
 			if old != null:
 				if _num_by_uid.size() > 300:
 					_num_by_uid.clear()
 				_num_by_uid[uid] = old  # so this germ's killing blow still marks it
-		if old != null and old.t < float(juice.get("num_merge_s", 0.0)) and not old.killed:
+		if old != null and _num_open(old):
 			old.value += roundi(ev.amount)
+			if int(old.uid) == uid:  # back onto the germ, which has moved since (B-028)
+				old.pos = ev.pos + old.off
 			if ev.get("crit", false):
 				old.crit = true
 			if ev.get("gold", false):
@@ -3005,9 +3022,8 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 			# Numbers hop out sideways and fall back under gravity (instead of
 			# a straight rise), so a burst of hits sprays instead of stacking.
 			var spread := float(juice.get("num_spread", 0.0))
-			# A boss's numbers sit on her rim, not over her face (critic round 3: they read as debug labels).
-			var from: Vector2 = ev.pos + (Vector2(randf_range(-0.8, 0.8) * world.e_rad[bi], -world.e_rad[bi] - 16.0) if on_boss else Vector2(randf_range(-10, 10), randf_range(-24, -8)))
-			var f := {"kind": "num", "pos": _free_number_spot(from), "boss": on_boss, "text": str(roundi(ev.amount)),
+			var spot := _free_number_spot(at + (Vector2(randf_range(-14, 14), randf_range(-14, 14)) if on_boss else Vector2(randf_range(-10, 10), randf_range(-24, -8))))
+			var f := {"kind": "num", "pos": spot, "off": spot - ev.pos, "born": _view_t, "boss": on_boss, "text": str(roundi(ev.amount)),
 				"value": roundi(ev.amount), "frac": float(ev.get("frac", 0.0)), "uid": uid, "life": float(juice.get("num_life_s", 0.55)),
 				"vel": Vector2(randf_range(-spread, spread), -float(juice.get("num_rise", 0.0))), "grav": float(juice.get("num_grav", 0.0)), "killed": false,
 				"crit": ev.get("crit", false), "gold": ev.get("gold", false)}
@@ -3029,6 +3045,19 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 		for n in 2:
 			var a := dir.angle() + randf_range(-0.7, 0.7) if dir != Vector2.ZERO else randf() * TAU
 			_add_fx({"kind": "dot", "pos": ev.pos, "vel": Vector2(cos(a), sin(a)) * randf_range(180, 320), "color": Color(1, 0.95, 0.75), "r": 2.5, "life": 0.14}, max_fx + 20)
+
+
+## A live number still takes hits: the last one was a moment ago, and it hasn't been
+## adding up for long. Without the second limit steady fire kept one number alive for
+## the whole fight, hopping a little higher each hit until it was far from the germ (B-028).
+func _num_open(f: Dictionary) -> bool:
+	return not f.killed and f.t < float(juice.get("num_merge_s", 0.0)) and _view_t - float(f.born) < float(juice.get("num_merge_max_s", 0.6))
+
+
+## Where a hit shows on a boss: on her rim, on the side it came from (`dir` = the way
+## the hit pushes), so never over her face; above her when it has no direction.
+static func boss_hit_spot(centre: Vector2, dir: Vector2, radius: float) -> Vector2:
+	return centre + (Vector2.UP if dir == Vector2.ZERO else -dir) * (radius + 6.0)
 
 
 var _num_ref := 0.0  # a usual hit (slow geometric average of this run's hits)
@@ -3062,7 +3091,7 @@ var _last_nums: Array = []
 
 func _number_near(at: Vector2) -> Variant:
 	for f in _last_nums:
-		if f.t < 0.12 and not f.killed and f.t < f.life and absf(f.pos.x - at.x) < 34.0 and absf(f.pos.y - at.y) < 26.0:
+		if f.t < 0.12 and _num_open(f) and f.t < f.life and absf(f.pos.x - at.x) < 34.0 and absf(f.pos.y - at.y) < 26.0:
 			return f
 	return null
 
