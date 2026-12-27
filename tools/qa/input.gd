@@ -356,6 +356,7 @@ func _drag_from_dash() -> void:
 func _stick_upgrade() -> void:
 	await _run()
 	main.world.pending_levelups = 1
+	main.world.stats["mutation"] = 0.0  # one card = one level here, or a double pick could hide behind the Lab's MUTATION
 	main.hud.queue_redraw()
 	await _frames(4)
 	var p := Vector2(main.hud.size.x * 0.3, main.hud.size.y * 0.6)
@@ -437,6 +438,7 @@ func _spam(p: Vector2, n: int) -> void:
 func _fast_card() -> void:
 	await _run()
 	main.world.pending_levelups = 1
+	main.world.stats["mutation"] = 0.0  # one card = one level here, or a double pick could hide behind the Lab's MUTATION
 	main._open_banked()
 	await _secs(0.8)
 	var before := _levels()

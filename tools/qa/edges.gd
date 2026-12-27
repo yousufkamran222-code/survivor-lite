@@ -131,6 +131,7 @@ func _run(mode: String = "classic") -> void:
 
 func _levelup() -> void:
 	main.world.pending_levelups = 1
+	main.world.stats["mutation"] = 0.0  # one card = one level here, or a double pick could hide behind the Lab's MUTATION
 	main._open_banked()
 	await _secs(0.8)  # the cards slide in
 
@@ -197,11 +198,10 @@ func _double_card() -> void:
 	await _levelup()
 	var before := _levels()
 	var card: Button = main._pick_keys[0]
-	var want := 2 if main.world.mutation_all else 1
 	card.pressed.emit()
 	card.pressed.emit()
 	await _secs(1.0)
-	if _levels() > before + want or _levels() == before:
+	if _levels() != before + 1:
 		_bad("S2 one card pressed twice gave %d levels" % (_levels() - before))
 	if main.screen != "playing":
 		_bad("S2 not back in play (screen %s)" % main.screen)
@@ -212,9 +212,8 @@ func _two_cards() -> void:
 	var before := _levels()
 	main._pick_keys[0].pressed.emit()
 	main._pick_keys[1].pressed.emit()
-	var want := 2 if main.world.mutation_all else 1  # (the Lab's Mutation: 2 levels a card)
 	await _secs(1.0)
-	if _levels() > before + want or _levels() == before:
+	if _levels() != before + 1:
 		_bad("S2 two cards in one frame gave %d levels" % (_levels() - before))
 
 
