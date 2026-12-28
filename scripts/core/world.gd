@@ -379,6 +379,12 @@ var tc_t := PackedFloat32Array()  # hover: seconds to the next dart
 var tc_tgt := PackedVector2Array()  # dart: where it flies (past the germ)
 var tc_hit: Array = []  # dart: uids already hit this dart
 var _cloning := false  # Mitosis is running the weapon code from the clone
+# --- The Army (prototype; balance.army, set_army): cells of finished runs ---
+var army: Array = []  # one Dictionary per cell: pos, alive, weapon, w (stats), its own weapon state (_army_swap)
+var army_cfg: Dictionary = {}
+var army_kills := 0
+var _army_on := false  # a cell of the Army is running the weapon code
+var _army_dirty := true  # the player's stats changed: theirs follow
 # --- Complement Ray (crazygamesv2 V7): a charged beam that pierces a line ---
 var ray_charge := -1.0  # seconds left charging (-1 = idle)
 var ray_dir := Vector2.RIGHT
@@ -493,7 +499,7 @@ var _ally_tick := 0.0
 var damage_dealt := 0.0  # all damage to hostiles this run (sim / tuning stat)
 var ally_damage := 0.0  # the part of it dealt by Swarm allies
 var _src := "other"  # who is dealing damage right now (set per system; see damage_by)
-const BULLET_SRC := ["bolt", "allies", "towers", "power"]  # b_ally value -> damage source
+const BULLET_SRC := ["bolt", "allies", "towers", "power", "army"]  # b_ally value -> damage source
 var damage_by := {}  # source -> effective damage this run (bolt/orbit/nova/chain/allies/towers/dash/land/bomb/outbreak/other)
 var kills_by := {}  # source -> killing blows on hostiles this run (same keys as damage_by; WD D1)
 var biggest_hit := 0.0
@@ -748,6 +754,10 @@ func step(dt: float, move: Vector2) -> void:
 		if ability == "mitosis" and ab_t > 0.0:
 			_clone_weapons(dt)
 		Prof.add("sim.weapons", tw)
+		if not army.is_empty():
+			tw = Prof.t()
+			_update_army(dt)
+			Prof.add("sim.army", tw)
 		_src = "other"
 	else:
 		orbit_points.clear()
@@ -983,9 +993,13 @@ func close_chest() -> void:
 
 
 ## Weapons that are maxed and have their paired passive (none with the
-## overhaul: requires ""), not yet evolved.
+## overhaul: requires ""), not yet evolved. None once a run has its
+## `upgrades.max_evolutions` (absent or 0 = no limit).
 func ready_evolutions() -> Array:
 	var out := []
+	var cap := int(bal.upgrades.get("max_evolutions", 0))
+	if cap > 0 and evolved.size() >= cap:
+		return out
 	for wid in evolution_defs:
 		var ev: Dictionary = evolution_defs[wid]
 		if evolved.has(wid) or (str(ev.requires) != "" and not owned.has(ev.requires)):  # "" = the weapon alone (overhaul)
@@ -1100,6 +1114,8 @@ func query(center: Vector2, radius: float, team: int = 0) -> Array:
 
 func _emit(ev: Dictionary) -> void:
 	if emit_events:
+		if _army_on:
+			ev["army"] = true  # quieter and fainter than your own (Main, WorldView)
 		events.append(ev)
 
 
@@ -1116,36 +1132,42 @@ func _recompute_stats() -> void:
 		var def: Dictionary = upgrade_defs[id]
 		if def.type != "weapon":
 			continue
-		var w := Upgrades.stats_at(def, owned[id])
-		if evolved.has(id):
-			var ev: Dictionary = evolution_defs[id]
-			for k in ev.stats:
-				w[k] = float(w.get(k, 0.0)) + float(ev.stats[k])
-			for k in ["heal_on_hit", "pulses", "forks", "bites", "chain", "beams"]:
-				if ev.has(k):
-					w[k] = float(ev[k])
-			# Evolution strength (shop "evo_<weapon>" tiers): the evolved
-			# weapon's damage (and Immune Wall's healing) x evolution_power().
-			var ep := evolution_power(id)
-			if w.has("damage"):
-				w.damage *= ep
-			if w.has("heal_on_hit"):
-				w.heal_on_hit *= ep
-		var dmg_mult := 1.0 + float(stats.might) + float(stats.get("arsenal", 0.0)) * _weapons_owned()  # Lab: Arsenal
-		var cd_mult := haste_mult(float(stats.haste))
-		if w.has("damage"):
-			w.damage *= dmg_mult
-		if w.has("cooldown"):
-			w.cooldown = maxf(0.1, w.cooldown * cd_mult)
-		if w.has("count"):
-			w.count += float(stats.amount)
-		if w.has("jumps"):
-			w.jumps += float(stats.amount)
-		wstats[id] = w
+		wstats[id] = _weapon_stats(id, owned[id], evolved.has(id))
 		if not cooldowns.has(id):
 			cooldowns[id] = 0.5
+	_army_dirty = true
 	if ability == "mitosis" and ab_t > 0.0:
 		_build_clone_weapons()
+
+
+## A weapon's numbers at `lv` (evolved or not) with your current bonuses.
+func _weapon_stats(id: String, lv: int, evo: bool) -> Dictionary:
+	var w := Upgrades.stats_at(upgrade_defs[id], lv)
+	if evo:
+		var ev: Dictionary = evolution_defs[id]
+		for k in ev.stats:
+			w[k] = float(w.get(k, 0.0)) + float(ev.stats[k])
+		for k in ["heal_on_hit", "pulses", "forks", "bites", "chain", "beams"]:
+			if ev.has(k):
+				w[k] = float(ev[k])
+		# Evolution strength (shop "evo_<weapon>" tiers): the evolved
+		# weapon's damage (and Immune Wall's healing) x evolution_power().
+		var ep := evolution_power(id)
+		if w.has("damage"):
+			w.damage *= ep
+		if w.has("heal_on_hit"):
+			w.heal_on_hit *= ep
+	var dmg_mult := 1.0 + float(stats.might) + float(stats.get("arsenal", 0.0)) * _weapons_owned()  # Lab: Arsenal
+	var cd_mult := haste_mult(float(stats.haste))
+	if w.has("damage"):
+		w.damage *= dmg_mult
+	if w.has("cooldown"):
+		w.cooldown = maxf(0.1, w.cooldown * cd_mult)
+	if w.has("count"):
+		w.count += float(stats.amount)
+	if w.has("jumps"):
+		w.jumps += float(stats.amount)
+	return w
 
 
 ## Cooldown multiplier for a weapon speed bonus. The shop and the cards reach
@@ -1802,6 +1824,8 @@ func _damage(i: int, amount: float, knock: Vector2, show: bool = true, flash: bo
 		e_flash[i] = float(bal.juice.flash_s)
 		_emit({"type": "shield_pop", "pos": e_pos[i], "radius": e_rad[i]})
 		return
+	if _army_on:
+		_src = "army"  # its weapons ran the player's code, which named the weapon
 	e_hit_t[i] = time
 	var d: Dictionary = enemy_defs[e_type[i]]
 	if p_on_land:
@@ -1812,7 +1836,7 @@ func _damage(i: int, amount: float, knock: Vector2, show: bool = true, flash: bo
 		amount *= float(bal.outbreak.damage_mult)
 	if cheat_dmg != 1.0 and e_team[i] == 0:
 		amount *= cheat_dmg
-	if amount < 1.0e5 and e_team[i] == 0 and _src != "allies" and _src != "towers":
+	if amount < 1.0e5 and e_team[i] == 0 and _src != "allies" and _src != "towers" and _src != "army":
 		amount *= skill_damage_mult()  # Perfect Dodge buff, streak buffs
 	if amount < 1.0e5 and e_team[i] == 0:
 		if boss_sig == 3 and i == boss_index:  # round 8: she's open after her signature move
@@ -1835,13 +1859,15 @@ func _damage(i: int, amount: float, knock: Vector2, show: bool = true, flash: bo
 		if momentum > 0.0:  # Lab: Momentum
 			amount *= 1.0 + float(stats.get("momentum", 0.0)) * momentum
 		var cc := float(stats.get("crit", 0.0))  # Lab: Toxic Burst
-		if cc > 0.0 and _src != "allies" and rng.randf() < cc:
+		if cc > 0.0 and _src != "allies" and _src != "army" and rng.randf() < cc:
 			amount *= float(lab_cfg.get("crit_mult", 2.0))
 			crit = true
 			crits += 1
 	var eff := minf(amount, e_hp[i])  # effective damage (no overkill)
 	if e_hp[i] > 0.0 and e_hp[i] <= amount and e_team[i] == 0:
 		kills_by[_src] = int(kills_by.get(_src, 0)) + 1  # the killing blow (WD D1: per-weapon kills)
+		if _src == "army":
+			army_kills += 1
 	e_hp[i] -= amount
 	var ok := float(stats.get("overkill", 0.0))  # Lab: Overkill splashes the excess on
 	if ok > 0.0 and e_hp[i] <= 0.0 and amount < 1.0e5 and _src != "overkill" and amount > eff and e_team[i] == 0:
@@ -2234,7 +2260,7 @@ func _spawn_bullet(vel: Vector2, w: Dictionary, from: Vector2 = Vector2.INF) -> 
 	b_rad.append(w.size)
 	b_knock.append(w.knockback)
 	b_hits.append({})
-	b_ally.append(0)
+	b_ally.append(4 if _army_on else 0)
 
 
 func _remove_bullet(i: int) -> void:
@@ -4674,6 +4700,104 @@ func _clone_weapons(dt: float) -> void:
 	orbit_points = keep_orbs
 
 
+# ================================================================ the Army
+
+## Cells of finished runs that fight beside you (Army.squad: [{cell, weapon}]).
+## Call before the first step. Each brings one weapon at the levels it had at
+## this moment of its own run, with your bonuses, at `power` damage. It can't be
+## hurt; a cell whose run ended in death bursts at that same second.
+func set_army(squad: Array, cfg: Dictionary) -> void:
+	army = []
+	army_cfg = cfg
+	for s in squad:
+		if not upgrade_defs.has(s.weapon):
+			continue  # a weapon this build doesn't have
+		army.append({"weapon": str(s.weapon), "row": s.cell.weapons[s.weapon], "end": float(s.cell.end), "won": bool(s.cell.won),
+			"shape": str(s.cell.get("shape", "")), "skin": s.cell.get("skin", {}),
+			"offs": Army.offsets(s.cell, float(cfg.get("drift_s", 0.8)), float(cfg.get("reach", 170.0))),
+			"alive": true, "pos": p_pos, "vel": Vector2.ZERO, "lv": 0, "evo": false, "w": {}, "face": Vector2.RIGHT,
+			"cooldowns": {s.weapon: 0.5}, "evolved": {}, "orbit_angle": 0.0, "orbit_points": PackedVector2Array(), "orbit_size": 0.0,
+			"_nova_echo": -1.0, "_lash_echo": -1.0, "_lash_dir": Vector2.RIGHT, "ray_charge": -1.0, "ray_dir": Vector2.RIGHT,
+			"tc_pos": PackedVector2Array(), "tc_state": PackedInt32Array(), "tc_t": PackedFloat32Array(), "tc_tgt": PackedVector2Array(), "tc_hit": [],
+			"mine_pos": PackedVector2Array(), "mine_t": PackedFloat32Array()})
+	_army_dirty = true
+
+
+## Weapon state each cell keeps to itself while it runs the player's code.
+const ARMY_STATE := ["cooldowns", "evolved", "orbit_angle", "orbit_points", "orbit_size", "_nova_echo", "_lash_echo", "_lash_dir",
+	"ray_charge", "ray_dir", "tc_pos", "tc_state", "tc_t", "tc_tgt", "tc_hit", "mine_pos", "mine_t"]
+
+
+func _army_swap(g: Dictionary) -> void:
+	for k in ARMY_STATE:
+		var mine: Variant = get(k)
+		set(k, g[k])
+		g[k] = mine
+
+
+func _update_army(dt: float) -> void:
+	var dirty := _army_dirty
+	_army_dirty = false
+	var keep_w := wstats
+	var keep_pos := p_pos
+	var keep_src := _src
+	var n := army.size()
+	for k in n:
+		var g: Dictionary = army[k]
+		if not g.alive:
+			continue
+		if not g.won and time >= g.end:
+			_army_fall(g)
+			continue
+		# Its old moves, from a spot beside you. A winner's run starts over when it ends.
+		var old_t := fmod(time, g.end)
+		var spot := Vector2.from_angle(PI * 0.75 + TAU * k / n) * float(army_cfg.get("gap", 95.0))
+		var at: Vector2 = g.pos.lerp(p_pos + spot + Army.offset_at(g.offs, old_t), 1.0 - exp(-float(army_cfg.get("follow", 6.0)) * dt))
+		var off := at - p_pos
+		var min_gap := float(army_cfg.get("min_gap", 80.0))
+		if off.length() < min_gap:  # never under you: both have to be seen
+			at = p_pos + (off.normalized() if off.length() > 1.0 else spot.normalized()) * min_gap
+		g.vel = (at - g.pos) / maxf(dt, 0.0001)
+		g.pos = at
+		if g.vel.length_squared() > 400.0:
+			g.face = g.vel.normalized()
+		# The levels it had by now.
+		var lv := maxi(Army.level_at(g.row, time), 1)
+		var evo: bool = float(g.row.evo) >= 0.0 and time >= float(g.row.evo) and evolution_defs.has(g.weapon)
+		if dirty or lv != g.lv or evo != g.evo:
+			g.lv = lv
+			g.evo = evo
+			g.evolved = {g.weapon: evolution_defs[g.weapon].id} if evo else {}
+			g.w = _weapon_stats(g.weapon, lv, evo)
+			g.w.damage *= float(army_cfg.get("power", 0.5))
+			g.w.erase("heal_on_hit")
+		_army_swap(g)
+		_army_on = true
+		wstats = {g.weapon: g.w}
+		p_pos = at
+		_update_weapons(dt)
+		p_pos = keep_pos
+		wstats = keep_w
+		_army_on = false
+		_army_swap(g)
+	_src = keep_src
+
+
+## The second its own run ended: it bursts, shoving and hurting what's near.
+func _army_fall(g: Dictionary) -> void:
+	g.alive = false
+	g.orbit_points = PackedVector2Array()
+	g.mine_pos = PackedVector2Array()
+	g.tc_pos = PackedVector2Array()
+	var r := float(army_cfg.get("fall_radius", 190.0))
+	var keep := _src
+	_src = "army"
+	for i: int in query(g.pos, r):
+		_damage(i, float(g.w.get("damage", 0.0)) * float(army_cfg.get("fall_mult", 4.0)), (e_pos[i] - g.pos).normalized() * float(army_cfg.get("fall_knock", 420.0)))
+	_src = keep
+	_emit({"type": "army_fall", "pos": g.pos, "radius": r})
+
+
 # ============================================================ Nucleus mode
 
 func _setup_defense() -> void:
@@ -5400,26 +5524,33 @@ func evolution_power(weapon: String) -> float:
 func rift_boss_dps_estimate() -> float:
 	var dps := 0.0
 	for id in wstats:
-		var w: Dictionary = wstats[id]
-		var cd := maxf(float(w.get("cooldown", 1.0)), 0.05)
-		match id:
-			"bolt":
-				dps += float(w.damage) * float(w.count) / cd
-			"orbit":
-				dps += float(w.damage) * float(w.count) / maxf(float(w.hit_interval), 0.05) * 0.25
-			"nova":
-				dps += float(w.damage) * float(w.get("pulses", 1)) / cd * 0.6
-			"chain":
-				dps += float(w.damage) * float(w.get("forks", 1)) / cd
-			"lash":
-				dps += float(w.damage) * float(w.get("bites", 1)) / cd
-			"mines":
-				dps += float(w.damage) / cd * 0.7
-			"tcells":
-				dps += float(w.damage) * float(w.count) / (cd + 0.35)
-			"ray":
-				dps += float(w.damage) / (cd + float(w.get("charge_s", 0.0)))
+		dps += _weapon_dps(id, wstats[id])
+	for g in army:  # elites and bosses last as long with an Army behind you
+		if g.alive and not g.w.is_empty():  # empty until its first step
+			dps += _weapon_dps(g.weapon, g.w)
 	return dps
+
+
+func _weapon_dps(id: String, w: Dictionary) -> float:
+	var cd := maxf(float(w.get("cooldown", 1.0)), 0.05)
+	match id:
+		"bolt":
+			return float(w.damage) * float(w.count) / cd
+		"orbit":
+			return float(w.damage) * float(w.count) / maxf(float(w.hit_interval), 0.05) * 0.25
+		"nova":
+			return float(w.damage) * float(w.get("pulses", 1)) / cd * 0.6
+		"chain":
+			return float(w.damage) * float(w.get("forks", 1)) / cd
+		"lash":
+			return float(w.damage) * float(w.get("bites", 1)) / cd
+		"mines":
+			return float(w.damage) / cd * 0.7
+		"tcells":
+			return float(w.damage) * float(w.count) / (cd + 0.35)
+		"ray":
+			return float(w.damage) / (cd + float(w.get("charge_s", 0.0)))
+	return 0.0
 
 
 ## Inside the arena (or the frozen grace after leaving it).

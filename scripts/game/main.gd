@@ -646,6 +646,8 @@ func _process(delta: float) -> void:
 			world.step(dt, _move_input())
 	else:
 		world.step(dt * Cheats.speed, _move_input())
+	if _army_rec != null:
+		_army_rec.rec_step(world)
 	hud.coach = world.coach()
 	if hud.show_keys and hud.coach.has("text"):
 		hud.coach = hud.coach.duplicate()
@@ -724,7 +726,12 @@ func _handle_events(events: Array) -> void:
 	var kill_sum := Vector2.ZERO
 	for ev in events:
 		_hint_event(ev.type)
+		if ev.has("army") or (ev.type == "hit" and str(ev.get("src", "")) == "army"):
+			continue  # your past selves fight quietly: the sounds are for your own weapons
 		match ev.type:
+			"army_fall":
+				Sfx.play("thump", 0.0, 0.8)
+				Sfx.play("dash", 0.0, 0.6)
 			"perfect_dodge":
 				_start_slowmo(0.32, 0.3)
 				Sfx.play("crit", 0.0, 1.3)
@@ -1324,6 +1331,34 @@ func _select_stage(idx: int) -> void:
 	Save.write()
 
 
+## PROTOTYPE switches (CHEATS menu, playtest builds): fewer weapons or evolutions a run.
+func _apply_limits(b: Dictionary) -> void:
+	if not cheats_on:
+		return
+	var s := Save.profile.settings
+	if int(s.get("proto_weapons", 0)) > 0:
+		b.upgrades["max_weapons"] = int(s.proto_weapons)
+	if int(s.get("proto_evos", 0)) > 0:
+		b.upgrades["max_evolutions"] = int(s.proto_evos)
+
+
+var _army_rec: Army = null  # records this run (null = the Army is off)
+
+
+## PROTOTYPE (balance.army): your last runs join this one, and this one is recorded.
+## A playtest build records even while it's off, so turning it on works at once.
+func _muster_army(stage: int) -> void:
+	_army_rec = null
+	var cfg: Dictionary = bal.get("army", {})
+	if not (bool(cfg.get("enabled", false)) or cheats_on):
+		return
+	_army_rec = Army.new()
+	_army_rec.stage = stage
+	var n := int(Save.profile.settings.get("proto_army", int(cfg.cells) if cfg.enabled else 0))
+	if n > 0:
+		world.set_army(Army.squad(Army.cells(Save.profile.settings), mini(n, int(cfg.get("max_cells", 3))), str(world.bal.start_weapon)), cfg)
+
+
 func _start_run(prologue: bool = false) -> void:
 	hud.clear_toasts()
 	if campaign:
@@ -1352,8 +1387,10 @@ func _start_run(prologue: bool = false) -> void:
 		var sk := _stage_idx()
 		var sd := GameData.apply_stage(data, sk)
 		GameData.apply_deck(sd, _campaign_pool())
+		_apply_limits(sd.balance)
 		world = World.new(_landscape_run(sd), randi(), Progression.run_bonus(data, Save.meta_levels, Save.profile.lab))  # shop + Lab
 		_equip_campaign_ability()
+		_muster_army(sk)
 		if int(Save.profile.stats.runs) == 0 and not data.stages.get("coach", []).is_empty():
 			world.start_tutorial(data.stages.coach)  # a few coach lines on the very first run
 		var fresh_c := str(Save.profile.settings.get("fresh_weapon", ""))
@@ -1435,6 +1472,9 @@ func _start_run(prologue: bool = false) -> void:
 				_boss_warn_at = float(e.t) - 5.0
 	if cheats_on:
 		Cheats.apply_flags(world)
+	if not world.army.is_empty():
+		var names: Array = world.army.map(func(g: Dictionary) -> String: return str(world.upgrade_defs[g.weapon].name))
+		hud.toast("YOUR ARMY: " + ", ".join(names), GameData.color(str(world.army_cfg.color)), 4.0, 30.0)
 	_hide_all()
 	_set_screen("playing")
 	if not _ui_warm:
@@ -4302,6 +4342,9 @@ func _card_kind(def: Dictionary) -> Array:
 
 ## True if picking this card makes an evolution ready (max weapon + its partner).
 func _completes_evolution(id: String, nl: int) -> bool:
+	var cap := int(world.bal.upgrades.get("max_evolutions", 0))
+	if cap > 0 and world.evolved.size() >= cap:
+		return false
 	if _evo_by_weapon.has(id):
 		var ev: Dictionary = _evo_by_weapon[id]
 		return nl == Upgrades.max_level(world.upgrade_defs[id]) and (str(ev.requires) == "" or world.owned.has(ev.requires)) and not world.evolved.has(id)
@@ -5044,6 +5087,9 @@ func _show_results(won: bool) -> void:
 		if world.best_streak > _life_best_streak and world.best_streak >= 10:
 			_pbs.append("BEST STREAK x%d" % world.best_streak)
 	Online.report_run(_summary, data.online.leaderboards, _new_achievements)
+	if _army_rec != null:
+		Army.store(Save.profile.settings, _army_rec.finish(world, won, Cosmetics.look(data.cosmetics, Save.profile)), bal.army)
+		_army_rec = null
 	# The run's gold is credited and saved right away (the coin animation
 	# later is only for show), so a killed app or an ad can't lose it.
 	Save.profile.add_gold(_results_gold, Save.now())
@@ -5913,7 +5959,7 @@ func _gold_fly_in(amount: int, leaving: bool = true) -> void:
 ## chips for the biggest hit, the best streak and the most-killed germ.
 const DMG_LABELS := {"allies": ["Swarm allies", "mode_swarm"], "towers": ["Towers", "mode_nucleus"], "dash": ["Dash", "lunge"],
 	"land": ["Infected land", "mode_infection"], "bomb": ["Bombs", "volatile"], "outbreak": ["Plague", "outbreak"], "symptom": ["Antibiotics", "outbreak"],
-	"devour": ["Swallowed", "lunge"], "lysis": ["Lysis", "lysis"], "overkill": ["Overkill", "volatile"], "lab": ["Lab perks", "lab"]}
+	"devour": ["Swallowed", "lunge"], "army": ["Your Army", "tcells"], "lysis": ["Lysis", "lysis"], "overkill": ["Overkill", "volatile"], "lab": ["Lab perks", "lab"]}
 
 
 func _dmg_label(src: String) -> Array:

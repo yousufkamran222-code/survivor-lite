@@ -5,6 +5,7 @@ extends SceneTree
 ## one line per run and one per account (tries per stage, minutes). Slow (~10 s a
 ## run): one account per process, several processes at once.
 ##   godot --headless --path . -s res://tools/sim/stage_account_sim.gd -- --accounts 4 --seed 1 --player casual [--runs 60] [--spend 1.0] [--set a.b=1,...]
+## --dump DIR: saves each account as it first arrives at every stage (DIR/<acct>_<stage>.json), for limits_sim.gd.
 ## --player bot|casual|wander (BalanceBot.move_as). --spend: share of accounts'
 ## gold that gets spent (0 = never opens the shop). Bots, not people: read shapes.
 
@@ -44,6 +45,10 @@ func _initialize() -> void:
 		var gold_total := 0
 		for r in int(args.get("runs", 60)):
 			var k := mini(p.virulence_cleared("classic"), n_st - 1)
+			if args.has("dump") and tries[k] == 0:
+				var f := FileAccess.open("%s/%d_%d.json" % [args.dump, seed0 + a, k], FileAccess.WRITE)
+				f.store_string(JSON.stringify(p.to_dict()))
+				f.close()
 			var sd := GameData.apply_stage(data, k)
 			GameData.apply_deck(sd, GameData.stage_weapons(data, p.virulence_cleared("classic"), []))
 			var w := World.new(sd, (seed0 + a) * 1000 + r, Progression.run_bonus(data, p.meta_levels, p.lab))

@@ -67,6 +67,7 @@ func _build() -> void:
 	_cols = clampi(int((size.x - 48.0) / 250.0), 2, 7)
 	if world != null:
 		_run_sections()
+	_prototype_section()
 	_account_section()
 	_body.add_child(UiKit.label("Turn this menu off for release: balance.json crazygames.cheats = false.", 18, Color(1, 1, 1, 0.45)))
 	await get_tree().process_frame
@@ -203,6 +204,21 @@ func _run_sections() -> void:
 func _elite_type() -> String:
 	var types: Array = data.waves.elites.types
 	return str(types[randi() % types.size()])
+
+
+## Next-run switches being tried out (Army, weapon and evolution limits). Campaign stages only.
+func _prototype_section() -> void:
+	var s := Save.profile.settings
+	var g := _section("PROTOTYPES (from your next stage)")
+	var cycle := func(key: String, values: Array) -> void:
+		s[key] = values[(values.find(int(s.get(key, 0))) + 1) % values.size()]
+	var n := int(s.get("proto_army", 0))
+	_add(g, "Army: %s" % ("off" if n == 0 else "%d past run%s" % [n, "" if n == 1 else "s"]), func() -> void: cycle.call("proto_army", [0, 1, 2, 3]), true, "positive" if n > 0 else "secondary")
+	var mw := int(s.get("proto_weapons", 0))
+	_add(g, "Weapons a run: %s" % (str(mw) if mw > 0 else "%d (now)" % int(data.balance.upgrades.max_weapons)), func() -> void: cycle.call("proto_weapons", [0, 3, 2]), true, "positive" if mw > 0 else "secondary")
+	var me := int(s.get("proto_evos", 0))
+	_add(g, "Evolutions a run: %s" % (str(me) if me > 0 else "no limit"), func() -> void: cycle.call("proto_evos", [0, 2, 1]), true, "positive" if me > 0 else "secondary")
+	_add(g, "Forget past runs (%d saved)" % Army.cells(s).size(), func() -> void: s.erase("army_cells"), true, "danger")
 
 
 func _account_section() -> void:

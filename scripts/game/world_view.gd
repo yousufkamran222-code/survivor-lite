@@ -69,6 +69,9 @@ var _seq_zoom := 0.0  # evolution sequence: extra camera push-in
 var _seq_glow := 0.0  # evolution sequence: glow on the cell (0..1)
 var _seq_color := Color.WHITE
 var _chain_flash := 0.0
+var _army_ev := false  # drawing an attack of the Army (_army_event)
+var _army_col := Color("#9fdcff")
+var _army_fx_a := 0.4
 var _spark_ang := 0.0  # where the Nerve Spark crackle shows on the rim
 var _spark_t := 0.0
 var font: Font
@@ -309,6 +312,8 @@ func _batch(tex: Texture2D, cap: int, dirs: int = 1, rows: int = 1) -> SpriteBat
 
 func set_world(w: World) -> void:
 	world = w
+	_army_col = GameData.color(str(w.army_cfg.get("color", "#9fdcff")))
+	_army_fx_a = float(w.army_cfg.get("fx_alpha", 0.4))
 	var wj: Dictionary = w.bal.get("juice", {})
 	_num_big = bool(wj.get("num_only_big", false))  # campaign: numbers only for crits, elites and bosses (critic round 4)
 	_num_cap = int(wj.get("num_max", juice.get("num_max", 999)))
@@ -439,13 +444,22 @@ func add_shake(amount: float) -> void:
 ## Turns simulation events into effects. Called by Main after every step.
 func consume(events: Array) -> void:
 	var max_fx := _fx_cap()
-	_kills_this_frame = 0
-	_kill_sum = Vector2.ZERO
-	_forks_now = 0
+	if not _army_ev:  # (_army_event comes back in here for one event)
+		_kills_this_frame = 0
+		_kill_sum = Vector2.ZERO
+		_forks_now = 0
 	for ev in events:
+		if ev.has("army"):
+			_army_event(ev)
+			continue
 		match ev.type:
 			"hit":
 				_on_hit(ev, max_fx)
+			"army_fall":  # a past self dies where its own run did
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius), "life": 0.45, "color": _army_col, "w": 8.0, "a": 0.8}, max_fx + 6)
+				for k in 14:
+					_add_fx({"kind": "dot", "pos": ev.pos, "vel": Vector2.from_angle(TAU * k / 14.0) * randf_range(160, 320), "drag": 3.0, "color": _army_col, "r": 5.0, "life": 0.5}, max_fx + 20)
+				float_text(ev.pos, "PAST SELF FELL", _army_col, 26)
 			"devour":
 				_swallow(ev)
 			"kill":
@@ -736,6 +750,8 @@ func consume(events: Array) -> void:
 				_add_fx({"kind": "ring", "pos": ev.pos, "r": 260.0, "life": 0.6}, max_fx + 4)
 	# Many kills in one frame (a nova or bomb clearing a crowd): a small shake
 	# and a ring sized by how many died.
+	if _army_ev:
+		return
 	var mk := int(juice.get("multikill_min", 0))
 	if mk > 0 and _kills_this_frame >= mk:
 		add_shake(minf(float(_kills_this_frame) * float(juice.get("multikill_shake", 0.0)), float(juice.get("multikill_shake_max", 0.0))))
@@ -757,6 +773,8 @@ func _wcharge(id: String) -> float:
 
 
 func _evo(id: String) -> bool:
+	if _army_ev:
+		return false  # (your evolution, not theirs)
 	return world.evolved.has(id)
 
 
@@ -1301,7 +1319,22 @@ func _fever_pulse(ev: Dictionary, max_fx: int) -> void:
 	add_shake(float(fc.get("shake2" if two else "shake", 4.0)))
 
 
+## One of the Army's attacks: the same drawing as yours, faint and in the Army's
+## colour, without the shake and the flash on your own cell.
+func _army_event(ev: Dictionary) -> void:
+	var keep := [_nova_flash, _chain_flash, shake]
+	ev.erase("army")
+	_army_ev = true
+	consume([ev])
+	_army_ev = false
+	_nova_flash = keep[0]
+	_chain_flash = keep[1]
+	shake = keep[2]
+
+
 func _add_fx(f: Dictionary, cap: int) -> void:
+	if _army_ev and f.has("color") and f.kind != "num":
+		f.color = Color(_army_col, (f.color as Color).a * _army_fx_a)
 	if fx.size() + _pd_pos.size() >= cap:
 		return
 	if f.kind == "dot":
@@ -2150,6 +2183,10 @@ func _fill_bolts_df(fx_cfg: Dictionary, bc: Color, evo: bool) -> void:
 		var own := b_ally[i] == 0
 		var r := b_rad[i] * _bullet_scale * (scale if own else 1.0)
 		var back := b_vel[i].normalized() * r
+		if b_ally[i] == 4:  # the Army's: a plain faint bolt
+			_streaks.add_streak(p, p - back * 3.0, r * 1.6, Color(_army_col, _army_fx_a * 0.7))
+			_bullets.add(p, r * 1.7, Color(_army_col, _army_fx_a * 1.4))
+			continue
 		var nt := n
 		var fin := 1.0
 		if own and life0 > 0.0 and fade_s > 0.0:
@@ -2378,6 +2415,8 @@ func _draw_top_layer() -> void:
 	else:
 		_draw_clone(ci)
 		_draw_decoy(ci)
+	if not world.army.is_empty():
+		_draw_army(ci)
 	_draw_player(ci)
 	Prof.add("view.player_threats", tp)
 	tp = Prof.t()
@@ -2541,6 +2580,9 @@ func _draw_top_layer() -> void:
 					var ph := base_px * lerpf(float(juice.get("num_small_scale", 1.0)), float(juice.get("num_huge_scale", 2.1)), p) * (1.0 + punch * (0.4 + 0.6 * p))
 					ph *= 1.0 - 0.6 * maxf(0.0, (k - 0.75) / 0.25)
 					var pc := gold if f.crit or f.get("gold", false) else num_power_color(p, f.killed)
+					if f.has("army"):
+						ph *= 0.75
+						pc = _army_col
 					pc.a = (1.0 - maxf(0.0, (k - 0.75) / 0.25)) * lerpf(small_a, 1.0, minf(p * 3.0, 1.0))
 					shown.append([f, ph, pc, p])
 					continue
@@ -2828,6 +2870,35 @@ func _draw_pull(ci: CanvasItem, p: Vector2, radius: float, t: float) -> void:
 
 
 ## Mitosis clone (Lab ability): a paler copy of the cell beside you.
+## The Army: see-through cells in the shape and colour you wore in that run,
+## with their own orbs, T-cells, mines and charging ray in the Army's colour.
+func _draw_army(ci: CanvasItem) -> void:
+	var a := float(world.army_cfg.get("alpha", 0.6))
+	var r := world.p_radius * _player_scale * 0.88
+	for g in world.army:
+		if not g.alive:
+			continue
+		var p: Vector2 = g.pos
+		var c := Color(_army_col, _army_fx_a)
+		for o in g.orbit_points:
+			_dot(ci, o, g.orbit_size, c)
+		for q in g.tc_pos:
+			_dot(ci, q, 9.0, c)
+		for q in g.mine_pos:
+			_dot(ci, q, 12.0, Color(c, c.a * 0.5))
+			_dot(ci, q, 5.0, c)
+		if g.ray_charge >= 0.0:
+			ci.draw_line(p, p + g.ray_dir * float(g.w.range), Color(c, c.a * 0.4), 4.0)
+		_dot(ci, p, r * 1.5, Color(_army_col, 0.16))
+		if _player_eyes:
+			var face: Vector2 = g.face
+			HeroArt.draw(ci, p, r, g.shape if g.shape != "" else _shape, g.skin if not g.skin.is_empty() else _skin,
+				{"head": face, "ang": face.angle(), "move_ang": face.angle(), "look": face, "speed": clampf(g.vel.length() / 200.0, 0.0, 1.0), "t": _cell_t, "tint": Color(_army_col.lightened(0.4), a)})
+		else:
+			var cq := r / ShapeTextures.CELL_BODY
+			ci.draw_texture_rect(_cell_tex, Rect2(p - Vector2(cq, cq), Vector2(cq, cq) * 2.0), false, Color(_army_col, a))
+
+
 func _draw_clone(ci: CanvasItem) -> void:
 	if world.ability != "mitosis" or world.ab_t <= 0.0:
 		return
@@ -2987,7 +3058,11 @@ func _draw_trail(ci: CanvasItem, now: float) -> void:
 ## frame).
 func _on_hit(ev: Dictionary, max_fx: int) -> void:
 	var amt := maxf(float(ev.get("amount", 0.0)), 1.0)
-	_num_ref = amt if _num_ref <= 0.0 else _num_ref * pow(amt / _num_ref, 0.02)  # what a usual hit is right now
+	var theirs := str(ev.get("src", "")) == "army"
+	if theirs:  # small, in the Army's colour, and never in the way of your own numbers
+		ev["big"] = false
+	else:
+		_num_ref = amt if _num_ref <= 0.0 else _num_ref * pow(amt / _num_ref, 0.02)  # what a usual hit is right now
 	if world != null and world.boss_sig == 3 and world.boss_index >= 0 and world.boss_index < world.e_uid.size() and int(ev.get("uid", -1)) == world.e_uid[world.boss_index]:
 		ev["gold"] = true  # her opening: hits on her read gold (size by damage, like any hit)
 	if juice.damage_numbers and (not _num_big or ev.get("crit", false) or ev.get("gold", false) or ev.get("big", false)):
@@ -3007,6 +3082,8 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 					_num_by_uid.clear()
 				_num_by_uid[uid] = old  # so this germ's killing blow still marks it
 		if old != null and _num_open(old):
+			if not theirs:
+				old.erase("army")  # yours now
 			old.value += roundi(ev.amount)
 			if int(old.uid) == uid:  # back onto the germ, which has moved since (B-028)
 				old.pos = ev.pos + old.off
@@ -3017,7 +3094,7 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 			old.frac += float(ev.get("frac", 0.0))
 			old.t = 0.0
 			old.vel = Vector2(old.vel.x * 0.5, -float(juice.get("num_rise", 0.0)) * 0.6)  # hop again
-		elif _damage_numbers < mini(int(juice.get("num_cap", bal.perf.max_damage_numbers)), mini(int(juice.get("num_max", 999)), _num_cap)) and fx_count() < max_fx:  # a refused number must not be registered
+		elif _damage_numbers < mini(int(juice.get("num_cap", bal.perf.max_damage_numbers)), mini(int(juice.get("num_max", 999)), _num_cap)) / (2 if theirs else 1) and fx_count() < max_fx:  # a refused number must not be registered
 			_damage_numbers += 1
 			# Numbers hop out sideways and fall back under gravity (instead of
 			# a straight rise), so a burst of hits sprays instead of stacking.
@@ -3027,6 +3104,8 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 				"value": roundi(ev.amount), "frac": float(ev.get("frac", 0.0)), "uid": uid, "life": float(juice.get("num_life_s", 0.55)),
 				"vel": Vector2(randf_range(-spread, spread), -float(juice.get("num_rise", 0.0))), "grav": float(juice.get("num_grav", 0.0)), "killed": false,
 				"crit": ev.get("crit", false), "gold": ev.get("gold", false)}
+			if theirs:
+				f["army"] = true
 			if _num_strength:  # ordinary hits clear the view sooner, big ones linger
 				f.life = float(f.life) * lerpf(0.75, 1.25, num_power(float(f.value), _num_ref, bool(f.crit) or bool(f.gold), on_boss))
 			_add_fx(f, max_fx)
@@ -3038,7 +3117,7 @@ func _on_hit(ev: Dictionary, max_fx: int) -> void:
 		for n in 3:
 			var a := randf() * TAU
 			_add_fx({"kind": "dot", "pos": ev.pos, "vel": Vector2(cos(a), sin(a)) * randf_range(200, 340), "color": Color("#ff6b8a"), "r": 3.5, "life": 0.2}, max_fx)
-	if _sparks_left > 0:
+	if _sparks_left > 0 and not theirs:
 		_sparks_left -= 1
 		# Sparks fly on along the shot (a cone around the push), or anywhere.
 		var dir: Vector2 = ev.get("dir", Vector2.ZERO)

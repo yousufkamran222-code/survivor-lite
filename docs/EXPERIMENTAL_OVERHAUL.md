@@ -289,3 +289,43 @@ Built from his picks on mockups (he disliked the body map and the first loading 
 - **Menu** (`Main._build_campaign_menu`, `StageArt`; `BodyMap` removed): one column everywhere. Boss and your cell (tap for the stage's details), name and one line (the next star once cleared), five level tiles with stars, PLAY with the start weapon, round buttons for what's open. Relapse 6-10 behind a tab above the tiles. The Handbook moved to Settings → Guide.
 - **Round intros** (`RoundIntro`, cosmetic category `intro`, `balance.overhaul.intro`): Versus and Dive free, Heartbeat 600 gold, Case File after Stage 3. They show the stage's boss (side modes: the mode's name and the Mother Cell). 3.2 s, 2.6 s on a replay (1.8/1.1 was too fast for him), tap or key skips, none on a first launch. The world does not step under one.
 - **Loading screen**: "focus" (`tools/web_loading/`), in the CrazyGames and Web exports. The zip is 19.88 MB.
+
+## Part 11: the Army prototype, and limits on weapons and evolutions (2026-12-28)
+
+**A prototype, off by default** (`balance.army.enabled` false; a run without it is byte-identical). Every finished campaign run (30 s or longer) leaves a past self that fights beside you in later runs. Nothing about it is final.
+
+- **Recording** (`Army`, `scripts/core/army.gd`): moves every 0.25 s, weapon levels over time, damage per weapon, how the run ended, shape and colour. About 0.7 KB for 40 s, about 3-4 KB for a full run; the last 5 are kept in `settings.army_cells` (no save bump).
+- **Playback** (`World.set_army`, `_update_army`): its old dodges around you, never under you (`min_gap`), with ONE weapon: the one it did most damage with, but not the weapon you start with (Pulse Bolt helpers doubled the bolts on screen, 35 -> 65). The weapon has the levels it had by that second, uses your bonuses and hits at `power` 0.8. It can't be hurt. A cell from a lost run bursts at the second that run ended; a winner's stays.
+- It runs the player's own weapon code with the state swapped in, so all 8 weapons and evolutions work. Its damage counts as "army" (results: "Your Army"), has no crits or streak bonus, and raises elite and boss health floors.
+- **Look:** see-through and blue, faint effects, small numbers in its own colour, no weapon sounds.
+- **To try it:** a playtest build with cheats → CHEATS → PROTOTYPES: Army (0-3 past runs), Weapons a run (4/3/2), Evolutions a run (no limit/2/1). Those builds record even while the Army is off.
+- Cost: 0.02 ms a step for one cell, 0.11 ms for three; about 0-3 more draw calls (66.5 -> 66.6 and 69.9 in two captures).
+
+**What fills the screen** (own attacks as a share of a desktop screen, estimated from effect sizes and lifetimes; same late Stage 3 fight, maxed weapons):
+
+| Loadout | None evolved | 1 evolved (bolt) | All evolved |
+|---|---|---|---|
+| Bolt, Antibodies, Fever, Nerve | 3.7% | 7.4% | 21.5% |
+| Bolt, Antibodies, Fever | 3.4% | 7.5% | 19.9% |
+| Bolt, Antibodies | 1.0% | 4.8% | 5.9% |
+
+Evolutions fill the screen, not weapon count. Alone and evolved: Fever Spike 12.1%, Engulfing Maw 8.8%, Cytokine Field 6.5%, Membrane Attack 4.6%, Cytotoxic Storm 4.4%, Immune Wall 1.7%, Neural Storm 1.5%, T-Cell Squadron 0.1%. The later evolutions add little damage too: with the bolt evolved, evolving the rest adds only 2-16% damage for up to three times the clutter.
+
+**Difficulty** (`tools/sim/limits_sim.gd`: 4 casual-bot accounts, 10 stages, 80 runs a row, same saves; a row is good to about ±5 points):
+
+| Setup | Bot wins | First evolution | Army damage |
+|---|---|---|---|
+| Today (4 weapons, no limit) | 61% | 146 s | |
+| 3 weapons | 60% | 132 s | |
+| 1 evolution | 55% | 146 s | |
+| 3 weapons, 1 evolution | 60% | 132 s | |
+| Today + 1 past self (power 0.5) | 61% | 129 s | 9% |
+| 3 weapons, 1 evolution + 1 past self (0.5) | 54% | 124 s | 8% |
+| 3 weapons, 1 evolution + 1 past self (**0.8**) | 57% | 115 s | 11% |
+| 3 weapons, 1 evolution + 3 past selves (0.5) | 74% | 134 s | 21% |
+
+Bots average fewer than one evolution a run, so these rows understate what the limit takes from a strong player.
+
+**Recommendation: 3 weapons and 1 evolution a run, with 1 past self.** The evolution limit clears the screen; 3 weapons is for the Army's sake (it brings the weapon you couldn't) and evolves you a little sooner. No goal, trophy, daily or style needs two evolutions in one run.
+
+**Before it could ship** (only if he likes it): with one evolution a run, the player should choose which weapon evolves, and other maxed weapons need a clear "MAX" state; the Arsenal deck and Guide texts say 4 weapons; Fever Spike and Engulfing Maw could be drawn lighter whatever is decided.

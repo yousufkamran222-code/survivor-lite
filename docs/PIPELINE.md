@@ -583,3 +583,5 @@ Parts 1-6: the campaign of five organ stages, swallow dash, performance and GUI,
 - Five cell shapes and 13 colours, chosen separately; Bandana default; Hungry/Visor/Amoeba unlock with Stages 1-3; colours retuned after two critic rounds (D-054, `docs/EXPERIMENTAL_OVERHAUL.md` "The player cell"). No save version bump. Tests 543.
 - Store covers and trailers redone with the Bandana cell.
 
+### 2026-12-28 the Army prototype (off) + weapon/evolution limits measured
+Past runs fight beside you, tried through CHEATS → PROTOTYPES; numbers and recommendation in `docs/EXPERIMENTAL_OVERHAUL.md` Part 11. Waiting for his playtest.

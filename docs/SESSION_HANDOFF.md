@@ -460,6 +460,8 @@ Yousuf's feel overrides the bot; use the bot for relative comparisons and catchi
 
 ## 10. What's next (prioritised backlog)
 
+**Waiting for his playtest (2026-12-28): the Army prototype** and the weapon/evolution limits (`docs/EXPERIMENTAL_OVERHAUL.md` Part 11, D-055). Off by default; Jan 10 readiness still comes first.
+
 **Top priority (2026-12-24): get approved on Jan 10.** CrazyGames submissions are closed until 2027-01-10. `docs/CG_READINESS_2026-12-24.md` has the review against their current rules, the findings and an eight-step dated plan, one step per "next". Steps 1 (difficulty curve, card tag, AZERTY labels), 2 (living floors), 3 (first two minutes) and 4 (readable fights: numbers by strength, low-health alert, pop-ups off the action) are built, and a full bug sweep followed on 12-26 (his report: MUTATION level-ups without the Lab's keystone; `docs/BUGS.md` B-015 to B-026); **next: step 5, real people** (5-10 testers, his sound pass, a Chromebook and an iPhone), Jan 1-4.
 
 **Top priority (2026-12-23): his playtest of the experimental overhaul** (`docs/EXPERIMENTAL_OVERHAUL.md` "Still to check" + the new cell shapes and colours), then resubmit to CrazyGames (`docs/CRAZYGAMES_SUBMISSION.md` "Resubmitting").
