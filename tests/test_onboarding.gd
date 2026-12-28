@@ -316,7 +316,7 @@ func test_gold_medal_skin_matches_the_gold_medal() -> void:
 func test_card_hints_for_new_players_only() -> void:
 	var d := data()
 	var p := Profile.new()
-	check(Onboarding.card_hint(d, p, "lunge", false).begins_with("Dash build"))
+	check(Onboarding.card_hint(d, p, "lunge", false).begins_with("Dash through"))
 	check_eq(Onboarding.card_hint(d, p, "nope", false), "")
 	p.stats.runs = int(d.onboarding.card_hint_runs)
 	check_eq(Onboarding.card_hint(d, p, "lunge", false), "", "gone after the early runs")

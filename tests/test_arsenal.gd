@@ -424,8 +424,6 @@ func test_overhaul_weapon_tuning() -> void:
 	for id in wt.upgrades:
 		var u := Arsenal.def_of(d.upgrades, id)
 		check_eq(u.levels, wt.upgrades[id].levels, "%s levels patched" % id)
-		if wt.upgrades[id].has("desc"):
-			check_eq(u.desc.size(), u.levels.size(), "%s: one line per level" % id)
 	check(float(Arsenal.def_of(d.upgrades, "orbit").levels[0].damage) > float(Arsenal.def_of(base.upgrades, "orbit").levels[0].damage), "Antibodies buffed")
 	var off := data().duplicate(true)
 	GameData.apply_overhaul(off, false)

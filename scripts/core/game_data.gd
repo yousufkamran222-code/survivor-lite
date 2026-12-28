@@ -678,8 +678,11 @@ static func validate(d: Dictionary) -> Array:
 			errors.append("upgrade %s has bad type '%s'" % [u.id, u.type])
 		if u.levels.is_empty():
 			errors.append("upgrade %s has no levels" % u.id)
-		if u.get("desc", []).is_empty():
+		if u.get("desc", []).is_empty() and (u.type == "weapon" or u.get("says", {}).is_empty()):
 			errors.append("upgrade %s has no desc" % u.id)
+		for l in range(1, u.levels.size()):  # every level's card must have something to say
+			if Upgrades.card_lines(u, l, l + 1).is_empty():
+				errors.append("upgrade %s level %d has no card text (says)" % [u.id, l + 1])
 	var flat_keys := Profile.new().flat()
 	for u in d.upgrades:  # crazygamesv2 V3: weapons bought for the deck (Arsenal)
 		if u.has("arsenal"):

@@ -7,9 +7,11 @@
      {"damage": 4, "cooldown": -0.15},
      {"pierce": 2, "count": 1}
    ],
-   "desc": ["Fires at the nearest germ (elites first).", "+4 damage", "+1 bolt", "+4 damage, fires faster", "Pierces 2, +1 bolt"]},
+   "desc": ["Fires at the nearest germ (elites first)."],
+   "extra": ["bolt", "bolts"],
+   "says": {"count": ["+1 bolt per shot", "+{n} bolts per shot"], "pierce": ["Bolts go through 1 more germ", "Bolts go through {n} more germs"], "cooldown": "Fires {r}% faster", "damage": "Hits {p}% harder"}},
 
-  {"id": "orbit", "type": "weapon", "short": "Circles you, blocks shots.", "name": "Antibodies", "weight": 1.0,
+  {"id": "orbit", "type": "weapon", "short": "Circles you and blocks shots.", "name": "Antibodies", "weight": 1.0,
    "levels": [
      {"damage": 8, "count": 2, "orbit_radius": 85, "size": 14, "spin": 3.2, "hit_interval": 0.5, "knockback": 160, "blocks_shots": 1},
      {"count": 1},
@@ -17,9 +19,11 @@
      {"count": 1, "orbit_radius": 15},
      {"damage": 6, "spin": 1.0}
    ],
-   "desc": ["Antibodies orbit you, hitting germs and destroying their shots.", "+1 antibody", "+5 damage", "+1 antibody, wider orbit", "+6 damage, spins faster"]},
+   "desc": ["Antibodies circle you, hitting germs and destroying their shots."],
+   "extra": ["antibody", "antibodies"],
+   "says": {"count": ["+1 antibody", "+{n} antibodies"], "damage": "Hits {p}% harder", "spin": "Circles {p}% faster", "orbit_radius": "Circles {p}% further out"}},
 
-  {"id": "nova", "type": "weapon", "short": "A heat blast that shoves.", "name": "Fever Pulse", "weight": 0.9,
+  {"id": "nova", "type": "weapon", "short": "Burns and shoves nearby germs.", "name": "Fever Pulse", "weight": 0.9,
    "levels": [
      {"damage": 14, "cooldown": 3.0, "area": 140, "knockback": 340},
      {"area": 30},
@@ -27,7 +31,8 @@
      {"cooldown": -0.6},
      {"damage": 10, "area": 40}
    ],
-   "desc": ["A heat pulse that damages and shoves everything near you.", "+30 radius", "+8 damage", "Pulses faster", "+10 damage, +40 radius"]},
+   "desc": ["A heat pulse that hurts and shoves everything near you."],
+   "says": {"cooldown": "Pulses {r}% more often", "area": "Reaches {p}% further", "damage": "Hits {p}% harder"}},
 
   {"id": "chain", "type": "weapon", "short": "Jumps from germ to germ.", "name": "Nerve Spark", "weight": 0.9,
    "levels": [
@@ -37,9 +42,11 @@
      {"cooldown": -0.4},
      {"jumps": 3, "damage": 6}
    ],
-   "desc": ["A spark that jumps between nearby germs.", "+2 jumps", "+6 damage", "Sparks faster", "+3 jumps, +6 damage"]},
+   "desc": ["A spark that jumps between nearby germs."],
+   "extra": ["spark jump", "spark jumps"],
+   "says": {"jumps": ["Jumps to 1 more germ", "Jumps to {n} more germs"], "cooldown": "Fires {r}% faster", "damage": "Hits {p}% harder"}},
 
-  {"id": "lash", "type": "weapon", "short": "Close sweep, big shove.", "name": "Phago Lash", "weight": 0.9,
+  {"id": "lash", "type": "weapon", "short": "A close slash that shoves germs.", "name": "Phago Lash", "weight": 0.9,
    "levels": [
      {"damage": 22, "cooldown": 0.9, "range": 135, "arc": 160, "knockback": 420},
      {"damage": 9},
@@ -47,10 +54,11 @@
      {"cooldown": -0.25},
      {"damage": 12, "range": 35}
    ],
-   "desc": ["A phagocyte sweep in front of you: short reach, big shove.", "+9 damage", "Wider sweep, +4 damage", "Sweeps faster", "+12 damage, longer reach"],
+   "desc": ["A slash in front of you: short reach, big shove."],
+   "says": {"arc": "Slashes {p}% wider", "cooldown": "Slashes {r}% faster", "damage": "Hits {p}% harder", "range": "Reaches {p}% further"},
    "arsenal": {"gold": 900, "stat": "bosses", "goal": 1, "text": "Defeat the Mother Cell once"}},
 
-  {"id": "mines", "type": "weapon", "short": "Traps left where you stand.", "name": "Interferon Mines", "weight": 0.9,
+  {"id": "mines", "type": "weapon", "short": "Drops mines that germs set off.", "name": "Interferon Mines", "weight": 0.9,
    "levels": [
      {"damage": 36, "cooldown": 0.9, "count": 5, "area": 115, "trigger": 60, "life": 9, "arm_s": 0.4, "knockback": 420, "slow": 0.45, "slow_s": 1.5},
      {"damage": 14},
@@ -58,7 +66,9 @@
      {"area": 30, "damage": 6},
      {"damage": 18, "count": 2}
    ],
-   "desc": ["Drops a mine where you stand; germs that touch it burst and crawl.", "+14 damage", "+2 mines, drops faster", "Bigger bursts, +6 damage", "+18 damage, +2 mines"],
+   "desc": ["Drops a mine where you stand. Germs that touch it blow up, and the rest slow down."],
+   "extra": ["mine", "mines"],
+   "says": {"count": ["+1 mine on the floor", "+{n} mines on the floor"], "area": "Explosions are {p}% bigger", "cooldown": "Drops mines {r}% faster", "damage": "Hits {p}% harder"},
    "arsenal": {"gold": 200, "stat": "runs", "goal": 2, "text": "Play 2 runs"}},
 
   {"id": "tcells", "type": "weapon", "short": "Helpers that hunt big germs.", "name": "Killer T-Cells", "weight": 0.9,
@@ -69,10 +79,12 @@
      {"cooldown": -0.25},
      {"count": 1, "damage": 12}
    ],
-   "desc": ["Helper cells dart at the strongest germ near you.", "+1 T-cell", "+10 damage", "Dart more often", "+1 T-cell, +12 damage"],
+   "desc": ["Helper cells that dart at the strongest germ near you."],
+   "extra": ["T-cell", "T-cells"],
+   "says": {"count": ["+1 T-cell", "+{n} T-cells"], "cooldown": "They attack {r}% faster", "damage": "They hit {p}% harder"},
    "arsenal": {"gold": 500, "stat": "evolutions", "goal": 1, "text": "Evolve a weapon"}},
 
-  {"id": "ray", "type": "weapon", "short": "A beam through a whole line.", "name": "Complement Ray", "weight": 0.9,
+  {"id": "ray", "type": "weapon", "short": "A beam that hits a whole line.", "name": "Complement Ray", "weight": 0.9,
    "levels": [
      {"damage": 40, "cooldown": 0.9, "charge_s": 0.25, "range": 620, "width": 42, "knockback": 340, "beams": 1},
      {"damage": 16},
@@ -80,66 +92,71 @@
      {"cooldown": -0.25},
      {"damage": 22, "beams": 1}
    ],
-   "desc": ["Charges, then fires a beam that pierces every germ in a line.", "+16 damage", "Wider beam", "Fires more often", "+22 damage, a second beam"],
+   "desc": ["Charges, then fires a beam through every germ in a line."],
+   "says": {"beams": ["+1 beam", "+{n} beams"], "width": "The beam is {p}% wider", "cooldown": "Fires {r}% faster", "damage": "Hits {p}% harder"},
    "arsenal": {"gold": 1400, "stat": "wins", "goal": 1, "text": "Win a run"}},
 
   {"id": "might", "type": "passive", "name": "Enzymes", "weight": 1.0,
    "levels": [{"might": 0.12}, {"might": 0.12}, {"might": 0.12}, {"might": 0.12}, {"might": 0.12}],
-   "desc": ["+12% damage"]},
+   "says": {"might": "All weapons hit {p}% harder"}},
 
   {"id": "haste", "type": "passive", "name": "Metabolism", "weight": 1.0,
    "levels": [{"haste": 0.07}, {"haste": 0.07}, {"haste": 0.07}, {"haste": 0.07}, {"haste": 0.07}],
-   "desc": ["Weapons recharge 7% faster"]},
+   "says": {"haste": "All weapons attack {p}% faster"}},
 
   {"id": "swift", "type": "passive", "name": "Flagella", "weight": 0.9,
    "levels": [{"move": 0.08}, {"move": 0.08}, {"move": 0.08}, {"move": 0.08}, {"move": 0.08}],
-   "desc": ["+8% move speed"]},
+   "says": {"move": "You move {p}% faster"}},
 
   {"id": "vitality", "type": "passive", "name": "Thick Wall", "weight": 0.9,
    "levels": [{"max_hp": 20}, {"max_hp": 20}, {"max_hp": 20}, {"max_hp": 20}, {"max_hp": 20}],
-   "desc": ["+20 max HP and heal 20"]},
+   "says": {"max_hp": "+{n} max health, and heals {n} now"}},
 
   {"id": "magnet", "type": "passive", "name": "Receptors", "weight": 0.8,
    "levels": [{"magnet": 0.35}, {"magnet": 0.35}, {"magnet": 0.35}, {"magnet": 0.35}, {"magnet": 0.35}],
-   "desc": ["+35% pickup range"]},
+   "says": {"magnet": "Pick up XP from {p}% further away"}},
 
   {"id": "multishot", "type": "passive", "name": "Replication", "weight": 0.6,
    "levels": [{"amount": 1}, {"amount": 1}],
-   "desc": ["+1 bolt, antibody, spark jump, T-cell and mine"]},
+   "says": {"amount": "{extras}"}},
 
   {"id": "viral", "type": "passive", "name": "Viral Load", "weight": 1.1, "modes": ["swarm"],
    "levels": [{"convert": 0.03, "convert_heal": 1}, {"convert": 0.03, "convert_heal": 1}, {"convert": 0.03, "convert_heal": 1}, {"convert": 0.03, "convert_heal": 1}, {"convert": 0.03, "convert_heal": 1}],
-   "desc": ["+3% convert chance; heal 1 HP per conversion"]},
+   "says": {"convert": "{p}% more germs join you", "convert_heal": "Each one heals you {n} more health"}},
 
   {"id": "hive", "type": "passive", "name": "Hive Mind", "weight": 1.1, "modes": ["swarm"],
    "levels": [{"hive": 0.01, "ally_power": 0.15}, {"hive": 0.01, "ally_power": 0.15}, {"hive": 0.01, "ally_power": 0.15}, {"hive": 0.01, "ally_power": 0.15}, {"hive": 0.01, "ally_power": 0.15}],
-   "desc": ["+1% weapon damage per living ally; allies +15% power"]},
+   "says": {"hive": "Weapons hit {p}% harder for each ally", "ally_power": "Allies are {p}% stronger"}},
 
   {"id": "incubate", "type": "passive", "name": "Incubation", "weight": 0.9, "modes": ["swarm"],
    "levels": [{"ally_cap": 3}, {"ally_cap": 3}, {"ally_cap": 3}],
-   "desc": ["+3 max allies, and they last 15% longer"]},
+   "says": {"ally_cap": "Room for {n} more allies, and they last longer"}},
 
   {"id": "flagella2", "type": "passive", "name": "Double Flagella", "weight": 0.8,
    "levels": [{"dash_charges": 1}, {"dash_charges": 1}],
-   "desc": ["+1 dash charge"]},
+   "says": {"dash_charges": ["Dash 1 more time in a row", "Dash {n} more times in a row"]}},
 
   {"id": "lunge", "type": "passive", "name": "Lunge", "weight": 0.8,
    "levels": [{"dash_damage": 20}, {"dash_damage": 15}, {"dash_damage": 20}],
-   "desc": ["+20 dash damage: your dash hurts and knocks back what it passes through", "+15 dash damage", "+20 dash damage"]},
+   "short": "Your dash hurts every germ it hits",
+   "says": {"dash_damage": "+{n} dash damage"}},
 
   {"id": "afterimage", "type": "passive", "name": "Afterimage", "weight": 0.7,
    "levels": [{"dash_decoy": 1}, {"dash_decoy": 1}, {"dash_decoy": 1}],
-   "desc": ["Decoy burst +100%: dashing leaves a decoy (every 6 s) that lures germs, then bursts", "Decoy every 4.5 s, burst +100%", "Decoy burst +100%"]},
+   "short": "Your dash leaves a decoy. Germs chase it, then it explodes",
+   "desc": ["Your dash leaves a decoy. Germs chase it, then it explodes", "Decoys come more often and explode harder", "Decoys explode even harder"]},
 
   {"id": "adrenaline", "type": "passive", "name": "Adrenaline", "weight": 0.8,
    "levels": [{"dash_cd": 0.15, "dash_reset": 1}, {"dash_cd": 0.15}, {"dash_cd": 0.15}],
-   "desc": ["Dash recharges 15% faster; killing an elite refills your dashes", "Dash recharges 15% faster", "Dash recharges 15% faster"]},
+   "short": "Dash comes back sooner. Killing an elite refills it",
+   "says": {"dash_cd": "Dash comes back {p}% sooner"}},
 
   {"id": "volatile", "type": "passive", "name": "Volatile", "weight": 0.8, "requires_stat": "dash_damage",
    "levels": [{"dash_volatile": 1}, {"dash_volatile": 1}, {"dash_volatile": 1}],
-   "desc": ["Germs your dash kills explode, hurting germs around them", "Bigger, stronger dash explosions", "Even bigger dash explosions"]},
+   "short": "Germs killed by your dash explode",
+   "desc": ["Germs killed by your dash explode", "The explosions get bigger and stronger", "The explosions get even bigger"]},
 
   {"id": "regen", "type": "passive", "name": "Repair", "weight": 0.8,
    "levels": [{"regen": 0.4}, {"regen": 0.4}, {"regen": 0.4}],
-   "desc": ["Regenerate 0.4 HP per second"]}
+   "says": {"regen": "+{n} health every second"}}
 ]

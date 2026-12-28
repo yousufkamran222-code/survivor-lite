@@ -2824,7 +2824,7 @@ func _chest_reward() -> Dictionary:
 	var id: String = pool[rng.randi() % pool.size()]
 	_apply_level(id)
 	var def: Dictionary = upgrade_defs[id]
-	return {"kind": "upgrade", "id": id, "name": def.name, "desc": Upgrades.describe(def, owned[id]), "level": owned[id]}
+	return {"kind": "upgrade", "id": id, "name": def.name, "desc": Upgrades.describe(def, owned[id], Upgrades.extra_nouns(upgrade_defs, owned)), "level": owned[id]}
 
 
 func _roll_pickup(pos: Vector2) -> void:

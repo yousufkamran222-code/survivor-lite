@@ -88,31 +88,38 @@ func _weapon_row(u: Dictionary, evo_by_weapon: Dictionary) -> Control:
 	var evo_id: String = world.evolved.get(u.id, "")
 	if evo_id != "":
 		var ev: Dictionary = evo_by_weapon[u.id]
-		return _row(u.id, true, GameData.color(ev.get("color", "#ffd166")), str(ev.name), "EVOLVED", lvl, total, str(ev.desc), "")
+		return _row(u.id, true, GameData.color(ev.get("color", "#ffd166")), str(ev.name), "EVOLVED", lvl, total, "%s\n%s" % [str(ev.desc), _numbers(str(u.id))], "")
 	var chip := ""
 	if evo_by_weapon.has(u.id):
 		var ev: Dictionary = evo_by_weapon[u.id]
 		var need: String = world.upgrade_defs[ev.requires].name if str(ev.requires) != "" else ""
 		if lvl >= total and (need == "" or world.owned.has(ev.requires)):
-			chip = "READY: kill an elite for a chest = %s" % ev.name
+			chip = "READY: open an elite's chest for %s" % ev.name
 		elif lvl >= total:
-			chip = "Evolve: + %s = %s" % [need, ev.name]
+			chip = "Needs %s to become %s" % [need, ev.name]
 		elif need == "":
-			chip = "Evolves at Lv %d = %s" % [total, ev.name]
+			chip = "Evolves at level %d: %s" % [total, ev.name]
 		else:
-			chip = "Evolves at Lv %d + %s" % [total, need]
-	return _row(u.id, false, IconArt.color_for(u), str(u.name), "MAX" if lvl >= total else "LV %d / %d" % [lvl, total], lvl, total, Upgrades.describe(u, 1), chip)
+			chip = "Evolves at level %d with %s" % [total, need]
+	return _row(u.id, false, IconArt.color_for(u), str(u.name), "MAX" if lvl >= total else "LV %d / %d" % [lvl, total], lvl, total, "%s\n%s" % [str(u.short), _numbers(str(u.id))], chip)
+
+
+## The exact numbers behind a weapon (the level-up cards only say it in words).
+func _numbers(id: String) -> String:
+	var w: Dictionary = world.wstats.get(id, {})
+	return "%d damage, every %s s" % [roundi(float(w.get("damage", 0.0))), str(snappedf(float(w.get("cooldown", w.get("hit_interval", 0.0))), 0.01))]
 
 
 func _passive_row(u: Dictionary, evo_by_passive: Dictionary) -> Control:
 	var lvl := int(world.owned[u.id])
 	var total := Upgrades.max_level(u)
+	var body := "\n".join(Upgrades.card_lines(u, 0, lvl, Upgrades.extra_nouns(world.upgrade_defs, world.owned)))
 	var chip := ""
 	if evo_by_passive.has(u.id):
 		var ev: Dictionary = evo_by_passive[u.id]
 		if not world.evolved.has(ev.weapon):
 			chip = "Pairs with %s (evolution)" % world.upgrade_defs[ev.weapon].name
-	return _row(u.id, false, IconArt.color_for(u), str(u.name), "MAX" if lvl >= total else "LV %d / %d" % [lvl, total], lvl, total, Upgrades.describe(u, lvl), chip)
+	return _row(u.id, false, IconArt.color_for(u), str(u.name), "MAX" if lvl >= total else "LV %d / %d" % [lvl, total], lvl, total, body, chip)
 
 
 ## One row: glowing icon, name + level chip, tier bar, effect text, and an

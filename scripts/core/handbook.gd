@@ -55,7 +55,7 @@ static func _auto(d: Dictionary, p: Profile, flat: Dictionary, kind: String, c: 
 					if x.weapon == u.id:
 						ev = x
 				var body := str(u.desc[0])
-				body += "\nMax level: %d." % (u.desc as Array).size()
+				body += "\nMax level: %d." % Upgrades.max_level(u)
 				var e := {"id": "w_" + str(u.id), "title": str(u.name), "icon": str(u.id), "body": body,
 					"locked": false, "locked_text": "", "kind": "weapon", "weapon": str(u.id)}
 				if not ev.is_empty():

@@ -29,10 +29,89 @@ static func stats_at(def: Dictionary, level: int) -> Dictionary:
 	return out
 
 
-## Text for the card offering `def` at `next_level` (1-based).
-static func describe(def: Dictionary, next_level: int) -> String:
-	var desc: Array = def.desc
-	return str(desc[mini(next_level - 1, desc.size() - 1)])
+## Passive stats that are fractions: 0.12 reads "12%".
+const PCT_STATS := ["might", "haste", "move", "magnet", "xp_gain", "gold_gain", "armor", "dash_cd", "convert", "ally_power", "hive"]
+## Passives whose running total means something to a player: stat -> its unit.
+const TOTAL_UNITS := {"might": "", "haste": "", "move": "", "magnet": "", "max_hp": " health", "amount": " shots", "regen": " health a second", "ally_cap": " allies"}
+
+
+## What going from level `from` to level `to` does, in plain words, most
+## important line first. A new item says what it does (`short`). Everything
+## else is built from the numbers in `levels` through the item's `says`
+## templates ({n} = amount, {p} = percent, {r} = percent faster, for a shorter
+## cooldown; [one, many] picks by {n}), so the words can't drift from the data.
+## `nouns` = extra_nouns(): what an extra shot adds for the weapons you own.
+static func card_lines(def: Dictionary, from: int, to: int, nouns: Array = []) -> Array:
+	var out := []
+	to = mini(to, max_level(def))
+	if from <= 0 and def.has("short"):
+		out.append(str(def.short))
+		from = 1
+	var base := stats_at(def, from)
+	var weapon: bool = def.type == "weapon"
+	for key in def.get("says", {}):
+		var add := 0.0
+		for l in range(from, to):
+			add += float(def.levels[l].get(key, 0.0))
+		if is_zero_approx(add):
+			continue
+		var tpl: Variant = def.says[key]
+		var text := str(tpl[0 if is_equal_approx(add, 1.0) else 1]) if tpl is Array else str(tpl)
+		var b := float(base.get(key, 0.0))
+		var pct := add * 100.0
+		if weapon and b > 0.0:
+			pct = add / b * 100.0
+		if weapon and add < 0.0 and b + add > 0.0:
+			text = text.replace("{r}", str(roundi((b / (b + add) - 1.0) * 100.0)))
+		out.append(text.replace("{p}", str(roundi(pct))).replace("{n}", _num(add)).replace("{extras}", _extras(roundi(add), nouns)))
+	if not def.has("says") and to > from:
+		var desc: Array = def.desc
+		out.append(str(desc[mini(to - 1, desc.size() - 1)]))
+	return out
+
+
+## The same as one text: the item's level `level` (chest rewards, build screen).
+static func describe(def: Dictionary, level: int, nouns: Array = []) -> String:
+	return "\n".join(card_lines(def, level - 1, level, nouns))
+
+
+## What one extra shot adds to each owned weapon: [["bolt", "bolts"], ...].
+static func extra_nouns(defs_by_id: Dictionary, owned: Dictionary) -> Array:
+	var out := []
+	for id in owned:
+		if defs_by_id.get(id, {}).has("extra"):
+			out.append(defs_by_id[id].extra)
+	return out
+
+
+static func _extras(n: int, nouns: Array) -> String:
+	if nouns.is_empty():
+		return "More bolts, antibodies, spark jumps, T-cells and mines"
+	var parts := []
+	for w in nouns:
+		parts.append("+%d %s" % [n, str(w[0 if n == 1 else 1])])
+	if parts.size() == 1:
+		return parts[0]
+	return ", ".join(parts.slice(0, -1)) + " and " + parts[-1]
+
+
+static func _num(v: float) -> String:
+	return str(snappedf(v, 0.1)).trim_suffix(".0")
+
+
+## A passive's running total at a level, e.g. "+36%" or "+60 health" ("" when
+## a total would say nothing: several stats, dash cards, level 0).
+static func total_text(def: Dictionary, level: int) -> String:
+	if def.type != "passive" or level < 1 or (def.levels[0] as Dictionary).size() != 1:
+		return ""
+	var key: String = (def.levels[0] as Dictionary).keys()[0]
+	if not TOTAL_UNITS.has(key):
+		return ""
+	var v := float(stats_at(def, level)[key])
+	if key in PCT_STATS:
+		return "+%d%%" % roundi(v * 100.0)
+	var unit: String = TOTAL_UNITS[key]
+	return "+%s%s" % [_num(v), unit.trim_suffix("s") if is_equal_approx(v, 1.0) else unit]
 
 
 ## Global stats from owned passives plus meta-progression bonuses.

@@ -583,5 +583,8 @@ Parts 1-6: the campaign of five organ stages, swallow dash, performance and GUI,
 - Five cell shapes and 13 colours, chosen separately; Bandana default; Hungry/Visor/Amoeba unlock with Stages 1-3; colours retuned after two critic rounds (D-054, `docs/EXPERIMENTAL_OVERHAUL.md` "The player cell"). No save version bump. Tests 543.
 - Store covers and trailers redone with the Bandana cell.
 
+### 2026-12-28 clearer level-up cards (NEXT_LEVEL_PLAN step 1)
+Tester feedback: the cards were "a bit confusing". They showed raw stats ("Cooldown 0.55s » 0.4s", "Volatile 1 » 2"); now every level says what happens ("Fires 38% faster", "Bolts go through 2 more germs"), built from the numbers. One tag per card. Fixed on the way: a mutated card showed only the first of its two levels, and its tag ran off phone cards. No balance change.
+
 ### 2026-12-28 the Army prototype (off) + weapon/evolution limits measured
 Past runs fight beside you, tried through CHEATS → PROTOTYPES; numbers and recommendation in `docs/EXPERIMENTAL_OVERHAUL.md` Part 11. He played it (itch build `ff36260`, cheats on) and it is left out (D-056); code kept, off, no limits added.

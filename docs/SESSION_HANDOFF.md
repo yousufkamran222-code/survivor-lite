@@ -460,7 +460,7 @@ Yousuf's feel overrides the bot; use the bot for relative comparisons and catchi
 
 ## 10. What's next (prioritised backlog)
 
-**The current plan (2026-12-28): `docs/NEXT_LEVEL_PLAN.md`**, his list: clearer level-up cards, more enemies, a hard daily match, victory chests + consumables, dash attacks, multiplayer. One step per "next"; his answers (2026-12-28) are at its end. Next: step 1, the cards.
+**The current plan (2026-12-28): `docs/NEXT_LEVEL_PLAN.md`**, his list: clearer level-up cards, more enemies, a hard daily match, victory chests + consumables, dash attacks, multiplayer. One step per "next"; his answers (2026-12-28) are at its end. Step 1 (cards) is done; next: step 2, enemies batch 1.
 
 **Closed (2026-12-28, D-056): the Army prototype is left out** (code kept, off; no weapon or evolution limits; effects unchanged). See `docs/EXPERIMENTAL_OVERHAUL.md` Part 11 for why and how it could come back. He is now looking for something else that makes the game stand out before Jan 10. Growing the eating mechanic was turned down too (D-057).
 

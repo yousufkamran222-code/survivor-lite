@@ -1560,7 +1560,7 @@ func _warm_up_ui() -> void:
 	col.custom_minimum_size = Vector2(600, 0)
 	root.add_child(col)
 	const GLYPHS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 +-%()/:.,!?'×"
-	for sz in [66, 64, 32, 30, 26, 22, 21, 20, 17, 15, 14]:
+	for sz in [66, 64, 32, 30, 26, 23, 22, 21, 20, 18, 17, 15, 14]:
 		var l := UiKit.label(GLYPHS, sz, Color.WHITE)
 		if sz == 30 or sz == 26:
 			UiKit.display(l)
@@ -4174,7 +4174,7 @@ func _key_chip(card: Button, key: String) -> void:
 		return
 	var c := UiKit.chip(key, Color(1, 1, 1, 0.9), Color(0.1, 0.06, 0.15), 20)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.position = Vector2(-12, -12)  # a badge on the top-left corner (the top-right holds WEAPON/PASSIVE)
+	c.position = Vector2(-12, -12)  # a badge on the top-left corner
 	card.add_child(c)
 
 
@@ -4337,7 +4337,7 @@ func _card_kind(def: Dictionary) -> Array:
 		return ["SWARM", IconArt.COLORS.swarm]
 	if id in ["flagella2", "lunge", "afterimage", "adrenaline", "volatile"]:
 		return ["DASH", IconArt.COLORS.dash]
-	return ["PASSIVE", IconArt.COLORS.passive]
+	return ["BOOST", IconArt.COLORS.passive]
 
 
 ## True if picking this card makes an evolution ready (max weapon + its partner).
@@ -4355,13 +4355,6 @@ func _completes_evolution(id: String, nl: int) -> bool:
 	return false
 
 
-const STAT_NAMES := {"damage": "Damage", "cooldown": "Cooldown", "count": "Count", "pierce": "Pierce", "area": "Area",
-	"jumps": "Jumps", "size": "Size", "range": "Range", "orbit_radius": "Radius", "spin": "Spin", "speed": "Speed",
-	"knockback": "Knockback", "jump_range": "Jump range", "hit_interval": "Hit rate", "might": "Damage", "haste": "Weapon speed",
-	"move": "Move speed", "max_hp": "Max HP", "magnet": "Pickup range", "amount": "Extra shots", "regen": "Regen/s",
-	"xp_gain": "XP", "gold_gain": "Gold", "armor": "Resist", "dash_charges": "Dash charges", "dash_damage": "Dash damage",
-	"dash_cd": "Dash recharge", "dash_decoy": "Decoy burst", "convert": "Convert", "ally_power": "Ally power", "ally_cap": "Ally cap",
-	"hive": "Hive", "convert_heal": "Convert heal", "dash_reset": "Dash reset", "dash_volatile": "Volatile"}
 ## New styles for the results chips, one per set: a per-weapon set's pieces
 ## read "Candy (4 weapons)" instead of four "Candy" chips (critic round 7).
 func _style_chip_names() -> Array:
@@ -4381,35 +4374,9 @@ func _style_chip_names() -> Array:
 	return out
 
 
-const PCT_STATS := ["might", "haste", "move", "magnet", "xp_gain", "gold_gain", "armor", "dash_cd", "dash_decoy", "convert", "ally_power", "hive"]
-
-
-## Up to two "Damage 18 → 26" lines for a card you already own.
-func _stat_lines(def: Dictionary, nl: int) -> Array:
-	var out := []
-	if nl <= 1:
-		return out
-	var cur := Upgrades.stats_at(def, nl - 1)
-	var nxt := Upgrades.stats_at(def, nl)
-	var row: Dictionary = def.levels[mini(nl - 1, def.levels.size() - 1)]
-	for key in row:
-		if out.size() >= 2 or not STAT_NAMES.has(key):
-			continue
-		out.append("%s  %s » %s" % [STAT_NAMES[key], _fmt_stat(key, float(cur.get(key, 0.0))), _fmt_stat(key, float(nxt.get(key, 0.0)))])
-	return out
-
-
-func _fmt_stat(key: String, v: float) -> String:
-	if PCT_STATS.has(key):
-		return "+%d%%" % roundi(v * 100.0)
-	if key in ["cooldown", "hit_interval"]:
-		return "%ss" % str(snappedf(v, 0.01))
-	return str(roundi(v)) if is_equal_approx(v, roundf(v)) else str(snappedf(v, 0.1))
-
-
 ## One level-up offer: a chunky card framed in its category colour with a
-## glowing icon, name + tags, a level bar, "now → next" stats (or the
-## description for a new card) and evolution hints. Picking animates.
+## glowing icon, the name, one tag, a level bar, what the pick does in plain
+## words (Upgrades.card_lines) and the evolution. Picking animates.
 func _upgrade_card(id: String) -> Button:
 	var def: Dictionary = world.upgrade_defs[id]
 	var nl := world.next_level_of(id)
@@ -4472,29 +4439,15 @@ func _upgrade_card(id: String) -> Button:
 		v.add_child(name)
 	else:
 		top.add_child(name)
-	var boosts := false  # a permanent upgrade already gives this card's effect
-	for key in def.levels[0]:
-		boosts = boosts or float(world.meta_bonus.get(key, 0.0)) > 0.0
+	# One tag: what kind of card it is, then only its level (testers found the cards busy).
 	if mutated:
-		top.add_child(UiKit.chip("MUTATED +2 LV", LabScreen.GENE))
-	elif nl == 1 and boosts and def.type != "weapon" and not campaign:  # (the campaign: one tag per card, critic round 2)
-		top.add_child(UiKit.chip("BOOST", Color(1, 1, 1, 0.85)))
+		top.add_child(UiKit.chip("+2 LEVELS", LabScreen.GENE))
 	elif nl == 1:
-		top.add_child(UiKit.chip("NEW", accent))
+		top.add_child(UiKit.chip("NEW " + str(kind[0]), accent))
 	else:
-		top.add_child(UiKit.chip("LV %d" % nl, Color(1, 1, 1, 0.9)))
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sp.visible = not tall
-	top.add_child(sp)
+		top.add_child(UiKit.chip("MAX LEVEL" if nl == total else "LEVEL %d" % nl, Color(1, 1, 1, 0.9)))
 	if tall:
 		top.alignment = BoxContainer.ALIGNMENT_CENTER
-	var tag := UiKit.label(kind[0], 14, Color(accent, 0.85))
-	tag.add_theme_font_override("font", UiKit.display_font())
-	tag.autowrap_mode = TextServer.AUTOWRAP_OFF
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(tag)
 	v.add_child(top)
 	if total > 1:
 		var bar := MetaShop.TierBar.new()
@@ -4506,24 +4459,18 @@ func _upgrade_card(id: String) -> Button:
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(bar)
 	var align := HORIZONTAL_ALIGNMENT_CENTER if tall else HORIZONTAL_ALIGNMENT_LEFT
-	var lines := _stat_lines(def, nl)
-	if lines.is_empty():
-		var body := UiKit.label(Upgrades.describe(def, nl), 20, Color(1, 1, 1, 0.85))
-		body.horizontal_alignment = align
-		body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v.add_child(body)
-		var tot := _passive_total(def, nl)
-		if tot != "":  # where this card takes you (critic round 2: passive cards were half empty)
-			var tl := UiKit.label(tot, 22, Color("#9dffc4"))
-			tl.horizontal_alignment = align
-			tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			v.add_child(tl)
-	else:
-		for line in lines:
-			var l := UiKit.label(line, 22, Color("#9dffc4"))
-			l.horizontal_alignment = align
-			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			v.add_child(l)
+	var lines := Upgrades.card_lines(def, nl - 1, nl + 1 if mutated else nl, Upgrades.extra_nouns(world.upgrade_defs, world.owned))
+	var small := lines.slice(1)
+	if small.is_empty():
+		small = [_card_extra(def, nl + 1 if mutated else nl)]
+	for k in 1 + small.size():
+		var line := str(lines[0] if k == 0 else small[k - 1])
+		if line == "":
+			continue
+		var l := UiKit.label(line, (23 if tall else 26) if k == 0 else 18, Color.WHITE if k == 0 else Color("#9dffc4"))
+		l.horizontal_alignment = align
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
 	if tall:
 		var path := _evo_path(id, accent)
 		if path != null:
@@ -4544,22 +4491,26 @@ func _upgrade_card(id: String) -> Button:
 			v.add_child(goal)
 		elif hint != "":
 			v.add_child(UiKit.chip(hint.replace("* ", ""), Color(pal.ui_accent, 0.75), Color(0.1, 0.06, 0.15), 15))
-		else:
-			# New players: what this card is for in a build (data/onboarding.json card_hints).
-			var bh := Onboarding.card_hint(data, Save.profile, id, _prologue)
-			if bh != "":
-				var hl := UiKit.label(bh, 17, Color("#c8b8ff"))
-				hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-				hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				v.add_child(hl)
 	m.name = "Content"  # _card_slot grows the card to fit this once it knows its width
 	if tall:
-		top.alignment = BoxContainer.ALIGNMENT_CENTER
-		sp.visible = false
 		for c in v.get_children():
 			if c is PanelContainer:
 				c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return b
+
+
+## The small second line of a card whose level has only one thing to say: when
+## it is good (new players, data/onboarding.json card_hints), else where a
+## boost's total stands.
+func _card_extra(def: Dictionary, to: int) -> String:
+	if int(world.owned.get(def.id, 0)) == 0:
+		var hint := Onboarding.card_hint(data, Save.profile, str(def.id), _prologue)
+		if hint != "":
+			return hint
+		var top := Upgrades.total_text(def, Upgrades.max_level(def))
+		return "Up to %s in total" % top if top != "" else ""
+	var tot := Upgrades.total_text(def, to)
+	return "%s in total" % tot if tot != "" else ""
 
 
 ## W7: overhaul desktop level-ups lay the cards side by side as tall cards.
@@ -4618,7 +4569,7 @@ func _evo_goal(id: String) -> Control:
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(ic)
 	var need := str(ev.get("requires", ""))
-	var text := "MAX: %s" % str(ev.name) if need == "" else "MAX + %s: %s" % [world.upgrade_defs[need].name, str(ev.name)]
+	var text := "Evolves into %s" % str(ev.name) if need == "" else "With %s, evolves into %s" % [world.upgrade_defs[need].name, str(ev.name)]
 	var l := UiKit.label(text, 18, pal.ui_accent)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5443,32 +5394,6 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 	_two_columns(col, split_at)
 	if not _results[0].visible:
 		UiKit.reveal(_results)
-
-
-## A passive card's running total: "Total +24% » +36%" (one stat per level).
-const STAT_UNITS := {"regen": " HP/s", "max_hp": " max HP", "amount": " shots", "dash_charges": " charges", "ally_cap": " allies", "dash_damage": " damage"}
-
-
-func _passive_total(def: Dictionary, nl: int) -> String:
-	if str(def.get("type", "")) != "passive" or nl < 1:
-		return ""
-	var lv: Array = def.get("levels", [])
-	if lv.is_empty() or (lv[0] as Dictionary).size() != 1 or nl > lv.size():
-		return ""
-	var key: String = (lv[0] as Dictionary).keys()[0]
-	var have := 0.0
-	for k in nl - 1:
-		have += float(lv[k].get(key, 0.0))
-	var nxt := have + float(lv[nl - 1].get(key, 0.0))
-	var pct := key in PCT_STATS  # (critic round 7: a < 1.0 test made Repair's 0.4 HP/s read "+40%")
-	var unit := str(STAT_UNITS.get(key, ""))
-	var f := func(x: float) -> String: return ("+%d%%" % roundi(x * 100.0)) if pct else ("+%s%s" % [str(snappedf(x, 0.1)).trim_suffix(".0"), unit.trim_suffix("s") if is_equal_approx(x, 1.0) else unit])
-	if nl == 1:  # a new passive: where it can go (critic round 6: one line in a tall card)
-		var top := 0.0
-		for row in lv:
-			top += float(row.get(key, 0.0))
-		return "Up to %s at level %d" % [f.call(top), lv.size()] if lv.size() > 1 else ""
-	return "Total %s  »  %s" % [f.call(have), f.call(nxt)]
 
 
 ## Results: where today's three missions stand after this run.

@@ -118,3 +118,50 @@ func test_evolution_upgrades_bias_offers() -> void:
 			if hits.has(o):
 				hits[o] += 1
 	check(hits.chain > hits.orbit * 1.5, "chain (maxed) offered more than orbit (none): %s" % str(hits))
+
+
+## 2026-12-28 (tester: "a bit confusing"): every level of every card says what
+## happens in plain words, short enough for a card, in every build.
+func test_every_card_reads_in_plain_words() -> void:
+	var over := data().duplicate(true)
+	GameData.apply_overhaul(over, true)
+	const JARGON := ["cooldown", "pierce", "area", "hit rate", "radius", "passive", "charge", "regenerate", "»", "{", " 0%", " 0 "]
+	for d in [data(), over]:
+		for u in d.upgrades:
+			if u.type == "weapon":
+				check(str(u.short).length() <= 36, "%s: short is short" % u.id)
+			for from in Upgrades.max_level(u):
+				for step in [1, 2]:  # 2 = a mutated card
+					var to: int = from + step
+					if to > Upgrades.max_level(u):
+						continue
+					var lines := Upgrades.card_lines(u, from, to)
+					check(not lines.is_empty(), "%s %d>%d has text" % [u.id, from, to])
+					check(lines.size() <= 4, "%s %d>%d: %d lines" % [u.id, from, to, lines.size()])
+					for l in lines:
+						check(str(l).length() <= 58, "%s %d>%d fits: %s" % [u.id, from, to, l])
+						for j in JARGON:
+							check(not str(l).to_lower().contains(j), "%s %d>%d says '%s': %s" % [u.id, from, to, j, l])
+
+
+## The words come from the numbers, so they are right after any balance change.
+func test_card_words_match_the_numbers() -> void:
+	var gun := {"id": "g", "type": "weapon", "short": "Shoots.", "levels": [{"damage": 10, "cooldown": 0.5, "count": 1}, {"damage": 5}, {"cooldown": -0.1, "count": 1}, {"count": 2}],
+		"says": {"count": ["+1 bolt", "+{n} bolts"], "cooldown": "Fires {r}% faster", "damage": "Hits {p}% harder"}}
+	check_eq(Upgrades.card_lines(gun, 0, 1), ["Shoots."])
+	check_eq(Upgrades.card_lines(gun, 1, 2), ["Hits 50% harder"])
+	check_eq(Upgrades.card_lines(gun, 2, 3), ["+1 bolt", "Fires 25% faster"], "0.5 s to 0.4 s is 25% more shots")
+	check_eq(Upgrades.card_lines(gun, 2, 4), ["+3 bolts", "Fires 25% faster"], "a mutated card adds both levels up")
+	var ups := _by_id(data())
+	check_eq(Upgrades.card_lines(ups.might, 1, 2), ["All weapons hit 12% harder"])
+	check_eq(Upgrades.card_lines(ups.might, 1, 3), ["All weapons hit 24% harder"])
+	check_eq(Upgrades.total_text(ups.might, 3), "+36%")
+	check_eq(Upgrades.total_text(ups.volatile, 2), "", "a total that says nothing isn't shown")
+
+
+func test_replication_names_only_your_weapons() -> void:
+	var ups := _by_id(data())
+	var one := Upgrades.card_lines(ups.multishot, 0, 1, Upgrades.extra_nouns(ups, {"bolt": 1, "nova": 2, "might": 1}))
+	check_eq(one, ["+1 bolt"])
+	var two := Upgrades.card_lines(ups.multishot, 0, 2, Upgrades.extra_nouns(ups, {"bolt": 1, "orbit": 1, "mines": 1}))
+	check_eq(two, ["+2 bolts, +2 antibodies and +2 mines"])

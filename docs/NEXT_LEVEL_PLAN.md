@@ -5,7 +5,7 @@ Yousuf's list: more and nastier enemies, a hard daily match, clearer level-up ca
 ## Order
 | # | Step |
 |---|---|
-| 1 | Clearer level-up cards |
+| 1 | Clearer level-up cards: **done 2026-12-28** |
 | 2 | Enemies, batch 1: Colony, Leech, Egg Sac, Burster elite |
 | 3 | Daily match |
 | 4 | Victory chests + the first three items (Gumball, Shaken Soda, Lucky Coin) |
@@ -25,6 +25,8 @@ Cards go first because they are the smallest and the only item from real feedbac
 - Rewrite the vague passives: Replication ("+1 bolt, antibody, spark jump, T-cell and mine") names only the weapons you own; Afterimage, Adrenaline and Volatile get one short sentence each.
 - Every weapon card says how it attacks in at most 8 words; the build hint (first 15 runs only today) stays on for a card you've never picked.
 - Test: every card at every level has text, under a length limit, with none of the banned words (cooldown, pierce, area, hit rate). Screenshots of all cards on desktop and phone.
+
+**Built (2026-12-28):** `Upgrades.card_lines` writes every card from the numbers in `levels` through the item's `says` templates (`data/upgrades.json`; most important stat first). Main line = what this level does; second line = the level's other gain, or when the item is good (new players), or a boost's total. One tag per card (NEW WEAPON / NEW BOOST / NEW DASH / LEVEL n / MAX LEVEL). Replication names only your weapons. A mutated card (2 levels at once) now shows what both levels give; before it showed only the first. Exact damage and speed are in the BUILD screen. Not done: hints for cards you've never picked (they stay for the first 15 runs).
 
 ## 2. Enemies
 **Now:** 7 germs + the boss, but only three ways to behave (chase, shoot, lunge). Platelets, Puffers, Worms and Linked Pairs are stage extras.
