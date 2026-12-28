@@ -491,6 +491,25 @@ func consume(events: Array) -> void:
 					for n in 6:
 						var a := -PI / 2.0 + randf_range(-1.2, 1.2)
 						_add_fx({"kind": "dot", "pos": ev.pos, "vel": Vector2(cos(a), sin(a)) * randf_range(140, 260), "grav": 520.0, "color": pal.ui_accent, "r": 4.0, "life": 0.45}, max_fx + 20)
+			"germ_burst":  # a Colony, a clump, an Egg Sac or a Burster comes apart
+				var gc := GameData.color(ev.color)
+				var big := bool(ev.get("big", false))
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius) * (2.6 if big else 1.8), "life": 0.3 if big else 0.2, "color": gc, "w": 7.0 if big else 4.0, "a": 0.7}, max_fx + 4)
+				if big:
+					add_shake(3.0)
+			"sac_in":
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": 60.0, "life": 0.35, "color": Color("#ff9dbb"), "w": 5.0, "a": 0.6}, max_fx + 4)
+			"sac_hatch":
+				var hc := GameData.color(ev.color)
+				_add_ghost(ev.pos, int(ev.etype), float(ev.radius))
+				_add_splat(ev.pos, float(ev.radius) * 3.4, hc)
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": 150.0, "life": 0.35, "color": Color("#ff4a5e"), "w": 8.0, "a": 0.7}, max_fx + 4)
+				add_shake(4.0)
+			"leech_drink":  # red drops leave you
+				for k in mini(int(ev.n) * 2, 5):
+					var da := randf() * TAU
+					_add_fx({"kind": "dot", "pos": world.p_pos + Vector2.from_angle(da) * world.p_radius, "vel": Vector2.from_angle(da) * randf_range(70, 150), "grav": 260.0,
+						"color": pal.player_hurt, "r": randf_range(3.0, 5.0), "life": 0.4}, max_fx + 6)
 			"nova":
 				if _wfx.has("fever") and _evo("nova") and ev.get("weapon", false) and not ev.get("tower", false):
 					_fever_pulse(ev, max_fx)
@@ -2059,7 +2078,7 @@ func _fill_enemies(view: Rect2) -> void:
 			continue
 		if e_flash[i] > 0.0:
 			c = white if flash_mix >= 1.0 else c.lerp(white, flash_mix * (0.6 if world.e_elite[i] == 1 or t == _boss_type else 1.0))
-		elif e_phase[i] == 1 and tbeh[t] == World.BEH_DASH:
+		elif e_phase[i] == 1 and (tbeh[t] == World.BEH_DASH or tbeh[t] == World.BEH_LEECH):
 			c = c.lerp(white, 0.5 + 0.5 * sin(world.time * 40.0))
 		elif e_stun[i] > 0.0:
 			c = Color("#bdf3ff").lerp(c, 0.15 + 0.15 * sin(_view_t * 18.0))  # Clutch Claim stun: icy flicker
@@ -2089,6 +2108,20 @@ func _fill_enemies(view: Rect2) -> void:
 		if wobble > 0.0 and e_stun[i] <= 0.0:  # alive even when it isn't hit: each germ breathes on its own beat
 			asp *= 1.0 + (wobble * 0.4 if t == _boss_type else wobble) * sin(wob_t + float(e_uid[i]) * 2.4)
 		var face := (pp - p).angle()
+		if tbeh[t] >= World.BEH_LEECH:
+			if tbeh[t] == World.BEH_LEECH:  # crouches before the leap, stretches in it, gulps while it drinks
+				if e_phase[i] == 1:
+					pulse *= 0.86 + 0.05 * sin(_view_t * 34.0)
+				elif e_phase[i] == 2:
+					pulse *= 1.18
+				elif e_phase[i] == 3:
+					pulse *= 1.12 + 0.12 * sin(_view_t * 15.0 + float(e_uid[i]))
+			else:  # an Egg Sac grows in, then shivers when it is about to hatch
+				var hd: Dictionary = world.enemy_defs[t]
+				var left := world.e_timer[i]
+				pulse *= smoothstep(0.0, 0.35, float(hd.hatch_s) - left) * (1.0 + 0.04 * sin(_view_t * 5.0))
+				if left < float(hd.warn_s):
+					p += Vector2(sin(_view_t * 61.0), cos(_view_t * 53.0)) * 3.0
 		var sz := r * _blob_scale * pulse * _germ_scale * (_type_scale[t] if t < _type_scale.size() else 1.0)
 		if t == _boss_type and _boss_batch != null:
 			var rage := world.boss_phase >= 2 and i == world.boss_index  # her face turns with her HP phases
@@ -2831,6 +2864,13 @@ func _draw_threats(ci: CanvasItem) -> void:
 		if cmd_r > 0.0:  # what that crown is (critic round 4: unexplained circles)
 			ci.draw_string_outline(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, _fs(22), 7, Color(0, 0, 0, 0.75))
 			ci.draw_string(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, _fs(22), cmd_col)
+		if world.affix_id(i) == "burst" or world.affix2_id(i) == "burst":  # Burster: what it is full of squirms at its skin
+			var sc := GameData.color(world.enemy_defs[world.enemy_idx.swarm].color)
+			for n in 7:
+				var a := TAU * n / 7.0 + t * 0.9
+				var q := p + Vector2.from_angle(a) * r * (0.92 + 0.13 * sin(t * 6.0 + n * 2.1))
+				_dot(ci, q, r * 0.24, Color(0.05, 0.02, 0.08, 0.85))
+				_dot(ci, q, r * 0.18, sc)
 		if world.affix2_id(i) == "magnet" and pd < float(aff.magnet.radius):  # W6 Twin affixes: a passive second affix
 			_draw_pull(ci, p, float(aff.magnet.radius), t)
 		if world.e_affix[i] == World.AFFIX_NONE:
@@ -3301,7 +3341,16 @@ func _draw_telegraph(ci: CanvasItem, i: int) -> void:
 	var p := world.e_pos[i]
 	var r := world.enemy_radius(i)
 	match beh:
-		World.BEH_DASH:
+		World.BEH_SAC:  # a clock around it: when the ring closes, it hatches
+			var hd: Dictionary = world.enemy_defs[t]
+			var left := world.e_timer[i]
+			var k := clampf(1.0 - left / float(hd.hatch_s), 0.0, 1.0)
+			var hot := left < float(hd.warn_s)
+			var c := Color("#ff4a5e") if hot else Color("#ffd2df")
+			var rr := r * _germ_scale + 13.0
+			Strokes.arc(ci, p, rr, 0, TAU, 32, Color(0, 0, 0, 0.35), 7.0)
+			Strokes.arc(ci, p, rr, -PI / 2.0, -PI / 2.0 + TAU * k, 32, Color(c, 0.75 + 0.25 * sin(_view_t * 22.0) if hot else 0.8), 5.0)
+		World.BEH_DASH, World.BEH_LEECH:
 			if world.e_phase[i] != 1:
 				return
 			var k := clampf(1.0 - world.e_timer[i] / maxf(_windup[t], 0.01), 0.0, 1.0)

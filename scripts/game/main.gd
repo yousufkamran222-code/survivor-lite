@@ -1103,16 +1103,22 @@ func _handle_events(events: Array) -> void:
 					Sfx.play("neural", 0.0, 1.2)
 				else:
 					Sfx.play("bomb", 0.0, 1.4)
+			"germ_seen":  # a special germ: the same card, the first time you ever meet it
+				_new_germ_card(str(ev.id), str(ev.name), str(ev.card))
+			"leech_on":
+				Sfx.play("gulp", 0.05, 0.6)
+				Sfx.vibrate(35)
+				var nl := int(Save.profile.settings.get("seen_leech", 0))
+				if nl < 4 and int(ev.n) == 1:  # what to do about it, the first few times
+					Save.profile.settings["seen_leech"] = nl + 1
+					view.float_text(world.p_pos + Vector2(0, -world.p_radius - 60.0), "DASH TO SHAKE IT OFF", Color("#b8ff2e"), 32)
+			"sac_hatch":
+				Sfx.play("bomb", 0.05, 1.7)
+				Sfx.vibrate(50)
+			"germ_burst":
+				Sfx.play("crunch" if ev.big else "gulp", 0.08, 1.35 if ev.big else 1.5)
 			"trait_seen":  # an organ's own germ: introduced the first time you ever meet it
-				var seen: Array = Save.profile.settings.get("seen_traits", [])
-				if not seen.has(ev.id):
-					var s2 := seen.duplicate()
-					s2.append(ev.id)
-					Save.profile.settings["seen_traits"] = s2
-					Save.write()
-					hud.toast("NEW GERM: %s" % str(world.trait_cfg.get("name", ev.id)), Color("#ffd166"), 3.6, 44.0)
-					hud.toast(str(world.trait_cfg.get("desc", "")), Color.WHITE, 3.6, 24.0)
-					Sfx.play("elite", 0.0, 1.3)
+				_new_germ_card(str(ev.id), str(world.trait_cfg.get("name", ev.id)), str(world.trait_cfg.get("desc", "")))
 			"flow_shift":
 				hud.toast("THE CURRENT TURNS", Color("#ffb3c1"), 1.6)
 			"lull":
@@ -6549,6 +6555,20 @@ func _set_order(o: int) -> void:
 func _use_rift_power() -> void:
 	if not world.use_rift_power():
 		Sfx.play("deny", 0.0)
+
+
+## The name card of a germ this player has never met.
+func _new_germ_card(id: String, title: String, text: String) -> void:
+	var seen: Array = Save.profile.settings.get("seen_traits", [])
+	if seen.has(id):
+		return
+	var s2 := seen.duplicate()
+	s2.append(id)
+	Save.profile.settings["seen_traits"] = s2
+	Save.write()
+	hud.toast("NEW GERM: %s" % title.to_upper(), Color("#ffd166"), 3.6, 44.0)
+	hud.toast(text, Color.WHITE, 3.6, 24.0)
+	Sfx.play("elite", 0.0, 1.3)
 
 
 ## A hit from an ordinary germ's body (not a shot, an elite, a boss or a hazard).

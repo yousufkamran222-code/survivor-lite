@@ -23,10 +23,12 @@ const BEH_CHASE := 0
 const BEH_RANGED := 1
 const BEH_DASH := 2
 const BEH_BOSS := 3
-const BEHAVIORS := {"chase": BEH_CHASE, "ranged": BEH_RANGED, "dash": BEH_DASH, "boss": BEH_BOSS}
+const BEH_LEECH := 4  # campaign germs (World "New germs"): leaps, clings and drinks
+const BEH_SAC := 5  # ... sits, swells and hatches
+const BEHAVIORS := {"chase": BEH_CHASE, "ranged": BEH_RANGED, "dash": BEH_DASH, "boss": BEH_BOSS, "leech": BEH_LEECH, "sac": BEH_SAC}
 ## Elite affixes (waves.elites.affixes): each elite gets one extra threat.
 const AFFIX_NONE := 0
-const AFFIX_IDS := ["", "charge", "brood", "volley", "magnet"]
+const AFFIX_IDS := ["", "charge", "brood", "volley", "magnet", "burst"]
 ## Virulence curveballs (crazygamesv3 W6; difficulty.json, GameData.apply_virulence).
 const CURVEBALLS := ["fragments", "shielded", "twin", "regrowth", "commander", "resistance", "daughter"]
 const CB_FRAG := 1  # e_cb flags: a fragment (no XP, never fragments again)
@@ -219,6 +221,14 @@ var hz_life0 := PackedFloat32Array()
 var hz_dmg := PackedFloat32Array()
 var hz_fx := PackedFloat32Array()  # slow: speed mult; acid/burst/zap: share of a germ's max HP
 var p_slow_mult := 1.0  # this step's slow from mucus / clots
+var leech_n := 0  # Leeches clinging to you now
+var leech_slow := 1.0  # ... and how much they slow you
+var leech_drunk := 0.0  # health they drank this run
+var _leech_drain := 0.0  # health per second they drink this step
+var _leech_tick := 0.0
+var sacs_popped := 0
+var sacs_hatched := 0
+var _meet := {}  # germ types with a name card (enemies.json `card`) met this run: type -> told
 var _org_rng := RandomNumberGenerator.new()  # own stream: runs without organs stay byte-identical
 var trait_cfg := {}  # bal.trait ({} = none)
 var e_lead := {}  # worm segment uid -> the uid it follows
@@ -732,6 +742,11 @@ func step(dt: float, move: Vector2) -> void:
 		_update_organ(dt)
 	if not trait_cfg.is_empty() and not frozen:
 		_update_trait(dt)
+	if not _meet.is_empty():
+		_tell_germs()
+	if frozen:
+		leech_n = 0  # Stasis: they let go (and lose you if you walk off)
+		leech_slow = 1.0
 	var tg := Prof.t()
 	_rebuild_grid()
 	Prof.add("sim.grid", tg)
@@ -1218,6 +1233,10 @@ func _update_player(dt: float, move: Vector2) -> void:
 		p_pos += p_dash_dir * float(bal.player.dash_speed) * dt
 		if bool(_devour.get("enabled", false)):
 			_devour_hits()
+			if leech_n > 0:  # the ones holding on go down first, on whichever side they sit
+				for i in e_pos.size():
+					if e_phase[i] == 3 and e_hp[i] > 0.0 and e_team[i] == 0 and _tbeh[e_type[i]] == BEH_LEECH:
+						_swallow(i)
 		if float(stats.get("dash_damage", 0.0)) > 0.0:
 			_lunge_hits()
 		if float(stats.get("dash_phase", 0.0)) > 0.0:
@@ -1229,7 +1248,7 @@ func _update_player(dt: float, move: Vector2) -> void:
 		# Leave the dash still moving that way (eases out instead of a dead stop).
 		p_vel = p_dash_dir * float(bal.player.speed) * (1.0 + float(stats.move))
 	else:
-		var spd := float(bal.player.speed) * (1.0 + float(stats.move) + skill_buff("speed")) * sym_player_speed * p_slow_mult
+		var spd := float(bal.player.speed) * (1.0 + float(stats.move) + skill_buff("speed")) * sym_player_speed * p_slow_mult * leech_slow
 		if overdrive_t > 0.0:
 			spd *= float(skill.overdrive.get("speed_mult", 2.0))
 		if slip_t > 0.0:
@@ -1329,6 +1348,17 @@ func _valid_spawn(p: Vector2) -> Vector2:
 func _spawn(dt: float) -> void:
 	for order in director.update(dt, time, hostile_count()):
 		var n := int(order.count)
+		var od: Dictionary = enemy_defs[enemy_idx[order.id]]
+		if od.has("alive_max"):  # only so many of the special germs at once
+			n = mini(n, int(od.alive_max) - _alive_of(enemy_idx[order.id]))
+			if n <= 0:
+				continue
+		if od.has("spawn_dist"):  # an Egg Sac grows on the floor near you, in view
+			for k in n:
+				var at := _valid_spawn(p_pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(float(od.spawn_dist[0]), float(od.spawn_dist[1])))
+				_add_enemy(order.id, at)
+				_emit({"type": "sac_in", "pos": at})
+			continue
 		match order.pattern:
 			"ring":
 				var a0 := rng.randf() * TAU
@@ -1490,6 +1520,10 @@ func _add_enemy(id: String, pos: Vector2, elite: bool = false) -> void:
 	e_maxhp.append(hp)
 	e_flash.append(0.0)
 	e_timer.append(rng.randf_range(0.5, 1.5))
+	if _tbeh[t] == BEH_SAC:
+		e_timer[e_timer.size() - 1] = float(d.hatch_s)
+	if d.has("card") and not _meet.has(t):
+		_meet[t] = false
 	e_phase.append(0)
 	e_dir.append(Vector2.ZERO)
 	e_hitcd.append(0.0)
@@ -1501,7 +1535,7 @@ func _add_enemy(id: String, pos: Vector2, elite: bool = false) -> void:
 	if not _cb_shield.is_empty() and not elite and d.behavior != "boss" and rng.randf() < float(_cb_shield.chance):
 		fl |= CB_SHIELD
 	var tr := str(trait_cfg.get("id", ""))
-	if (tr == "clot" or tr == "puffer") and not elite and d.behavior != "boss" and time >= float(trait_cfg.get("first_s", 15.0)) and r >= 12.0 and _trait_rng.randf() < float(trait_cfg.get("chance", 0.06)):
+	if (tr == "clot" or tr == "puffer") and not elite and _tbeh[t] < BEH_BOSS and time >= float(trait_cfg.get("first_s", 15.0)) and r >= 12.0 and _trait_rng.randf() < float(trait_cfg.get("chance", 0.06)):
 		if tr == "clot":
 			fl |= CB_CLOT
 		else:
@@ -1611,6 +1645,8 @@ func _update_enemies(dt: float) -> void:
 	_ally_slot = 0
 	_ally_slots = maxi(ally_count, 1)
 	_gem_claims.clear()
+	leech_n = 0
+	_leech_drain = 0.0
 	var aggro2 := float(dcfg.get("aggro_radius", 0.0)) ** 2
 	var cloaked := ability == "cloak" and ab_t > 0.0
 	p_pull = Vector2.ZERO
@@ -1633,6 +1669,8 @@ func _update_enemies(dt: float) -> void:
 		if e_hp[i] <= 0.0:  # popped earlier this step (dash, hazard ...), removed at its end: no last shot
 			if beh == BEH_BOSS and e_team[i] == 0:
 				boss_index = i
+			continue
+		if beh == BEH_LEECH and e_phase[i] == 3 and e_team[i] == 0 and _leech_cling(i, dt, cloaked):
 			continue
 		var pos := e_pos[i]
 		var tgt := p_pos
@@ -1748,11 +1786,15 @@ func _update_enemies(dt: float) -> void:
 			var mr := core_r + e_rad[i]
 			if oc.length_squared() < mr * mr:
 				pos = core_pos + (oc.normalized() if oc != Vector2.ZERO else Vector2.RIGHT) * mr
+		if beh == BEH_SAC:
+			pos = e_pos[i]  # rooted: nothing shoves it
+			e_knock[i] = Vector2.ZERO
 		e_pos[i] = pos
 		if e_flash[i] > 0.0:
 			e_flash[i] -= dt
 		if e_hitcd[i] > 0.0:
 			e_hitcd[i] -= dt
+	_leech_feed(dt)
 
 
 ## Non-chase behaviours (ranged, dash, boss). Returns the velocity to use.
@@ -1787,6 +1829,40 @@ func _special_behavior(i: int, t: int, beh: int, pos: Vector2, dir: Vector2, dis
 					if e_timer[i] <= 0.0:
 						e_phase[i] = 0
 						e_timer[i] = float(d.dash_cooldown_s)
+		BEH_LEECH:
+			e_timer[i] -= dt
+			match e_phase[i]:
+				0:
+					if dist < float(d.dash_range) and e_timer[i] <= 0.0 and leech_n < int(d.cling_max):
+						e_phase[i] = 1
+						e_timer[i] = float(d.windup_s)
+						e_dir[i] = (p_pos + p_vel * float(d.lead_s) - pos).normalized()  # where you are going: turn, and it misses
+				1:
+					vel = Vector2.ZERO
+					if e_timer[i] <= 0.0:
+						e_phase[i] = 2
+						e_timer[i] = float(d.dash_s)
+				2:
+					vel = e_dir[i] * float(d.dash_speed)
+					var reach := p_radius + e_rad[i] + 8.0
+					if e_timer[i] <= 0.0:
+						e_phase[i] = 0
+						e_timer[i] = float(d.dash_cooldown_s)
+					elif p_dash_t <= 0.0 and p_down <= 0.0 and leech_n < int(d.cling_max) and pos.distance_squared_to(p_pos) < reach * reach:
+						e_phase[i] = 3
+						e_timer[i] = float(d.cling_s)
+						e_dir[i] = (pos - p_pos).normalized() if pos != p_pos else -e_dir[i]
+						leech_n += 1
+						vel = Vector2.ZERO
+						_emit({"type": "leech_on", "pos": pos, "n": leech_n})
+		BEH_SAC:
+			vel = Vector2.ZERO
+			e_timer[i] -= dt
+			e_rad[i] = float(d.radius) * lerpf(1.0, float(d.swell), clampf(1.0 - e_timer[i] / float(d.hatch_s), 0.0, 1.0))
+			if e_timer[i] <= 0.0:  # too late: _process_dead lets them out
+				e_phase[i] = 4
+				e_hp[i] = 0.0
+				_dead[i] = true
 		BEH_BOSS:
 			boss_index = i
 			e_timer[i] -= dt
@@ -1828,6 +1904,8 @@ func _damage(i: int, amount: float, knock: Vector2, show: bool = true, flash: bo
 		_src = "army"  # its weapons ran the player's code, which named the weapon
 	e_hit_t[i] = time
 	var d: Dictionary = enemy_defs[e_type[i]]
+	if e_phase[i] >= 1 and amount < 1.0e5 and _tbeh[e_type[i]] == BEH_LEECH and e_team[i] == 0:
+		amount *= 1.0 - float(d.cling_armor)  # leaping or holding on: dodge it or shake it off, the weapons won't do it for you
 	if p_on_land:
 		amount *= 1.0 + float(bal.territory.player_damage_bonus)
 	if ally_count > 0:
@@ -2395,6 +2473,13 @@ func _process_dead() -> void:
 			_emit({"type": "rift_boss_killed", "pos": pos})
 			_remove_enemy(i)
 			continue
+		if e_phase[i] == 4 and _tbeh[e_type[i]] == BEH_SAC:  # an Egg Sac nobody popped: no kill, no XP, ten fast germs
+			sacs_hatched += 1
+			var from_r := e_rad[i]
+			_remove_enemy(i)
+			_emit({"type": "sac_hatch", "pos": pos, "radius": from_r, "etype": enemy_idx[d.id], "color": d.color})
+			_burst_out(str(d.hatch_into), pos, int(d.hatch_count), 300.0, from_r, float(d.hatch_speed), CB_FRAG)
+			continue
 		if rift_power != "" and rift_state != RIFT_ACTIVE:
 			rp_kills = minf(rp_kills + 1.0, rift_power_cost())
 		kills += 1
@@ -2444,6 +2529,10 @@ func _process_dead() -> void:
 				p_dash_charges = dash_max_charges()
 				p_dash_cd = 0.0
 			_emit({"type": "elite_killed", "pos": pos})
+			var be: Dictionary = elite_cfg.get("affixes", {}).get("burst", {})
+			if not be.is_empty() and not _landing_clear and (affix_id(i) == "burst" or affix2_id(i) == "burst"):  # Burster
+				_emit({"type": "germ_burst", "pos": pos, "radius": e_rad[i], "color": enemy_defs[enemy_idx[str(be.spawn)]].color, "big": true})
+				_burst_out(str(be.spawn), pos, int(be.count), float(be.push), e_rad[i])
 		elif d.behavior == "boss":
 			boss_killed = true
 			if terr != null and bool(bal.territory.get("objective", {}).get("boss_kill_wins", false)) and _cure_t < 0.0:
@@ -2475,8 +2564,15 @@ func _process_dead() -> void:
 		var frag: bool = not _cb_frag.is_empty() and not _landing_clear and not elite and d.behavior != "boss" and e_cb[i] & CB_FRAG == 0 and not d.has("split_into") and e_rad[i] <= float(_cb_frag.max_radius)
 		if e_cb[i] & (CB_CLOT | CB_PUFF) and not _landing_clear and not boss_killed:
 			_trait_death(e_cb[i], pos)
+		var burst_r := e_rad[i]
+		if _tbeh[e_type[i]] == BEH_SAC:
+			sacs_popped += 1
 		_remove_enemy(i)
-		if d.has("split_into"):
+		if d.has("split_push"):  # Colony and its clumps, an Egg Sac: they fly out of it
+			if not _landing_clear:
+				_emit({"type": "germ_burst", "pos": pos, "radius": burst_r, "color": enemy_defs[enemy_idx[d.split_into]].color, "big": d.id == "colony"})
+				_burst_out(str(d.split_into), pos, int(d.split_count), float(d.split_push), burst_r)
+		elif d.has("split_into"):
 			for k in int(d.split_count):
 				_add_enemy(d.split_into, pos + Vector2(rng.randf_range(-14, 14), rng.randf_range(-14, 14)))
 		if frag and rng.randf() < float(_cb_frag.chance) and hostile_count() < int(data.waves.max_alive) + int(_cb_frag.get("over_cap", 0)):
@@ -2585,6 +2681,8 @@ func _contact_damage() -> void:
 	for i: int in query(p_pos, p_radius):
 		if e_hp[i] > 0.0 and e_stun[i] <= 0.0:
 			var d: Dictionary = enemy_defs[e_type[i]]
+			if float(d.damage) <= 0.0 or (e_phase[i] == 3 and _tbeh[e_type[i]] == BEH_LEECH):
+				continue  # an Egg Sac is harmless to touch; a clinging Leech drinks instead
 			if e_uid[i] == rift_uid:
 				_hurt(float(bal.rift.boss.contact_damage), "rift_boss", e_pos[i])
 				return
@@ -3311,22 +3409,26 @@ func _devour_hits() -> void:
 	for i: int in query(p_pos, reach):
 		if e_hp[i] <= 0.0 or e_team[i] != 0 or e_elite[i] == 1 or _tbeh[e_type[i]] == BEH_BOSS or e_rad[i] > max_r or e_uid[i] == rift_uid:
 			continue
-		var at := e_pos[i]
-		var prev := _src
-		_src = "devour"
-		_damage(i, 1.0e6, p_dash_dir * 60.0, false, false)  # >= 1e5: no multipliers, ignores a shield
-		_src = prev
-		_devour_n += 1
-		devoured += 1
-		var heal := minf(float(_devour.get("heal", 1.0)), float(_devour.get("max_heal", 8.0)) - _devour_heal)
-		if heal > 0.0:
-			_devour_heal += heal
-			p_hp = minf(p_max_hp, p_hp + heal)
-		var cut := minf(float(_devour.get("recharge_per", 0.0)), float(_devour.get("max_recharge", 0.0)) - _devour_cut)
-		if cut > 0.0 and p_dash_cd > 0.0:
-			_devour_cut += cut
-			p_dash_cd = maxf(0.001, p_dash_cd - cut)  # not 0: the charge comes back through the normal tick
-		_emit({"type": "devour", "pos": at, "etype": e_type[i], "n": _devour_n})
+		_swallow(i)
+
+
+func _swallow(i: int) -> void:
+	var at := e_pos[i]
+	var prev := _src
+	_src = "devour"
+	_damage(i, 1.0e6, p_dash_dir * 60.0, false, false)  # >= 1e5: no multipliers, ignores a shield
+	_src = prev
+	_devour_n += 1
+	devoured += 1
+	var heal := minf(float(_devour.get("heal", 1.0)), float(_devour.get("max_heal", 8.0)) - _devour_heal)
+	if heal > 0.0:
+		_devour_heal += heal
+		p_hp = minf(p_max_hp, p_hp + heal)
+	var cut := minf(float(_devour.get("recharge_per", 0.0)), float(_devour.get("max_recharge", 0.0)) - _devour_cut)
+	if cut > 0.0 and p_dash_cd > 0.0:
+		_devour_cut += cut
+		p_dash_cd = maxf(0.001, p_dash_cd - cut)  # not 0: the charge comes back through the normal tick
+	_emit({"type": "devour", "pos": at, "etype": e_type[i], "n": _devour_n})
 
 
 ## Lunge: everything the dash passes through takes damage once per dash.
@@ -3726,6 +3828,12 @@ func _perfect_threat() -> String:
 		var reach := p_radius + enemy_radius(i) + e_spd[i] * w + 4.0
 		if e_affix[i] == AFFIX_IDS.find("charge") and e_aphase[i] == 2:
 			reach += 60.0  # a charging elite covers ground fast
+		elif _tbeh[e_type[i]] == BEH_LEECH:
+			if e_phase[i] == 3:
+				continue  # already on you: shaking it off is no dodge
+			reach += 40.0 if e_phase[i] == 2 else 0.0  # mid leap
+		elif _tbeh[e_type[i]] == BEH_SAC:
+			continue  # it never hurts you
 		if e_pos[i].distance_to(p_pos) <= reach:
 			return "elite" if e_elite[i] == 1 else "contact"
 	return ""
@@ -4110,6 +4218,92 @@ func _tell_trait() -> void:
 			_trait_told = true
 			_emit({"type": "trait_seen", "id": str(trait_cfg.id), "pos": e_pos[i]})
 			return
+
+
+# ------------------------------------------------------------- New germs
+# The campaign's bigger germ list (docs/NEXT_LEVEL_PLAN.md step 2): Colony,
+# Leech, Egg Sac and the Burster elite. Only stages spawn them (stages.json
+# `germs`), so every other mode and build plays as before.
+
+## A germ with a name card (enemies.json `card`) is introduced when the first
+## one of the run is near enough to see.
+func _tell_germs() -> void:
+	for t: int in _meet:
+		if _meet[t]:
+			continue
+		for i in e_type.size():
+			if e_type[i] == t and e_team[i] == 0 and e_pos[i].distance_squared_to(p_pos) < 340.0 * 340.0:
+				_meet[t] = true
+				_emit({"type": "germ_seen", "id": enemy_defs[t].id, "name": enemy_defs[t].name, "card": enemy_defs[t].card, "pos": e_pos[i]})
+				return
+
+
+func _alive_of(t: int) -> int:
+	var n := 0
+	for i in e_type.size():
+		if e_type[i] == t and e_team[i] == 0:
+			n += 1
+	return n
+
+
+## `n` germs thrown out of `pos` in all directions. Skipped when the dish is
+## already packed, so chains of pops can't snowball past the crowd limits.
+func _burst_out(id: String, pos: Vector2, n: int, push: float, from_r: float, speed_mult: float = 1.0, flags: int = 0) -> void:
+	n = mini(n, int(data.waves.max_alive) + 20 - hostile_count())
+	if n <= 0 or not enemy_idx.has(id):
+		return
+	var a0 := rng.randf() * TAU
+	for k in n:
+		var dir := Vector2.from_angle(a0 + TAU * k / n + rng.randf_range(-0.2, 0.2))
+		_add_enemy(id, _in_dish(pos + dir * from_r * 0.6, 10.0))
+		var j := e_pos.size() - 1
+		e_knock[j] = dir * push * rng.randf_range(0.8, 1.2)
+		e_spd[j] *= speed_mult
+		e_cb[j] |= flags
+
+
+## One step of a Leech on your membrane: it rides along until you dash, it has
+## drunk for `cling_s`, or it loses you. False = it let go (moves as usual).
+func _leech_cling(i: int, dt: float, cloaked: bool) -> bool:
+	var d: Dictionary = enemy_defs[e_type[i]]
+	e_timer[i] -= dt
+	var lost := p_radius + e_rad[i] + 60.0
+	if p_dash_t > 0.0 or p_down > 0.0 or cloaked or e_stun[i] > 0.0 or e_timer[i] <= 0.0 or e_pos[i].distance_squared_to(p_pos) > lost * lost:
+		e_phase[i] = 0
+		e_timer[i] = float(d.dash_cooldown_s)
+		e_stun[i] = maxf(e_stun[i], 0.8)
+		e_knock[i] = e_dir[i] * 420.0
+		return false
+	e_pos[i] = p_pos + e_dir[i] * (p_radius + float(d.cling_dist))
+	e_knock[i] = Vector2.ZERO
+	e_flash[i] = maxf(0.0, e_flash[i] - dt)
+	e_hitcd[i] = maxf(0.0, e_hitcd[i] - dt)
+	leech_n += 1
+	_leech_drain += float(d.drain)
+	return true
+
+
+## What the clinging Leeches cost you this step: speed, and health that ignores
+## the hit immunity but never takes your last point (a germ's hit does that).
+func _leech_feed(dt: float) -> void:
+	if leech_n <= 0:
+		leech_slow = 1.0
+		return
+	var d: Dictionary = enemy_defs[enemy_idx.leech]
+	leech_slow = 1.0 - minf(float(d.cling_slow) * leech_n, 0.45)
+	if cheat_god or bal.get("debug", {}).get("invincible", false) or _cure_t >= 0.0 or p_hp <= 1.0:
+		return
+	var a := _leech_drain * dt * float(bal.get("difficulty", {}).get("damage_taken_mult", 1.0)) * _dmg_mult()
+	a *= (1.0 - clampf(float(stats.armor), 0.0, 0.8)) * (1.0 + float(stats.get("dmg_taken", 0.0)))
+	if outbreak_t > 0.0:
+		a *= float(bal.outbreak.get("damage_taken_mult", 1.0))
+	a = minf(a, p_hp - 1.0)
+	p_hp -= a
+	leech_drunk += a
+	_leech_tick -= dt
+	if _leech_tick <= 0.0:
+		_leech_tick = 0.5
+		_emit({"type": "leech_drink", "n": leech_n})
 
 
 ## Worms and linked pairs arrive as groups, never during the boss fight.

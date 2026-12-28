@@ -292,6 +292,28 @@ def _germ_sdf(kind: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
         return _smin(_circ(x, y, 0, -0.42 * B, 0.66 * B), _circ(x, y, 0, 0.42 * B, 0.66 * B), 0.08 * B)
     if kind == "boss":       # wavy mother cell
         return rr - B * (1 + 0.045 * np.cos(11 * th) + 0.03 * np.cos(4 * th))
+    if kind == "colony":     # a raft of germs stuck together: one in the middle, six around it
+        d = _circ(x, y, 0, 0, 0.5 * B)
+        for k in range(6):
+            a = 2 * np.pi * k / 6 + 0.26
+            d = _smin(d, _circ(x, y, 0.68 * B * np.cos(a), 0.68 * B * np.sin(a), 0.4 * B), 0.05 * B)
+        return d
+    if kind == "clump":      # three of them
+        d = None
+        for k in range(3):
+            a = 2 * np.pi * k / 3 - np.pi / 2
+            c = _circ(x, y, 0.5 * B * np.cos(a), 0.5 * B * np.sin(a), 0.55 * B)
+            d = c if d is None else _smin(d, c, 0.05 * B)
+        return d
+    if kind == "leech":      # a slug: thick rubbery body, narrower tail, a sucker for a mouth
+        body = _smin(_circ(x, y, 0.42 * B, 0, 0.62 * B), _circ(x, y, -0.3 * B, 0, 0.46 * B), 0.4 * B)
+        return _smin(body, _circ(x, y, -0.95 * B, 0, 0.24 * B), 0.35 * B)
+    if kind == "sac":        # a hanging egg sac, wider at the bottom, on little roots
+        d = np.hypot(x / 0.86, (y - 0.06 * B) / 1.0) - B * (0.92 + 0.1 * np.sin(th))
+        for k in range(5):
+            a = np.pi * (0.14 + 0.18 * k)
+            d = _smin(d, _circ(x, y, 1.0 * B * np.cos(a), 0.98 * B * np.sin(a), 0.13 * B), 0.1 * B)
+        return d
     # Campaign stage bosses (experimental overhaul round 1): their own silhouettes.
     if kind == "boss_clot":  # Clot Queen: a spiky fibrin star
         return rr - B * (0.84 + 0.2 * np.maximum(np.cos(9 * th), 0) ** 2.5)
@@ -317,6 +339,10 @@ _GERM_INSIDE = {
     "spitter": ([(-0.45, 0.35, 0.08), (-0.4, -0.4, 0.07)], (-0.2, 0.0, 0.28), True),
     "charger": ([(-0.75, 0.0, 0.1), (-0.45, 0.2, 0.06)], (-0.1, 0.0, 0.24), True),
     "splitter": ([(0.25, -0.5, 0.07), (-0.25, 0.5, 0.07)], None, False),
+    "colony": ([], None, False),
+    "clump": ([], None, False),
+    "leech": ([(-0.35, 0.2, 0.07), (-0.5, -0.16, 0.06), (-0.85, 0.02, 0.07)], None, True),
+    "sac": ([(-0.36, 0.2, 0.27), (0.36, 0.1, 0.26), (0.06, 0.6, 0.24), (0.0, -0.4, 0.25)], None, False),
     "boss": ([(-0.5, 0.45, 0.1), (0.3, 0.6, 0.08), (-0.6, -0.3, 0.09), (0.45, -0.55, 0.07), (-0.2, -0.65, 0.06), (0.65, 0.1, 0.06)], (-0.15, 0.05, 0.4), False),
     "boss_clot": ([(-0.35, 0.35, 0.08), (0.3, 0.4, 0.07), (-0.4, -0.3, 0.08), (0.25, -0.4, 0.06)], (-0.05, 0.0, 0.3), False),
     "boss_spore": ([(0.86 * np.cos(2 * np.pi * k / 6 + 0.3), 0.86 * np.sin(2 * np.pi * k / 6 + 0.3), 0.1) for k in range(6)], (-0.1, 0.05, 0.34), False),
@@ -330,7 +356,7 @@ def _germ_frame(kind: str, ang: float, n: int) -> np.ndarray:
     B = DF_BODY
     c = (np.arange(n) + 0.5) / n * 2 - 1
     px, py = np.meshgrid(c, c)
-    rotates = kind in ("runner", "spitter", "charger")
+    rotates = kind in ("runner", "spitter", "charger", "leech")
     ca, sa = np.cos(-ang), np.sin(-ang)
     lx, ly = px * ca - py * sa, px * sa + py * ca  # local: +x faces the target
     sx, sy = (lx, ly) if rotates else (px, py)
@@ -414,7 +440,7 @@ def _vivid_frames(kind: str, ang: float, n: int, rage: bool = False):
     B = DF_BODY
     c = (np.arange(n) + 0.5) / n * 2 - 1
     px, py = np.meshgrid(c, c)
-    rotates = kind in ("runner", "spitter", "charger")
+    rotates = kind in ("runner", "spitter", "charger", "leech")
     ca, sa = np.cos(-ang), np.sin(-ang)
     lx, ly = px * ca - py * sa, px * sa + py * ca  # local: +x faces the target
     sx, sy = (lx, ly) if rotates else (px, py)
@@ -460,6 +486,51 @@ def _vivid_frames(kind: str, ang: float, n: int, rage: bool = False):
 
     hd = np.hypot(px + 0.34 * B, (py + 0.44 * B) / 0.6)
     over(1.0, np.clip(1 - hd / (0.22 * B), 0, 1) ** 1.2 * body * 0.55)  # gloss
+    if kind in ("colony", "clump"):  # a pair of eyes on every lobe: many germs, not one
+        lobes = [(0.0, 0.0, 0.5)] + [(0.68 * np.cos(2 * np.pi * k / 6 + 0.26), 0.68 * np.sin(2 * np.pi * k / 6 + 0.26), 0.4) for k in range(6)] \
+            if kind == "colony" else [(0.5 * np.cos(2 * np.pi * k / 3 - np.pi / 2), 0.5 * np.sin(2 * np.pi * k / 3 - np.pi / 2), 0.55) for k in range(3)]
+        gx, gy = np.cos(ang), np.sin(ang)
+        for (cx, cy, cr) in lobes:
+            er = cr * (0.31 if kind == "colony" else 0.32) * B
+            for side in (-1, 1):
+                qx = (cx + 0.22 * cr * gx) * B - side * 0.95 * er * gy
+                qy = (cy + 0.22 * cr * gy) * B + side * 0.95 * er * gx
+                ed = _circ(px, py, qx, qy, er)
+                over(0.08, _aa_mask(ed - 0.035 * B, aa))
+                over(1.0, _aa_mask(ed, aa))
+                over(0.04, _aa_mask(_circ(px, py, qx + 0.34 * er * gx, qy + 0.34 * er * gy, 0.58 * er), aa))
+        return body_f, np.dstack([dv, dv, dv, da * fade])
+    if kind == "sac":  # no face of its own: the ones inside peek out at you, and a wet shine
+        for (gx, gy, gr) in _GERM_INSIDE["sac"][0]:
+            over(0.12, _aa_mask(_circ(px, py, gx * B, gy * B, gr * B), aa) * body * 0.45)
+            for side in (-1, 1):
+                qx = (gx + 0.2 * gr * np.cos(ang)) * B - side * 0.42 * gr * B * np.sin(ang) * 0.4 + side * 0.4 * gr * B * 0.8
+                qy = (gy + 0.25 * gr * np.sin(ang)) * B
+                over(1.0, _aa_mask(_circ(px, py, qx, qy, 0.3 * gr * B), aa) * body)
+                over(0.04, _aa_mask(_circ(px, py, qx + 0.09 * gr * B * np.cos(ang), qy + 0.09 * gr * B * np.sin(ang), 0.17 * gr * B), aa) * body)
+        over(1.0, _aa_mask(_seg(px, py, (-0.56 * B, -0.12 * B), (-0.42 * B, -0.5 * B), 0.06 * B), aa) * body * 0.8)
+        return body_f, np.dstack([dv, dv, dv, da * fade])
+    if kind == "leech":  # a round sucker full of teeth, small mean eyes behind it
+        mx = 0.66 * B
+        over(0.06, _aa_mask(_circ(lx, ly, mx, 0, 0.42 * B), aa))
+        over(0.5, _aa_mask(_circ(lx, ly, mx, 0, 0.33 * B), aa))
+        gum = _aa_mask(_circ(lx, ly, mx, 0, 0.34 * B), aa)
+        over(0.12, _aa_mask(_circ(lx, ly, mx, 0, 0.17 * B), aa))
+        for k in range(6):
+            a = 2 * np.pi * k / 6
+            r0 = np.hypot(lx - mx, ly)
+            t0 = np.abs((np.arctan2(ly, lx - mx) - a + np.pi) % (2 * np.pi) - np.pi)
+            tooth = np.maximum(t0 * r0 - 0.1 * B * np.clip((r0 - 0.12 * B) / (0.2 * B), 0, 1), np.maximum(0.12 * B - r0, r0 - 0.33 * B))
+            over(1.0, _aa_mask(tooth, aa))
+            gum = gum * (1 - _aa_mask(tooth, aa))
+        for side in (-1, 1):
+            ex, ey, er = 0.02 * B, side * 0.36 * B, 0.2 * B
+            ed = _circ(lx, ly, ex, ey, er)
+            over(0.08, _aa_mask(ed - 0.06 * B, aa))
+            over(1.0, _aa_mask(ed, aa))
+            over(0.04, _aa_mask(_circ(lx, ly, ex + 0.3 * er, ey - side * 0.2 * er, 0.55 * er), aa))
+            over(0.08, _aa_mask(_seg(lx, ly, (ex - 0.8 * er, ey + side * 1.15 * er), (ex + 1.3 * er, ey + side * 0.3 * er), 0.055 * B), aa))  # brow
+        return body_f, np.dstack([np.clip(dv * (1 + 0.7 * gum), 0, 1), dv * (1 - 0.65 * gum), dv * (1 - 0.5 * gum), da * fade])
     er, ex, eys = 0.23 * B, 0.36 * B, 0.31 * B
     if kind == "swarm":
         er, ex, eys = 0.24 * B, 0.3 * B, 0.3 * B
@@ -1212,6 +1283,9 @@ if __name__ == "__main__":
     if "--chest" in sys.argv:  # only the chest art and sounds (fast)
         build_chest_art()
         build_chest_sfx()
+        raise SystemExit(0)
+    if "--germs" in sys.argv:  # only the germ atlas (fast)
+        build_overhaul_germs()
         raise SystemExit(0)
     if "--overhaul" in sys.argv:  # only the overhaul art (fast)
         build_overhaul_art()

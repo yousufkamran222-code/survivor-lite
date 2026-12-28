@@ -94,7 +94,21 @@ func update(dt: float, t: float, alive: int) -> Array:
 	budget = minf(budget + budget_rate(t) * budget_mult * lull_mult * script_mult * dt, float(waves.max_budget_bank))
 	_spend(pool_at(t), alive, out)
 	_fill_crowd(dt, t, alive, out)
+	_timed(t, out)
 	return out
+
+
+var _timed_next := {}  # enemy -> when the next one comes
+
+
+## Germs on their own clock (waves.timed [{enemy, from, every_s}], campaign
+## only): one at a time, on top of the budget, and none during the boss fight.
+func _timed(t: float, out: Array) -> void:
+	for p in waves.get("timed", []):
+		if t >= float(_timed_next.get(p.enemy, p.from)):
+			_timed_next[p.enemy] = t + float(p.every_s) * rng.randf_range(0.8, 1.2)
+			if not no_elites:
+				out.append({"id": p.enemy, "count": 1, "pattern": "single"})
 
 
 var _crowd_t := 0.0

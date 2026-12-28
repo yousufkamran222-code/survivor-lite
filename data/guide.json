@@ -68,13 +68,18 @@
         "spitter": "Keeps its distance and shoots. Its shots can be dodged or dashed through.",
         "charger": "Winds up, then charges in a straight line. Step sideways or dash.",
         "splitter": "Splits into two germs when it dies.",
+        "colony": "Many germs stuck together. It pops into 3 clumps, and each clump into 3 small ones, so 1 becomes 13. Pop it where you have room, then dash through the small ones.",
+        "clump": "A piece of a Colony. It pops into 3 small germs.",
+        "leech": "Crouches, then leaps at you down a marked line. If it lands it clings on, slows you and drinks your health. Step sideways, or dash to shake it off.",
+        "sac": "Sits still and swells. After about 6 seconds it hatches 10 fast germs. Pop it early and only 2 come out, with a lot of XP.",
         "boss": "The Mother Cell. She hunts you, pulls you in, fires spreads, and in later phases slams the ground (watch the circle) and spins out a spiral."
       },
       "affix_text": {
         "charge": "This elite charges at you down a marked lane.",
         "brood": "This elite keeps spawning small germs. Kill it fast.",
         "volley": "This elite fires a fan of spikes after a short warning.",
-        "magnet": "This elite pulls you toward it. Move against the pull."
+        "magnet": "This elite pulls you toward it. Move against the pull.",
+        "burst": "This elite is full of small germs. It bursts into 10 of them when it dies, so finish it with room around you."
       }
     },
     {

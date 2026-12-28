@@ -72,6 +72,8 @@ static func _auto(d: Dictionary, p: Profile, flat: Dictionary, kind: String, c: 
 		"germs":
 			var txt: Dictionary = c.get("germ_text", {})
 			for g in d.enemies:
+				if g.has("part_of") or (bool(g.get("campaign", false)) and not GameData.campaign_on(d)):
+					continue  # a Colony's pieces share its page; stage germs only live in the campaign
 				var n := int(flat.get("kills_" + str(g.id), 0))
 				if str(g.id) == "boss":
 					n = maxi(n, int(flat.get("bosses", 0)))
@@ -83,7 +85,9 @@ static func _auto(d: Dictionary, p: Profile, flat: Dictionary, kind: String, c: 
 				out.append_array(_organ_germs(d, p))
 		"affixes":
 			var txt2: Dictionary = c.get("affix_text", {})
-			var affixes: Dictionary = d.waves.get("elites", {}).get("affixes", {})
+			var affixes: Dictionary = d.waves.get("elites", {}).get("affixes", {}).duplicate()
+			if GameData.campaign_on(d):
+				affixes.merge(d.stages.get("elite_affixes", {}))
 			for k in affixes:
 				out.append({"id": "a_" + str(k), "title": "Elite: %s" % str(affixes[k].get("name", k)), "icon": "keystone", "color": "#ffd166",
 					"body": str(txt2.get(k, "")), "locked": int(flat.get("elites", 0)) <= 0,

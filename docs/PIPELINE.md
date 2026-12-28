@@ -586,5 +586,8 @@ Parts 1-6: the campaign of five organ stages, swallow dash, performance and GUI,
 ### 2026-12-28 clearer level-up cards (NEXT_LEVEL_PLAN step 1)
 Tester feedback: the cards were "a bit confusing". They showed raw stats ("Cooldown 0.55s » 0.4s", "Volatile 1 » 2"); now every level says what happens ("Fires 38% faster", "Bolts go through 2 more germs"), built from the numbers. One tag per card. Fixed on the way: a mutated card showed only the first of its two levels, and its tag ran off phone cards. No balance change.
 
+### 2026-12-28 new germs, batch 1 (NEXT_LEVEL_PLAN step 2)
+Campaign only: Colony (1 becomes 13), Leech (leaps, clings, drinks; dash shakes it off), Egg Sac (hatches 10 unless popped) and Burster elites (10 specks when they die), each with a name card, Handbook page and CHEATS button. They come on their own clock (`waves.timed` from `stages.json` `germs`) on top of the normal waves: in the spawn pool they replaced the dangerous germs and made stages easier. Account sim before/after: 77.5 -> 71.3 min, 1.0-2.4 -> 1.1-2.6 tries per stage. Perf +1.9% ms. Side modes unchanged.
+
 ### 2026-12-28 the Army prototype (off) + weapon/evolution limits measured
 Past runs fight beside you, tried through CHEATS → PROTOTYPES; numbers and recommendation in `docs/EXPERIMENTAL_OVERHAUL.md` Part 11. He played it (itch build `ff36260`, cheats on) and it is left out (D-056); code kept, off, no limits added.

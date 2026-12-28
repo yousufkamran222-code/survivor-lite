@@ -41,6 +41,8 @@ func move(w: World) -> Vector2:
 	for i in w.e_pos.size():
 		if w.e_team[i] == 1:
 			continue  # our own allies are not a threat
+		if w.e_phase[i] == 3 or w._tbeh[w.e_type[i]] == World.BEH_SAC:
+			continue  # a clinging Leech goes with you, an Egg Sac is harmless
 		var off := w.p_pos - w.e_pos[i]
 		var d2 := off.length_squared()
 		if d2 < dr2:
@@ -107,6 +109,10 @@ func move(w: World) -> Vector2:
 	if target == Vector2.INF:
 		greed = gem_greed
 		best_d = 450.0 * 450.0
+		target = _sac(w)
+		if target != Vector2.INF:
+			greed = gem_greed * 1.5
+			best_d = 0.0
 		for i in w.g_pos.size():
 			var d2 := w.g_pos[i].distance_squared_to(w.p_pos)
 			if d2 < best_d:
@@ -157,11 +163,20 @@ func move(w: World) -> Vector2:
 	# Outbreak: trigger the frenzy when a crowd is close.
 	if w.outbreak_ready() and away.length() > 0.02:
 		w.trigger_outbreak()
-	# Dash out when something is about to touch us.
-	if w.can_dash() and away.length() > 0.05:
+	# Dash out when something is about to touch us, or to shake Leeches off.
+	if w.can_dash() and (away.length() > 0.05 or w.leech_n > 0):
 		w.p_move = dir
 		w.dash()
 	return dir
+
+
+## The Egg Sac to go and pop (players see it swell), INF = none near.
+func _sac(w: World) -> Vector2:
+	for i in w.e_pos.size():
+		if w._tbeh[w.e_type[i]] == World.BEH_SAC and w.e_hp[i] > 0.0 and w.e_pos[i].distance_to(w.p_pos) < 480.0:
+			var off := w.p_pos - w.e_pos[i]
+			return w.e_pos[i] + off.normalized() * 70.0
+	return Vector2.INF
 
 
 ## How a real player moves, for difficulty tuning (the bot above reads every
@@ -187,7 +202,7 @@ func move_as(w: World) -> Vector2:
 	_next = w.time + 0.3
 	var away := Vector2.ZERO
 	for i in w.e_pos.size():
-		if w.e_team[i] != 0:
+		if w.e_team[i] != 0 or w.e_phase[i] == 3 or w._tbeh[w.e_type[i]] == World.BEH_SAC:
 			continue
 		var off := w.p_pos - w.e_pos[i]
 		var gap := off.length() - w.e_rad[i]  # to its edge, not its centre (a boss is 84 px wide)
@@ -212,6 +227,11 @@ func move_as(w: World) -> Vector2:
 		if away.length() > 0.02 and rng.randf() < 0.5:
 			w.p_move = _dir
 			w.dash()
+	elif w.can_dash() and w.leech_n > 0 and rng.randf() < 0.4:  # notices the Leech, a beat late
+		w.p_move = _dir
+		w.dash()
+	elif _sac(w) != Vector2.INF and rng.randf() < 0.5:
+		_dir = (_sac(w) - w.p_pos).normalized()
 	elif rng.randf() < 0.15:
 		_dir = Vector2.from_angle(rng.randf() * TAU)
 	return _dir

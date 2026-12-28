@@ -38,7 +38,7 @@ func test_data_validates() -> void:
 
 func test_scope_caps() -> void:
 	var d := data()
-	check(d.enemies.size() <= 8, "v1 scope: at most 8 enemy types")
+	check(d.enemies.size() <= 15, "at most 15 enemy types (D-058: 7 new kinds for the campaign, and the Colony's clumps)")
 	var general := 0
 	var weapons := 0
 	for u in d.upgrades:

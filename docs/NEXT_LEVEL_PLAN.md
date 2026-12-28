@@ -6,7 +6,7 @@ Yousuf's list: more and nastier enemies, a hard daily match, clearer level-up ca
 | # | Step |
 |---|---|
 | 1 | Clearer level-up cards: **done 2026-12-28** |
-| 2 | Enemies, batch 1: Colony, Leech, Egg Sac, Burster elite |
+| 2 | Enemies, batch 1: Colony, Leech, Egg Sac, Burster elite: **done 2026-12-28** (waiting for his playtest) |
 | 3 | Daily match |
 | 4 | Victory chests + the first three items (Gumball, Shaken Soda, Lucky Coin) |
 | 5 | Enemies, batch 2: Borer, Mimic, Hoarder, Blinker elite |
@@ -46,6 +46,14 @@ Cards go first because they are the smallest and the only item from real feedbac
 **Where they appear:** one new germ per stage, introduced alone with a name card, then mixed in: Wound = Colony, Blood = Leech, Lungs = Egg Sac, Gut = Borer, Brain = Mimic. Hoarder = rare, from Stage 2. Relapse stages mix all of them.
 **Difficulty:** harder through behaviour, not bigger numbers (D-033). Target stays 1-2.5 tries per stage (`stage_account_sim.gd`), the opening checked with `opening_probe.gd`.
 **Technical:** new `behavior` values in `World`, data in `enemies.json`; recursive splitting needs a depth and a crowd guard (`max_alive` 170, brief peak ~210). The 8-type cap (CLAUDE.md rule 8, `test_data.gd`) rises to 14. The germ atlas grows from 1024x1024 to 1024x1792 and stays one texture, so no extra draw calls. The bot must learn to shake off Leeches or the sims will lie.
+
+**Batch 1 built (2026-12-28), campaign only** (`stages.json` `germs`, World "New germs", `tests/test_new_germs.gd`):
+- *Where:* Colony from the Wound (first one at 1:10), Leech from the Bloodstream (0:40), Egg Sac from the Lungs (0:40); Gut, Brain and every Relapse mix all three. Burster elites from Stage 2. The first of each brings a name card, and the Handbook has a page for each.
+- *On their own clock, not in the spawn pool:* as pool germs they took the budget of Spitters and Lancers (the real killers) and made the campaign easier (63 min instead of 77). Now one Colony comes about every 14-18 s, one Leech every 6-7 s and one Egg Sac every 15-16 s, on top of the normal waves, never during a boss fight. Tune `every_s`.
+- *Leech:* leaps at where you are heading, so turning dodges it. While it leaps or holds on it takes 75% less damage: dodging or dashing is the answer, not the weapons. A dash swallows it. Its drain never takes your last health point.
+- *Limits:* at most 4 Colonies, 6 Leeches and 2 Egg Sacs alive; pops stop adding germs at `max_alive` + 20.
+- *Account sim, 9 new accounts, tries per stage (1-5, Relapse 1-5):* before 1.0, 1.9, 2.4, 1.7, 2.4, 2.1, 1.2, 1.9, 1.8, 2.1 (77.5 min to clear all, 43.9k gold); after 1.1, 1.9, 2.6, 1.6, 1.4, 1.6, 1.4, 2.0, 1.8, 1.8 (71.3 min, 41.9k gold). About the same difficulty; the bot answers these germs by rule, so only his playtest says how nasty they feel. The germs' own hits rarely end a run.
+- *Performance:* +1.9% of our code's ms in the late fight, same draw calls. The germ atlas is 1024x1536.
 
 ## 3. The daily match (working name: **Today's Strain**)
 One hard, endless match a day, the same for everyone. No boss to win: how long can you last?

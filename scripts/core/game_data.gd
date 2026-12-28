@@ -107,6 +107,8 @@ static func relapse_list(d: Dictionary) -> Array:
 		st["relapse"] = true
 		st["base_index"] = k
 		st["desc"] = str(rl.get("desc", "The infection is back, and stronger."))
+		if rl.has("germs"):
+			st["germs"] = rl.germs.duplicate(true)
 		if rl.has("boss_s_add"):
 			st["boss_s"] = float(st.get("boss_s", 240)) + float(rl.boss_s_add)
 		var cbs: Array = st.get("curveballs", []).duplicate()
@@ -151,6 +153,13 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 	for row in out.waves.get("pool", []):
 		if sw.has(row.enemy):
 			row["weight"] = float(sw[row.enemy])
+	for g in st.get("germs", []):  # the stage's special germs: one alone first, then in the mix
+		if g.has("at"):
+			out.waves.events.append({"t": float(g.at), "enemy": g.enemy, "count": 1, "pattern": "single"})
+		out.waves.get_or_add("timed", []).append({"enemy": g.enemy, "from": float(g.from), "every_s": float(g.every_s)})
+	for id in cmp.get("elite_affixes", {}):  # elite powers only the campaign has
+		if idx + 1 >= int(cmp.elite_affixes[id].get("from_stage", 1)) and out.waves.has("elites"):
+			out.waves.elites.affixes[id] = cmp.elite_affixes[id].duplicate(true)
 	var ids := []
 	for id in st.get("curveballs", []):
 		if d.get("difficulty", {}).get("curveballs", {}).has(str(id)):
@@ -661,6 +670,10 @@ static func validate(d: Dictionary) -> Array:
 				errors.append("enemy %s missing '%s'" % [e.get("id", "?"), key])
 		enemy_ids[e.get("id", "")] = e
 	for e in d.enemies:
+		if not World.BEHAVIORS.has(e.get("behavior", "")):
+			errors.append("enemy %s has unknown behavior '%s'" % [e.id, e.get("behavior", "")])
+		if e.has("hatch_into") and not enemy_ids.has(e.hatch_into):
+			errors.append("enemy %s hatches unknown '%s'" % [e.id, e.hatch_into])
 		if e.has("split_into") and not enemy_ids.has(e.split_into):
 			errors.append("enemy %s splits into unknown '%s'" % [e.id, e.split_into])
 		if float(e.get("radius", 0)) > float(d.balance.perf.max_enemy_radius):
@@ -866,6 +879,9 @@ static func validate(d: Dictionary) -> Array:
 		for k in st.get("spawn_weights", {}):
 			if not enemy_ids.has(k):
 				errors.append("stage %s: spawn_weights names unknown enemy '%s'" % [st.get("id", "?"), k])
+		for g in st.get("germs", []):
+			if not enemy_ids.has(g.get("enemy", "")) or not g.has("from") or float(g.get("every_s", 0)) <= 0.0:
+				errors.append("stage %s: bad germs entry %s" % [st.get("id", "?"), g])
 		var uw := str(st.get("unlock_weapon", ""))
 		if uw != "" and not weapon_ids.has(uw):
 			errors.append("stage %s: unlock_weapon '%s' is not a weapon" % [st.get("id", "?"), uw])
@@ -1160,7 +1176,7 @@ static func _validate_guide(d: Dictionary, errors: Array) -> void:
 					if not c.get("germ_text", {}).has(e.id):
 						errors.append("%s: no germ_text for '%s'" % [where, e.id])
 			if str(a) == "affixes":
-				for k in d.waves.get("elites", {}).get("affixes", {}):
+				for k in d.waves.get("elites", {}).get("affixes", {}).keys() + d.get("stages", {}).get("elite_affixes", {}).keys():
 					if not c.get("affix_text", {}).has(k):
 						errors.append("%s: no affix_text for '%s'" % [where, k])
 		for e in c.get("entries", []):
