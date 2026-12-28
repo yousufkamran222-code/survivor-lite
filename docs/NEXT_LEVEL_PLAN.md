@@ -1,22 +1,22 @@
 # Next level plan (2026-12-28)
 
-Yousuf's list: more and nastier enemies, a hard daily match, clearer level-up cards, consumables + victory chests, a talk about combat, multiplayer. One step per "next"; each ends with tests, sims where balance moves, a perf check and a playtest build. **[decide]** = his call; the default is used if he just says go.
+Yousuf's list: more and nastier enemies, a hard daily match, clearer level-up cards, consumables + victory chests, a talk about combat, multiplayer. One step per "next"; each ends with tests, sims where balance moves, a perf check and a playtest build. His answers of 2026-12-28 are built in (last section).
 
 ## Order
-| # | Step | When |
-|---|---|---|
-| 1 | Clearer level-up cards | before the testers |
-| 2 | Enemies, batch 1: Colony, Leech, Egg Sac, Burster elite | before the testers |
-| 3 | Daily match | before the testers if it's ready |
-| - | **Real testers** (still the most important step of `CG_READINESS`) | Jan 1-4 |
-| 4 | Enemies, batch 2: Borer, Mimic, Hoarder, Blinker elite | Jan 4-6 |
-| 5 | Victory chests, then consumables | Jan 4-6; moves after launch if anything slips |
-| 6 | Fix what testers found, covers + trailers (old name), full check. **Nothing new from Jan 7** | Jan 7-9 |
-| - | **Submit** | Jan 10 |
-| 7 | Dash attacks (if he likes the idea, section 5) | after submitting |
-| 8 | Multiplayer | after submitting, on its own branch |
+| # | Step |
+|---|---|
+| 1 | Clearer level-up cards |
+| 2 | Enemies, batch 1: Colony, Leech, Egg Sac, Burster elite |
+| 3 | Daily match |
+| 4 | Victory chests + the first three items (Gumball, Shaken Soda, Lucky Coin) |
+| 5 | Enemies, batch 2: Borer, Mimic, Hoarder, Blinker elite |
+| 6 | Dash attacks: 3-weapon test, then the rest if he likes it |
+| 7 | The other three items |
+| 8 | Multiplayer, M1 onwards (section 6), on its own branch |
 
-Cards go first because they are the smallest and the only item from real feedback. Multiplayer goes last: it touches almost every line of the simulation and must not put Jan 10 at risk.
+**Fixed dates:** real testers play whatever is ready Jan 1-4; **nothing new after Jan 6**; covers, trailers (old name) and the full check Jan 7-9; submit Jan 10. The list is worked top to bottom, as fast as it goes. Anything not finished, played by him and stable on Jan 6 waits for the next update; multiplayer is merged only if it passes the same bar. Writing the code is not the slow part: his playtests, two real people on two real connections, and fixing what they find are.
+
+Cards go first because they are the smallest and the only item from real feedback.
 
 ## 1. Clearer level-up cards
 **Cause:** a new weapon's card has a sentence, but every level after that shows raw stats (`Main._stat_lines`): "Cooldown 0.55s » 0.4s", "Pierce 0 » 2", "Hit rate", "Jump range". A new player can't tell if lower is better or what it does.
@@ -48,10 +48,15 @@ Cards go first because they are the smallest and the only item from real feedbac
 ## 3. The daily match (working name: **Today's Strain**)
 One hard, endless match a day, the same for everyone. No boss to win: how long can you last?
 - **Same for everyone:** the UTC date picks the organ, the starting weapon, the weapons on offer, 2 special rules (from the existing curveballs, organ hazards and Symptoms) and the whole wave script. Waves and card offers get their own random streams, so what you do can't change what comes.
-- **Fair [decide, default yes]:** everyone plays the same fixed strength. No shop, Lab or consumables, or the leaderboard only measures who has grinded longest.
+- **Same strength for everyone, and it must never feel like a downgrade** (his condition: going from an upgraded account to a new one feels slow and unsatisfying). So the shared cell is a **supercharged** one, not a new one, and the difficulty comes from the germs:
+  - **Feel is at the top of the shop or above.** A new account is far behind a full one: 30% slower movement and fire rate, 1 dash instead of 2 (and slower to recharge), half the pickup reach, no extra projectiles. The daily gives everybody the full-shop values for all of these, so nobody ever moves or shoots slower than at home.
+  - **Starts already strong:** the day's weapon is **evolved from the first second**, with a second weapon at mid level. Big kills straight away; the slow first two minutes don't exist here.
+  - **One power of the day that no normal run has**, so it is different rather than less: every kill explodes, 4 dashes, giant weapons, every level-up is mutated (2 levels at once), a permanent clone, dashing freezes time... About 10 to rotate, shown on the menu card.
+  - **One item of the day**, the same for everyone and free, which also shows players what items do. Your own items stay home.
+  - Germ health and numbers are tuned against this cell. Check: a full-shop account and the daily cell side by side in the sim (movement, kills per minute in the first minute); the daily must be equal or higher. Then his own hands decide.
 - **Different waves:** not a steady drip but a set piece every 30-40 s with a short breather: a wall with one gap, two closing rings, a spiral, a stampede across the screen, an elite with a bodyguard ring, an egg field, a Hoarder heist. A random stage boss every 3 minutes. It speeds up until you die.
 - **Hard:** most people should fall at 2-4 minutes, very few pass 8. Set with sims, then with his own runs.
-- **Rewards by time**, each paid once a day, always showing the next one: 1:00 gold, 2:00 more gold, 3:00 a consumable, 4:30 Genes, 6:00 that day's cosmetic, 8:00 a big chest, 10:00 a rare badge. Until consumables exist, 3:00 pays gold. Unlimited tries; a retry can only add what you haven't earned.
+- **Rewards by time**, each paid once a day, always showing the next one: 1:00 gold, 2:00 more gold, 3:00 a consumable, 4:30 Genes, 6:00 that day's cosmetic, 8:00 a big chest, 10:00 a rare badge. Until items exist (step 4), 3:00 pays gold. Unlimited tries; a retry can only add what you haven't earned.
 - **Bragging:** score = time survived, kills break ties. Results show today's best, your all-time best and a copyable line: "One Cell Army daily #12: 4:37".
 - **Ready for a leaderboard:** each best is stored as {day, rules version, time, kills, build} and goes through `Online.submit_score` (a stub today). CrazyGames' own boards are invite-only, one per game and reset weekly, so a true daily board needs our own small service: the same free Cloudflare account multiplayer needs. Names = CrazyGames username or a generated one, never typed, so nothing needs moderating.
 - **Menu:** a big card at the top of the Daily page, above the missions. Opens after the first stage clear.
@@ -60,27 +65,30 @@ One hard, endless match a day, the same for everyone. No boss to win: how long c
 ## 4. Chests and consumables
 **Victory chest:** the first clear of each campaign stage (5 + 5 Relapse = 10) opens a chest on the results screen, reusing the chest animation (`ChestShow`). Always gold, plus one random prize: consumables, Genes, or a cosmetic you don't own (never a duplicate). Players who already cleared stages get those chests waiting.
 
-**Consumables:** bring up to 2 into a run; a used one is gone. Most reuse things the game can already do, so they are cheap to build.
+**Items: things the patient swallowed.** (Rewritten 2026-12-28: he rejected the first set, heal/bomb/revive, as boring; items must be creative, unique and fun. **No heals, no revives, no plain stat boosts.**) You are inside a person, and people swallow strange things. Every item is a real, oversized object that drops into the fight, looks funny at a glance, and changes how the next 10-15 seconds are played.
 
-| Item | Effect |
+| Item | What happens |
 |---|---|
-| **Bandage** | Heal 40% now |
-| **Antibiotic** | Pops every small germ on screen, hurts elites |
-| **Sugar Cube** | Lures every germ to one spot for 5 s |
-| **Adrenaline Shot** | 8 s of double fire speed |
-| **Sponge** | Pulls in all XP on the floor |
-| **Stem Cell** | Brings you back once, by itself, at 50% health (max 1 per run) |
+| **Gumball** | A sticky ball lands. Germs that touch it get stuck and it grows. **Dash into it to kick it**: it rolls across the floor collecting more, then bursts with everything inside |
+| **Shaken Soda** | You ride the can: 6 s of wild speed, you only steer. Foam sprays behind, you bounce off the screen edges and send germs flying |
+| **Lucky Coin** | A giant coin flips. **Heads:** every germ on screen turns to gold. **Tails:** a furious elite lands, carrying a chest |
+| **Chattering Teeth** | Wind-up toy teeth hop around chewing up germs, and turn on whatever you dash through |
+| **Face Sticker** | Slaps your face on the biggest germ near you. Every other germ thinks it's you and attacks it |
+| **Ice Cube** | The floor freezes for 10 s: germs can't turn or stop, so they skid past you and smash into each other |
 
+- **They combine**, which is why there are two slots: kick the Gumball on ice and it never slows down; ride the Soda into it; put the Sticker on a germ, then roll the ball at the crowd around it.
+- **First three:** Gumball, Shaken Soda, Lucky Coin (most different from each other). The rest follow if they are fun. Spare idea: Hot Pepper (a burning germ panics and sets fire to every germ it bumps into).
+- **Technical:** World state and events like the abilities; damage through `_ability_power()` so it holds up in later stages; stuck germs leave the crowd count; bosses and elites can't be stuck, stickered or gilded, only hurt or pushed; objects drawn in code, one texture.
 - **Get them:** gold (new tab in Upgrades), elite chests during a run (goes into an empty slot), victory chests, daily match rewards.
-- **Use them [decide, default a button]:** two small slots beside DASH (keys 1 and 2, or tap). This ends the "DASH is the only button" rule, so slots stay hidden until you own an item. The alternative is automatic use, which needs no buttons but gives you no decision.
+- **Use them:** two small slots beside DASH (keys 1 and 2, or tap), hidden until you own an item (his OK, 2026-12-28; this ends the "DASH is the only button" rule). A used item is gone.
 - **Balance:** stages must be beatable without any. Prices come from the economy sim: a treat now and then, not a tax.
 - **Real money:** none. Random chests must stay unpaid (loot-box rules).
 - **Save:** Profile v11 (item counts, chests claimed), with old saves and cloud merges tested so spent items don't come back and nothing is lost.
 
-## 5. Combat: for discussion, nothing decided
+## 5. Combat: dash attacks (he said yes to the test, 2026-12-28)
 **The problem:** weapons fire by themselves and dodging is all you do. DASH is the one thing you press, and it only gets you out of trouble.
 
-**Recommended: dash attacks.** Every dash also fires a special move from your starting weapon:
+**Dash attacks.** Every dash also fires a special move from your starting weapon:
 
 | Weapon | Your dash also... |
 |---|---|
@@ -99,7 +107,7 @@ Why: no new button, dashing becomes attack and escape in one, "do I save it?" be
 
 ## 6. Multiplayer
 Design and rules: `docs/COOP_DESIGN.md`. This narrows it to a first version.
-- **First version [decide]:** 2 players, friends only (link or room code), a normal campaign stage, shared XP but each picks their own cards, stand by a fallen friend to revive them. No random matchmaking: an empty queue looks dead. No chat, so nothing to moderate.
+- **First version (default, not yet confirmed):** 2 players, friends only (link or room code), a normal campaign stage, shared XP but each picks their own cards, stand by a fallen friend to revive them. No random matchmaking: an empty queue looks dead. No chat, so nothing to moderate.
 - **How:** the host's game runs the match and sends it to the friend; a small free Cloudflare relay passes messages. Its free plan covers roughly 160 co-op runs a day (COOP_DESIGN section 6); past that, co-op stops until midnight UTC and nothing is billed. If it gets popular, players connect directly instead.
 
 | Step | What | Proves |
@@ -113,8 +121,8 @@ Design and rules: `docs/COOP_DESIGN.md`. This narrows it to a first version.
 **Stop point:** if M2 isn't clearly more fun than playing alone, stop there.
 **Needs from him:** a free Cloudflare account (M3) and a friend to test with (M2 on).
 
-## Decisions wanted
-1. Daily match: same fixed strength for everyone? (default yes)
-2. Consumables: used with a button or automatically? (default button)
-3. Dash attacks: try them? (default: a 3-weapon test after submitting)
-4. Submit on Jan 10 without multiplayer? (default yes: it can't be done well by then, and the enemies and the daily already make this a clearly different build)
+## His answers (2026-12-28)
+1. **Daily, same strength for everyone:** yes, but it must not feel bad or like a downgrade; give it a different baseline (section 3).
+2. **Item buttons:** yes. The first item ideas: no; creative, unique and fun ones instead (section 4, new set waiting for his reaction).
+3. **Dash attacks:** yes.
+4. **Submitting without multiplayer:** fine, but he expects it may be ready in time; decided on Jan 6 by what is finished (Order).
