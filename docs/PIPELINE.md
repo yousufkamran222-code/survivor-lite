@@ -584,4 +584,4 @@ Parts 1-6: the campaign of five organ stages, swallow dash, performance and GUI,
 - Store covers and trailers redone with the Bandana cell.
 
 ### 2026-12-28 the Army prototype (off) + weapon/evolution limits measured
-Past runs fight beside you, tried through CHEATS → PROTOTYPES; numbers and recommendation in `docs/EXPERIMENTAL_OVERHAUL.md` Part 11. Waiting for his playtest.
+Past runs fight beside you, tried through CHEATS → PROTOTYPES; numbers and recommendation in `docs/EXPERIMENTAL_OVERHAUL.md` Part 11. He played it (itch build `ff36260`, cheats on) and it is left out (D-056); code kept, off, no limits added.

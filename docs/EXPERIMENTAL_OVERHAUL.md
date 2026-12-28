@@ -292,6 +292,10 @@ Built from his picks on mockups (he disliked the body map and the first loading 
 
 ## Part 11: the Army prototype, and limits on weapons and evolutions (2026-12-28)
 
+**Outcome (2026-12-28, D-056): left out of the game.** Yousuf played it: "nice", "kinda cool", not more. The code, tests and CHEATS switches stay, off; nothing in a normal build shows it. No weapon or evolution limit was added (4 weapons, no evolution limit, as before), and the weapon effects stay as they are (he said no to lighter Fever Spike and Engulfing Maw).
+- **Why it fell short (Claude's view; he agreed to leave it out):** it reads as a helper drone. You can't tell it repeats your moves, you never decide anything about it, and its death just happens to you.
+- **If it is ever picked up again, start here: save your past self.** At the second it died, the kind of germ that killed it comes for it, marked, with a short countdown. Kill that germ in time and your past self lives on to the boss; fail and it bursts. If that moment isn't exciting either, drop the Army for good.
+
 **A prototype, off by default** (`balance.army.enabled` false; a run without it is byte-identical). Every finished campaign run (30 s or longer) leaves a past self that fights beside you in later runs. Nothing about it is final.
 
 - **Recording** (`Army`, `scripts/core/army.gd`): moves every 0.25 s, weapon levels over time, damage per weapon, how the run ended, shape and colour. About 0.7 KB for 40 s, about 3-4 KB for a full run; the last 5 are kept in `settings.army_cells` (no save bump).
@@ -326,6 +330,6 @@ Evolutions fill the screen, not weapon count. Alone and evolved: Fever Spike 12.
 
 Bots average fewer than one evolution a run, so these rows understate what the limit takes from a strong player.
 
-**Recommendation: 3 weapons and 1 evolution a run, with 1 past self.** The evolution limit clears the screen; 3 weapons is for the Army's sake (it brings the weapon you couldn't) and evolves you a little sooner. No goal, trophy, daily or style needs two evolutions in one run.
+**Recommendation at the time (not taken): 3 weapons and 1 evolution a run, with 1 past self.** The evolution limit clears the screen; 3 weapons is for the Army's sake (it brings the weapon you couldn't) and evolves you a little sooner. No goal, trophy, daily or style needs two evolutions in one run.
 
-**Before it could ship** (only if he likes it): with one evolution a run, the player should choose which weapon evolves, and other maxed weapons need a clear "MAX" state; the Arsenal deck and Guide texts say 4 weapons; Fever Spike and Engulfing Maw could be drawn lighter whatever is decided.
+**Before it could ship** (if it is ever picked up again): with one evolution a run, the player should choose which weapon evolves, and other maxed weapons need a clear "MAX" state; the Arsenal deck and Guide texts say 4 weapons.

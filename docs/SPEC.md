@@ -134,6 +134,7 @@ Camera look-ahead in the direction you move, a slow zoom-out as the crowd grows,
 - **Symptoms** (Virulence 5+ only, every mode): a dish event 45 s in and then every 40-60 s, announced 4 s ahead with a big banner: Fever (everything faster, orange germs), Antibiotics (a beam sweeps across: dodge it; it hurts germs badly), Swarm Burst (rings of fast germs, red ring warning), Nutrient Bloom (free XP, hungrier germs, green ring).
 
 ## Later (not v1)
+- **The Army (prototype built 2026-12-28, left out, D-056):** finished runs fight beside you. Code kept, off (`balance.army`). Revisit only with "save your past self" (`docs/EXPERIMENTAL_OVERHAUL.md` Part 11).
 - **Co-op multiplayer (post-launch):** 2-4 players, V1 Classic/Infection, down/revive, abilities as roles, a Tethered mode. Design and feasibility: `docs/COOP_DESIGN.md`.
 More characters and maps, endless mode, daily challenge (Daily Outbreak, after launch: D-043), more evolutions, leaderboards (Play Games, M3 step 4), iOS.
 - **Streak upgrades/abilities (hook built 2026-11-04):** e.g. a card "at x100: a free Fever Pulse" or "every x50: heal 10%". Add a reward kind in `World._streak_rewards()` and an entry in `balance.streak.rewards` (or have an upgrade add entries).
