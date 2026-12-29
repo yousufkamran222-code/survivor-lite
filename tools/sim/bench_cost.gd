@@ -109,8 +109,10 @@ func _sample() -> void:
 		for i in sb.count():
 			var s: float = sb._size[i] * zs
 			px += s * s  # aspect keeps the area
+		if sb.pair_row > 0:
+			px *= 2.0  # body + eyes
 		fill[labels[b]] = fill.get(labels[b], 0.0) + px
-		cnt[labels[b]] = cnt.get(labels[b], 0.0) + sb.count()
+		cnt[labels[b]] = cnt.get(labels[b], 0.0) + sb.rects()
 	fill["floor"] = fill.get("floor", 0.0) + screen.x * screen.y
 	var bl: BakedLayer = hud._bars_layer
 	fill["hud_panel"] = fill.get("hud_panel", 0.0) + bl.region.get_area() * stretch * stretch

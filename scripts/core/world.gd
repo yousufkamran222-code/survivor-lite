@@ -41,6 +41,7 @@ const MIMIC_BITE := 2
 const MIMIC_REST := 4
 ## Elite affixes (waves.elites.affixes): each elite gets one extra threat.
 const AFFIX_NONE := 0
+const CELLS_9: Array[int] = [0, 1, 2, 65536, 65537, 65538, 131072, 131073, 131074]  # grid keys of a cell and its 8 neighbours, from the first one
 const GROWN_SRC := {"overkill": true, "dash": true, "lysis": true, "lab": true, "ability": true, "power": true}  # damage that keeps up with germ health
 const AFFIX_IDS := ["", "charge", "brood", "volley", "magnet", "burst", "blink"]
 ## Virulence curveballs (crazygamesv3 W6; difficulty.json, GameData.apply_virulence).
@@ -1696,7 +1697,7 @@ func _rebuild_grid() -> void:
 	_grid.clear()
 	for i in e_pos.size():
 		var p := e_pos[i]
-		var k := _key(floori(p.x / CELL), floori(p.y / CELL))
+		var k := (floori(p.x / CELL) + 32768) * 65536 + floori(p.y / CELL) + 32768  # _key() inlined
 		var cell: Variant = _grid.get(k)
 		if cell == null:
 			_grid[k] = [i]
@@ -1737,6 +1738,7 @@ func _update_enemies(dt: float) -> void:
 		cmd_r2 = float(_cb_cmd.radius) ** 2
 	var regrow := not _cb_regrow.is_empty()
 	var marching := not _march.is_empty()
+	var walled := rift_state == RIFT_ACTIVE or terr != null or dish_r > 0.0
 	for i in e_pos.size():
 		var t := e_type[i]
 		var beh := _tbeh[t]
@@ -1825,8 +1827,9 @@ func _update_enemies(dt: float) -> void:
 			var found := 0
 			# All 9 cells: a 2x2 search was ~20% faster but let crowds clump,
 			# which made Classic much easier (bot win 33% -> 54%).
-			for k in 9:
-				var cell: Variant = _grid.get((cx + k / 3 - 1 + 32768) * 65536 + (cy + k % 3 - 1 + 32768))  # _key() inlined (W8)
+			var corner := (cx + 32767) * 65536 + cy + 32767  # _key() of the first of the 9, inlined (W8)
+			for k in CELLS_9:
+				var cell: Variant = _grid.get(corner + k)
 				if cell == null:
 					continue
 				for j: int in cell:
@@ -1855,14 +1858,15 @@ func _update_enemies(dt: float) -> void:
 			pos += flow * _flow_germ * dt  # germs swim against the current better than you do
 		if dist2 > despawn2 and beh != BEH_BOSS and not def_on:
 			pos = _spawn_point() if e_team[i] != 1 else p_pos + to_p.normalized() * -60.0
-		pos = _in_dish(pos, e_rad[i])
+		if walled:
+			pos = _in_dish(pos, e_rad[i])
 		if def_on:
 			# Germs crowd the nucleus membrane instead of walking into it.
 			var oc := pos - core_pos
 			var mr := core_r + e_rad[i]
 			if oc.length_squared() < mr * mr:
 				pos = core_pos + (oc.normalized() if oc != Vector2.ZERO else Vector2.RIGHT) * mr
-		if beh == BEH_SAC or (e_team[i] == TEAM_HIDDEN and beh == BEH_MIMIC and vel == Vector2.ZERO):
+		if beh >= BEH_SAC and (beh == BEH_SAC or (beh == BEH_MIMIC and e_team[i] == TEAM_HIDDEN and vel == Vector2.ZERO)):
 			pos = e_pos[i]  # rooted: nothing shoves it
 			e_knock[i] = Vector2.ZERO
 		e_pos[i] = pos

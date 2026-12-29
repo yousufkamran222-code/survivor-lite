@@ -256,6 +256,7 @@ func setup(game_data: Dictionary) -> void:
 		# Two sprites per germ (tinted body, then untinted eyes + gloss from the detail rows below).
 		_enemies = _batch(atlas, (int(game_data.waves.max_alive) + 120) * 2, ENEMY_DIRS, game_data.enemies.size() * 2)
 		_detail_row0 = game_data.enemies.size()
+		_enemies.use_pairs(_detail_row0)
 		# The Mother Cell: her own 192 px atlas (row 0 body, row 1 detail) in a batch right after the germs.
 		for k in game_data.enemies.size():
 			if str(game_data.enemies[k].get("behavior", "")) == "boss":
@@ -1991,8 +1992,7 @@ func _fill_swallows() -> void:
 		var at := _sw_from[i].lerp(world.p_pos, k * k)
 		var sz := 18.0 * _blob_scale * _germ_scale * (1.0 - 0.75 * k)
 		var face := (world.p_pos - _sw_from[i]).angle()
-		_enemies.add(at, sz, Color(enemy_colors[t].lerp(Color.WHITE, 0.3), 1.0 - 0.5 * k), face, 1.0, t)
-		_enemies.add(at, sz, Color(1, 1, 1, 1.0 - 0.6 * k), face, 1.0, _detail_row0 + t)
+		_enemies.add_pair(at, sz, Color(enemy_colors[t].lerp(Color.WHITE, 0.3), 1.0 - 0.5 * k), Color(1, 1, 1, 1.0 - 0.6 * k), face, 1.0, t)
 
 
 func _fill_ghosts() -> void:
@@ -2007,8 +2007,7 @@ func _fill_ghosts() -> void:
 		var t := _gh_type[i]
 		var a := 1.0 - k * k
 		var sz := _gh_size[i] * (1.0 + swell * sqrt(k))
-		_enemies.add(_gh_pos[i], sz, Color(enemy_colors[t].lerp(Color.WHITE, 0.55), a), _gh_face[i], 1.0, t)
-		_enemies.add(_gh_pos[i], sz, Color(1, 1, 1, a), _gh_face[i], 1.0, _detail_row0 + t)
+		_enemies.add_pair(_gh_pos[i], sz, Color(enemy_colors[t].lerp(Color.WHITE, 0.55), a), Color(1, 1, 1, a), _gh_face[i], 1.0, t)
 
 
 func _fill_enemies(view: Rect2) -> void:
@@ -2077,6 +2076,9 @@ func _fill_enemies(view: Rect2) -> void:
 	var cmd_col := GameData.color(str(cbs.get("commander", {}).get("color", "#ffb347")))
 	var regrow := cbs.has("regrowth")
 	var regrow_col := GameData.color(str(cbs.get("regrowth", {}).get("color", "#7dff9a")))
+	var size_k := PackedFloat32Array()  # per germ type: drawn size / radius
+	for t in tbeh.size():
+		size_k.append(_blob_scale * _germ_scale * (_type_scale[t] if t < _type_scale.size() else 1.0))
 	var regrow_after := world.time - float(cbs.get("regrowth", {}).get("delay_s", 3.0))
 	for i in e_pos.size():
 		var p := e_pos[i]
@@ -2116,8 +2118,7 @@ func _fill_enemies(view: Rect2) -> void:
 				var asz := r * _blob_scale * _germ_scale
 				var af := (pp - p).angle() if world.e_dir[i].length_squared() < 0.01 else world.e_dir[i].angle()
 				_bubbles.add(p, r * 2.5, Color(ally_base, 0.35 * c.a))
-				_enemies.add(p, asz, c.lerp(white, 0.35), af, 1.0, t)
-				_enemies.add(p, asz, Color(1, 1, 1, c.a), af, 1.0, _detail_row0 + t)
+				_enemies.add_pair(p, asz, c.lerp(white, 0.35), Color(1, 1, 1, c.a), af, 1.0, t)
 				continue
 			_allies.add(p, r * 2.0 / ShapeTextures.BLOB_OUTER, c)
 			continue
@@ -2191,7 +2192,7 @@ func _fill_enemies(view: Rect2) -> void:
 				pulse *= smoothstep(0.0, 0.35, float(hd.hatch_s) - left) * (1.0 + 0.04 * sin(_view_t * 5.0))
 				if left < float(hd.warn_s):
 					p += Vector2(sin(_view_t * 61.0), cos(_view_t * 53.0)) * 3.0
-		var sz := r * _blob_scale * pulse * _germ_scale * (_type_scale[t] if t < _type_scale.size() else 1.0)
+		var sz := r * pulse * size_k[t]
 		if t == _boss_type and _boss_batch != null:
 			var rage := world.boss_phase >= 2 and i == world.boss_index  # her face turns with her HP phases
 			if rage and world.boss_phase >= 3:
@@ -2199,9 +2200,10 @@ func _fill_enemies(view: Rect2) -> void:
 			_boss_batch.add(p, sz, c, face, asp, 0)
 			_boss_batch.add(p, sz, Color(1, 1, 1, c.a), face, asp, 2 if rage else 1)
 			continue
-		_enemies.add(p, sz, c, face, asp, t if _darkfield else 0)
 		if _detail_row0 > 0:
-			_enemies.add(p, sz, Color(eyes, c.a), face, asp, _detail_row0 + t)
+			_enemies.add_pair(p, sz, c, Color(eyes, c.a), face, asp, t)
+		else:
+			_enemies.add(p, sz, c, face, asp, t if _darkfield else 0)
 	if _detail_row0 > 0:
 		_fill_ghosts()
 		_fill_swallows()

@@ -24,6 +24,11 @@ var _qc := PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]
 var _qu := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 var _n := 0
 var _cap := 0
+## > 0: every sprite is a pair (add_pair): the frame itself, then the one
+## `pair_row` rows further down on top of it in its own colour (a germ's body,
+## then its eyes). One set of maths for the two rects.
+var pair_row := 0
+var _col2 := PackedColorArray()
 
 
 func setup(texture: Texture2D, capacity: int, dirs: int = 1, rows: int = 1) -> void:
@@ -39,6 +44,11 @@ func setup(texture: Texture2D, capacity: int, dirs: int = 1, rows: int = 1) -> v
 	_dir.resize(capacity)
 	_asp.resize(capacity)
 	_tail.resize(capacity)
+
+
+func use_pairs(row: int) -> void:
+	pair_row = row
+	_col2.resize(_cap)
 
 
 func begin() -> void:
@@ -60,6 +70,21 @@ func add(pos: Vector2, size: float, c: Color, rot: float = 0.0, aspect: float = 
 		_dir[_n] = posmod(roundi(rot / TAU * directions), directions)
 	else:
 		_dir[_n] = 0
+	_n += 1
+
+
+## A body and its details at once (after use_pairs; then every sprite of the
+## batch must come through here).
+func add_pair(pos: Vector2, size: float, c: Color, c2: Color, rot: float, aspect: float, row: int) -> void:
+	if _n >= _cap:
+		return
+	_row[_n] = row
+	_pos[_n] = pos
+	_size[_n] = size
+	_col[_n] = c
+	_col2[_n] = c2
+	_asp[_n] = aspect
+	_dir[_n] = posmod(roundi(rot / TAU * directions), directions)
 	_n += 1
 
 
@@ -89,6 +114,10 @@ func count() -> int:
 	return _n
 
 
+func rects() -> int:
+	return _n * (2 if pair_row > 0 else 1)
+
+
 ## CPU ms spent recording sprite draws since the view last read it (all
 ## batches together; added to the view's cost in the benchmark/readout).
 static var draw_ms := 0.0
@@ -96,8 +125,28 @@ static var draw_ms := 0.0
 
 func _draw() -> void:
 	var t0 := Time.get_ticks_usec()
-	_draw_sprites()
+	if pair_row > 0:
+		_draw_pairs()
+	else:
+		_draw_sprites()
 	draw_ms += (Time.get_ticks_usec() - t0) / 1000.0
+
+
+func _draw_pairs() -> void:
+	var fw := _frame_w
+	var fh := _frame_h
+	var down := pair_row * fh
+	for i in _n:
+		var s := _size[i]
+		var a := _asp[i]
+		var w := s * a
+		var h := s / a
+		var p := _pos[i]
+		var at := Rect2(p.x - w * 0.5, p.y - h * 0.5, w, h)
+		var src := Rect2(_dir[i] * fw, _row[i] * fh, fw, fh)
+		draw_texture_rect_region(tex, at, src, _col[i])
+		src.position.y += down
+		draw_texture_rect_region(tex, at, src, _col2[i])
 
 
 func _draw_sprites() -> void:
