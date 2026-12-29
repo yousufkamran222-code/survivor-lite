@@ -7,6 +7,7 @@
 # Usage (repo root): tools/cg_push.sh [path/to/butler] [user/game]
 # Needs: the web export templates, butler, and BUTLER_API_KEY in the environment.
 set -euo pipefail
+cd "$(dirname "$0")/.."  # always this repo, whatever folder it is called from
 BUTLER="${1:-butler}"
 TARGET="${2:-light213/petri-cg}:html5"
 # CHEATS=1: a playtest build with the cheat menu; never upload that to CrazyGames.
