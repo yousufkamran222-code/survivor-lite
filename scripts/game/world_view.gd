@@ -2674,6 +2674,8 @@ func _draw_top_layer() -> void:
 		var kill_k := float(juice.get("num_kill_scale", 0.0))
 		var crit_k := float(juice.get("num_crit_scale", 0.0))
 		var base_px := float(juice.get("num_base_px", 26.0))
+		var small_k := float(juice.get("num_small_scale", 1.0))
+		var huge_k := float(juice.get("num_huge_scale", 2.1))
 		var small_a := float(juice.get("num_small_alpha", 1.0))  # ordinary chip hits sit back a little
 		var shown: Array = []  # [number, height, colour], oldest first
 		for f in fx:
@@ -2685,7 +2687,7 @@ func _draw_top_layer() -> void:
 				var punch := pop * exp(-5.0 * x) * cos(9.0 * x)
 				if _num_strength:
 					var p := num_power(float(f.value), _num_ref, f.crit or f.get("gold", false), f.get("boss", false))
-					var ph := base_px * lerpf(float(juice.get("num_small_scale", 1.0)), float(juice.get("num_huge_scale", 2.1)), p) * (1.0 + punch * (0.4 + 0.6 * p))
+					var ph := base_px * lerpf(small_k, huge_k, p) * (1.0 + punch * (0.4 + 0.6 * p))
 					ph *= 1.0 - 0.6 * maxf(0.0, (k - 0.75) / 0.25)
 					var pc := gold if f.crit or f.get("gold", false) else num_power_color(p, f.killed)
 					if f.has("army"):
@@ -3490,7 +3492,7 @@ func _space_numbers(shown: Array) -> void:
 	for i in range(shown.size() - 1, -1, -1):
 		var f: Dictionary = shown[i][0]
 		var h: float = shown[i][1]
-		var w := digits.width_of(digits.compact(int(f.value)), h / digits.cell.y)
+		var w := digits.number_width(int(f.value), h)
 		var lift := float(f.get("lift", 0.0))
 		var box := Rect2(f.pos.x - w * 0.5 - 4.0, f.pos.y - h * 0.34 - lift, w + 8.0, h * 0.68)  # the glyphs, plus a gap beside them
 		var want := lift

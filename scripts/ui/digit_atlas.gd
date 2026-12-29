@@ -22,6 +22,8 @@ var columns := 0  # 0 = one row
 var cell := Vector2(24, 40)
 var advance := 18.0  # distance between digit centres at scale 1
 var _adv := PackedFloat32Array()  # per-glyph advance (the dot is narrow)
+var _laid := {}  # number -> [glyph indices, width at scale 1]: the same few hundred numbers come up all fight
+var _srcs: Array[Rect2] = []
 
 
 func bake() -> void:
@@ -79,10 +81,39 @@ func _src(d: int) -> Rect2:
 
 ## Draws a non-negative integer centred at `c`; `height` in pixels.
 func draw_number(ci: CanvasItem, value: int, c: Vector2, height: float, col: Color) -> void:
-	var s := compact(value)
+	var l := _lay(value)
 	var k := height / cell.y
-	var x := c.x - width_of(s, k) / 2.0
-	_draw_glyphs(ci, s, x, c.y - height / 2.0, k, col)
+	var x := c.x - float(l[1]) * k / 2.0
+	var top := c.y - height / 2.0
+	var size := cell * k
+	var ids: PackedInt32Array = l[0]
+	for d in ids:
+		var a := _adv[d] * k
+		ci.draw_texture_rect_region(texture, Rect2(x + (a - size.x) / 2.0, top, size.x, size.y), _srcs[d], col)
+		x += a
+
+
+## How wide draw_number draws this number.
+func number_width(value: int, height: float) -> float:
+	return float(_lay(value)[1]) * height / cell.y
+
+
+func _lay(value: int) -> Array:
+	var got: Variant = _laid.get(value)
+	if got != null:
+		return got
+	if _laid.size() > 600:
+		_laid.clear()
+	if _srcs.is_empty():
+		for d in glyphs.length():
+			_srcs.append(_src(d))
+	var s := compact(value)
+	var ids := PackedInt32Array()
+	for ch in s:
+		ids.append(glyphs.find(ch))
+	var out := [ids, width_of(s, 1.0)]
+	_laid[value] = out
+	return out
 
 
 ## Draws `s` (only baked glyphs) like draw_string at font size `size` with the

@@ -38,11 +38,14 @@ func move(w: World) -> Vector2:
 	if not _has_ranged(w):
 		dr2 = melee_radius * melee_radius  # close-range weapons only (Antibodies, Fever Pulse, Phago Lash): let germs into reach
 	var near := 0
+	var odd := false  # one of the campaign's special germs is about
 	for i in w.e_pos.size():
 		if w.e_team[i] == 1:
 			continue  # our own allies are not a threat
-		if _harmless(w, i):
-			continue
+		if w._tbeh[w.e_type[i]] >= World.BEH_LEECH:
+			odd = true
+			if _harmless(w, i):
+				continue
 		var off := w.p_pos - w.e_pos[i]
 		var d2 := off.length_squared()
 		if d2 < dr2:
@@ -53,7 +56,7 @@ func move(w: World) -> Vector2:
 		var d2 := off.length_squared()
 		if d2 < 120.0 * 120.0:
 			away += off / maxf(d2, 64.0) * 2.0
-	for ring in _rings(w):  # a Borer or a Blinker is about to come up here
+	for ring in _rings(w) if odd or w.elite_cfg.get("affixes", {}).has("blink") else []:  # a Borer or a Blinker is about to come up here
 		var off: Vector2 = w.p_pos - ring[0]
 		if off.length() < float(ring[1]) + 30.0:
 			away += (off.normalized() if off.length_squared() > 1.0 else Vector2.RIGHT) * 0.05
@@ -113,7 +116,7 @@ func move(w: World) -> Vector2:
 	if target == Vector2.INF:
 		greed = gem_greed
 		best_d = 450.0 * 450.0
-		target = _sac(w)
+		target = _sac(w) if odd else Vector2.INF
 		if target != Vector2.INF:
 			greed = gem_greed * 1.5
 			best_d = 0.0
