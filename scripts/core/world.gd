@@ -404,6 +404,9 @@ var c_pos := PackedVector2Array()
 var c_items := PackedInt32Array()
 var chest_rewards: Array = []  # [{kind, id, name, desc, level}] of the chest being opened
 
+# --- Items (data/items.json, set_items): gumball, soda, coin. null = none, and nothing changes ---
+var items: RunItems = null
+
 # --- Rare pickups ---
 const PICKUP_KINDS := ["vacuum", "heal", "bomb"]
 var i_pos := PackedVector2Array()
@@ -687,6 +690,8 @@ func step(dt: float, move: Vector2) -> void:
 		_update_player(dt, move)
 		Prof.add("sim.player", tp)
 		_src = "other"
+	if items != null:
+		items.step(self, dt)
 	if ability != "":
 		_update_ability(dt)
 	if not dm_power.is_empty():
@@ -953,7 +958,7 @@ func _showcase_chest() -> void:
 
 ## Starts a dash if it is off cooldown. Returns true if it dashed.
 func dash() -> bool:
-	if state != "playing" or p_dash_charges <= 0 or p_down > 0.0:
+	if state != "playing" or p_dash_charges <= 0 or p_down > 0.0 or (items != null and items.riding()):
 		return false
 	var pl: Dictionary = bal.player
 	p_dash_dir = p_move.normalized() if p_move.length_squared() > 0.01 else p_facing
@@ -993,6 +998,19 @@ func dash() -> bool:
 
 func can_dash() -> bool:
 	return p_dash_charges > 0
+
+
+## Items this run can use: `bring` = item ids for the slots; `free` = the
+## daily's own item (comes back when a boss falls, never from your stock).
+func set_items(cfg: Dictionary, bring: Array, seed_value: int, free: bool = false) -> void:
+	items = RunItems.new(cfg, bring, seed_value, free)
+	var bx := float(bal.perf.get("spawn_box_x", 0.0))
+	if bx > 60.0:
+		items.view_half = Vector2(bx, float(bal.perf.get("spawn_box_y", bx))) - Vector2(60, 60)
+
+
+func use_item(k: int) -> bool:
+	return items != null and items.use(self, k)
 
 
 func dash_max_charges() -> int:
@@ -1234,7 +1252,7 @@ func _update_player(dt: float, move: Vector2) -> void:
 		inflame_t = maxf(0.0, inflame_t - dt)
 	if float(stats.get("ram", 0.0)) > 0.0:
 		_update_ram(dt)
-	if p_pull != Vector2.ZERO and p_dash_t <= 0.0:
+	if p_pull != Vector2.ZERO and p_dash_t <= 0.0 and not (items != null and items.riding()):
 		p_pos += p_pull * dt  # Magnet elites / the Mother Cell drag you in
 	if flow != Vector2.ZERO and p_dash_t <= 0.0:
 		p_pos += flow * dt  # Bloodstream: the current carries you
@@ -1249,7 +1267,9 @@ func _update_player(dt: float, move: Vector2) -> void:
 		decoy_t -= dt
 		if decoy_t <= 0.0:
 			_decoy_blast()
-	if p_dash_t > 0.0:
+	if items != null and items.riding():
+		items.ride(self, dt, m)  # Shaken Soda: you only steer
+	elif p_dash_t > 0.0:
 		p_dash_t -= dt
 		p_pos += p_dash_dir * float(bal.player.dash_speed) * dt
 		if bool(_devour.get("enabled", false)):
@@ -2485,6 +2505,7 @@ func _process_dead() -> void:
 		var d: Dictionary = enemy_defs[e_type[i]]
 		var pos := e_pos[i]
 		var elite := e_elite[i] == 1
+		var held := items != null and items.held.has(e_uid[i])  # inside the gumball: its XP and its small ones stay in there
 		if e_team[i] == 1:
 			ally_count -= 1
 			_emit({"type": "ally_lost", "pos": pos})
@@ -2539,16 +2560,21 @@ func _process_dead() -> void:
 				biomass += float(dcfg.biomass_boss)
 			else:
 				biomass += float(d.cost) * float(dcfg.biomass_per_cost)
-		_emit({"type": "kill", "pos": pos, "color": d.color, "radius": e_rad[i], "elite": elite, "gilded": e_gild[i] == 1, "uid": e_uid[i], "src": _src, "etype": e_type[i], "quiet": _landing_clear})
+		_emit({"type": "kill", "pos": pos, "color": d.color, "radius": e_rad[i], "elite": elite, "gilded": e_gild[i] == 1, "uid": e_uid[i], "src": _src, "etype": e_type[i], "quiet": _landing_clear or held})
+		if items != null and not items.statues.is_empty():
+			items.on_kill(self, e_uid[i])
 		if elite:
 			elites_killed += 1
 			_drop_gem(pos, float(data.waves.elites.xp))
-			var items := int(bal.chests.elite_items) if not _landing_clear else 0  # her landing: XP, not loot
+			var loot := int(bal.chests.elite_items) if not _landing_clear else 0  # her landing: XP, not loot
 			var tr := float(stats.get("treasure", 0.0))  # Lab: Treasure Sense
 			if tr > 0.0 and rng.randf() < tr:
-				items += int(lab_cfg.get("treasure_items", 1))
-			if items > 0:
-				_drop_chest(pos, items)
+				loot += int(lab_cfg.get("treasure_items", 1))
+			if items != null and items.hunter == e_uid[i]:  # Lucky Coin, tails: the chest it carried
+				loot = maxi(loot, int(items.defs.coin.chest_items))
+				items.hunter = -1
+			if loot > 0:
+				_drop_chest(pos, loot)
 			if float(stats.get("dash_reset", 0.0)) > 0.0:
 				p_dash_charges = dash_max_charges()
 				p_dash_cd = 0.0
@@ -2581,21 +2607,26 @@ func _process_dead() -> void:
 			if not dm.is_empty():
 				bosses_down += 1
 				boss_killed = false  # the match goes on
+				if items != null:
+					items.boss_down(self)
 			_emit({"type": "boss_killed", "pos": pos})
 		else:
 			if e_cb[i] & CB_FRAG == 0:  # fragments drop nothing
-				_drop_gem(pos, float(d.xp))
+				if not held:
+					_drop_gem(pos, float(d.xp))
 				_roll_pickup(pos)
 			if _try_convert(i, d):
 				continue
-		var frag: bool = not _cb_frag.is_empty() and not _landing_clear and not elite and d.behavior != "boss" and e_cb[i] & CB_FRAG == 0 and not d.has("split_into") and e_rad[i] <= float(_cb_frag.max_radius)
-		if e_cb[i] & (CB_CLOT | CB_PUFF) and not _landing_clear and not boss_killed:
+		var frag: bool = not held and not _cb_frag.is_empty() and not _landing_clear and not elite and d.behavior != "boss" and e_cb[i] & CB_FRAG == 0 and not d.has("split_into") and e_rad[i] <= float(_cb_frag.max_radius)
+		if e_cb[i] & (CB_CLOT | CB_PUFF) and not _landing_clear and not boss_killed and not held:
 			_trait_death(e_cb[i], pos)
 		var burst_r := e_rad[i]
 		if _tbeh[e_type[i]] == BEH_SAC:
 			sacs_popped += 1
 		_remove_enemy(i)
-		if d.has("split_push"):  # Colony and its clumps, an Egg Sac: they fly out of it
+		if held:
+			pass
+		elif d.has("split_push"):  # Colony and its clumps, an Egg Sac: they fly out of it
 			if not _landing_clear:
 				_emit({"type": "germ_burst", "pos": pos, "radius": burst_r, "color": enemy_defs[enemy_idx[d.split_into]].color, "big": d.id == "colony"})
 				_burst_out(str(d.split_into), pos, int(d.split_count), float(d.split_push), burst_r)
@@ -2910,19 +2941,25 @@ func _apply_level(id: String) -> void:
 			_emit({"type": "evolution_ready", "weapon": wid, "name": evolution_defs[wid].name})
 
 
-func _drop_chest(pos: Vector2, items: int) -> void:
+func _drop_chest(pos: Vector2, n: int) -> void:
 	c_pos.append(pos)
-	c_items.append(items)
+	c_items.append(n)
 
 
-func _open_chest(items: int) -> void:
+func _open_chest(n: int) -> void:
 	chests_opened += 1
 	chest_rewards = []
 	if showcase != "" and not evolved.has(showcase) and evolution_defs.has(showcase):
 		_showcase_chest()  # prologue: this chest evolves the showcase weapon
-		items = 1
-	for k in items:
+		n = 1
+	for k in n:
 		chest_rewards.append(_chest_reward())
+	if items != null:
+		var got := items.find_in_chest()
+		if got != "":
+			var gd: Dictionary = items.defs[got]
+			chest_rewards.append({"kind": "item", "id": got, "name": gd.name, "desc": gd.text, "level": 0})
+			_emit({"type": "item_found", "id": got})
 	state = "chest"
 	_emit({"type": "chest", "rewards": chest_rewards})
 

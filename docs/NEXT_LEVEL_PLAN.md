@@ -8,7 +8,7 @@ Yousuf's list: more and nastier enemies, a hard daily match, clearer level-up ca
 | 1 | Clearer level-up cards: **done 2026-12-28** |
 | 2 | Enemies, batch 1: Colony, Leech, Egg Sac, Burster elite: **done 2026-12-28** (waiting for his playtest) |
 | 3 | The daily match, Today's Strain: **done 2026-12-29** (waiting for his playtest) |
-| 4 | Victory chests + the first three items (Gumball, Shaken Soda, Lucky Coin) |
+| 4 | Victory chests + the first three items (Gumball, Shaken Soda, Lucky Coin): **done 2026-12-29** (waiting for his playtest) |
 | 5 | Enemies, batch 2: Borer, Mimic, Hoarder, Blinker elite |
 | 6 | Dash attacks: 3-weapon test, then the rest if he likes it |
 | 7 | The other three items |
@@ -100,6 +100,14 @@ One hard, endless match a day, the same for everyone. No boss to win: how long c
 - **Balance:** stages must be beatable without any. Prices come from the economy sim: a treat now and then, not a tax.
 - **Real money:** none. Random chests must stay unpaid (loot-box rules).
 - **Save:** Profile v11 (item counts, chests claimed), with old saves and cloud merges tested so spent items don't come back and nothing is lost.
+
+**Built (2026-12-29):** `data/items.json` (every number, prices, chest contents), `Items` (what you own: counts, pockets, buying, victory chests; Profile v11), `RunItems` (what they do in a run; World holds one or null), `ItemArt` + `assets/processed/overhaul/items.png` (made by `tools/build_assets.py --items`), `ItemsScreen`, `tests/test_items.gd`. Decided while building:
+- **Victory chest:** on a first clear the results' big button says OPEN YOUR CHEST, then turns into NEXT. An unopened chest hops on the menu's picture (that is also how players who already cleared stages get theirs). Stages 1-3 give Gumball, Soda and Coin in that order, so each item is met one at a time.
+- **Two pockets fill themselves** with what you own; ITEMS (a tab in Upgrades) is only for changing or buying. The tab and the buttons stay hidden until your first item. Side modes have no items.
+- **Gumball:** 60 germs fill it, then it waits 4 s for a last kick before it pops by itself. Elites and bosses don't stick, they get hit. **Soda:** you can't be hurt and can't dash while riding; the camera holds still so the screen's edges are the walls. **Coin:** heads pays about 45-150 gold (price 150, half the flips), so it can't be farmed.
+- **The daily** has a free item of the day, the same for everyone, refilled by every boss; the 3:00 reward is that item to keep.
+- An item found in an elite's chest is in your pocket at once (at most 2 a run).
+- **Sims:** 4 whole new accounts (average-player bot) with and without items: 15.8 runs to clear all ten stages both times (1.0-2.3 tries per stage), 65 vs 64 min, 2,620 vs 2,420 gold a run (26 items used per account). Items are fun, not needed. Daily with its free item: median 4:12 over 12 days (3:07-5:33; before 4:10).
 
 ## 5. Combat: dash attacks (he said yes to the test, 2026-12-28)
 **The problem:** weapons fire by themselves and dodging is all you do. DASH is the one thing you press, and it only gets you out of trouble.

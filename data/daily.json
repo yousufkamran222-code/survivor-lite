@@ -2,7 +2,7 @@
 	"_doc": "Today's Strain (docs/NEXT_LEVEL_PLAN.md section 3; scripts/core/daily.gd, GameData.apply_daily, World \"Today's Strain\"). One endless match a day, the same for everyone: the UTC date picks the organ, the starting weapon, the weapons on offer, one power, two rules and the whole wave script. Raise rules_version whenever a number here (or anything a run depends on) changes, so old times are never compared with new ones.",
 	"enabled": true,
 	"name": "TODAY'S STRAIN",
-	"rules_version": 1,
+	"rules_version": 2,
 	"_launch": "Day #1 (UTC).",
 	"launch": "2026-12-29",
 	"_open": "Opens with the stages.json feature \"strain\".",
@@ -103,11 +103,11 @@
 		{"id": "guard", "name": "ROYAL GUARD", "tip": "Break the ring, then the elite", "from": 60, "weight": 1.0, "warn_s": 0.8, "enemy": "clump", "count": 16, "radius": 130, "spin": 0.9, "elite": "brute"},
 		{"id": "eggs", "name": "EGG FIELD", "tip": "Pop them before they hatch", "from": 60, "weight": 0.9, "warn_s": 0.6, "enemy": "sac", "count": 6, "radius": [260, 400]}
 	],
-	"_rewards": "Paid the moment you last that long, each once a day (a retry only adds what you haven't had). kind: gold, genes (gold_if_locked while the Lab is closed), style = the day's cosmetic (gold_if_none when you own them all), chest, badge.",
+	"_rewards": "Paid the moment you last that long, each once a day (a retry only adds what you haven't had). kind: gold, genes (gold_if_locked while the Lab is closed), item = one of the day's item to keep, style = the day's cosmetic (gold_if_none when you own them all), chest, badge.",
 	"rewards": [
 		{"id": "g1", "t": 60, "kind": "gold", "gold": 60, "name": "60 gold"},
 		{"id": "g2", "t": 120, "kind": "gold", "gold": 120, "name": "120 gold"},
-		{"id": "g3", "t": 180, "kind": "gold", "gold": 200, "name": "200 gold"},
+		{"id": "item", "t": 180, "kind": "item", "count": 1, "gold_if_full": 200, "name": "Today's item"},
 		{"id": "genes", "t": 270, "kind": "genes", "genes": 3, "gold_if_locked": 200, "name": "3 Genes"},
 		{"id": "style", "t": 360, "kind": "style", "gold_if_none": 400, "name": "Today's style"},
 		{"id": "chest", "t": 480, "kind": "chest", "gold": 600, "genes": 4, "name": "Big chest"},

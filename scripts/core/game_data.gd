@@ -3,7 +3,7 @@ extends RefCounted
 ## Loads the JSON tables in res://data and validates cross-references.
 ## Every tunable number lives in data/, never in code.
 
-const FILES := ["balance", "enemies", "upgrades", "waves", "meta", "evolutions", "modes", "online", "towers", "hints", "difficulty", "lab", "cosmetics", "onboarding", "missions", "guide", "stages", "daily"]
+const FILES := ["balance", "enemies", "upgrades", "waves", "meta", "evolutions", "modes", "online", "towers", "hints", "difficulty", "lab", "cosmetics", "onboarding", "missions", "guide", "stages", "daily", "items"]
 const VIRULENCE_MODS := ["enemy_speed_mult", "knock_resist_add", "budget_mult", "ranged_weight_mult", "shot_speed_mult", "iframes_mult",
 	"final_minute_s", "breather_mult", "boss_time_s", "boss_burst_mult", "damage_taken_mult", "enemy_hp_mult"]
 
@@ -829,6 +829,7 @@ static func validate(d: Dictionary) -> Array:
 	_validate_onboarding(d, errors)
 	_validate_missions(d, errors)
 	_validate_strain(d, enemy_ids, errors)
+	Items.validate(d, errors)
 	_validate_deck_bonus(d, errors)
 	_validate_guide(d, errors)
 	for m in d.get("modes", []):  # per-mode spawn weights name known enemies

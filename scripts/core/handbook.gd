@@ -25,6 +25,8 @@ static func categories(d: Dictionary, p: Profile, overhaul: bool) -> Array:
 				continue
 			if bool(e.get("plain", false)) and overhaul:  # WD: the plain build's version of an entry the overhaul rewrites
 				continue
+			if e.has("campaign") and bool(e.campaign) != GameData.campaign_on(d):
+				continue
 			var open := _open(d, p, flat, e.get("unlock", {}))
 			entries.append({"id": str(e.id), "title": str(e.title), "icon": str(e.get("icon", c.icon)), "body": str(e.body),
 				"locked": not open, "locked_text": str(e.get("locked", "Keep playing to unlock this.")), "kind": "tip"})

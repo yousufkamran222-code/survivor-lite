@@ -405,6 +405,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and world.conv_on and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_3:
 		_set_order(event.physical_keycode - KEY_1)
 		return
+	if event is InputEventKey and event.pressed and not event.echo and world.items != null and event.physical_keycode in [KEY_1, KEY_2]:
+		_use_item(event.physical_keycode - KEY_1)
+		return
 	if event is InputEventScreenTouch:
 		# Nucleus tower bar first (any finger), so a build tap never dashes.
 		if event.pressed and world.def_on:
@@ -438,6 +441,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.pressed and hud.in_ability_button(event.position):
 			_use_ability()
+			return
+		if event.pressed and hud.item_button_at(event.position) >= 0:
+			_use_item(hud.item_button_at(event.position))
 			return
 		if event.pressed and hud.in_power_button(event.position):
 			_use_rift_power()
@@ -500,7 +506,7 @@ func _menu_back() -> void:
 	elif _stage_pop != null and is_instance_valid(_stage_pop[0]) and _stage_pop[0].visible:
 		_stage_pop[0].visible = false
 	elif _chest_pop != null and is_instance_valid(_chest_pop[0]) and _chest_pop[0].visible:
-		_chest_pop[0].visible = false
+		_close_victory_chest()
 	elif _menu_page == "trophies" and is_instance_valid(_trophy_screen) and _trophy_screen.popup_open():
 		_trophy_screen.close_popup()
 	elif _menu_page == "profile" and overhaul:
@@ -639,6 +645,8 @@ func _process(delta: float) -> void:
 	if _slowmo > 0.0:
 		_slowmo -= delta
 		dt *= _slowmo_scale
+	if world.items != null:  # the soda and the gumball bounce off the edges of what you see
+		world.items.view_half = get_viewport().get_visible_rect().size / view.cam_zoom * 0.5
 	if world.tut != null and world.tut.slowmo():
 		dt *= float(world.tut.prompt.get("slowmo_scale", data.onboarding.prologue.get("slowmo_scale", 0.25)))  # a beat waits for you
 	if world.tut != null and world.tut.paused():
@@ -690,6 +698,8 @@ func _process(delta: float) -> void:
 	_boss_warning()
 	if not _daily.is_empty():
 		_pay_daily()
+	if world.items != null and hud.item_hint:
+		_tell_items()
 	if (campaign or _side != "") and world.ability != "" and world.ability_ready() and not bool(Save.profile.settings.get("seen_ability", false)):
 		Save.profile.settings["seen_ability"] = true
 		Save.write()
@@ -930,6 +940,8 @@ func _handle_events(events: Array) -> void:
 				Sfx.vibrate(200)
 			"dash":
 				Sfx.play("dash")
+			"item_use", "item_found", "item_back", "gum_land", "gum_stick", "gum_kick", "gum_bounce", "gum_pop", "gum_full", "soda_bounce", "soda_end", "coin_heads", "coin_tails", "coin_elite":
+				_on_item_event(ev)
 			"devour":
 				var n := int(ev.n)
 				Sfx.play("gulp", 0.04, minf(1.0 + 0.07 * (n - 1), 1.9))  # each gulp of one dash climbs
@@ -1458,6 +1470,7 @@ func _start_run(prologue: bool = false) -> void:
 			Save.profile.settings.erase("fresh_weapon")
 			if world.upgrade_defs.has(fresh) and not world.owned.has(fresh):
 				world.forced_offers.push_front([fresh])
+	_bring_items()
 	hud.title_t = 0.0 if first_launch else -1.0
 	hud.title_text = str(bal.title).to_upper()
 	hud.title_sub = _tagline()
@@ -2129,6 +2142,10 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 		_open_stage_details())
 	col.add_child(_stage_art)
 	_menu_hero = _stage_art
+	var loot := _waiting_chest_button()
+	if loot != null:
+		_stage_art.add_child(loot)
+		_stage_art.resized.connect(func() -> void: loot.position = Vector2(_stage_art.size.x - loot.size.x - 6.0, _stage_art.size.y - loot.size.y - 4.0 if wide else -14.0))
 	_stage_line = UiKit.label(" ", 21, Color.WHITE)
 	_stage_line.autowrap_mode = TextServer.AUTOWRAP_OFF
 	col.add_child(_stage_line)
@@ -3962,9 +3979,173 @@ func _show_shop() -> void:
 	UiKit.clear(col)
 	var shop := MetaShop.new()
 	shop.sections = campaign
+	shop.tabs = _items_open()
 	shop.setup(GameData.shop_items(data, Save.profile), pal, _menu[0], _show_menu)
+	if shop.tabs:
+		_page_tabs(shop, [["UPGRADES", true, _show_shop], ["ITEMS", false, _show_items]])
 	col.add_child(shop)
 	UiKit.screen_in(shop, "shop")
+
+
+## The shop's second page (data/items.json), there once you've had an item.
+func _items_open() -> bool:
+	return campaign and not Items.list(data).is_empty() and Items.seen(Save.profile)
+
+
+func _show_items() -> void:
+	_menu_page = "items"
+	_menu_bg.show_hero = false
+	var col: VBoxContainer = _menu[1]
+	UiKit.clear(col)
+	var page := ItemsScreen.new()
+	page.setup(data, pal, _gold_pill(), _show_menu)
+	_page_tabs(page, [["UPGRADES", false, _show_shop], ["ITEMS", true, _show_items]])
+	col.add_child(page)
+	UiKit.screen_in(page, "shop")
+
+
+## A stage's victory chest: gold, an item and a surprise. `done` runs when it closes.
+func _open_victory_chest(k: int, done: Callable) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var got := Items.open_chest(Save.profile, data, k, _feature_open("lab"), Save.now(), rng)
+	if got.is_empty():
+		done.call()
+		return
+	Save.write()
+	Analytics.event("victory_chest", {"stage": k + 1})
+	Sfx.play("chest_rattle", 0.0)
+	if _chest_pop == null or not is_instance_valid(_chest_pop[0]):
+		_chest_pop = UiKit.overlay(ui_root, 0.85)
+	var col: VBoxContainer = _chest_pop[1]
+	UiKit.clear(col)
+	var body := UiKit.modal(col, "STAGE %d CHEST" % (k + 1), pal.ui_accent, 640)
+	body.add_theme_constant_override("separation", 10)
+	var art := DailiesScreen.ChestOpen.new()
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	body.add_child(art)
+	var money := HBoxContainer.new()
+	money.alignment = BoxContainer.ALIGNMENT_CENTER
+	money.add_theme_constant_override("separation", 28)
+	money.add_child(UiKit.amount("gold", "+%d" % int(got.gold), pal.ui_accent, 40))
+	if int(got.genes) > 0:
+		money.add_child(UiKit.amount("gene", "+%d GENES" % int(got.genes), DailiesScreen.GENE, 40))
+	body.add_child(money)
+	var shown: Array = [money]
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	for id in got.items:
+		var it := Items.find(data, id)
+		var ic := GameData.color(str(it.color))
+		var card := UiKit.panel(Color(ic.darkened(0.75), 0.95), Color(ic, 0.9), 18, 10)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 2)
+		var pic := ItemsScreen.Pic.make(id, 112.0)
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cv.add_child(pic)
+		cv.add_child(UiKit.display(UiKit.label("%s x%d" % [str(it.name), int(got.items[id])], 26, Color.WHITE), 5))
+		var tx := UiKit.label(str(it.text), 18, Color(pal.text, 0.85))
+		tx.custom_minimum_size.x = 250
+		cv.add_child(tx)
+		card.add_child(cv)
+		row.add_child(card)
+	if str(got.style) != "":
+		var st := Cosmetics.find(data.cosmetics, str(got.style))
+		var pink := DailiesScreen.STYLE_PINK
+		var card := UiKit.panel(Color(pink.darkened(0.75), 0.95), Color(pink, 0.9), 18, 10)
+		var cv := VBoxContainer.new()
+		cv.add_theme_constant_override("separation", 2)
+		var sw := StyleScreen.Swatch.new()
+		sw.item = st
+		sw.pal = pal
+		sw.weapon = str(st.get("weapon", "bolt"))
+		sw.custom_minimum_size = Vector2(200, 112)
+		sw.clip_contents = true
+		cv.add_child(sw)
+		cv.add_child(UiKit.display(UiKit.label(str(st.name), 26, Color.WHITE), 5))
+		cv.add_child(UiKit.label("New style", 18, Color(pal.text, 0.85)))
+		var eq := UiKit.button("WEAR IT", func() -> void: pass, 56, "secondary")
+		eq.pressed.connect(func() -> void:
+			if Cosmetics.equip(data.cosmetics, Save.profile, str(got.style), str(st.get("weapon", ""))):
+				Save.write()
+				Sfx.play("upgrade", 0.0)
+				eq.text = "WEARING IT"
+				eq.disabled = true)
+		cv.add_child(eq)
+		card.add_child(cv)
+		row.add_child(card)
+	body.add_child(row)
+	shown.append(row)
+	_chest_done = done
+	var ok := KeyNav.first(UiKit.button("NICE!", _close_victory_chest, 92, "primary"))
+	body.add_child(ok)
+	shown.append(ok)
+	UiKit.reveal(_chest_pop)
+	for i in shown.size():  # the loot comes out after the lid does
+		var c: Control = shown[i]
+		c.modulate.a = 0.0
+		var tw := c.create_tween()
+		tw.tween_interval(0.8 + 0.25 * i)
+		tw.tween_property(c, "modulate:a", 1.0, 0.2)
+
+
+var _chest_done := Callable()  # what follows once the victory chest closes (NICE! or Esc)
+
+
+func _close_victory_chest() -> void:
+	_chest_pop[0].visible = false
+	var next := _chest_done
+	_chest_done = Callable()
+	if next.is_valid():
+		next.call()
+
+
+## Chests you haven't opened, on the menu's picture (a win left without
+## opening it, or stages cleared before chests existed).
+func _waiting_chest_button() -> Button:
+	var due := Items.chests_waiting(Save.profile, data, _stages_cleared())
+	if due.is_empty():
+		return null
+	var b := Button.new()
+	b.set_meta("nav_id", "victory_chest")
+	for st in ["normal", "hover", "focus", "pressed", "hover_pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	b.custom_minimum_size = Vector2(150, 150)
+	b.size = Vector2(150, 150)
+	var art := WaitingChest.new()
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(art)
+	var l := UiKit.display(UiKit.label("OPEN ME!" if due.size() == 1 else "OPEN x%d" % due.size(), 24, pal.ui_accent), 7)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	b.add_child(l)
+	b.pressed.connect(func() -> void:
+		Sfx.play("click", 0.0)
+		_open_victory_chest(int(due[0]), _show_menu))
+	return b
+
+
+## A closed chest that hops with light turning behind it.
+class WaitingChest extends Control:
+	var _t := 0.0
+	var _chest: Texture2D = load(DailiesScreen.CHEST_TEX)
+	var _rays: Texture2D = load("res://assets/processed/overhaul/chest_rays.png")
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var c := size / 2.0 - Vector2(0, 14)
+		draw_set_transform(c, _t * 0.5, Vector2.ONE)
+		draw_texture_rect(_rays, Rect2(-86, -86, 172, 172), false, Color(1.0, 0.86, 0.45, 0.55))
+		var hop := maxf(0.0, sin(_t * 7.0)) * maxf(0.0, sin(_t * 1.6))
+		draw_set_transform(c + Vector2(0, -12.0 * hop), 0.09 * sin(_t * 26.0) * hop, Vector2.ONE)
+		draw_texture_rect_region(_chest, Rect2(-58, -58, 116, 116), Rect2(0, 0, 256, 256))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## The Lab: Genes-paid skill tree (LabScreen).
@@ -4735,6 +4916,8 @@ func _show_chest() -> void:
 		elif r.kind == "upgrade":
 			key = r.id
 			accent = IconArt.color_for(world.upgrade_defs[r.id])
+		elif r.kind == "item":
+			accent = GameData.color(str(world.items.defs[r.id].color))
 		var card := UiKit.panel(Color("#3a2a5e") if evo else Color("#2f2357"), Color.WHITE, 22, 16)
 		var sb := UiKit._box(Color("#3a2a5e") if evo else Color("#2f2357"), 22, 16)
 		sb.set_border_width_all(5 if evo else 3)
@@ -4744,8 +4927,7 @@ func _show_chest() -> void:
 		var box: BoxContainer = VBoxContainer.new() if side else HBoxContainer.new()
 		box.add_theme_constant_override("separation", 10 if side else 18)
 		box.alignment = BoxContainer.ALIGNMENT_CENTER
-		var ic := UiKit.glow_icon(key, accent, 104)
-		ic.evolved = evo
+		var ic: Control = ItemsScreen.Pic.make(str(r.id), 116.0) if r.kind == "item" else UiKit.glow_icon(key, accent, 104, evo)
 		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		box.add_child(ic)
 		var v := VBoxContainer.new()
@@ -4753,6 +4935,8 @@ func _show_chest() -> void:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		if evo:
 			v.add_child(UiKit.chip("EVOLUTION!", pal.ui_accent, Color(0.1, 0.06, 0.15), 22))
+		elif r.kind == "item":
+			v.add_child(UiKit.chip("ITEM!", accent, Color(0.1, 0.06, 0.15), 22))
 		var l := UiKit.label(("%s  Lv %d" % [r.name, r.level]) if r.kind == "upgrade" else str(r.name), 28 if side else 32, pal.ui_accent if evo else Color.WHITE)
 		var sd := UiKit.label(str(r.desc), 20, Color(pal.text, 0.75))
 		for text: Label in [l, sd]:
@@ -5419,7 +5603,24 @@ func _build_results(won: bool, animate: bool = true, gold_from: int = 0) -> void
 			again_text = "TRY AGAIN"
 	elif _side != "" and won:  # a side mode: name the level PLAY AGAIN starts
 		again_text = "PLAY %s %d" % [str(data.difficulty.name).to_upper(), Save.profile.virulence_selected(_side)]
-	var again := KeyNav.first(UiKit.button(again_text, again_fn, 120, "primary"))
+	var chest_due := campaign and won and stage_k >= 0 and Items.chests_waiting(Save.profile, data, _stages_cleared()).has(stage_k)
+	var again := KeyNav.first(UiKit.button("OPEN YOUR CHEST" if chest_due else again_text, again_fn if not chest_due else func() -> void: pass, 120, "primary"))
+	if chest_due:  # first the prize, then the way on: the same button
+		var due := [true]
+		again.pressed.connect(func() -> void:
+			if _collecting or (_chest_pop != null and is_instance_valid(_chest_pop[0]) and _chest_pop[0].visible):
+				return
+			if not due[0]:
+				again_fn.call()
+				return
+			due[0] = false
+			_open_victory_chest(stage_k, func() -> void:
+				if is_instance_valid(again):
+					again.text = again_text
+					KeyNav.first(again)
+				if _results_flown and is_instance_valid(_results_wallet):
+					(_results_wallet.find_children("*", "Label", true, false)[0] as Label).text = str(Save.gold)
+				_menu_gold_seen = Save.gold))
 	again.add_theme_font_size_override("font_size", UiKit.fs(44))
 	col.add_child(again)
 	if campaign and won:  # round 6: the way on glows (brightness, so it never fights the press squash)
@@ -6644,6 +6845,98 @@ func _use_ability() -> void:
 		Sfx.play("deny", 0.0)
 
 
+func _use_item(k: int) -> void:
+	if not world.use_item(k):
+		Sfx.play("deny", 0.0)
+
+
+## Your items for this run: two slots once you've ever had one; the daily
+## brings its own (GameData, data/items.json). Side modes have none (their
+## number keys are taken).
+func _bring_items() -> void:
+	hud.item_hint = false
+	if not campaign or Items.list(data).is_empty():
+		return
+	if not _daily.is_empty():
+		if str(_daily.get("item", "")) != "":
+			world.set_items(data.items, [_daily.item], world.rng.seed, true)
+	elif Items.seen(Save.profile):
+		world.set_items(data.items, Items.slots(Save.profile, data), world.rng.seed)
+	hud.item_hint = world.items != null and not bool(Save.profile.settings.get("used_item", false))
+	_item_told = false
+
+
+var _item_told := false
+
+
+## The first time: say what the glowing button is, once there are germs to use it on.
+func _tell_items() -> void:
+	if _item_told or not hud.item_hint or world.time < 12.0 or world.items.slots.is_empty() or not world.items.ready(world, 0) or world.hostile_count() < 15:
+		return
+	_item_told = true
+	var d: Dictionary = world.items.defs[world.items.slots[0].id]
+	hud.toast("%s: %s" % [str(d.name).to_upper(), "press 1" if hud.show_keys else "tap it"], GameData.color(str(d.color)), 3.5, 36.0)
+	hud.toast(str(d.text), Color(pal.text, 0.95), 3.5, 24.0)
+
+
+func _on_item_event(ev: Dictionary) -> void:
+	match str(ev.type):
+		"item_use":
+			var d: Dictionary = world.items.defs[ev.id]
+			if not bool(ev.free):  # gone from your stock at once, whatever happens to the run
+				Items.spend(Save.profile, str(ev.id), Save.now())
+			Save.profile.settings["used_item"] = true
+			Save.write()
+			hud.item_hint = false
+			hud.pop(str(d.name).to_upper() + "!", GameData.color(str(d.color)), 1.1)
+			Sfx.play({"gumball": "dash", "soda": "fizz", "coin": "coin_flip"}.get(ev.id, "upgrade"), 0.0)
+			Sfx.vibrate(40)
+			Analytics.event("item_use", {"id": ev.id, "t": int(world.time)})
+		"item_found":
+			Items.give(Save.profile, data, str(ev.id), 1, Save.now())
+			Save.write()
+			Analytics.event("item_found", {"id": ev.id})
+		"item_back":
+			hud.toast("%s IS BACK!" % str(world.items.defs[ev.id].name).to_upper(), GameData.color(str(world.items.defs[ev.id].color)), 2.0, 34.0)
+			Sfx.play("upgrade", 0.0, 1.2)
+		"gum_land":
+			Sfx.play("thump", 0.0, 0.8)
+			hud.toast(str(world.items.defs.gumball.tip), ItemArt.PINK, 2.2, 28.0)
+		"gum_stick":
+			Sfx.play("gum", 0.03, minf(0.85 + 0.03 * int(ev.n), 1.9))  # it climbs as the ball fills
+		"gum_full":
+			hud.pop("IT'S FULL!  KICK IT!", ItemArt.PINK, 2.0)
+			Sfx.play("level_up", 0.0, 1.3)
+		"gum_kick":
+			Sfx.play("kick", 0.03)
+			Sfx.vibrate(30)
+		"gum_bounce":
+			Sfx.play("kick", 0.05, 1.35)
+		"gum_pop":
+			Sfx.play("gum_pop", 0.0)
+			Sfx.vibrate(90)
+			hud.pop("GUMBALL x%d" % int(ev.n) if int(ev.n) > 0 else "POP!", ItemArt.PINK, 1.8)
+			hitstop = maxf(hitstop, 0.05)
+		"soda_bounce":
+			Sfx.play("clank", 0.05)
+			Sfx.vibrate(25)
+		"soda_end":
+			Sfx.play("gum_pop", 0.0, 0.8)
+			if int(ev.bounces) > 0:
+				hud.pop("%d BOUNCES" % int(ev.bounces), Color("#8fdcff"), 1.4)
+		"coin_heads":
+			Sfx.play("gold", 0.0)
+			Sfx.vibrate(80)
+			_start_slowmo(0.35, 0.4)
+			hud.pop("HEADS!  %s" % ("SMASH THEM" if int(ev.n) > 0 else ""), pal.ui_accent, 1.6)
+		"coin_tails":
+			Sfx.play("boss", 0.0, 1.4)
+			Sfx.vibrate(80)
+			hud.pop("TAILS!  IT HAS A CHEST", Color("#ff6a5a"), 1.8)
+		"coin_elite":
+			Sfx.play("bomb", 0.0, 0.8)
+
+
 func _trigger_outbreak() -> void:
 	if not world.trigger_outbreak():
 		Sfx.play("deny", 0.0)
@@ -7002,11 +7295,17 @@ func _show_strain() -> void:
 
 ## TODAY'S STRAIN | MISSIONS, under the page's header.
 func _add_daily_tabs(page: VBoxContainer, strain: bool) -> void:
+	var waiting := Missions.unclaimed(_missions_today()).size()
+	_page_tabs(page, [["TODAY'S STRAIN", strain, _show_strain], ["MISSIONS", not strain, _show_missions, waiting if strain else 0]])
+
+
+## Two pages behind one menu button: tabs in the header (wide) or under it.
+## Each tab is [text, chosen, open it, badge count].
+func _page_tabs(page: VBoxContainer, tabs: Array) -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
-	var waiting := Missions.unclaimed(_missions_today()).size()
-	for f in [["TODAY'S STRAIN", strain, _show_strain], ["MISSIONS", not strain, _show_missions]]:
+	for f in tabs:
 		var b := UiKit.button(f[0], func() -> void: pass, 58, "primary" if f[1] else "secondary")
 		b.custom_minimum_size.x = 270 if UiKit.wide else 300
 		b.add_theme_font_size_override("font_size", UiKit.fs(24))
@@ -7014,8 +7313,8 @@ func _add_daily_tabs(page: VBoxContainer, strain: bool) -> void:
 		if not f[1]:
 			b.pressed.connect(f[2])
 		row.add_child(b)
-		if f[0] == "MISSIONS" and strain and waiting > 0:
-			_badge(b, str(waiting))
+		if f.size() > 3 and int(f[3]) > 0:
+			_badge(b, str(f[3]))
 	if UiKit.wide:  # in the header: the missions fill the page's height
 		var head := page.get_child(0)
 		head.add_child(row)
@@ -7031,7 +7330,7 @@ func _pay_daily() -> void:
 	if world.time < _daily_next_t or world.state != "playing":
 		return
 	var st := _daily_state()
-	var got := Daily.pay(Save.profile, data, st, world.time, _feature_open("lab"), Save.now())
+	var got := Daily.pay(Save.profile, data, st, world.time, _feature_open("lab"), Save.now(), str(_daily.get("item", "")))
 	_daily_got.append_array(got)
 	_daily_ladder()
 	if got.is_empty():
@@ -7048,6 +7347,8 @@ func _pay_daily() -> void:
 			parts.append("+%d GENES" % int(g.genes))
 		if str(g.style) != "":
 			parts.append("NEW STYLE: %s" % str(Cosmetics.find(data.cosmetics, str(g.style)).name).to_upper())
+		if str(g.item) != "":
+			parts.append("+1 %s TO KEEP" % str(Items.find(data, str(g.item)).name).to_upper())
 		hud.toast("%s!" % UiKit.fmt_time(float(g.reward.t)), Color("#7cff9b"), 2.2, 50.0)
 		hud.toast("  ".join(parts), pal.ui_accent, 2.2, 30.0)
 		Analytics.event("daily_reward", {"id": str(g.reward.id), "day": int(_daily.number)})
@@ -7068,7 +7369,7 @@ func _finish_daily() -> void:
 	_set_screen("results")
 	_daily_next_t = 0.0
 	var st := _daily_state()
-	_daily_got.append_array(Daily.pay(Save.profile, data, st, world.time, _feature_open("lab"), Save.now()))
+	_daily_got.append_array(Daily.pay(Save.profile, data, st, world.time, _feature_open("lab"), Save.now(), str(_daily.get("item", ""))))
 	var run := Daily.run_entry(world, int(_daily.number), int(_daily.rules_version))
 	var best_before := int(st.best.get("time", 0))
 	var ever_before := int(Save.profile.records.get("daily", {}).get("best_time", 0))

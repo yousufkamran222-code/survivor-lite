@@ -156,6 +156,17 @@ func _rules_card() -> Control:
 		l.custom_minimum_size.x = 400
 		h.add_child(l)
 		v.add_child(h)
+	var it := Items.find(data, str(plan.get("item", "")))
+	if not it.is_empty():  # today's own item, on the house
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		h.add_child(ItemsScreen.Pic.make(str(it.id), 40.0))
+		var l := _text("Free %s, refilled by every boss" % str(it.name), 21, GameData.color(str(it.color)), true)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		l.custom_minimum_size.x = 400
+		h.add_child(l)
+		v.add_child(h)
 	return c[0]
 
 
@@ -187,6 +198,8 @@ static func reward_name(d: Dictionary, state: Dictionary, rw: Dictionary, lab: b
 		"chest":
 			var g := int(rw.gold) + (0 if lab else int(rw.genes) * 60)
 			return "Big chest: %d gold" % g + (" + %d Genes" % int(rw.genes) if lab else "")
+		"item":
+			return "a %s to keep" % str(Items.find(d, Daily.item_of(d, str(state.get("date", "")))).get("name", "new item"))
 		"badge":
 			return "10-minute badge + %d gold" % int(rw.gold)
 	return "%d gold" % int(rw.gold)
@@ -220,7 +233,7 @@ static func ladder(d: Dictionary, state: Dictionary, p: Dictionary, lab: bool, w
 			var kind := str(rw.kind)
 			var icon: String = {"genes": "gene" if lab else "gold", "style": "style" if str(state.get("style", "")) != "" else "gold", "chest": "chest", "badge": "trophy"}.get(kind, "gold")
 			var col: Color = {"gene": Color("#7cffc4"), "style": Color("#ff9ef0"), "trophy": Color("#ffd166")}.get(icon, p.ui_accent)
-			mid.add_child(UpgradeIcon.make(icon, col, px * 0.62))
+			mid.add_child(UpgradeIcon.make(icon, col, px * 0.62) if kind != "item" else ItemsScreen.Pic.make(Daily.item_of(d, str(state.get("date", ""))), px * 0.72))
 			if not got and not is_next:
 				mid.modulate.a = 0.75
 		UiKit.tip(disc, reward_name(d, state, rw, lab))

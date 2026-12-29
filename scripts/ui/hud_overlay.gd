@@ -217,6 +217,9 @@ func _draw_pops() -> void:
 	var y := 0.0
 	for k in range(pops.size() - 1, -1, -1):
 		var t: Dictionary = pops[k]
+		if items_on() and world.items.riding() or base.x < 200.0 or base.x > size.x - 200.0:  # near an edge (the soda): the words stay on the screen
+			var half := minf(font.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x * 0.5 + 20.0, size.x * 0.5)
+			base = base.clamp(Vector2(half, 190.0), Vector2(size.x - half, size.y - 60.0))
 		var f: float = t.t / t.life
 		var pop_s := 1.0 + 0.3 * maxf(0.0, 1.0 - t.t * 8.0)
 		var a := clampf((1.0 - f) * 2.5, 0.0, 1.0)
@@ -506,6 +509,7 @@ func _draw_hud() -> void:
 		_draw_outbreak_button()
 		_draw_rift_power_button()
 		_draw_ability_button()
+		_draw_item_buttons()
 	_draw_rift_hud(w)
 	_draw_orders()
 	if show_keys and not covered and not quiet:  # no stray key chips over the level-up or pause
@@ -629,6 +633,58 @@ func ability_center() -> Vector2:
 
 func in_ability_button(p: Vector2) -> bool:
 	return world != null and world.ability != "" and p.distance_to(ability_center()) <= POWER_R * 1.25
+
+
+## Items (data/items.json): two slots beside DASH (above the ability when you
+## have one). `item_hint` makes the first slot glow until an item was used once.
+const ITEM_R := 40.0
+var item_hint := false
+
+
+func items_on() -> bool:
+	return world != null and world.items != null
+
+
+func item_center(k: int) -> Vector2:
+	var gap := (ITEM_R * 2.0 + 14.0) * (world.items.slots.size() - 1 - k)  # 1 then 2, left to right
+	if world != null and world.ability != "":
+		return ability_center() + Vector2(24.0 - gap, -(POWER_R + ITEM_R + 30.0))
+	return dash_center() + Vector2(-(dash_radius + ITEM_R + 24.0) - gap, 0)
+
+
+## The slot at this point, or -1.
+func item_button_at(p: Vector2) -> int:
+	if items_on():
+		for k in world.items.slots.size():
+			if p.distance_to(item_center(k)) <= ITEM_R * 1.15:
+				return k
+	return -1
+
+
+func _draw_item_buttons() -> void:
+	if not items_on():
+		return
+	var it := world.items
+	var t := Time.get_ticks_msec() / 1000.0
+	for k in it.slots.size():
+		var c := item_center(k)
+		var id := str(it.slots[k].id)
+		if id == "":  # an empty pocket: finds go here
+			_dot(self, c, ITEM_R - 4.0, Color(0.1, 0.05, 0.18, 0.28))
+			Strokes.arc(self, c, ITEM_R - 5.0, 0.0, TAU, 32, Color(1, 1, 1, 0.13), 3.0)
+			continue
+		var col := GameData.color(str(it.defs[id].color))
+		var ok := it.ready(world, k)
+		if ok and item_hint and k == 0:
+			var pulse := 0.5 + 0.5 * sin(t * 6.0)
+			_dot(self, c, ITEM_R + 10.0 + 9.0 * pulse, Color(col, 0.22 + 0.2 * pulse))
+		_gloss_disc(self, c, ITEM_R, Color(col.darkened(0.45), 0.92 if ok else 0.45))
+		Strokes.arc(self, c, ITEM_R - 2.0, 0.0, TAU, 40, Color(col, 0.95 if ok else 0.3), 3.0)
+		ItemArt.draw(self, id, c, ITEM_R * 1.55, Color(1, 1, 1, 1.0 if ok else 0.45))
+	if it.riding():  # how long the can still has
+		var left := clampf(it.ride_t / float(it.defs.soda.ride_s), 0.0, 1.0)
+		var at := (world.p_pos - cam_pos) * cam_zoom + size / 2.0
+		Strokes.arc(self, at, 86.0 * cam_zoom, -PI / 2.0, -PI / 2.0 + TAU * left, 44, Color("#8fdcff", 0.9), 7.0)
 
 
 func _draw_ability_button() -> void:
@@ -1012,6 +1068,10 @@ func _draw_keys() -> void:
 		btns.append([outbreak_center(), OUTBREAK_R, UiKit.key_name("Q")])
 	if world.ability != "":
 		btns.append([ability_center(), POWER_R, "R"])
+	if items_on():
+		for k in world.items.slots.size():
+			if world.items.slots[k].id != "":
+				btns.append([item_center(k), ITEM_R, str(k + 1)])
 	if orders_on() and not orders_open:
 		btns.append([order_center(), ORDER_R, "1-3"])
 	for b in btns:
@@ -1040,6 +1100,10 @@ func _draw_key_chips(ci: CanvasItem) -> void:
 		btns.append([outbreak_center(), OUTBREAK_R, UiKit.key_name("Q")])
 	if world.ability != "":
 		btns.append([ability_center(), POWER_R, "R"])
+	if items_on():
+		for k in world.items.slots.size():
+			if world.items.slots[k].id != "":
+				btns.append([item_center(k), ITEM_R, str(k + 1)])
 	if orders_on() and not orders_open:
 		btns.append([order_center(), ORDER_R, "1-3"])
 	for b in btns:
@@ -1062,7 +1126,7 @@ func hovering_button() -> bool:
 	if not show_keys or world == null:
 		return false
 	var p := hover_pos
-	return in_dash_button(p) or in_upgrade_button(p) or in_outbreak_button(p) or in_ability_button(p) or in_build_button(p) or (orders_on() and order_button_at(p) != -1)
+	return in_dash_button(p) or in_upgrade_button(p) or in_outbreak_button(p) or in_ability_button(p) or item_button_at(p) >= 0 or in_build_button(p) or (orders_on() and order_button_at(p) != -1)
 
 
 ## The DASH / UPGRADE labels (strip layer; the owned strip itself is baked
@@ -1763,6 +1827,8 @@ func _draw_hint(w: float) -> void:
 	var width := minf(w - 220.0, 540.0)  # the right column holds the buttons
 	if lean and size.y > size.x and world != null and world.ability != "":
 		width = minf(width, ability_center().x - POWER_R - 16.0 - 24.0)  # beside the ability button, not under it
+	if lean and size.y > size.x and items_on():
+		width = minf(width, maxf(item_center(0).x - ITEM_R - 40.0, 260.0))
 	var fs := 26
 	var sz := font.get_multiline_string_size(_hint_text, HORIZONTAL_ALIGNMENT_CENTER, width - 40.0, fs)
 	# Above the DASH/UPGRADE buttons; higher when the Nucleus tower bar is up.

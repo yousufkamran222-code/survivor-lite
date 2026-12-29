@@ -188,6 +188,7 @@ var _next := 0.0
 var _slam_seen := false
 var _slam_dodge := false
 var _dir := Vector2.RIGHT
+var _item_at := 0.0
 
 
 func move_as(w: World) -> Vector2:
@@ -235,6 +236,22 @@ func move_as(w: World) -> Vector2:
 	elif rng.randf() < 0.15:
 		_dir = Vector2.from_angle(rng.randf() * TAU)
 	return _dir
+
+
+## Uses an item the way most people do: when it's crowded or going badly.
+## Returns the id used ("" = nothing). Only the sims call this.
+func use_item(w: World) -> String:
+	if w.items == null or w.items.riding() or w.time < _item_at:
+		return ""
+	var near := w.query(w.p_pos, 300.0).size()
+	if near < 26 and w.p_hp > w.p_max_hp * 0.45:
+		return ""
+	for k in w.items.slots.size():
+		var id := str(w.items.slots[k].id)
+		if id != "" and w.use_item(k):
+			_item_at = w.time + 12.0  # not both at once
+			return id
+	return ""
 
 
 func pick(w: World) -> String:

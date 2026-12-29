@@ -139,6 +139,12 @@ func _run_sections() -> void:
 	_add(g, "Max everything owned", func() -> void: Cheats.max_owned(w))
 	_add(g, "Drop a chest (3 items)", func() -> void: Cheats.chest(w, 3))
 	_add(g, "Drop a chest (1 item)", func() -> void: Cheats.chest(w, 1))
+	_add(g, "Items: fill the pockets", func() -> void: Cheats.items(w, Save.profile, data))
+	for it in Items.list(data):  # try one by one, in the first pocket
+		var iid := str(it.id)
+		_add(g, "Item: " + str(it.name), func() -> void:
+			Cheats.items(w, Save.profile, data)
+			w.items.slots[0].id = iid)
 
 	g = _section("EVOLVE NOW (maxes the weapon, adds a partner if needed)")
 	for ev in data.evolutions:
@@ -249,6 +255,8 @@ func _account_section() -> void:
 	_add(g, "Daily power: " + (Cheats.daily_power if Cheats.daily_power != "" else "the day's own"), func() -> void:
 		Cheats.daily_power = pw[(pw.find(Cheats.daily_power) + 1) % pw.size()], true, "positive" if Cheats.daily_power != "" else "secondary")
 	_add(g, "Daily rewards: earn them again", func() -> void: p.settings.erase("daily_match"))
+	_add(g, "Items: +3 of each", func() -> void: Cheats.items(null, p, data))
+	_add(g, "Victory chests: close them again", func() -> void: p.chests.clear())
 	_add(g, "Replay new-player start (restart game)", func() -> void: Onboarding.reset(p))
 	_add(g, "Show FPS: " + _onoff(Save.show_fps == 1), func() -> void:
 		Save.show_fps = 0 if Save.show_fps == 1 else 1, true)

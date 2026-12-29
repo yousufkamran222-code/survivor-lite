@@ -8,7 +8,7 @@ extends RefCounted
 ## - records: per game mode bests (best_time, best_score, best_infected_pct, ...)
 ## - achievements: id -> unix time unlocked (definitions in data/online.json)
 
-const VERSION := 10  # 10: per-weapon stats ("weapon_stats") + small-deck records ("deck_wins", "solo_best_virulence"), WD D1; 9: weapons (bought for the weapon deck, crazygamesv2 V3; settings.deck = equipped); 3: best_streak; 4: per-mode "virulence" (highest level cleared) + settings.virulence (selected); 5: the Lab (genes, lab, abilities, stats.genes_earned); 6: shop tiers split in two; 7: cosmetics (bought) + settings.cosmetics (equipped); 8: onboarding (prologue/unlock flags; older saves that had played get everything unlocked). Older saves load 0 / empty
+const VERSION := 11  # 11: items ({id: {got, used}}) + victory chests opened (Items); 10: per-weapon stats ("weapon_stats") + small-deck records ("deck_wins", "solo_best_virulence"), WD D1; 9: weapons (bought for the weapon deck, crazygamesv2 V3; settings.deck = equipped); 3: best_streak; 4: per-mode "virulence" (highest level cleared) + settings.virulence (selected); 5: the Lab (genes, lab, abilities, stats.genes_earned); 6: shop tiers split in two; 7: cosmetics (bought) + settings.cosmetics (equipped); 8: onboarding (prologue/unlock flags; older saves that had played get everything unlocked). Older saves load 0 / empty
 ## v6 split these shop upgrades into twice as many tiers of half the bonus
 ## (same cap): a v5 level N becomes 2N, so nobody loses a bonus.
 const META_SPLIT_V6 := ["meta_hp", "meta_might", "meta_haste", "meta_armor", "meta_regen", "meta_move", "meta_magnet", "meta_growth", "meta_greed", "meta_dash_cd", "meta_dash_dmg", "meta_dash_decoy", "meta_convert"]
@@ -34,6 +34,8 @@ var lab := {}  # Lab node id -> level
 var abilities := {}  # reserved: ability levels live in `lab` (their unlock nodes); equipped one in settings.equipped_ability
 var cosmetics := {}  # cosmetic id -> unix time bought with gold (challenge unlocks come from stats; see Cosmetics)
 var weapons := {}  # weapon id -> unix time bought (the free weapons are never listed; see Arsenal)
+var items := {}  # item id -> {"got": n, "used": n}: both only grow (Items.count = got - used)
+var chests := {}  # campaign stage id -> unix time its victory chest was opened
 var onboarding := {}  # new-player start flags (see Onboarding): prologue_done, all, announced, opened, coached, free_pick
 var last_genes := 0  # Genes the last record_run() granted (results screen)
 var updated_at := 0  # unix time of the last change (cloud conflict resolution)
@@ -56,7 +58,7 @@ func to_dict() -> Dictionary:
 	return {
 		"version": version, "gold": gold, "meta_levels": meta_levels, "settings": settings,
 		"stats": stats, "records": records, "achievements": achievements, "updated_at": updated_at,
-		"genes": genes, "lab": lab, "abilities": abilities, "cosmetics": cosmetics, "weapons": weapons, "onboarding": onboarding,
+		"genes": genes, "lab": lab, "abilities": abilities, "cosmetics": cosmetics, "weapons": weapons, "items": items, "chests": chests, "onboarding": onboarding,
 	}
 
 
@@ -65,7 +67,7 @@ func to_dict() -> Dictionary:
 const SETTING_TYPES := {"cosmetics": TYPE_DICTIONARY, "deck": TYPE_ARRAY, "lab_repriced": TYPE_DICTIONARY,
 	"menu_ads": TYPE_DICTIONARY, "missions": TYPE_DICTIONARY, "virulence": TYPE_DICTIONARY,
 	"hints_seen": TYPE_ARRAY, "mode": TYPE_STRING, "trophies": TYPE_ARRAY,
-	"stage_stars": TYPE_DICTIONARY, "army_cells": TYPE_ARRAY, "seen_features": TYPE_ARRAY, "handbook_seen": TYPE_ARRAY, "start_weapon": TYPE_STRING, "fresh_weapon": TYPE_STRING}
+	"stage_stars": TYPE_DICTIONARY, "army_cells": TYPE_ARRAY, "seen_features": TYPE_ARRAY, "handbook_seen": TYPE_ARRAY, "start_weapon": TYPE_STRING, "item_slots": TYPE_ARRAY, "fresh_weapon": TYPE_STRING}
 
 
 static func from_dict(d: Dictionary) -> Profile:
@@ -109,6 +111,11 @@ static func from_dict(d: Dictionary) -> Profile:
 	p.abilities = _int_values(_dict(d, "abilities"))
 	p.cosmetics = _int_values(_dict(d, "cosmetics"))  # v6 saves: none bought yet
 	p.weapons = _int_values(_dict(d, "weapons"))  # v8 saves: none bought yet (the free four stay owned)
+	var its := _dict(d, "items")  # v10 saves: none yet, and every cleared stage's chest is waiting
+	for id in its:
+		if its[id] is Dictionary:
+			p.items[str(id)] = {"got": maxi(0, _num(its[id].get("got", 0))), "used": maxi(0, _num(its[id].get("used", 0)))}
+	p.chests = _int_values(_dict(d, "chests"))
 	p.onboarding = _dict(d, "onboarding").duplicate(true)
 	if _num(d.get("version", 0)) < 8 and int(p.stats.runs) > 0:
 		p.onboarding = _veteran()  # played before the new-player start existed: nothing gets locked
@@ -631,6 +638,12 @@ static func merge(a: Profile, b: Profile, lab_cfg: Dictionary = {}) -> Profile:
 	if chests > 0:
 		m.settings["daily_chests"] = chests
 	_merge_daily(m, older)
+	for id in older.items:  # both numbers only grow: what either copy got or used counts
+		var mine: Dictionary = m.items.get(id, {"got": 0, "used": 0})
+		m.items[id] = {"got": maxi(int(mine.got), int(older.items[id].got)), "used": maxi(int(mine.used), int(older.items[id].used))}
+	for id in older.chests:  # a victory chest opens once
+		if not m.chests.has(id):
+			m.chests[id] = older.chests[id]
 	for id in older.weapons:  # bought weapons are never lost
 		if not m.weapons.has(id):
 			m.weapons[id] = older.weapons[id]

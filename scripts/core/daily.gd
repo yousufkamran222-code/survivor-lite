@@ -87,8 +87,14 @@ static func plan(d: Dictionary, date: String) -> Dictionary:
 		rules.append(rule)
 	var bosses := range(stages.size())
 	_shuffle(bosses, r)
-	return {"date": date, "number": number(cfg, date), "seed": seed_v, "organ": stage, "weapon": first, "second": deck[1], "deck": deck,
+	return {"date": date, "item": item_of(d, date), "number": number(cfg, date), "seed": seed_v, "organ": stage, "weapon": first, "second": deck[1], "deck": deck,
 		"power": power, "rules": rules, "bosses": bosses, "rules_version": int(cfg.rules_version)}
+
+
+## The item of the day: free in the match, the same for everyone.
+static func item_of(d: Dictionary, date: String) -> String:
+	var its := Items.list(d).map(func(it: Dictionary) -> String: return str(it.id))
+	return "" if its.is_empty() or date == "" else str(_cycle(its, _index(d.daily, date), "item"))
 
 
 static func _shuffle(a: Array, r: RandomNumberGenerator) -> void:
@@ -191,13 +197,13 @@ static func next_reward(cfg: Dictionary, st: Dictionary, t: float = 0.0) -> Dict
 
 
 ## Pays every reward a run has now reached: [{reward, gold, genes, style}].
-static func pay(p: Profile, d: Dictionary, st: Dictionary, t: float, lab_open: bool, now: int) -> Array:
+static func pay(p: Profile, d: Dictionary, st: Dictionary, t: float, lab_open: bool, now: int, item: String = "") -> Array:
 	var out := []
 	for rw in d.daily.rewards:
 		if t < float(rw.t) or st.claimed.has(str(rw.id)):
 			continue
 		st.claimed.append(str(rw.id))
-		var got := {"reward": rw, "gold": int(rw.get("gold", 0)), "genes": int(rw.get("genes", 0)), "style": ""}
+		var got := {"reward": rw, "gold": int(rw.get("gold", 0)), "genes": int(rw.get("genes", 0)), "style": "", "item": ""}
 		if got.genes > 0 and not lab_open:
 			got.gold += int(rw.get("gold_if_locked", got.genes * 60))
 			got.genes = 0
@@ -209,6 +215,11 @@ static func pay(p: Profile, d: Dictionary, st: Dictionary, t: float, lab_open: b
 				else:
 					p.cosmetics[id] = now
 					got.style = id
+			"item":  # the one you just played with, to take home
+				if Items.give(p, d, item, int(rw.get("count", 1)), now) > 0:
+					got.item = item
+				else:
+					got.gold += int(rw.get("gold_if_full", 0))
 			"badge":
 				st.badges = int(st.get("badges", 0)) + 1
 		p.add_gold(got.gold, now)

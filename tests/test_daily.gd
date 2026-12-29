@@ -161,9 +161,11 @@ func test_rewards_pay_once_a_day() -> void:
 	check_eq(Daily.pay(p, d, st, 125.0, false, 1).size(), 2)
 	check_eq(p.gold, 180)
 	check_eq(Daily.pay(p, d, st, 125.0, false, 1).size(), 0, "a second try to 2:05 pays nothing")
-	check_eq(str(Daily.next_reward(d.daily, st).id), "g3")
-	var got := Daily.pay(p, d, st, 700.0, true, 1)
+	check_eq(str(Daily.next_reward(d.daily, st).id), "item")
+	var item := str(Daily.plan(d, D0).item)
+	var got := Daily.pay(p, d, st, 700.0, true, 1, item)
 	check_eq(got.size(), 5)
+	check_eq(Items.count(p, item), 1, "one of the day's item to keep")
 	check_eq(p.genes, 7)
 	check_eq(int(st.badges), 1)
 	check(st.style != "" and p.cosmetics.has(st.style), "the day's style is yours")
@@ -206,3 +208,18 @@ func test_other_runs_never_see_it() -> void:
 	check(w.dm.is_empty() and w.dm_power.is_empty())
 	check(w._wave_rng == w.rng and w._offer_rng == w.rng, "one set of dice")
 	check_eq(w._daily_growth("hp_per_min"), 1.0)
+
+
+func test_the_item_of_the_day() -> void:
+	var d := data()
+	var seen := {}
+	for k in d.items.items.size():
+		seen[str(Daily.plan(d, _day(k)).item)] = true
+	check_eq(seen.size(), d.items.items.size(), "every item has its day")
+	var w := _world(d, 0, 3)
+	w.set_items(d.items, ["gumball"], 3, true)
+	check(w.use_item(0))
+	check(not w.use_item(0), "used up")
+	w.items.boss_down(w)
+	check_eq(str(w.items.slots[0].id), "gumball", "a boss brings it back")
+	check_eq(w.items.find_in_chest(), "", "nothing else is found in the daily")

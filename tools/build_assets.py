@@ -1269,8 +1269,166 @@ def build_gulp_sfx() -> None:
     write("gulp", blup, 0.75)
 
 
+def build_item_art() -> None:
+    """The items (data/items.json) in the chest's chunky style: a 512x512
+    atlas of gumball (0,0), soda can (256,0), coin heads (0,256) and coin
+    tails (256,256). Own function so nothing else changes (--items)."""
+    k = 4
+    size = 256 * k
+
+    def disc(cx, cy, r, ry=None):
+        ry = r if ry is None else ry
+
+        def paint(d, fill, grow):
+            d.ellipse([(cx - r) * k - grow, (cy - ry) * k - grow, (cx + r) * k + grow, (cy + ry) * k + grow], fill=fill)
+        return paint
+
+    def poly(pts):
+        def paint(d, fill, grow):
+            q = [(x * k, y * k) for x, y in pts]
+            d.polygon(q, fill=fill)
+            if grow:
+                d.line(q + [q[0], q[1]], fill=fill, width=int(grow * 2), joint="curve")
+        return paint
+
+    def soft(alpha_fn, rgb):  # a smooth shade over the whole cell
+        y, x = np.mgrid[0:size, 0:size] / k
+        a = np.clip(alpha_fn(x, y), 0, 1) * 255
+        return Image.fromarray(np.dstack([np.full_like(a, c) for c in rgb] + [a]).astype(np.uint8), "RGBA")
+
+    def inside(img, shape, extra):  # `extra` painted only where `shape` is
+        m = Image.new("L", (size, size), 0)
+        shape(ImageDraw.Draw(m), 255, 0)
+        img.alpha_composite(Image.composite(extra, Image.new("RGBA", (size, size), (0, 0, 0, 0)), m))
+
+    # Gumball: a big candy sphere, darker below, a ribbon of lighter candy, wet highlights.
+    ball = disc(128, 128, 116)
+    gum = _chest_part(k, ball, (255, 150, 214), (226, 44, 140), (12, 244))
+    inside(gum, ball, soft(lambda x, y: (np.hypot(x - 104, y - 96) - 96) / 70.0 * 0.55, (128, 8, 92)))
+    ribbon = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    ImageDraw.Draw(ribbon).arc([-40 * k, 70 * k, 236 * k, 330 * k], 232, 330, fill=(255, 196, 232, 120), width=26 * k)
+    inside(gum, ball, ribbon)
+    inside(gum, ball, soft(lambda x, y: (1.0 - np.hypot((x - 82) / 46.0, (y - 66) / 30.0)) * 2.2, (255, 255, 255)))
+    d = ImageDraw.Draw(gum)
+    d.ellipse([136 * k, 38 * k, 154 * k, 52 * k], fill=(255, 255, 255, 220))
+    inside(gum, ball, soft(lambda x, y: np.clip(1.0 - np.abs(np.hypot(x - 128, y - 128) - 104) / 7.0, 0, 1) * np.clip((x + y - 330) / 60.0, 0, 1) * 0.7, (255, 170, 226)))
+
+    # Soda can: blue, silver rims, a white fizz star, foam bursting out of the top.
+    can = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    foam = [(94, 42, 22), (166, 40, 24), (128, 28, 26), (70, 62, 15), (188, 62, 16), (128, 52, 34)]
+    for cx, cy, r in foam:
+        can.alpha_composite(_chest_part(k, disc(cx, cy, r), (255, 255, 255), (206, 236, 255), (cy - r, cy + r)))
+    can.alpha_composite(_chest_part(k, poly([(82, 62), (174, 62), (186, 80), (70, 80)]), (244, 250, 255), (150, 172, 200), (62, 80)))
+    body = _rrect(66, 78, 190, 230, 16, k)
+    can.alpha_composite(_chest_part(k, body, (62, 176, 255), (22, 84, 206), (78, 230)))
+    inside(can, body, soft(lambda x, y: (x - 150) / 60.0 * 0.5, (6, 24, 96)))
+    band = _rrect(60, 126, 196, 186, 0, k)
+    stripe = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    ImageDraw.Draw(stripe).polygon([(60 * k, 150 * k), (196 * k, 122 * k), (196 * k, 172 * k), (60 * k, 200 * k)], fill=(255, 86, 96, 255))
+    inside(can, body, stripe)
+    star = []
+    for i in range(16):
+        a = 2 * np.pi * i / 16 - np.pi / 2
+        r = 42 if i % 2 == 0 else 27
+        star.append((128 + r * np.cos(a), 160 + r * np.sin(a)))
+    can.alpha_composite(_chest_part(k, poly(star), (255, 255, 255), (255, 236, 150), (118, 202)))
+    for cx, cy, r in [(118, 166, 11), (138, 152, 8), (140, 172, 5)]:  # its bubbles
+        ImageDraw.Draw(can).ellipse([(cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k], fill=(44, 140, 240, 255))
+        ImageDraw.Draw(can).ellipse([(cx - r * 0.5) * k, (cy - r * 0.6) * k, cx * k, (cy - r * 0.1) * k], fill=(255, 255, 255, 255))
+    shine = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    ImageDraw.Draw(shine).rounded_rectangle([78 * k, 90 * k, 90 * k, 218 * k], 6 * k, fill=(255, 255, 255, 130))
+    inside(can, body, shine)
+    can.alpha_composite(_chest_part(k, _rrect(72, 224, 184, 240, 7, k), (236, 244, 255), (136, 158, 190), (224, 240)))
+
+    # The coin: a ridged gold rim, your cell on heads, a scowling germ on tails.
+    def coin(rim, face_col):
+        c = _chest_part(k, disc(128, 128, 114), CHEST_GOLD_HI, rim, (14, 242))
+        dr = ImageDraw.Draw(c)
+        for i in range(48):
+            a = 2 * np.pi * i / 48
+            dr.line([((128 + 100 * np.cos(a)) * k, (128 + 100 * np.sin(a)) * k), ((128 + 112 * np.cos(a)) * k, (128 + 112 * np.sin(a)) * k)], fill=(170, 100, 24, 255), width=2 * k)
+        inner = disc(128, 128, 90)
+        m = Image.new("L", (size, size), 0)
+        inner(ImageDraw.Draw(m), 255, 4 * k)
+        c.paste(Image.new("RGBA", (size, size), (150, 84, 18, 255)), (0, 0), m)
+        m2 = Image.new("L", (size, size), 0)
+        inner(ImageDraw.Draw(m2), 255, 0)
+        c.paste(Image.new("RGBA", (size, size), face_col + (255,)), (0, 0), m2)
+        inside(c, inner, soft(lambda x, y: (1.0 - np.hypot(x - 100, y - 88) / 120.0) * 0.7, (255, 246, 190)))
+        return c
+
+    gold_ink = (120, 60, 14, 255)
+    heads = coin(CHEST_GOLD_DARK, (255, 204, 70))
+    heads.alpha_composite(_chest_part(k, disc(128, 132, 58), (255, 250, 214), (255, 214, 96), (74, 190)))
+    for x in (106, 150):
+        ImageDraw.Draw(heads).ellipse([(x - 9) * k, 124 * k, (x + 9) * k, 150 * k], fill=gold_ink)
+        ImageDraw.Draw(heads).ellipse([(x - 5) * k, 127 * k, (x + 2) * k, 135 * k], fill=(255, 255, 255, 255))
+    ImageDraw.Draw(heads).arc([110 * k, 136 * k, 146 * k, 172 * k], 20, 160, fill=gold_ink, width=6 * k)
+    # the bandana, with its knot
+    heads.alpha_composite(_chest_part(k, poly([(180, 100), (212, 84), (206, 108), (216, 126), (184, 116)]), (236, 92, 60), (170, 44, 40), (84, 126)))
+    heads.alpha_composite(_chest_part(k, poly([(72, 104), (84, 88), (128, 80), (172, 88), (184, 104), (184, 118), (128, 108), (72, 118)]), (255, 116, 74), (198, 52, 44), (80, 118)))
+    tails = coin((186, 92, 40), (240, 160, 60))
+    spikes = []
+    for i in range(20):
+        a = 2 * np.pi * i / 20
+        r = 72 if i % 2 == 0 else 52
+        spikes.append((128 + r * np.cos(a), 130 + r * np.sin(a)))
+    tails.alpha_composite(_chest_part(k, poly(spikes), (190, 66, 60), (108, 24, 48), (58, 202)))
+    td = ImageDraw.Draw(tails)
+    for sx in (-1, 1):
+        cx = 128 + sx * 23
+        td.ellipse([(cx - 14) * k, 112 * k, (cx + 14) * k, 142 * k], fill=(255, 244, 190, 255))
+        td.ellipse([(cx - sx * 4 - 6) * k, 122 * k, (cx - sx * 4 + 6) * k, 137 * k], fill=(50, 10, 26, 255))
+        td.polygon([((cx - sx * 20) * k, 122 * k), ((cx + sx * 20) * k, 102 * k), ((cx + sx * 20) * k, 112 * k), ((cx - sx * 16) * k, 130 * k)], fill=(50, 10, 26, 255))
+    td.rounded_rectangle([100 * k, 154 * k, 156 * k, 172 * k], 6 * k, fill=(50, 10, 26, 255))
+    for i in range(4):  # teeth
+        td.polygon([((103 + i * 13) * k, 155 * k), ((114 + i * 13) * k, 155 * k), ((108.5 + i * 13) * k, 166 * k)], fill=(255, 250, 230, 255))
+
+    atlas = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
+    for img, at in ((gum, (0, 0)), (can, (256, 0)), (heads, (0, 256)), (tails, (256, 256))):
+        atlas.paste(img.resize((256, 256), Image.LANCZOS), at)
+    out = ROOT / "assets" / "processed" / "overhaul" / "items.png"
+    atlas.save(out, optimize=True)
+    print(f"wrote {out.relative_to(ROOT)}")
+
+
+def build_item_sfx() -> None:
+    """The items' sounds: gum (a sticky smack), gum_pop (the bubble bursting),
+    kick (a rubbery boing), fizz (the can letting go), clank (it hits a wall),
+    coin_flip, and gold (germs turning to metal). Own RNG (--items)."""
+    rng = np.random.default_rng(61)
+    n = lambda dur: int(dur * RATE)
+
+    def hiss(dur: float, smooth: int = 1) -> np.ndarray:
+        x = rng.uniform(-1, 1, n(dur) + smooth)
+        return np.convolve(x, np.ones(smooth) / smooth, "valid")[: n(dur)]
+
+    def later(at: float, x: np.ndarray) -> np.ndarray:
+        return np.concatenate([np.zeros(n(at)), x])
+
+    write("gum", mix(env(osc(300, 620, 0.06, "sine"), attack=0.003, decay_pow=1.8), sample("ezduzziteh_squish/squish_03.wav", 0.07, pitch=1.7) * 0.35), 0.5)
+    snap = np.diff(hiss(0.05), prepend=0.0)
+    write("gum_pop", mix(env(snap, attack=0.0005, decay_pow=3.0) * 0.8, body(220, 60, 0.28, 0.9), later(0.02, env(osc(900, 180, 0.2, "sine"), decay_pow=1.6) * 0.4),
+                         later(0.04, sample("ezduzziteh_squish/squish_03.wav", 0.16, pitch=0.8) * 0.5)), 0.9)
+    write("kick", mix(body(190, 70, 0.16, 0.9), env(osc(180, 420, 0.18, "sine") , attack=0.005, decay_pow=1.4) * 0.6, sample("qubodup_punch/punch01.wav", 0.1, pitch=1.2) * 0.4), 0.8)
+    h = hiss(1.1)
+    fizz = np.diff(h, prepend=0.0) * np.linspace(1.0, 0.1, h.size) ** 1.3
+    crack = env(np.diff(hiss(0.03), prepend=0.0), attack=0.0005, decay_pow=2.0)
+    write("fizz", mix(crack * 1.0, later(0.02, env(fizz, attack=0.02, decay_pow=0.7) * 0.8), body(120, 60, 0.2, 0.5)), 0.75)
+    clank = sum(env(osc(f, f * 0.98, 0.2, "sine"), attack=0.001, decay_pow=3.0) * a for f, a in ((880, 0.5), (1430, 0.35), (2210, 0.25), (3170, 0.15)))
+    write("clank", mix(clank, body(160, 70, 0.1, 0.7)), 0.7)
+    ring = sum(env(osc(f, f, 0.5, "sine"), attack=0.001, decay_pow=2.2) * a for f, a in ((2093, 0.5), (3136, 0.35), (5274, 0.2)))
+    write("coin_flip", mix(ring, *[later(0.09 * i, env(osc(2600, 2700, 0.03, "sine"), decay_pow=2.0) * 0.22 * (1 - i / 14)) for i in range(1, 12)]), 0.55)
+    gold = mix(*[later(0.055 * i, sum(env(osc(f * m, f * m, 0.4, "sine"), attack=0.002, decay_pow=2.0) * a for m, a in ((1, 0.5), (2.76, 0.2)))) for i, f in enumerate((784, 988, 1175, 1568, 1976))])
+    write("gold", gold, 0.7)
+
+
 if __name__ == "__main__":
     import sys
+    if "--items" in sys.argv:
+        build_item_art()
+        build_item_sfx()
+        raise SystemExit(0)
     if "--gulp" in sys.argv:
         build_gulp_sfx()
         raise SystemExit(0)
@@ -1296,3 +1454,5 @@ if __name__ == "__main__":
     build_evolution_sfx()
     build_gulp_sfx()
     build_chest_sfx()
+    build_item_art()
+    build_item_sfx()

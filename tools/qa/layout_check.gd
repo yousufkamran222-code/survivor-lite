@@ -170,6 +170,17 @@ func _build_steps() -> void:
 		steps += [
 			["side_modes", func() -> void: _menu_screen(main._show_side_modes)],
 			["strain", func() -> void: _menu_screen(main._show_strain)],  # Today's Strain: its page, its pause and its results
+			["menu_chest", func() -> void:  # a victory chest waiting on the menu, opened, and the shop's items page
+				_menu_screen(main._show_menu)],
+			["victory_chest", func() -> void:
+				_menu_screen(main._show_menu)
+				save.profile.chests.clear()
+				main._open_victory_chest(4, main._show_menu)],
+			["items", func() -> void:
+				main._chest_pop[0].visible = false
+				for it in Items.list(main.data):
+					Items.give(save.profile, main.data, str(it.id), 2, 1)
+				_menu_screen(main._show_items)],
 			["strain_pause", func() -> void:
 				main._start_daily()
 				main._pause_run()],

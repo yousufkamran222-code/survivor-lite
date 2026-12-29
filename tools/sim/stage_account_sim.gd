@@ -5,6 +5,7 @@ extends SceneTree
 ## one line per run and one per account (tries per stage, minutes). Slow (~10 s a
 ## run): one account per process, several processes at once.
 ##   godot --headless --path . -s res://tools/sim/stage_account_sim.gd -- --accounts 4 --seed 1 --player casual [--runs 60] [--spend 1.0] [--set a.b=1,...]
+## --items 1: opens each victory chest, brings what it holds and uses it (BalanceBot.use_item).
 ## --dump DIR: saves each account as it first arrives at every stage (DIR/<acct>_<stage>.json), for limits_sim.gd.
 ## --player bot|casual|wander (BalanceBot.move_as). --spend: share of accounts'
 ## gold that gets spent (0 = never opens the shop). Bots, not people: read shapes.
@@ -43,6 +44,7 @@ func _initialize() -> void:
 		var clear_at := []  # minutes played at each clear
 		var losses := []
 		var gold_total := 0
+		var used_n := 0
 		for r in int(args.get("runs", 60)):
 			var k := mini(p.virulence_cleared("classic"), n_st - 1)
 			if args.has("dump") and tries[k] == 0:
@@ -53,10 +55,23 @@ func _initialize() -> void:
 			GameData.apply_deck(sd, GameData.stage_weapons(data, p.virulence_cleared("classic"), []))
 			var w := World.new(sd, (seed0 + a) * 1000 + r, Progression.run_bonus(data, p.meta_levels, p.lab))
 			w.emit_events = false
+			if args.has("items") and Items.seen(p):
+				w.set_items(data.items, Items.slots(p, data), (seed0 + a) * 1000 + r)
 			if Campaign.feature_open(data, p, "stasis", p.virulence_cleared("classic")):
 				var ab := p.equipped_ability(data.lab)
 				w.equip_ability(ab if ab != "" else "stasis", maxi(Lab.ability_level(data.lab, p.lab, ab), 1))
+			var had: Array = w.items.slots.map(func(s: Dictionary) -> String: return str(s.id)) if w.items != null else []
 			var arrived := _play(w, skill)
+			if w.items != null:  # what's gone is spent, what was found and not used is kept
+				for id in w.items.defs:
+					var left: int = w.items.slots.filter(func(s: Dictionary) -> bool: return s.id == id).size()
+					var d_n: int = left - had.count(id)
+					for q in absi(d_n):
+						if d_n < 0:
+							Items.spend(p, id, r)
+						else:
+							Items.give(p, data, id, 1, r)
+				used_n += w.items.uses.values().reduce(func(x: int, y: int) -> int: return x + y, 0)
 			var won := w.state == "won"
 			tries[k] += 1
 			mins += w.time / 60.0
@@ -67,6 +82,11 @@ func _initialize() -> void:
 			gold_total += gold
 			p.add_gold(gold, r)
 			p.record_run(Progression.run_summary(w, won, "classic", data.online.score), [], r, data.lab.genes)
+			if won and args.has("items"):
+				var ir := RandomNumberGenerator.new()
+				ir.seed = seed0 * 77 + a * 13 + k
+				for ck in Items.chests_waiting(p, data, p.virulence_cleared("classic")):
+					Items.open_chest(p, data, ck, Campaign.feature_open(data, p, "lab", p.virulence_cleared("classic")), r, ir)
 			if won:
 				clear_at.append(snappedf(mins, 0.1))
 				p.set_virulence("classic", p.virulence_unlocked("classic"))
@@ -84,7 +104,7 @@ func _initialize() -> void:
 			lv += p.meta_level(m.id)
 			mx += m.costs.size()
 		var row := {"tries": tries, "cleared": p.virulence_cleared("classic"), "min_at_clear": clear_at, "minutes": snappedf(mins, 0.1),
-			"gold": gold_total, "shop_pct": roundi(100.0 * lv / mx), "losses": losses}
+			"gold": gold_total, "items_used": used_n, "shop_pct": roundi(100.0 * lv / mx), "losses": losses}
 		print("ACCOUNT ", JSON.stringify(row))
 		all.append(row)
 	quit()
@@ -107,6 +127,7 @@ func _play(w: World, skill: String) -> float:
 		w.step(DT, bot.move_as(w))
 		if w.ability_ready() and w.p_hp < w.p_max_hp * 0.5:
 			w.use_ability()
+		bot.use_item(w)
 		if arrived < 0.0 and w.boss_index >= 0:
 			arrived = w.time
 	return arrived

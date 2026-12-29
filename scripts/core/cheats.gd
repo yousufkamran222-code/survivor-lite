@@ -91,6 +91,18 @@ static func collect_gems(w: World) -> void:
 	w._apply_pickup("vacuum", w.p_pos, false)
 
 
+## In a run: both pockets full again. On the menu: three more of each.
+static func items(w: World, p: Profile, d: Dictionary) -> void:
+	for it in Items.list(d):
+		Items.give(p, d, str(it.id), 3, 1)
+	if w != null and w.items == null:
+		w.set_items(d.items, Items.slots(p, d), 7)
+	elif w != null:
+		var bring := Items.slots(p, d)
+		for k in w.items.slots.size():
+			w.items.slots[k].id = bring[k % bring.size()]
+
+
 static func chest(w: World, items: int = 3) -> void:
 	w._drop_chest(w.p_pos + w.p_facing * 90.0, items)
 

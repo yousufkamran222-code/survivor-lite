@@ -58,6 +58,9 @@ var enemy_colors: Array = []
 var cam: Camera2D
 var cam_zoom := 1.0  # current zoom (HUD arrows need it)
 var base_zoom := 1.0  # landscape (CrazyGames build): keeps the portrait view's diagonal of dish on screen
+var _hold_k := 0.0  # 0..1: the camera holds still for the soda ride (RunItems.ride_at)
+var _gum_sq := 0.0  # the gumball's squash after a landing, a kick or a wall
+var _coin_show := {}  # the coin's side, shown for a moment
 var _look := Vector2.ZERO  # camera look-ahead offset (juice.cam_lead_s)
 var _glance_at := Vector2.ZERO  # W7: the camera glances toward a point (the Mother Cell's entrance)
 var _glance_t := 0.0
@@ -398,6 +401,8 @@ func set_world(w: World) -> void:
 	_zoom_crowd = 1.0
 	_glance_t = 0.0
 	_look = Vector2.ZERO
+	_hold_k = 0.0
+	_coin_show = {}
 	_edge = PackedVector2Array()
 	_lost.clear()
 	_gh_pos.clear()
@@ -462,7 +467,11 @@ func consume(events: Array) -> void:
 				float_text(ev.pos, "PAST SELF FELL", _army_col, 26)
 			"devour":
 				_swallow(ev)
+			"item_use", "gum_land", "gum_stick", "gum_kick", "gum_bounce", "gum_pop", "soda_bounce", "soda_end", "coin_heads", "coin_tails", "coin_elite", "item_back":
+				_item_event(ev, max_fx)
 			"kill":
+				if ev.get("quiet", false) and str(ev.get("src", "")) == RunItems.SRC:
+					continue  # it stuck to the gumball: gum_stick shows it
 				var c := GameData.color(ev.color)
 				_kills_this_frame += 1
 				if _detail_row0 > 0 and ev.has("etype") and str(ev.get("src", "")) != "devour":  # overhaul: the germ pops like a balloon (swells + fades)
@@ -1524,6 +1533,10 @@ func _process_view(delta: float) -> void:
 		var gk := sin(PI * (1.0 - _glance_t / GLANCE_S))  # out and back
 		var to := _glance_at - focus
 		focus += to.limit_length(minf(to.length() * 0.45, 260.0)) * gk
+	if world.items != null:
+		_tick_items(delta)
+		if _hold_k > 0.0:
+			focus = focus.lerp(world.items.ride_at, smoothstep(0.0, 1.0, _hold_k))
 	cam.position = focus + off
 	var vp := get_viewport_rect().size / cam_zoom
 	var view := Rect2(cam.position - vp / 2.0, vp).grow(80)
@@ -2027,6 +2040,8 @@ func _fill_enemies(view: Rect2) -> void:
 	var e_elite := world.e_elite
 	var ring_wob := 4.0 * sin(Time.get_ticks_msec() / 125.0)
 	var ring_col := Color(elite_color, 0.9)
+	var statues: Dictionary = {} if world.items == null else world.items.statues  # Lucky Coin: germs of solid gold
+	var stat_on := not statues.is_empty()
 	var cbs := world.cb
 	var cb_on := not cbs.is_empty()
 	var e_cb := world.e_cb
@@ -2078,7 +2093,14 @@ func _fill_enemies(view: Rect2) -> void:
 				continue
 			_allies.add(p, r * 2.0 / ShapeTextures.BLOB_OUTER, c)
 			continue
-		if e_flash[i] > 0.0:
+		var eyes := white
+		if stat_on and statues.has(e_uid[i]):
+			var shine := 0.5 + 0.5 * sin(_view_t * 6.0 - (p.x + p.y) * 0.02)  # a glint sweeps across them all
+			c = GOLD.lerp(white, 0.55 * shine * shine)
+			eyes = GOLD.lerp(white, 0.2)
+			if world.items.statue_t < 1.0 and fmod(_view_t, 0.2) < 0.1:
+				c = c.darkened(0.3)  # about to wake up
+		elif e_flash[i] > 0.0:
 			c = white if flash_mix >= 1.0 else c.lerp(white, flash_mix * (0.6 if world.e_elite[i] == 1 or t == _boss_type else 1.0))
 		elif e_phase[i] == 1 and (tbeh[t] == World.BEH_DASH or tbeh[t] == World.BEH_LEECH):
 			c = c.lerp(white, 0.5 + 0.5 * sin(world.time * 40.0))
@@ -2134,7 +2156,7 @@ func _fill_enemies(view: Rect2) -> void:
 			continue
 		_enemies.add(p, sz, c, face, asp, t if _darkfield else 0)
 		if _detail_row0 > 0:
-			_enemies.add(p, sz, Color(1, 1, 1, c.a), face, asp, _detail_row0 + t)
+			_enemies.add(p, sz, Color(eyes, c.a), face, asp, _detail_row0 + t)
 	if _detail_row0 > 0:
 		_fill_ghosts()
 		_fill_swallows()
@@ -2364,6 +2386,8 @@ func _draw_top_layer() -> void:
 	if not world.e_link.is_empty():
 		_draw_wires(ci)
 	_draw_loot(ci, now)
+	if world.items != null:
+		_draw_items_back(ci, now)
 	_draw_mines(ci, now)
 	if not player_popped:
 		_draw_tcells(ci)
@@ -2453,6 +2477,8 @@ func _draw_top_layer() -> void:
 	if not world.army.is_empty():
 		_draw_army(ci)
 	_draw_player(ci)
+	if world.items != null and (world.items.coin == RunItems.COIN_FLIP or not _coin_show.is_empty()):
+		ItemArt.draw_coin(ci, world.items, world.p_pos, _coin_show)
 	Prof.add("view.player_threats", tp)
 	tp = Prof.t()
 	_draw_claim_wave(ci)
@@ -2677,6 +2703,103 @@ func _update_cell_pose(delta: float) -> void:
 	_chomp = maxf(0.0, _chomp - delta)
 
 
+# ------------------------------------------------------------------ items
+
+func _tick_items(delta: float) -> void:
+	var it := world.items
+	_hold_k = move_toward(_hold_k, 1.0 if it.riding() else 0.0, delta * (5.0 if it.riding() else 1.6))
+	_gum_sq = lerpf(_gum_sq, 0.0, 1.0 - exp(-9.0 * delta))
+	if not _coin_show.is_empty():
+		_coin_show.t = float(_coin_show.t) + delta
+		if _coin_show.t >= 1.0:
+			_coin_show = {}
+	if it.riding() and world.state == "playing":  # foam left hanging where you were
+		for k in 2:
+			var back := -it.ride_dir.rotated(randf_range(-0.5, 0.5))
+			_add_fx({"kind": "dot", "pos": world.p_pos + back * 90.0, "vel": back * randf_range(60, 260), "drag": 4.0, "color": Color(ItemArt.FOAM, 0.75), "r": randf_range(7.0, 15.0), "life": randf_range(0.35, 0.7)}, _fx_cap() + 30)
+
+
+## Behind you: the gumball, and the ring where the coin's elite comes down.
+func _draw_items_back(ci: CanvasItem, now: float) -> void:
+	var it := world.items
+	if it.ball > 0:
+		var rows := _detail_row0
+		ItemArt.draw_ball(ci, it, _disc_tex, _enemies.tex if rows > 0 else null, ENEMY_DIRS, rows, enemy_colors, _blob_scale * _germ_scale * 0.92, _gum_sq * sin(now * 38.0), now)
+	if it.coin == RunItems.COIN_LAND:
+		var k := clampf(it.coin_t / float(it.defs.coin.land_s), 0.0, 1.0)
+		var rr := float(it.defs.coin.land_r)
+		_dot(ci, it.coin_at, rr * k, Color(1.0, 0.2, 0.25, 0.22))
+		Shockwave.draw(ci, it.coin_at, rr, Color(1.0, 0.3, 0.3, 0.9), 8.0)
+		ItemArt.draw(ci, "tails", it.coin_at + Vector2(0, -420.0 * (1.0 - k * k)), 120.0, Color(1, 1, 1, 0.9))
+
+
+func _burst(at: Vector2, n: int, c: Color, speed: float, size: float, cap: int, life: float = 0.5) -> void:
+	for k in n:
+		var a := TAU * k / n + randf() * 0.6
+		_add_fx({"kind": "dot", "pos": at, "vel": Vector2.from_angle(a) * randf_range(0.35, 1.0) * speed, "drag": 3.0, "color": c if k % 4 > 0 else c.lerp(Color.WHITE, 0.6), "r": randf_range(0.5, 1.0) * size, "life": life * randf_range(0.7, 1.2)}, cap)
+
+
+func _item_event(ev: Dictionary, max_fx: int) -> void:
+	var at: Vector2 = ev.get("pos", world.p_pos)
+	var pink := ItemArt.PINK
+	match str(ev.type):
+		"item_use":
+			add_zoom_punch(0.03)
+			if ev.id == "soda":
+				_burst(at, 22, ItemArt.FOAM, 420.0, 13.0, max_fx + 30)
+				add_shake(6.0)
+		"gum_land":
+			_gum_sq = 0.35
+			_add_fx({"kind": "ring", "pos": at, "r": float(ev.radius) * 2.4, "life": 0.3, "color": pink, "w": 8.0, "a": 0.8}, max_fx + 6)
+			_burst(at, 10, pink, 260.0, 7.0, max_fx + 16)
+			add_shake(5.0)
+		"gum_stick":
+			_gum_sq = maxf(_gum_sq, 0.07)
+			_burst(at, 3, pink, 150.0, 5.0, max_fx, 0.3)
+		"gum_kick":
+			_gum_sq = 0.4
+			_add_fx({"kind": "ring", "pos": at, "r": 120.0, "life": 0.25, "color": Color.WHITE, "w": 9.0, "a": 0.9}, max_fx + 6)
+			_burst(at, 12, pink, 380.0, 8.0, max_fx + 20)
+			add_shake(7.0)
+			add_zoom_punch(0.04)
+		"gum_bounce":
+			_gum_sq = 0.3
+			_burst(at, 8, pink, 260.0, 8.0, max_fx + 10)
+			add_shake(4.0)
+		"gum_pop":
+			var n := int(ev.n)
+			_add_fx({"kind": "ring", "pos": at, "r": float(ev.radius), "life": 0.4, "color": pink, "w": 14.0, "a": 0.95}, max_fx + 6)
+			_add_fx({"kind": "ring", "pos": at, "r": float(ev.radius) * 0.7, "life": 0.28, "color": Color.WHITE, "w": 9.0, "a": 0.8}, max_fx + 6)
+			_burst(at, 34, pink, 620.0, 17.0, max_fx + 60, 0.7)
+			_add_splat(at, float(ev.r) * 2.6, pink)
+			for s in ev.stuck:
+				_add_ghost(at + Vector2.from_angle(float(s.a) + world.items.ball_spin) * float(s.d) * 1.25, int(s.type), float(s.rad))
+			add_shake(8.0 + minf(n * 0.3, 8.0))
+			add_zoom_punch(0.06)
+		"soda_bounce":
+			_add_fx({"kind": "ring", "pos": at, "r": float(ev.radius), "life": 0.28, "color": Color("#8fdcff"), "w": 9.0, "a": 0.85}, max_fx + 6)
+			_burst(at, 14, ItemArt.FOAM, 420.0, 13.0, max_fx + 30)
+			add_shake(7.0)
+		"soda_end":
+			_add_fx({"kind": "ring", "pos": at, "r": float(ev.radius), "life": 0.35, "color": Color("#8fdcff"), "w": 12.0, "a": 0.9}, max_fx + 6)
+			_burst(at, 26, ItemArt.FOAM, 480.0, 15.0, max_fx + 40, 0.7)
+			add_shake(8.0)
+		"coin_heads":
+			_coin_show = {"heads": true, "t": 0.0}
+			_add_fx({"kind": "ring", "pos": at, "r": 620.0, "life": 0.5, "color": GOLD, "w": 16.0, "a": 0.95}, max_fx + 6)
+			_add_fx({"kind": "ring", "pos": at, "r": 420.0, "life": 0.4, "color": Color.WHITE, "w": 9.0, "a": 0.7}, max_fx + 6)
+			_burst(at, 24, GOLD, 520.0, 9.0, max_fx + 40, 0.6)
+			add_zoom_punch(0.06)
+		"coin_tails":
+			_coin_show = {"heads": false, "t": 0.0}
+			glance(at)
+			add_shake(5.0)
+		"coin_elite":
+			_add_fx({"kind": "ring", "pos": at, "r": float(ev.radius) * 1.3, "life": 0.35, "color": Color("#ff5a50"), "w": 12.0, "a": 0.95}, max_fx + 6)
+			_burst(at, 18, Color("#ff8a5a"), 420.0, 10.0, max_fx + 30)
+			add_shake(11.0)
+
+
 func _draw_player(ci: CanvasItem) -> void:
 	if world.p_down > 0.0 or player_popped:
 		return  # reforming at the nucleus / burst at death
@@ -2693,6 +2816,8 @@ func _draw_player(ci: CanvasItem) -> void:
 	var sy := 1.0 - _squash * 0.6 + breathe * 0.5 + squish * 0.6
 	# Cilia: short hairs around the membrane that wave faster with speed.
 	var speed_k := clampf(world.p_vel.length() / float(bal.player.speed), 0.0, 1.0)
+	if world.items != null and world.items.riding():
+		ItemArt.draw_can(ci, world.items, p, r, _disc_tex, _view_t)
 	CosmeticArt.draw_glow(ci, _glow_tex, p, r, _skin, _cell_t)
 	_draw_weapon_auras_back(ci, p, r)
 	if not _player_eyes:

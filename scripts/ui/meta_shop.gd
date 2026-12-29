@@ -24,6 +24,7 @@ var _grid: GridContainer
 ## Campaign (critic round 2): tiles in sections with headers, totals on the
 ## tiles ("Now +16%"), two-line descriptions. Set before setup().
 var sections := false
+var tabs := false  # the ITEMS page exists: Main puts tabs where the hint line is
 const SECTIONS := [["BODY", ["max_hp", "armor", "regen", "move", "magnet", "xp_gain", "gold_gain"]],
 	["WEAPONS & DASH", ["might", "haste", "amount", "outbreak_tier", "dash_cd", "dash_charges", "dash_damage", "dash_decoy"]],
 	["EVOLUTIONS", []]]
@@ -48,10 +49,10 @@ func setup(meta_defs: Array, palette: Dictionary, layer: Control, back: Callable
 		on_back.call(), [_gold_pill()]))
 	var hint := UiKit.label("Permanent boosts for every run. Tap one to upgrade it.", 21, Color(pal.text, 0.6))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	if not UiKit.wide:  # desktop: the room goes to the third row
+	if not UiKit.wide and not tabs:  # desktop: the room goes to the third row
 		add_child(hint)
 	_scroll = DragScroll.new()
-	_scroll.custom_minimum_size = Vector2(1440, minf(3 * 246 + 2 * 12 + 4, 1280.0 - UiKit.trim - 160.0)) if UiKit.wide else Vector2(640, UiKit.tall(940))
+	_scroll.custom_minimum_size = Vector2(1440, minf(3 * 246 + 2 * 12 + 4, 1280.0 - UiKit.trim - 160.0)) if UiKit.wide else Vector2(640, UiKit.tall(940) - (40.0 if tabs else 0.0))
 	_grid = GridContainer.new()
 	_grid.columns = 7 if UiKit.wide else COLUMNS  # desktop layout (R3, W3): a wider grid
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL

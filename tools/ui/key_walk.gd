@@ -57,7 +57,18 @@ func _initialize() -> void:
 		["profile", func() -> void: main._show_profile(), true],
 		["missions", func() -> void: main._show_missions(), true],
 		["strain", func() -> void: main._show_strain() if main.stages_build else main._show_missions(), true],
-		["settings", func() -> void: main._show_settings(), true],
+		["items", func() -> void:
+			if main.stages_build:
+				Items.give(main.get_node("/root/Save").profile, main.data, "soda", 1, 1)
+				main._show_items(), true],
+		["victory_chest", func() -> void:
+			main._show_menu()
+			if main.stages_build:
+				main._open_victory_chest(0, main._show_menu), true],
+		["settings", func() -> void:
+			if main._chest_pop != null:
+				main._chest_pop[0].visible = false
+			main._show_settings(), true],
 		["quit", func() -> void:
 			main._show_menu()
 			main._ask_quit(), true],

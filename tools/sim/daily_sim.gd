@@ -65,6 +65,8 @@ static func make(data: Dictionary, plan: Dictionary, r: int) -> World:
 	var w := World.new(GameData.apply_daily(data, plan), 500 + r, Daily.cell(data, plan))
 	w.equip_ability("stasis", int(data.daily.cell.stasis_level))
 	w.emit_events = false
+	if str(plan.get("item", "")) != "":
+		w.set_items(data.items, [plan.item], 500 + r, true)
 	return w
 
 
@@ -81,6 +83,7 @@ func _play(w: World, bot: BalanceBot, max_s: float) -> int:
 			w.close_chest()
 			continue
 		w.step(DT, bot.move_as(w))
+		bot.use_item(w)
 		if w.ability_ready() and w.p_hp < w.p_max_hp * 0.5:
 			w.use_ability()
 		if w.time <= 60.0:

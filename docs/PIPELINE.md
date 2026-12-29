@@ -593,5 +593,9 @@ Campaign only: Colony (1 becomes 13), Leech (leaps, clings, drinks; dash shakes 
 - One endless match a day, the same for everyone (UTC date): organ, evolved weapon, a power no other run has, two rules, a script of set pieces, a random stage boss every 3 minutes. Rewards by time, once a day. Daily page tab, HUD line, own results page with a copyable result, Daily Survivor trophy.
 - Average-player bot over 12 days: 2:53-7:39, median about 4:10. Other modes and the campaign are unchanged (sim output identical apart from timing).
 
+### 2026-12-29 victory chests + the first three items (NEXT_LEVEL_PLAN step 4)
+- The first clear of each stage opens a chest: gold, an item, a surprise. Items (Gumball, Shaken Soda, Lucky Coin) are used up in a run from two pockets beside DASH; a new ITEMS tab in Upgrades; elite chests can hold one; the daily has a free one. Save version 11.
+- 4 whole new accounts (average-player bot) with and without items: 15.8 runs to clear all ten stages both times (1.0-2.3 tries per stage), 65 vs 64 min, 2,620 vs 2,420 gold a run (26 items used per account). Items are fun, not needed. Daily with its free item: median 4:12 over 12 days (3:07-5:33; before 4:10).
+
 ### 2026-12-28 the Army prototype (off) + weapon/evolution limits measured
 Past runs fight beside you, tried through CHEATS → PROTOTYPES; numbers and recommendation in `docs/EXPERIMENTAL_OVERHAUL.md` Part 11. He played it (itch build `ff36260`, cheats on) and it is left out (D-056); code kept, off, no limits added.
