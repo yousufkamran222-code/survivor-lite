@@ -3,7 +3,7 @@ extends RefCounted
 ## Loads the JSON tables in res://data and validates cross-references.
 ## Every tunable number lives in data/, never in code.
 
-const FILES := ["balance", "enemies", "upgrades", "waves", "meta", "evolutions", "modes", "online", "towers", "hints", "difficulty", "lab", "cosmetics", "onboarding", "missions", "guide", "stages"]
+const FILES := ["balance", "enemies", "upgrades", "waves", "meta", "evolutions", "modes", "online", "towers", "hints", "difficulty", "lab", "cosmetics", "onboarding", "missions", "guide", "stages", "daily"]
 const VIRULENCE_MODS := ["enemy_speed_mult", "knock_resist_add", "budget_mult", "ranged_weight_mult", "shot_speed_mult", "iframes_mult",
 	"final_minute_s", "breather_mult", "boss_time_s", "boss_burst_mult", "damage_taken_mult", "enemy_hp_mult"]
 
@@ -198,6 +198,68 @@ static func apply_stage(d: Dictionary, idx: int) -> Dictionary:
 		out.balance.economy["mode_gold_mult"] = float(out.balance.economy.get("mode_gold_mult", 1.0)) * gm
 	out.balance["stage"] = idx
 	out.balance["stage_id"] = str(st.get("id", ""))
+	return out
+
+
+## Today's Strain (data/daily.json): a copy of the game data for the day's
+## endless match (`plan` = Daily.plan). Built like a stage: Classic, the
+## campaign's shared overrides, the daily's own, then the organ (hazard and
+## trait), the two rules and the power. World reads balance.daily.
+static func apply_daily(d: Dictionary, plan: Dictionary) -> Dictionary:
+	var cfg: Dictionary = d.daily
+	var out := apply_mode(d, "classic")
+	var cmp: Dictionary = d.stages
+	var st: Dictionary = cmp.stages[int(plan.organ)]
+	_merge(out.balance, cmp.get("overrides", {}).duplicate(true))
+	_merge(out.balance, cfg.overrides.duplicate(true))
+	out.waves["budget_curve"] = cfg.budget_curve.duplicate(true)
+	_merge(out.waves, cmp.get("waves_overrides", {}).duplicate(true))
+	_merge(out.waves, cfg.waves_overrides.duplicate(true))
+	var sw: Dictionary = st.get("spawn_weights", {})
+	for row in out.waves.pool:
+		row["from"] = float(cfg.pool_from.get(row.enemy, 0.0))
+		if sw.has(row.enemy):
+			row["weight"] = float(sw[row.enemy])
+	out.waves["timed"] = cfg.timed.duplicate(true)
+	for id in cmp.get("elite_affixes", {}):
+		out.waves.elites.affixes[id] = cmp.elite_affixes[id].duplicate(true)
+	var cbs := []
+	var symptoms := []
+	for r in plan.rules:
+		_merge(out.balance, r.get("balance", {}).duplicate(true))
+		_merge(out.waves, r.get("waves", {}).duplicate(true))
+		if r.has("curveball"):
+			cbs.append(str(r.curveball))
+		if r.has("symptom"):
+			symptoms.append(str(r.symptom))
+		if r.has("timed"):
+			out.waves.timed = out.waves.timed.filter(func(t: Dictionary) -> bool: return t.enemy != r.timed.enemy)
+			out.waves.timed.append(r.timed.duplicate(true))
+	_apply_ladder(d, out, int(cfg.level), {}, float(cfg.ramp), cbs, 1.0)
+	if symptoms.is_empty():
+		out.balance.symptoms["from_virulence"] = 99
+	else:
+		out.balance.symptoms["from_virulence"] = 0
+		out.balance.symptoms["events"] = out.balance.symptoms.events.filter(func(e: Dictionary) -> bool: return symptoms.has(str(e.id)))
+	if st.get("trait") is Dictionary:
+		out.balance["trait"] = st.trait.duplicate(true)
+	if st.get("hazard") is Dictionary:
+		out.balance["hazard"] = st.hazard.duplicate(true)
+	var power: Dictionary = plan.power
+	_merge(out.balance, power.get("balance", {}).duplicate(true))
+	_merge(out.lab.tuning, power.get("tuning", {}).duplicate(true))
+	apply_deck(out, plan.deck)
+	for e in out.enemies:
+		if e.behavior == "boss" and cmp.has("boss_radius"):
+			e["radius"] = float(cmp.boss_radius)
+	var bosses := []
+	for k in plan.bosses:
+		bosses.append(cmp.stages[int(k)].get("boss", {}).duplicate(true))
+	out.balance["daily"] = {"seed": int(plan.seed), "power": power, "second": str(plan.second), "second_level": int(cfg.cell.second_level),
+		"free_rerolls": int(cfg.cell.free_rerolls), "script": cfg.script, "pieces": cfg.pieces, "timeline": Daily.timeline(cfg, int(plan.seed)),
+		"boss_every_s": float(cfg.boss_every_s), "bosses": bosses, "speed": cfg.speed, "growth": cfg.growth}
+	out.balance["stage"] = int(plan.organ)
+	out.balance["stage_id"] = "daily"
 	return out
 
 
@@ -766,6 +828,7 @@ static func validate(d: Dictionary) -> Array:
 	_validate_cosmetics(d, errors)
 	_validate_onboarding(d, errors)
 	_validate_missions(d, errors)
+	_validate_strain(d, enemy_ids, errors)
 	_validate_deck_bonus(d, errors)
 	_validate_guide(d, errors)
 	for m in d.get("modes", []):  # per-mode spawn weights name known enemies
@@ -1246,3 +1309,44 @@ static func _validate_onboarding(d: Dictionary, errors: Array) -> void:
 	for m in mode_ids:
 		if not cfg.get("unlocks", []).any(func(u: Dictionary) -> bool: return u.id == m):
 			errors.append("onboarding: mode '%s' has no unlock rule" % m)
+
+
+## Today's Strain (data/daily.json): every id it names exists.
+static func _validate_strain(d: Dictionary, enemy_ids: Dictionary, errors: Array) -> void:
+	var cfg: Dictionary = d.get("daily", {})
+	if cfg.is_empty():
+		return
+	var organs: Array = d.stages.stages.map(func(s: Dictionary) -> String: return str(s.id))
+	for o in cfg.organs:
+		if not organs.has(str(o)):
+			errors.append("daily: unknown organ '%s'" % o)
+	var weapons := {}
+	for u in d.upgrades:
+		if str(u.type) == "weapon":
+			weapons[str(u.id)] = true
+	for w in cfg.weapons:
+		if not weapons.has(str(w)):
+			errors.append("daily: unknown weapon '%s'" % w)
+	var events: Array = d.balance.symptoms.events.map(func(e: Dictionary) -> String: return str(e.id))
+	var rule_ids := {}
+	for r in cfg.rules:
+		rule_ids[str(r.id)] = true
+		if r.has("curveball") and not d.difficulty.curveballs.has(str(r.curveball)):
+			errors.append("daily rule %s: unknown curveball '%s'" % [r.id, r.curveball])
+		if r.has("symptom") and not events.has(str(r.symptom)):
+			errors.append("daily rule %s: unknown symptom '%s'" % [r.id, r.symptom])
+		if r.has("timed") and not enemy_ids.has(r.timed.enemy):
+			errors.append("daily rule %s: unknown germ '%s'" % [r.id, r.timed.enemy])
+	for q in cfg.powers:
+		for a in q.get("avoid", []):
+			if not rule_ids.has(str(a)):
+				errors.append("daily power %s avoids unknown rule '%s'" % [q.id, a])
+	for pc in cfg.pieces:
+		for key in ["enemy", "elite"]:
+			if pc.has(key) and not enemy_ids.has(pc[key]):
+				errors.append("daily set piece %s: unknown germ '%s'" % [pc.id, pc[key]])
+	var last := 0.0
+	for rw in cfg.rewards:
+		if float(rw.t) <= last:
+			errors.append("daily rewards must be in order of time: %s" % rw.id)
+		last = float(rw.t)

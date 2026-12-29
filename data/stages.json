@@ -52,6 +52,7 @@
 "_features": "Content brought back into the campaign (his playtest 2026-12-22: the campaign cut too much). Each opens once `stage` stages are cleared (or after `or_runs` runs, or if the save already has runs in that mode). kind: menu = a menu button, ability = a free starting ability in campaign runs, mode = a side mode (its own screen, its own difficulty levels). Announced on the win screen.",
   "features": [
     {"id": "dailies", "kind": "menu", "stage": 1, "or_runs": 2, "name": "DAILY MISSIONS", "desc": "New goals daily: gold, Genes, styles."},
+    {"id": "strain", "kind": "menu", "stage": 1, "name": "TODAY'S STRAIN", "desc": "One hard match a day, the same for everyone."},
     {"id": "handbook", "kind": "menu", "stage": 1, "or_runs": 3, "name": "HANDBOOK", "desc": "Germs, weapons and tips."},
     {"id": "stasis", "kind": "ability", "stage": 2, "name": "STASIS", "desc": "A new button: freeze every germ for a moment. Charges as you kill."},
     {"id": "lab", "kind": "menu", "stage": 3, "name": "THE LAB", "desc": "Spend Genes on new tricks and three more abilities."},
@@ -66,7 +67,7 @@
     "side_effects": "",
     "evolve_fast": "",
     "missions": "",
-    "dailies": "New dailies every day. A finished one waits on the Dailies page: press CLAIM to collect it. Finish them all for a bonus.",
+    "dailies": "Today's Strain is one hard match a day, the same for everyone: the same supercharged cell, the same waves, and a power no other run has. The longer you last, the more it pays; each reward comes once a day, and you can try as often as you like. New missions every day too. A finished one waits on the Dailies page: press CLAIM to collect it. Finish them all for a bonus.",
     "symptoms": "From difficulty 5, side modes have Symptoms: timed events with a 4 s warning, such as Fever (everything faster), Antibiotics (a sweeping beam that hurts germs and you), Swarm Burst and Nutrient Bloom (free XP).",
     "virulence": "Side modes have levels: win one to open the next. Each level adds a rule, makes germs tougher and pays more.",
     "gold": "Every run pays gold for time, kills and the result. Spend it in Upgrades on permanent boosts.",

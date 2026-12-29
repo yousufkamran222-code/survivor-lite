@@ -376,6 +376,7 @@ func flat() -> Dictionary:
 		if int(r.get("wins", 0)) > 0:
 			won += 1
 	out["modes_won"] = won
+	out["best_time_daily"] = int(records.get("daily", {}).get("best_time", 0))  # Today's Strain (0 until you've played it)
 	return out
 
 
@@ -629,6 +630,7 @@ static func merge(a: Profile, b: Profile, lab_cfg: Dictionary = {}) -> Profile:
 	var chests := maxi(Missions.chests(m), Missions.chests(older))  # the Daily Chest track never goes backwards
 	if chests > 0:
 		m.settings["daily_chests"] = chests
+	_merge_daily(m, older)
 	for id in older.weapons:  # bought weapons are never lost
 		if not m.weapons.has(id):
 			m.weapons[id] = older.weapons[id]
@@ -646,3 +648,23 @@ static func merge(a: Profile, b: Profile, lab_cfg: Dictionary = {}) -> Profile:
 		m.settings[Trophies.CLAIMED] = claimed
 	return m
 
+
+## Today's Strain played on two devices: what either was paid today stays paid
+## (no reward twice), the better try and the higher badge count win.
+static func _merge_daily(m: Profile, older: Profile) -> void:
+	var b: Variant = older.settings.get("daily_match")
+	if not (b is Dictionary):
+		return
+	var a: Variant = m.settings.get("daily_match")
+	if not (a is Dictionary):
+		m.settings["daily_match"] = b.duplicate(true)
+		return
+	a["badges"] = maxi(int(a.get("badges", 0)), int(b.get("badges", 0)))
+	if str(a.get("date", "")) != str(b.get("date", "")):
+		return
+	a["tries"] = maxi(int(a.get("tries", 0)), int(b.get("tries", 0)))
+	for id in b.get("claimed", []):
+		if not a.claimed.has(id):
+			a.claimed.append(id)
+	if not b.get("best", {}).is_empty() and Daily.beats(b.best, a.get("best", {})):
+		a["best"] = b.best.duplicate(true)

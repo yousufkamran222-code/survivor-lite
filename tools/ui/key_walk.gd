@@ -56,6 +56,7 @@ func _initialize() -> void:
 		["trophy_popup", func() -> void: main._trophy_screen.open("germ_slayer"), true],
 		["profile", func() -> void: main._show_profile(), true],
 		["missions", func() -> void: main._show_missions(), true],
+		["strain", func() -> void: main._show_strain() if main.stages_build else main._show_missions(), true],
 		["settings", func() -> void: main._show_settings(), true],
 		["quit", func() -> void:
 			main._show_menu()

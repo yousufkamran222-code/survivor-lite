@@ -241,6 +241,14 @@ func _account_section() -> void:
 	var aw := bool(p.settings.get("dev_all_weapons", false))
 	_add(g, "All weapons (ARSENAL): " + _onoff(aw), func() -> void:
 		p.settings["dev_all_weapons"] = not bool(p.settings.get("dev_all_weapons", false)), true, "positive" if aw else "secondary")
+	_add(g, "Daily match: day %+d" % Cheats.daily_shift, func() -> void:
+		Cheats.daily_shift = (Cheats.daily_shift + 1) % 15, true, "positive" if Cheats.daily_shift != 0 else "secondary")
+	var pw := [""]
+	for q in data.daily.powers:
+		pw.append(str(q.id))
+	_add(g, "Daily power: " + (Cheats.daily_power if Cheats.daily_power != "" else "the day's own"), func() -> void:
+		Cheats.daily_power = pw[(pw.find(Cheats.daily_power) + 1) % pw.size()], true, "positive" if Cheats.daily_power != "" else "secondary")
+	_add(g, "Daily rewards: earn them again", func() -> void: p.settings.erase("daily_match"))
 	_add(g, "Replay new-player start (restart game)", func() -> void: Onboarding.reset(p))
 	_add(g, "Show FPS: " + _onoff(Save.show_fps == 1), func() -> void:
 		Save.show_fps = 0 if Save.show_fps == 1 else 1, true)

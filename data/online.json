@@ -23,6 +23,7 @@
       {"id": "growth",      "name": "Overgrowth",   "emblem": "gem",          "color": "#5ce1e6", "tiers": ["level_30"], "metals": ["silver"]},
       {"id": "dasher",      "name": "Flagellum",    "emblem": "dash",         "color": "#4fc3ff", "tiers": ["dasher"], "metals": ["silver"]},
       {"id": "regular",     "name": "Regular",      "emblem": "calendar",     "color": "#8ea7ff", "tiers": ["regular"], "metals": ["bronze"]},
+      {"id": "strain",      "name": "Daily Survivor","emblem": "boss",        "color": "#5ce1e6", "tiers": ["daily_3", "daily_6", "daily_10"], "metals": ["bronze", "silver", "gold"]},
       {"id": "nest_egg",    "name": "Nest Egg",     "emblem": "chest",        "color": "#ffc04d", "tiers": ["rich"], "metals": ["bronze"]},
       {"id": "adaptable",   "name": "Adaptable",    "emblem": "hero",         "color": "#7cff9b", "tiers": ["all_modes"], "metals": ["gold"]},
       {"id": "colonist",    "name": "Colonist",     "emblem": "germ:splitter","color": "#2ec4b6", "tiers": ["infected_25", "infected_50"], "metals": ["bronze", "silver"]},
@@ -59,6 +60,9 @@
     {"id": "duet", "name": "Duet", "desc": "Win a run with a 2-weapon deck", "stat": "deck_wins_2", "goal": 1, "campaign": false},
     {"id": "minimalist", "name": "Minimalist", "desc": "Win 10 runs with a 1-weapon deck", "stat": "deck_wins_1", "goal": 10, "campaign": false},
     {"id": "lone_survivor", "name": "Lone Survivor", "desc": "Win with a 1-weapon deck on Virulence 5", "stat": "solo_best_virulence", "goal": 5, "campaign": false},
-    {"id": "one_cell_army", "name": "One-Cell Army", "desc": "Win with a 1-weapon deck of each of the 8 weapons", "stat": "solo_weapons", "goal": 8, "campaign": false}
+    {"id": "one_cell_army", "name": "One-Cell Army", "desc": "Win with a 1-weapon deck of each of the 8 weapons", "stat": "solo_weapons", "goal": 8, "campaign": false},
+    {"id": "daily_3", "name": "Strained", "desc": "Last 3:00 in Today's Strain", "stat": "best_time_daily", "goal": 180, "campaign_only": true},
+    {"id": "daily_6", "name": "Resistant", "desc": "Last 6:00 in Today's Strain", "stat": "best_time_daily", "goal": 360, "campaign_only": true},
+    {"id": "daily_10", "name": "Immune", "desc": "Last 10:00 in Today's Strain", "stat": "best_time_daily", "goal": 600, "campaign_only": true}
   ]
 }

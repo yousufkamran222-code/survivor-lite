@@ -725,6 +725,8 @@ func consume(events: Array) -> void:
 						zp.append(Vector2(ev.a).lerp(ev.b, n / 8.0))
 					_add_fx({"kind": "zap", "points": zp, "life": 0.3, "delay": 0.0, "color": hc, "jag": PackedVector2Array(), "shape": -1}, max_fx + 10)
 					add_shake(5.0)
+			"boss_incoming":
+				_dress_daily_boss()
 			"boss_spawn":
 				if ev.get("landing", false):
 					var lc := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
@@ -2897,9 +2899,39 @@ func _draw_threats(ci: CanvasItem) -> void:
 		var sr := float(d.slam_radius)
 		_dot(ci, world.boss_slam_at, sr * k, Color(red, 0.22))
 		Shockwave.draw(ci, world.boss_slam_at, sr, Color(red, 0.7 + 0.3 * sin(t * 18.0)), sr * 0.07, true)
+	for pc in world.pieces:  # the daily: the lane a stampede is about to run down
+		if str(pc.def.id) == "stampede" and float(pc.t) < 0.55 * float(pc.def.over_s):
+			_draw_lane(ci, pc, red, t)
 	var bi := world.boss_index
 	if bi >= 0 and bi < world.e_pos.size() and world.boss_def.has("pull_radius") and world.bal.get("stage", -1) == -1:  # (the campaign skips it: too many big rings)
 		Strokes.arc(ci, world.e_pos[bi], float(world.boss_def.pull_radius), 0, TAU, 64, Color(red, 0.05 + 0.03 * sin(t * 3.0)), 2.0)
+
+
+## A stampede's lane: a red band with chevrons running the way it will.
+func _draw_lane(ci: CanvasItem, pc: Dictionary, red: Color, t: float) -> void:
+	var len := float(pc.def.dist)
+	var wide := float(pc.def.width)
+	var k := clampf(1.0 + float(pc.t) / maxf(float(pc.def.warn_s), 0.01), 0.0, 1.0)
+	ci.draw_set_transform(pc.at, float(pc.a))
+	ci.draw_rect(Rect2(-len, -wide * 0.5, len * 2.0, wide), Color(red, 0.1 + 0.16 * k))
+	for side: float in [-0.5, 0.5]:
+		ci.draw_rect(Rect2(-len, wide * side - 3.0, len * 2.0, 6.0), Color(red, 0.35 + 0.4 * k))
+	var step := 150.0
+	for n in int(len * 2.0 / step):
+		var x := -len + fposmod(n * step + t * 420.0, len * 2.0)
+		for side: float in [-1.0, 1.0]:
+			ci.draw_line(Vector2(x, 0), Vector2(x - 42.0, side * 52.0), Color(red, 0.5 * k), 14.0)
+	ci.draw_set_transform(Vector2.ZERO)
+
+
+## The daily sends a different stage boss each time: her own picture and colour.
+func _dress_daily_boss() -> void:
+	if world.dm.is_empty() or _boss_batch == null:
+		return
+	var spr := str(world.boss_def.get("sprite", ""))
+	_boss_batch.tex = load("res://assets/processed/overhaul/boss_df%s.png" % ("_" + spr if spr != "" else ""))
+	if _boss_type >= 0:
+		enemy_colors[_boss_type] = GameData.color(str(world.boss_def.get("color", "#ff2d55")))
 
 
 ## A magnet elite's pull: soft waves drawn inwards.
@@ -2940,8 +2972,16 @@ func _draw_army(ci: CanvasItem) -> void:
 
 
 func _draw_clone(ci: CanvasItem) -> void:
-	if world.ability != "mitosis" or world.ab_t <= 0.0:
+	if not world.clone_on():
 		return
+	if world.dm_power.has("clone"):  # the daily's TWO OF YOU: the same cell, all match
+		var dc := GameData.color(str(world.dm_power.color))
+		var dr := world.p_radius * _player_scale * 0.92
+		_dot(ci, world.clone_pos, dr * 1.5, Color(dc, 0.18))
+		if _player_eyes:
+			HeroArt.draw(ci, world.clone_pos, dr, _shape, _skin, {"head": _head, "ang": _face, "move_ang": _move_ang, "look": _head,
+				"speed": clampf(world.p_vel.length() / float(bal.player.speed), 0.0, 1.0), "t": _cell_t + 0.4, "tint": Color(dc.lightened(0.55), 0.9)})
+			return
 	var r := world.p_radius * 0.9
 	var q := r / ShapeTextures.CELL_BODY
 	var fade := clampf(world.ab_t / 0.4, 0.0, 1.0)

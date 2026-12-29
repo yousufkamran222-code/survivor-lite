@@ -169,6 +169,16 @@ func _build_steps() -> void:
 	if main.stages_build:  # 2026-12-26: the campaign's own pages and popups were never opened here
 		steps += [
 			["side_modes", func() -> void: _menu_screen(main._show_side_modes)],
+			["strain", func() -> void: _menu_screen(main._show_strain)],  # Today's Strain: its page, its pause and its results
+			["strain_pause", func() -> void:
+				main._start_daily()
+				main._pause_run()],
+			["strain_results", func() -> void:
+				main._start_daily()
+				main.world.time = 372.0
+				main.world.kills = 12345
+				main.world.bosses_down = 2
+				main._show_results(false)],
 			["stage_details", func() -> void:
 				main._show_menu()
 				main._open_stage_details()],

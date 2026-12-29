@@ -138,6 +138,8 @@ func _ready() -> void:
 	stages_build = campaign
 	if stages_build:
 		GameData.apply_campaign_wording(data)
+	else:
+		data.online.achievements = data.online.achievements.filter(func(a: Dictionary) -> bool: return not bool(a.get("campaign_only", false)))
 	GameData.apply_web_build(data, OS.has_feature("web"))
 	MedalArt.enemies = data.enemies
 	Sfx.configure(data.balance.get("sfx", {}))  # W8: the web starts fewer frequent sounds (balance.web.sfx)
@@ -686,6 +688,8 @@ func _process(delta: float) -> void:
 		_tick_countdown()
 	_update_hints()
 	_boss_warning()
+	if not _daily.is_empty():
+		_pay_daily()
 	if (campaign or _side != "") and world.ability != "" and world.ability_ready() and not bool(Save.profile.settings.get("seen_ability", false)):
 		Save.profile.settings["seen_ability"] = true
 		Save.write()
@@ -882,6 +886,10 @@ func _handle_events(events: Array) -> void:
 			"upgrade":
 				var def: Dictionary = world.upgrade_defs[ev.id]
 				hud.notice("%s  Lv %d" % [def.name, ev.level])
+			"set_piece":  # the daily: what's coming, and how to live through it
+				Sfx.play("boss", 0.0, 1.5)
+				hud.toast(str(ev.name), pal.player_hurt, 2.0, 44.0)
+				hud.toast(str(ev.tip), Color(pal.text, 0.95), 2.0, 24.0)
 			"boss_incoming":  # campaign: where she will land (the view rings the spot)
 				Sfx.play("boss", 0.0, 1.2)
 				Sfx.vibrate(60)
@@ -910,6 +918,9 @@ func _handle_events(events: Array) -> void:
 				hitstop = maxf(hitstop, float(bal.juice.hitstop_boss_kill_s))
 				_start_slowmo(float(bal.juice.get("slowmo_boss_s", 0.0)), float(bal.juice.get("slowmo_scale", 1.0)))
 				Analytics.event("boss_killed", {"t": int(world.time)})
+				if not _daily.is_empty():
+					hud.clear_toasts()
+					hud.toast("BOSS DOWN!" if world.bosses_down < 2 else "%d BOSSES DOWN!" % world.bosses_down, pal.ui_accent, 2.0, 56.0)
 				if campaign and bool(world.bal.get("boss_kill_wins", false)):  # the stage is won: say so in the dish
 					hud.clear_toasts()  # her last "ENRAGES!" doesn't sit under it
 					view.boss_die(ev.pos)  # she breaks apart a second later (_on_boss_broke)
@@ -1381,6 +1392,7 @@ func _start_run(prologue: bool = false) -> void:
 	var first_launch := prologue and not Onboarding.prologue_done(Save.profile)
 	_prologue = prologue
 	_coached_mode = ""
+	_daily = {}
 	var mode_id: String = "prologue" if prologue else str(_current_mode().id)
 	if prologue:
 		var cgp: Dictionary = bal.overhaul.get("prologue", {}) if overhaul else {}
@@ -1390,16 +1402,27 @@ func _start_run(prologue: bool = false) -> void:
 		world.start_tutorial(GameData.hot_start_beats(data) if _hot_start else GameData.prologue_beats(data, cgp), Onboarding.prologue_opts(data, Save.profile))
 	elif campaign:
 		mode_id = "classic"
+		_daily = _daily_ask
+		_daily_ask = {}
 		var sk := _stage_idx()
-		var sd := GameData.apply_stage(data, sk)
-		GameData.apply_deck(sd, _campaign_pool())
-		_apply_limits(sd.balance)
-		world = World.new(_landscape_run(sd), randi(), Progression.run_bonus(data, Save.meta_levels, Save.profile.lab))  # shop + Lab
-		_equip_campaign_ability()
-		_muster_army(sk)
-		if int(Save.profile.stats.runs) == 0 and not data.stages.get("coach", []).is_empty():
+		var sd := GameData.apply_stage(data, sk) if _daily.is_empty() else GameData.apply_daily(data, _daily)
+		if _daily.is_empty():
+			GameData.apply_deck(sd, _campaign_pool())
+			_apply_limits(sd.balance)
+			world = World.new(_landscape_run(sd), randi(), Progression.run_bonus(data, Save.meta_levels, Save.profile.lab))  # shop + Lab
+			_equip_campaign_ability()
+			_muster_army(sk)
+		else:  # Today's Strain: the same cell for everyone, nothing of your own
+			mode_id = "daily"
+			world = World.new(_landscape_run(sd), randi(), Daily.cell(data, _daily))
+			world.equip_ability("stasis", int(data.daily.cell.stasis_level))
+			_army_rec = null
+			_daily_got = []
+			hud.daily_gold = 0
+			_daily_ladder()
+		if _daily.is_empty() and int(Save.profile.stats.runs) == 0 and not data.stages.get("coach", []).is_empty():
 			world.start_tutorial(data.stages.coach)  # a few coach lines on the very first run
-		var fresh_c := str(Save.profile.settings.get("fresh_weapon", ""))
+		var fresh_c := str(Save.profile.settings.get("fresh_weapon", "")) if _daily.is_empty() else ""
 		if fresh_c != "":  # a stage's new weapon is the next run's first level-up card
 			Save.profile.settings.erase("fresh_weapon")
 			if world.upgrade_defs.has(fresh_c) and not world.owned.has(fresh_c):
@@ -1443,7 +1466,11 @@ func _start_run(prologue: bool = false) -> void:
 		hud.title_t = 0.0
 		hud.title_text = str(st.get("name", ""))
 		var rule := str(st.get("rule", ""))
-		hud.title_sub = "STAGE %d%s\n%s" % [_stage_idx() + 1, "  ·  NEW RULE" if rule != "" else "", rule if rule != "" else str(st.get("desc", ""))]
+		if not _daily.is_empty():
+			hud.title_text = str(_daily.power.name)
+			hud.title_sub = "TODAY'S POWER\n%s" % str(_daily.power.text)
+		else:
+			hud.title_sub = "STAGE %d%s\n%s" % [_stage_idx() + 1, "  ·  NEW RULE" if rule != "" else "", rule if rule != "" else str(st.get("desc", ""))]
 	view.set_world(world)
 	view.set_look(Cosmetics.look(data.cosmetics, Save.profile))
 	_pop_sound = Cosmetics.look(data.cosmetics, Save.profile).get("pop", {})
@@ -1462,7 +1489,7 @@ func _start_run(prologue: bool = false) -> void:
 	Sfx.play_music("run")
 	_life_best_streak = int(Save.profile.stats.get("best_streak", 0))
 	_streak_best_called = false
-	_trophy_watch = Trophies.list(data.online) if overhaul and not prologue else []
+	_trophy_watch = Trophies.list(data.online) if overhaul and not prologue and _daily.is_empty() else []  # (the daily starts evolved: its trophies show on the results)
 	_trophy_seen = {}
 	_trophy_flat = Save.profile.flat()
 	_trophy_wait = 0.0
@@ -1474,7 +1501,7 @@ func _start_run(prologue: bool = false) -> void:
 	_boss_warn_at = -1.0
 	if overhaul and not prologue:  # W7: timed modes warn a few seconds before the Mother Cell
 		for e in world.data.waves.events:
-			if str(e.enemy) == "boss":
+			if str(e.enemy) == "boss" and world.dm.is_empty():
 				_boss_warn_at = float(e.t) - 5.0
 	if cheats_on:
 		Cheats.apply_flags(world)
@@ -1512,6 +1539,10 @@ func _play_intro(prologue: bool) -> void:
 		return
 	var stage := _stage_idx() if campaign else -1
 	var info := _intro_info(stage)
+	if not _daily.is_empty():
+		info = _intro_info(int(_daily.bosses[0]))
+		info.stage_name = str(data.daily.name)
+		info.stage_label = "DAILY #%d" % int(_daily.number)
 	var mine := Cosmetics.look(data.cosmetics, Save.profile)
 	_intro = RoundIntro.new()
 	_intro.style = str(mine.get("intro", {}).get("intro", "versus"))
@@ -1909,6 +1940,7 @@ func _hide_all() -> void:
 # ------------------------------------------------------------------- menu
 
 func _show_menu() -> void:
+	_daily = {}
 	if _side != "":  # back from a side mode: the campaign again
 		_side = ""
 		campaign = true
@@ -2142,7 +2174,7 @@ func _build_campaign_menu(menu_col: VBoxContainer) -> void:
 	row.add_child(_round_button("style", "style", "Style", _show_style))
 	if int(Save.profile.stats.get("runs", 0)) > 0:  # trophies (records inside), once there's something in them
 		row.add_child(_round_button("trophies", "trophy", "Trophies", _show_trophies))
-	for f in [["dailies", "chest", "Daily", _show_missions], ["infection", "mode_swarm", "Modes", _show_side_modes], ["lab", "lab", "Lab", _show_lab]]:
+	for f in [["dailies", "chest", "Daily", _show_daily_page], ["infection", "mode_swarm", "Modes", _show_side_modes], ["lab", "lab", "Lab", _show_lab]]:
 		if _feature_open(f[0]):  # locked ones are the line below, not padlocked buttons
 			row.add_child(_round_button(f[0], f[1], f[2], f[3]))
 	if next != "":
@@ -2241,6 +2273,8 @@ func _round_button(id: String, icon_key: String, text: String, on_press: Callabl
 			var claim := Missions.unclaimed(_missions_today()).size()
 			if claim > 0:
 				_badge(b, str(claim))
+			elif _strain_open() and int(_daily_state().tries) == 0:  # today's match is still unplayed
+				_badge(b, "NEW")
 		"lab", "infection":
 			if not seen.has(id) or (id == "infection" and _side_modes_open().any(func(x: Variant) -> bool: return not seen.has("side_" + str(x)))):
 				_badge(b, "NEW")
@@ -3672,6 +3706,8 @@ func _show_dailies() -> void:
 	page.wallet = _gold_pill(Save.gold)
 	_daily_page = page
 	page.build(cfg, _missions_today(), data.cosmetics, pal)
+	if _strain_open():
+		_add_daily_tabs(page, false)
 	col.add_child(page)
 	UiKit.screen_in(page, "missions")
 
@@ -4135,7 +4171,7 @@ func _show_levelup() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 40)
 	var reroll := _text_button("Reroll (%d free)" % world.free_rerolls if world.free_rerolls > 0 else "Reroll (ad)", _reroll)
-	reroll.visible = world.free_rerolls > 0 or (Ads.is_rewarded_available() and Onboarding.ads_allowed(data, Save.profile) and not _prologue)
+	reroll.visible = world.free_rerolls > 0 or (_daily.is_empty() and Ads.is_rewarded_available() and Onboarding.ads_allowed(data, Save.profile) and not _prologue)
 	row.add_child(reroll)
 	buttons.append(reroll)
 	var later := _text_button("Pick later (E)" if hud.show_keys else "Later (keep %d)" % world.pending_levelups, _later)
@@ -4960,7 +4996,7 @@ func _on_death() -> void:
 	Analytics.event("death", {"t": int(world.time), "level": world.level, "cause": world.death_cause})
 	# Nucleus mode: the run ends with the nucleus (the player respawns), so
 	# there is nothing to revive (a nucleus-repair ad comes in step 3).
-	var can_revive := not world.def_on and world.revives_used < int(bal.revive.max_per_run) and Ads.is_rewarded_available()
+	var can_revive := _daily.is_empty() and not world.def_on and world.revives_used < int(bal.revive.max_per_run) and Ads.is_rewarded_available()
 	if not can_revive:
 		_show_results(world.free_mode)  # losing the nucleus in Free Mode is still a won run
 		return
@@ -4990,6 +5026,9 @@ var _stars_gold := 0
 
 
 func _show_results(won: bool) -> void:
+	if not _daily.is_empty():
+		_finish_daily()
+		return
 	_hide_all()
 	_set_screen("results")
 	if won:
@@ -6129,20 +6168,23 @@ func _build_pause() -> void:
 		col.add_child(btns)
 		if overhaul and world != null and not _prologue and not world.owned.is_empty():
 			info.add_child(_pause_build_card())  # the phone's pause shows your build too
-	if world != null and not world.cb.is_empty():  # crazygamesv3 W6: this run's Virulence curveballs
+	var run_rules: Array = [] if world == null else world.cb.values()  # crazygamesv3 W6: this run's Virulence curveballs
+	if not _daily.is_empty():
+		run_rules = _daily.rules.map(func(r: Dictionary) -> Dictionary: return {"icon": r.icon, "name": "", "desc": r.text})
+	if not run_rules.is_empty():
 		var panel := PanelContainer.new()
 		panel.add_theme_stylebox_override("panel", UiKit.card(Color("#1f1738", 0.95), Color("#ff5a7a", 0.5), 18, 14))
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 8)
-		var rules_head := "STAGE RULE" if world.bal.has("stage") else "%s %d RULES" % [str(data.difficulty.name).to_upper(), int(world.bal.get("virulence", 1))]
+		var rules_head := "TODAY'S RULES" if not _daily.is_empty() else "STAGE RULE" if world.bal.has("stage") else "%s %d RULES" % [str(data.difficulty.name).to_upper(), int(world.bal.get("virulence", 1))]
 		box.add_child(UiKit.label(rules_head, 20, Color("#ff5a7a")))
 		var grid := GridContainer.new()  # two columns: seven rules still fit
-		grid.columns = 2 if world.cb.size() > 1 else 1
+		grid.columns = 2 if run_rules.size() > 1 else 1
 		grid.add_theme_constant_override("h_separation", 16)
 		grid.add_theme_constant_override("v_separation", 10)
 		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		for id in world.cb:
-			grid.add_child(_rule_row(world.cb[id]))
+		for rule: Dictionary in run_rules:
+			grid.add_child(_rule_row(rule))
 		box.add_child(grid)
 		panel.add_child(box)
 		info.add_child(panel)
@@ -6182,6 +6224,7 @@ func _rule_row(rule: Dictionary) -> Control:
 	row.add_child(v)
 	var nm := UiKit.display(UiKit.label(str(rule.name), 18, Color.WHITE), 4)
 	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	nm.visible = str(rule.name) != ""
 	v.add_child(nm)
 	var d := UiKit.label(str(rule.desc), 15, Color(pal.text, 0.7))
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -6201,7 +6244,12 @@ func _pause_build_card() -> Control:
 	panel.add_child(box)
 	box.add_child(UiKit.label("YOUR BUILD", 22, pal.ui_accent))
 	box.add_child(UiKit.label("%s  ·  Level %d  ·  %d kills" % [UiKit.fmt_time(world.time), world.level, world.kills], 18, Color(pal.text, 0.8)))
-	if campaign and world.bal.has("stage"):
+	if not _daily.is_empty():
+		var nr := Daily.next_reward(data.daily, _daily_state(), world.time)
+		box.add_child(UiKit.label("%s  ·  %s" % [str(_daily.power.name).capitalize(), str(_daily.power.text)], 19, GameData.color(str(_daily.power.color))))
+		if not nr.is_empty():
+			box.add_child(UiKit.label("Next prize at %s: %s" % [UiKit.fmt_time(float(nr.t)), StrainScreen.reward_name(data, _daily_state(), nr, _feature_open("lab"))], 19, Color("#7cff9b")))
+	elif campaign and world.bal.has("stage"):
 		var sk := int(world.bal.stage)
 		var st := GameData.stage_def(data, sk)
 		var left := float(st.get("boss_s", 240.0)) - world.time
@@ -6887,6 +6935,245 @@ func _difficulty_stepper(id: String) -> Control:
 	step.add_child(arrows[1])
 	refresh.call()
 	return step
+
+
+# ------------------------------------------------------------ Today's Strain
+
+var _daily := {}  # this run's plan (Daily.plan); {} = any other run
+var _daily_ask := {}  # what the next _start_run plays
+var _daily_got := []  # rewards paid during this try
+
+
+func _strain_open() -> bool:
+	return stages_build and bool(data.daily.get("enabled", false)) and _feature_open("strain")
+
+
+func _daily_date() -> String:
+	return Daily.today_utc(Cheats.daily_shift)
+
+
+## Today's record; a match that runs past midnight keeps its own day.
+func _daily_state() -> Dictionary:
+	return Daily.state(Save.profile, data, _daily_date() if _daily.is_empty() else str(_daily.date))
+
+
+func _daily_plan() -> Dictionary:
+	var p := Daily.plan(data, _daily_date())
+	if Cheats.daily_power != "":
+		for q in data.daily.powers:
+			if str(q.id) == Cheats.daily_power:
+				p.power = q
+	return p
+
+
+func _start_daily() -> void:
+	_daily = {}
+	_daily_ask = _daily_plan()
+	_daily_state()
+	_start_run()
+
+
+## The Daily button: the match first, or the missions when some wait to be claimed.
+func _show_daily_page() -> void:
+	if _strain_open() and Missions.unclaimed(_missions_today()).is_empty():
+		_show_strain()
+	else:
+		_show_missions()
+
+
+func _show_strain() -> void:
+	_daily = {}
+	_menu_page = "strain"
+	_menu_bg.show_hero = false
+	var col: VBoxContainer = _menu[1]
+	UiKit.clear(col)
+	var page := StrainScreen.new()
+	page.custom_minimum_size.x = 1400 if UiKit.wide else 660
+	page.add_child(UiKit.header(str(data.daily.name), pal.ui_accent, _show_menu, [_gold_pill(Save.gold)], 46 if UiKit.wide else 32))
+	page.best_ever = int(Save.profile.records.get("daily", {}).get("best_time", 0))
+	page.lab_open = _feature_open("lab")
+	page.on_play = _start_daily
+	page.build(data, _daily_plan(), _daily_state(), pal)
+	_add_daily_tabs(page, true)
+	col.add_child(page)
+	Save.write()  # (today's record, with its style, is fixed from the first look)
+	UiKit.screen_in(page, "missions")
+
+
+## TODAY'S STRAIN | MISSIONS, under the page's header.
+func _add_daily_tabs(page: VBoxContainer, strain: bool) -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	var waiting := Missions.unclaimed(_missions_today()).size()
+	for f in [["TODAY'S STRAIN", strain, _show_strain], ["MISSIONS", not strain, _show_missions]]:
+		var b := UiKit.button(f[0], func() -> void: pass, 58, "primary" if f[1] else "secondary")
+		b.custom_minimum_size.x = 270 if UiKit.wide else 300
+		b.add_theme_font_size_override("font_size", UiKit.fs(24))
+		b.set_meta("nav_id", "daily_tab_%s" % str(f[0]).left(3))
+		if not f[1]:
+			b.pressed.connect(f[2])
+		row.add_child(b)
+		if f[0] == "MISSIONS" and strain and waiting > 0:
+			_badge(b, str(waiting))
+	if UiKit.wide:  # in the header: the missions fill the page's height
+		var head := page.get_child(0)
+		head.add_child(row)
+		head.move_child(row, 2)
+	else:
+		page.add_child(row)
+		page.move_child(row, 1)
+
+
+## Pays a reward the second it is reached (saved at once, so dying or closing
+## the tab loses nothing).
+func _pay_daily() -> void:
+	if world.time < _daily_next_t or world.state != "playing":
+		return
+	var st := _daily_state()
+	var got := Daily.pay(Save.profile, data, st, world.time, _feature_open("lab"), Save.now())
+	_daily_got.append_array(got)
+	_daily_ladder()
+	if got.is_empty():
+		return
+	Save.write()
+	Sfx.play("chest", 0.0)
+	Sfx.vibrate(60)
+	for g in got:
+		hud.daily_gold += int(g.gold)
+		var parts := []
+		if int(g.gold) > 0:
+			parts.append("+%d GOLD" % int(g.gold))
+		if int(g.genes) > 0:
+			parts.append("+%d GENES" % int(g.genes))
+		if str(g.style) != "":
+			parts.append("NEW STYLE: %s" % str(Cosmetics.find(data.cosmetics, str(g.style)).name).to_upper())
+		hud.toast("%s!" % UiKit.fmt_time(float(g.reward.t)), Color("#7cff9b"), 2.2, 50.0)
+		hud.toast("  ".join(parts), pal.ui_accent, 2.2, 30.0)
+		Analytics.event("daily_reward", {"id": str(g.reward.id), "day": int(_daily.number)})
+
+
+var _daily_next_t := 0.0
+
+
+func _daily_ladder() -> void:
+	var next := Daily.next_reward(data.daily, _daily_state(), world.time)
+	_daily_next_t = float(next.t) if not next.is_empty() else INF
+	hud.daily_next = float(next.t) if not next.is_empty() else 0.0
+
+
+## A finished try: your day's record, the lifetime counters, then the page.
+func _finish_daily() -> void:
+	_hide_all()
+	_set_screen("results")
+	_daily_next_t = 0.0
+	var st := _daily_state()
+	_daily_got.append_array(Daily.pay(Save.profile, data, st, world.time, _feature_open("lab"), Save.now()))
+	var run := Daily.run_entry(world, int(_daily.number), int(_daily.rules_version))
+	var best_before := int(st.best.get("time", 0))
+	var ever_before := int(Save.profile.records.get("daily", {}).get("best_time", 0))
+	var is_best := Daily.record(st, run)
+	_summary = Progression.run_summary(world, false, "daily", data.online.score)
+	_summary.boss_killed = world.bosses_down > 0
+	var mine := _summary.duplicate(true)  # a borrowed cell: its own time and kills count, its level, streak and starting evolution don't
+	mine.level = 0
+	mine.best_streak = 0
+	for id: String in [str(_daily.weapon), str(_daily.second)]:
+		if id == str(_daily.weapon) or bool(_daily.power.get("both_evolved", false)):
+			mine.evolved_ids.erase(world.evolved.get(id, ""))
+			if mine.weapons.has(id):
+				mine.weapons[id].evolved = false
+	var had_cosmetics := Cosmetics.earned_ids(data.cosmetics, Save.profile)
+	_new_achievements = Save.profile.record_run(mine, data.online.achievements, Save.now(), {})
+	_new_cosmetics = Cosmetics.newly_earned(data.cosmetics, had_cosmetics, Cosmetics.earned_ids(data.cosmetics, Save.profile))
+	_missions_done = Missions.record_run(Save.profile, _missions_cfg(), _summary, _today(), _mission_modes(), Save.now(), _missions_ctx()) if _feature_open("dailies") else []
+	_virulence_cleared = 0
+	_results_gold = 0
+	_results_doubled = false
+	view.player_popped = true
+	Online.report_run(mine, data.online.leaderboards, _new_achievements)
+	if is_best:
+		Online.submit_score("daily_time", int(run.time))
+	Save.write()
+	Analytics.event("daily_end", {"day": int(_daily.number), "t": int(run.time), "kills": int(run.kills), "try": int(st.tries), "power": str(_daily.power.id), "cause": world.death_cause})
+	_build_daily_results(run, st, best_before, ever_before)
+
+
+func _build_daily_results(run: Dictionary, st: Dictionary, best_before: int, ever_before: int) -> void:
+	var col: VBoxContainer = _results[1]
+	UiKit.clear(col)
+	if is_instance_valid(_results_wallet):
+		_results_wallet.queue_free()
+	col.add_theme_constant_override("separation", 14)
+	var t := int(run.time)
+	var record := t > ever_before and ever_before > 0
+	var head := "NEW RECORD!" if record else ("BEST TODAY!" if best_before > 0 and t > best_before else str(data.daily.name))
+	col.add_child(UiKit.display(UiKit.label(head, 54, pal.ui_accent), 12))
+	col.add_child(UiKit.display(UiKit.label("DAILY #%d  ·  %s" % [int(run.day), str(_daily.power.name)], 20, GameData.color(str(_daily.power.color))), 4))
+	var big := UiKit.display(UiKit.label("", 104, Color.WHITE), 14)
+	col.add_child(big)
+	var tw := big.create_tween()
+	tw.tween_method(func(q: float) -> void: big.text = UiKit.fmt_time(t * q), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var line := "%s kills" % Cosmetics._thousands(int(run.kills))
+	if world.bosses_down > 0:
+		line += "  ·  %d boss%s" % [world.bosses_down, "" if world.bosses_down == 1 else "es"]
+	if world.death_cause != "":
+		line += "  ·  popped by: %s" % _cause_name(world.death_cause).capitalize()
+	col.add_child(UiKit.label(line, 21, Color(pal.text, 0.85)))
+	var tiles := HBoxContainer.new()
+	tiles.add_theme_constant_override("separation", 12)
+	tiles.add_child(_stat_tile("BEST TODAY", float(st.best.time), "time", -1.0))
+	tiles.add_child(_stat_tile("BEST EVER", float(maxi(ever_before, t)), "time", -1.0))
+	col.add_child(tiles)
+	var split_at := col.get_child_count()
+	# What it paid, and what is next.
+	var card := UiKit.panel(Color("#2a1f52"), Color("#7cff9b", 0.4), 22, 16)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	card.add_child(v)
+	var lab := _feature_open("lab")
+	v.add_child(StrainScreen.ladder(data, st, pal, lab, 520.0 if landscape else 580.0, _daily_got.map(func(g: Dictionary) -> String: return str(g.reward.id))))
+	var gold := 0
+	var genes := 0
+	var styles := []
+	for g in _daily_got:
+		gold += int(g.gold)
+		genes += int(g.genes)
+		if str(g.style) != "":
+			styles.append(str(Cosmetics.find(data.cosmetics, str(g.style)).name))
+	if not _daily_got.is_empty():
+		var won := "+%d gold" % gold if gold > 0 else ""
+		if genes > 0:
+			won += "  +%d Genes" % genes
+		for s in styles:
+			won += "  New style: %s" % s
+		v.add_child(UiKit.display(UiKit.label(won.strip_edges(), 32, pal.gem_large), 6))
+	var next := Daily.next_reward(data.daily, st)
+	if next.is_empty():
+		v.add_child(UiKit.label("You have every reward for today.", 20, Color(pal.text, 0.8)))
+	else:
+		var short := int(next.t) - t
+		v.add_child(UiKit.label("%d more second%s for: %s" % [short, "" if short == 1 else "s", StrainScreen.reward_name(data, st, next, lab)], 21, Color("#7cff9b")))
+	col.add_child(card)
+	var unlocks := _unlock_items(false)
+	if not unlocks.is_empty():
+		col.add_child(_unlock_cards(unlocks, true, 0.4))
+	var again := KeyNav.first(UiKit.button("TRY AGAIN", _start_daily, 112, "primary"))
+	again.add_theme_font_size_override("font_size", UiKit.fs(42))
+	col.add_child(again)
+	var say := Daily.share_line(str(bal.title), int(run.day), st.best)
+	var copy := UiKit.button("COPY MY RESULT", func() -> void: pass, 76)
+	copy.pressed.connect(func() -> void:
+		copy.text = "COPIED!" if _copy_text(say) else "COULD NOT COPY"
+		Analytics.event("daily_share", {"day": int(run.day)}))
+	col.add_child(copy)
+	col.add_child(UiKit.label(say, 18, Color(pal.text, 0.6)))
+	col.add_child(_text_button("Menu", func() -> void:
+		_show_menu()
+		_show_strain()))
+	_two_columns(col, split_at)
+	if not _results[0].visible:
+		UiKit.reveal(_results)
 
 
 func _start_side(id: String) -> void:

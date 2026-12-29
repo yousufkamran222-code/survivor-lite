@@ -589,5 +589,9 @@ Tester feedback: the cards were "a bit confusing". They showed raw stats ("Coold
 ### 2026-12-28 new germs, batch 1 (NEXT_LEVEL_PLAN step 2)
 Campaign only: Colony (1 becomes 13), Leech (leaps, clings, drinks; dash shakes it off), Egg Sac (hatches 10 unless popped) and Burster elites (10 specks when they die), each with a name card, Handbook page and CHEATS button. They come on their own clock (`waves.timed` from `stages.json` `germs`) on top of the normal waves: in the spawn pool they replaced the dangerous germs and made stages easier. Account sim before/after: 77.5 -> 71.3 min, 1.0-2.4 -> 1.1-2.6 tries per stage. Perf +1.9% ms. Side modes unchanged.
 
+### 2026-12-29 the daily match, Today's Strain (NEXT_LEVEL_PLAN step 3)
+- One endless match a day, the same for everyone (UTC date): organ, evolved weapon, a power no other run has, two rules, a script of set pieces, a random stage boss every 3 minutes. Rewards by time, once a day. Daily page tab, HUD line, own results page with a copyable result, Daily Survivor trophy.
+- Average-player bot over 12 days: 2:53-7:39, median about 4:10. Other modes and the campaign are unchanged (sim output identical apart from timing).
+
 ### 2026-12-28 the Army prototype (off) + weapon/evolution limits measured
 Past runs fight beside you, tried through CHEATS → PROTOTYPES; numbers and recommendation in `docs/EXPERIMENTAL_OVERHAUL.md` Part 11. He played it (itch build `ff36260`, cheats on) and it is left out (D-056); code kept, off, no limits added.

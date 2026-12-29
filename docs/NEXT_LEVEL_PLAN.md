@@ -7,7 +7,7 @@ Yousuf's list: more and nastier enemies, a hard daily match, clearer level-up ca
 |---|---|
 | 1 | Clearer level-up cards: **done 2026-12-28** |
 | 2 | Enemies, batch 1: Colony, Leech, Egg Sac, Burster elite: **done 2026-12-28** (waiting for his playtest) |
-| 3 | Daily match |
+| 3 | The daily match, Today's Strain: **done 2026-12-29** (waiting for his playtest) |
 | 4 | Victory chests + the first three items (Gumball, Shaken Soda, Lucky Coin) |
 | 5 | Enemies, batch 2: Borer, Mimic, Hoarder, Blinker elite |
 | 6 | Dash attacks: 3-weapon test, then the rest if he likes it |
@@ -70,6 +70,12 @@ One hard, endless match a day, the same for everyone. No boss to win: how long c
 - **Bragging:** score = time survived, kills break ties. Results show today's best, your all-time best and a copyable line: "One Cell Army daily #12: 4:37".
 - **Ready for a leaderboard:** each best is stored as {day, rules version, time, kills, build} and goes through `Online.submit_score` (a stub today). CrazyGames' own boards are invite-only, one per game and reset weekly, so a true daily board needs our own small service: the same free Cloudflare account multiplayer needs. Names = CrazyGames username or a generated one, never typed, so nothing needs moderating.
 - **Menu:** a big card at the top of the Daily page, above the missions. Opens after the first stage clear.
+**Built (2026-12-29):** `data/daily.json` (everything tunable), `Daily` (the date's plan, wave script, reward ladder, your record in `settings.daily_match`), `GameData.apply_daily`, World "Today's Strain" section, `StrainScreen` (the Daily page's first tab; missions are the second tab because both don't fit one screen), its own results page. 11 powers, 12 rules, 6 set pieces (the Hoarder heist comes in step 5). Things decided while building:
+- Organ, weapon, power and rules each go through a shuffled list, so nothing comes back before everything else has had its day.
+- Germs get tougher by a **factor** every minute (health x2.2, damage x1.5): with plain growth the supercharged cell lived for 20 minutes.
+- Sim, `tools/sim/daily_sim.gd`, 12 days, average-player bot: dies at 2:53-7:39, median about 4:10; every power lands in the same range. Feel (`--feel 1`): movement 250-264 px/s against 228-270 for a finished account, first dash back sooner or equal, 2,100-2,600 kills in the first minute against 1,200-1,300. `tests/test_daily.gd` fails if the cell ever drops below a finished account in speed, dashes or health.
+- It counts for missions, kills and time played. A borrowed cell doesn't count for "reach level 30", streak or evolution trophies. New trophy Daily Survivor: 3:00, 6:00, 10:00.
+- CHEATS: play other days or powers, earn the day's rewards again.
 - Shared seed and no permanent upgrades were already agreed for a "Daily Outbreak" (D-043); this brings it forward.
 
 ## 4. Chests and consumables

@@ -23,7 +23,7 @@ func test_campaign_drops_unreachable_tiers_and_medals() -> void:
 	var d := data()
 	GameData.apply_campaign_wording(d)
 	var medals := Trophies.list(d.online)
-	check_eq(medals.size(), 12, "campaign medals")
+	check_eq(medals.size(), 13, "campaign medals")
 	var p := Profile.new()
 	check_eq(int(Trophies.counts(p, medals)[1]), (d.online.achievements as Array).size(), "campaign tiers")
 

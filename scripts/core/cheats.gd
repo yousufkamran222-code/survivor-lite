@@ -12,6 +12,8 @@ static var dmg := 1.0  # 1, 10 or 1e6 (one-hit kills)
 static var no_spawn := false
 static var speed := 1.0  # game speed (Main scales/steps the World by it)
 static var xp := 1.0  # x XP from gems
+static var daily_shift := 0  # Today's Strain: play another day's match
+static var daily_power := ""  # ... or with another power
 
 
 static func apply_flags(w: World) -> void:

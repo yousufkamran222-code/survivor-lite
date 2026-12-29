@@ -250,6 +250,8 @@ func upgrade_center() -> Vector2:
 ## Experimental overhaul campaign: the Surge fires itself, so the buttons are
 ## UPGRADE and DASH (the Surge meter rings DASH).
 var lean := false
+var daily_next := 0.0  # Today's Strain: when the next reward comes (0 = all had), and the gold it paid this try
+var daily_gold := 0
 
 
 func in_upgrade_button(p: Vector2) -> bool:
@@ -484,7 +486,7 @@ func _draw() -> void:
 
 func _draw_hud() -> void:
 	var w := size.x
-	if world.stasis_on():  # Lab ability: time stopped
+	if world.stasis_on() and world.dash_stop_t <= 0.0:  # Lab ability: time stopped (not the daily's Time Stopper: it would flash on every dash)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.6, 0.88, 1.0, 0.15))
 	var tp := Prof.t()
 	_draw_danger()
@@ -865,7 +867,18 @@ func _draw_bars(ci: CanvasItem) -> void:
 	# Timer (red in the final minute) and the Virulence level under it.
 	_text(ci, Vector2(372, 74), UiKit.fmt_time(world.time), 156.0, 46, pal.player_hurt if world.final_minute else Color.WHITE, 9, HORIZONTAL_ALIGNMENT_CENTER)
 	var vlev := int(world.bal.get("virulence", 1))
-	if world.bal.has("stage"):  # campaign: the stage, and how long until its boss (critic round 2: no visible goal)
+	if not world.dm.is_empty():  # the daily: the next reward, or the boss
+		var bcol := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
+		var left := world.dm_boss_t - world.time
+		if world.boss_arrive_t > 0.0:
+			_text(ci, Vector2(372, 100), "INCOMING!", 156.0, 20, bcol, 5, HORIZONTAL_ALIGNMENT_CENTER)
+		elif world.boss_index >= 0:
+			_text(ci, Vector2(372, 98), "BOSS FIGHT!", 156.0, 16, bcol, 4, HORIZONTAL_ALIGNMENT_CENTER)
+		elif left < 15.0:
+			_text(ci, Vector2(372, 100), "BOSS IN %s" % UiKit.fmt_time(maxf(left, 0.0)), 156.0, 20, bcol, 5, HORIZONTAL_ALIGNMENT_CENTER)
+		elif daily_next > 0.0:
+			_text(ci, Vector2(372, 99), "PRIZE AT %s" % UiKit.fmt_time(daily_next), 156.0, 18, Color("#7cff9b"), 5, HORIZONTAL_ALIGNMENT_CENTER)
+	elif world.bal.has("stage"):  # campaign: the stage, and how long until its boss (critic round 2: no visible goal)
 		var due := world.boss_due_t()
 		var bcol := GameData.color(str(world.boss_def.get("color", "#ff2d55")))
 		if due > 0.0 and not world.boss_killed and world.boss_spawn_t < 0.0:
@@ -879,7 +892,7 @@ func _draw_bars(ci: CanvasItem) -> void:
 		_text(ci, Vector2(372, 98), "%s %d" % [level_word, vlev], 156.0, 16, Color("#ff5a7a"), 4, HORIZONTAL_ALIGNMENT_CENTER)
 	# Kills and run gold, two matching rows (gold brightens in a frenzy).
 	var gcol: Color = pal.ui_accent if world.outbreak_t <= 0.0 else Color(1, 0.95, 0.6)
-	var rows := [["skull", Color("#cfd2ff"), str(world.kills), Color.WHITE, 46.0], ["gold", pal.ui_accent, str(world.run_gold_now()), gcol, 84.0]]
+	var rows := [["skull", Color("#cfd2ff"), str(world.kills), Color.WHITE, 46.0], ["gold", pal.ui_accent, str(world.run_gold_now() if world.dm.is_empty() else daily_gold), gcol, 84.0]]
 	for row in rows:
 		var tw := font.get_string_size(row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.fs(24)).x
 		IconArt.draw(ci, "bare_" + str(row[0]) if row[0] == "skull" else str(row[0]), Vector2(600.0 - tw - 17.0, row[4]), 24.0, row[1])
@@ -1096,7 +1109,7 @@ func _update_layers(delta: float) -> void:
 	_sig_bars[2] = world.level
 	_sig_bars[3] = int(world.time)
 	_sig_bars[4] = world.kills
-	_sig_bars[13] = world.run_gold_now()
+	_sig_bars[13] = world.run_gold_now() if world.dm.is_empty() else daily_gold
 	_sig_bars[14] = 1 if world.outbreak_t > 0.0 else 0
 	_sig_bars[15] = ceili(world.p_hp)
 	_sig_bars[16] = roundi(world.p_max_hp)

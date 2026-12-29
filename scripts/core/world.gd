@@ -584,7 +584,10 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	var by_id := {}
 	for e in enemy_defs:
 		by_id[e.id] = e
-	director = SpawnDirector.new(data.waves, by_id, rng)
+	dm = bal.get("daily", {})
+	if not dm.is_empty():
+		_setup_daily()
+	director = SpawnDirector.new(data.waves, by_id, _wave_rng)
 	director.crowd_count = _near_crowd
 	if bal.has("territory") and bal.territory.get("enabled", false):
 		terr = Territory.new(bal.territory)
@@ -594,6 +597,8 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	p_radius = float(bal.player.radius)
 	xp_next = Progression.xp_needed(bal, 1)
 	owned[bal.start_weapon] = 1
+	if not dm.is_empty():
+		_daily_kit()
 	lab_cfg = data.get("lab", {}).get("tuning", {})
 	skill = bal.get("skill", {})
 	elite_cfg = data.waves.get("elites", {})
@@ -634,7 +639,7 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	sym_next = float(sc.get("first_s", 45.0))
 	if float(stats.get("head_start", 0.0)) > 0.0:
 		_head_start()
-	free_rerolls = int(stats.get("free_rerolls", 0.0)) + int(bal.get("free_rerolls", 0))  # campaign: one per stage
+	free_rerolls = int(stats.get("free_rerolls", 0.0)) + int(bal.get("free_rerolls", 0)) + int(dm.get("free_rerolls", 0))  # campaign: one per stage
 	var bloom := int(stats.get("start_levels", 0.0))  # Lab: Early Bloom
 	if bloom > 0:
 		level += bloom
@@ -684,6 +689,8 @@ func step(dt: float, move: Vector2) -> void:
 		_src = "other"
 	if ability != "":
 		_update_ability(dt)
+	if not dm_power.is_empty():
+		_update_daily_power(dt)
 	var frozen := stasis_on()  # Stasis: germs, their shots and spawns stand still
 	if rift_on:
 		_update_rift_portal(dt)
@@ -720,6 +727,8 @@ func step(dt: float, move: Vector2) -> void:
 			return
 	elif not frozen and not cheat_no_spawn:
 		var ts := Prof.t()
+		if not dm.is_empty():
+			_update_daily(dt)
 		_update_lull()
 		if boss_arrive_t > 0.0:
 			_update_boss_arrival(dt)
@@ -766,7 +775,7 @@ func step(dt: float, move: Vector2) -> void:
 	if p_down <= 0.0:
 		var tw := Prof.t()
 		_update_weapons(dt)
-		if ability == "mitosis" and ab_t > 0.0:
+		if clone_on():
 			_clone_weapons(dt)
 		Prof.add("sim.weapons", tw)
 		if not army.is_empty():
@@ -971,6 +980,8 @@ func dash() -> bool:
 		decoy_cd = float(pl.decoy_cooldown_s) - cut
 		_emit({"type": "decoy", "pos": p_pos})
 	_emit({"type": "dash", "pos": p_pos, "dir": p_dash_dir})
+	if dm_power.has("dash_stop"):
+		dash_stop_t = float(dm_power.dash_stop)  # today's power: Time Stopper
 	if perfect != "":
 		_perfect_dodge(perfect)
 	if p_dash_charges > 0:
@@ -1151,7 +1162,7 @@ func _recompute_stats() -> void:
 		if not cooldowns.has(id):
 			cooldowns[id] = 0.5
 	_army_dirty = true
-	if ability == "mitosis" and ab_t > 0.0:
+	if clone_on():
 		_build_clone_weapons()
 
 
@@ -1182,6 +1193,16 @@ func _weapon_stats(id: String, lv: int, evo: bool) -> Dictionary:
 		w.count += float(stats.amount)
 	if w.has("jumps"):
 		w.jumps += float(stats.amount)
+	if dm_power.has("size"):  # today's power: Giant Weapons
+		var big := float(dm_power.size)
+		for k in ["area", "size", "width", "trigger"]:
+			if w.has(k):
+				w[k] = float(w[k]) * big
+		for k in ["orbit_radius", "jump_range"]:  # reach grows less than size
+			if w.has(k):
+				w[k] = float(w[k]) * (0.5 + 0.5 * big)
+		if id == "lash":
+			w.range = float(w.range) * (0.4 + 0.6 * big)
 	return w
 
 
@@ -1452,7 +1473,7 @@ func _update_boss_arrival(dt: float) -> void:
 		boss_arrive_at = boss_arrive_at.lerp(p_pos + away * keep, minf(1.0, dt * 10.0))
 	if boss_arrive_t > 0.0:
 		return
-	boss_arrive_t = -9.0  # landed (never again this run)
+	boss_arrive_t = -9.0 if dm.is_empty() else -1.0  # landed (never again this run; the daily has one every 3 minutes)
 	var id := ""
 	for e in enemy_defs:
 		if e.behavior == "boss":
@@ -1663,6 +1684,7 @@ func _update_enemies(dt: float) -> void:
 				_cmd_pos.append(e_pos[k])
 		cmd_r2 = float(_cb_cmd.radius) ** 2
 	var regrow := not _cb_regrow.is_empty()
+	var marching := not _march.is_empty()
 	for i in e_pos.size():
 		var t := e_type[i]
 		var beh := _tbeh[t]
@@ -1728,6 +1750,8 @@ func _update_enemies(dt: float) -> void:
 			if e_stun[i] > 0.0:  # Clutch Claim: stunned germs stand still and don't attack
 				e_stun[i] -= dt
 				vel = Vector2.ZERO
+			elif marching and _march.has(e_uid[i]):  # a daily set piece keeps its shape
+				vel = _march_velocity(i, pos)
 			else:
 				if beh != BEH_CHASE:
 					vel = _special_behavior(i, t, beh, pos, dir, dist, spd, vel, dt)
@@ -2554,6 +2578,9 @@ func _process_dead() -> void:
 			boss_slam = 0
 			boss_sig = 0
 			daughter_spawned = false
+			if not dm.is_empty():
+				bosses_down += 1
+				boss_killed = false  # the match goes on
 			_emit({"type": "boss_killed", "pos": pos})
 		else:
 			if e_cb[i] & CB_FRAG == 0:  # fragments drop nothing
@@ -2796,7 +2823,7 @@ func _levelup_wave() -> void:
 func _roll() -> Array:
 	var u: Dictionary = bal.upgrades
 	var n := int(u.offers_per_level) + int(stats.get("extra_offers", 0.0))  # Lab: Lucky Strain
-	var out := Upgrades.roll_offers(_offerable(), owned, rng, n, int(u.max_weapons), float(u.owned_weight_mult), offer_bias())
+	var out := Upgrades.roll_offers(_offerable(), owned, _offer_rng, n, int(u.max_weapons), float(u.owned_weight_mult), offer_bias())
 	# Campaign: every early pick has a weapon on it (a first level-up of only
 	# passives and dash cards read as "nothing happened").
 	if level <= int(u.get("weapon_offer_until", 0)) and not out.is_empty() and not out.any(func(id: String) -> bool: return upgrade_defs[id].type == "weapon"):
@@ -2807,7 +2834,7 @@ func _roll() -> Array:
 		var weapons: Array = _offerable().filter(func(d: Dictionary) -> bool:
 			return d.type == "weapon" and int(owned.get(d.id, 0)) < Upgrades.max_level(d) and (owned.has(d.id) or held < int(u.max_weapons)))
 		if not weapons.is_empty():
-			out[rng.randi() % out.size()] = str(weapons[rng.randi() % weapons.size()].id)
+			out[_offer_rng.randi() % out.size()] = str(weapons[_offer_rng.randi() % weapons.size()].id)
 	return out
 
 
@@ -2850,6 +2877,8 @@ func _offerable() -> Array:
 
 
 func _open_levelup() -> void:
+	if not dm.is_empty():  # the nth level-up offers the same cards to everyone who picked the same way
+		_offer_rng.seed = int(dm.seed) + 7919 * (_lu_count + 1)
 	offers = _roll()
 	if not forced_offers.is_empty():
 		offers = _forced(forced_offers.pop_front(), offers)
@@ -3906,7 +3935,7 @@ func _roll_affix() -> int:
 	var total := 0.0
 	for id in aff:
 		total += float(aff[id].get("weight", 1.0))
-	var r := rng.randf() * total
+	var r := _wave_rng.randf() * total
 	for id in aff:
 		r -= float(aff[id].get("weight", 1.0))
 		if r <= 0.0:
@@ -4430,6 +4459,8 @@ var _boss_due := -2.0
 
 
 func boss_due_t() -> float:
+	if not dm.is_empty():
+		return dm_boss_t
 	if _boss_due == -2.0:
 		_boss_due = -1.0
 		for ev in data.waves.get("events", []):
@@ -4730,7 +4761,12 @@ func ability_ready() -> bool:
 
 
 func stasis_on() -> bool:
-	return ability == "stasis" and ab_t > 0.0
+	return (ability == "stasis" and ab_t > 0.0) or dash_stop_t > 0.0
+
+
+## A second you is fighting (Mitosis, or the daily's Two of You).
+func clone_on() -> bool:
+	return (ability == "mitosis" and ab_t > 0.0) or dm_power.has("clone")
 
 
 ## Damage of an ability hit: scaled like the dash (keeps up with enemy HP).
@@ -4851,7 +4887,7 @@ func _engulf(_dt: float) -> void:
 ## Mitosis: the clone's weapons are yours at `power` damage.
 func _build_clone_weapons() -> void:
 	_clone_w = {}
-	var pw := float(ab.get("power", 0.5))
+	var pw := float(dm_power.get("clone", ab.get("power", 0.5)))
 	for id in wstats:
 		var w: Dictionary = wstats[id].duplicate()
 		if w.has("damage"):
@@ -4892,6 +4928,228 @@ func _clone_weapons(dt: float) -> void:
 	orbit_angle = keep_ang
 	_nova_echo = keep_echo
 	orbit_points = keep_orbs
+
+
+# ========================================================= Today's Strain
+# The daily match (balance.daily, GameData.apply_daily): a fixed wave script of
+# set pieces, a random stage boss every few minutes, one power no other run has,
+# and germs that get faster until you fall. Nothing here runs in other modes.
+
+var dm: Dictionary = {}  # balance.daily ({} = any other run)
+var dm_power: Dictionary = {}
+var dm_boss_t := 0.0  # when the next boss is due
+var bosses_down := 0
+var dash_stop_t := 0.0  # Time Stopper: the germs stand still this long
+var pieces: Array = []  # set pieces under way: {def, t (< 0 while it warns), a, b, c, at, sent}
+var _march := {}  # uid -> how a germ in formation moves until it breaks off
+var _march_end := 0.0
+var _guarded := {}  # uid of a guarded elite -> its position this step
+var _tl_i := 0
+var _dm_boss_n := 0
+var _dm_speed0 := 1.0
+# What comes and what you're offered each have their own dice in the daily, so
+# how you play can't change them. Everywhere else they are the run's own.
+var _wave_rng: RandomNumberGenerator = rng
+var _offer_rng: RandomNumberGenerator = rng
+
+
+func _setup_daily() -> void:
+	dm_power = dm.get("power", {})
+	dm_boss_t = float(dm.boss_every_s)
+	_dm_speed0 = _v_speed
+	_wave_rng = RandomNumberGenerator.new()
+	_wave_rng.seed = int(dm.seed) * 31 + 5
+	_offer_rng = RandomNumberGenerator.new()
+	_offer_rng.seed = int(dm.seed) * 17 + 3
+
+
+## The day's weapon starts evolved, a second one at a middle level.
+func _daily_kit() -> void:
+	var first := str(bal.start_weapon)
+	var second := str(dm.second)
+	owned[first] = Upgrades.max_level(upgrade_defs[first])
+	owned[second] = mini(int(dm.second_level), Upgrades.max_level(upgrade_defs[second]))
+	var ready := [first]
+	if bool(dm_power.get("both_evolved", false)):
+		owned[second] = Upgrades.max_level(upgrade_defs[second])
+		ready.append(second)
+	for id: String in ready:
+		if evolution_defs.has(id):
+			evolved[id] = evolution_defs[id].id
+			_evo_announced[id] = true
+
+
+## The daily's germs toughen by a factor every minute (1.0 in any other run):
+## the shared cell outgrows anything that only adds up.
+func _daily_growth(key: String) -> float:
+	return pow(float(dm.growth[key]), time / 60.0) if dm.has("growth") else 1.0
+
+
+func _update_daily_power(dt: float) -> void:
+	if dash_stop_t > 0.0:
+		dash_stop_t = maxf(0.0, dash_stop_t - dt)
+		if dash_stop_t <= 0.0:
+			for i in e_knock.size():
+				e_knock[i] = Vector2.ZERO  # shoves built up while they stood still don't fling them
+	if dm_power.has("clone"):
+		var side := p_facing.orthogonal() if p_facing != Vector2.ZERO else Vector2.UP
+		if clone_pos == Vector2.ZERO:
+			clone_pos = p_pos + side * 80.0
+		clone_pos = _in_dish(clone_pos.lerp(p_pos + side * 85.0, 1.0 - exp(-6.0 * dt)), p_radius)
+
+
+func _update_daily(dt: float) -> void:
+	var sp: Dictionary = dm.speed
+	_v_speed = _dm_speed0 * (1.0 + minf(float(sp.max), maxf(0.0, time - float(sp.from_s)) / 60.0 * float(sp.per_min)))
+	if time >= dm_boss_t and boss_arrive_t <= 0.0:
+		if boss_index >= 0:
+			dm_boss_t = time + 5.0  # the last one still lives: the next waits for her
+		else:
+			dm_boss_t = maxf(dm_boss_t, floorf(time / float(dm.boss_every_s)) * float(dm.boss_every_s)) + float(dm.boss_every_s)
+			_daily_boss()
+	var tl: Array = dm.timeline
+	while _tl_i < tl.size() and time >= float(tl[_tl_i].t):
+		var e: Dictionary = tl[_tl_i]
+		_tl_i += 1
+		var def: Dictionary = dm.pieces[int(e.piece)]
+		pieces.append({"def": def, "t": -float(def.warn_s), "a": float(e.a), "b": float(e.b), "c": float(e.c), "at": p_pos, "sent": 0})
+		_emit({"type": "set_piece", "id": str(def.id), "name": str(def.name), "tip": str(def.tip)})
+	for k in range(pieces.size() - 1, -1, -1):
+		pieces[k].t = float(pieces[k].t) + dt
+		if float(pieces[k].t) >= 0.0 and _run_piece(pieces[k]):
+			pieces.remove_at(k)
+	if not _march.is_empty():
+		if time > _march_end:
+			_march.clear()
+		_guarded.clear()
+		for i in e_elite.size():
+			if e_elite[i] == 1 and e_hp[i] > 0.0:
+				_guarded[e_uid[i]] = e_pos[i]
+
+
+## The next stage boss takes the boss's place in this run's own data.
+func _daily_boss() -> void:
+	var bs: Dictionary = dm.bosses[_dm_boss_n % dm.bosses.size()]
+	_dm_boss_n += 1
+	for k in ["name", "color", "sprite", "sig", "intro"]:
+		boss_def.erase(k)
+		if bs.has(k):
+			boss_def[k] = bs[k]
+	if not boss_def.has("name"):
+		boss_def["name"] = "MOTHER CELL"
+	_boss_slam_cd = float(boss_def.get("slam_every_s", 6.5))
+	_boss_sig_cd = float(bs.get("sig", {}).get("first_s", 5.0))
+	boss_spawn_t = -1.0
+	boss_kill_t = -1.0
+	boss_landed_t = -1.0
+	_land_wave_done = false
+	boss_arrive_t = float(_entrance.get("warn_s", 1.2))
+	var la := Vector2.from_angle(_wave_rng.randf() * TAU)
+	boss_arrive_at = _valid_spawn(p_pos + Vector2(la.x, la.y * float(_entrance.get("y_squash", 0.6))) * float(_entrance.get("dist", 340.0)))
+	_emit({"type": "boss_incoming", "pos": boss_arrive_at})
+
+
+func _piece_count(n: float) -> int:
+	var sc: Dictionary = dm.script
+	var grown := roundi(n * minf(float(sc.grow_max), 1.0 + float(sc.grow_per_min) * time / 60.0))
+	return mini(grown, maxi(int(sc.max_alive) - hostile_count(), roundi(n * 0.5)))
+
+
+## One germ of a set piece: `move` = how it marches (none = it hunts at once).
+func _piece_germ(def: Dictionary, id: String, at: Vector2, move: Dictionary = {}) -> void:
+	_add_enemy(id, at)
+	var i := e_pos.size() - 1
+	var m := float(def.get("hp_mult", 1.0))
+	e_hp[i] *= m
+	e_maxhp[i] *= m
+	if not move.is_empty():
+		_march[e_uid[i]] = move
+		_march_end = maxf(_march_end, float(move.get("until", time + 60.0)))
+
+
+## Sends a set piece's germs; true once all of them are out.
+func _run_piece(pc: Dictionary) -> bool:
+	var def: Dictionary = pc.def
+	var a := float(pc.a)
+	var dir := Vector2.from_angle(a)
+	var id := str(def.enemy)
+	match str(def.id):
+		"rings":
+			for ring: Array in def.rings:
+				var n := _piece_count(float(ring[1]))
+				var gap := int(def.gap)
+				for k in n - gap:  # the gap sits at angle a, the next ring's opposite
+					var at: Vector2 = p_pos + Vector2.from_angle(a + TAU * (k + gap * 0.5 + 0.5) / n) * float(ring[0])
+					_piece_germ(def, id, at, {"to": p_pos, "speed": float(def.speed), "until": time + float(ring[0]) / float(def.speed)})
+				a += PI
+			return true
+		"wall":
+			var n := _piece_count(float(def.count))
+			var hole := roundi(lerpf(n * 0.28, n * 0.72 - float(def.gap), float(pc.b)))
+			var row := dir.orthogonal()
+			for k in n:
+				if k >= hole and k < hole + int(def.gap):
+					continue
+				var at := p_pos - dir * float(def.dist) + row * (k - (n - 1) * 0.5) * float(def.space)
+				_piece_germ(def, id, at, {"v": dir * float(def.speed), "until": time + 1.7 * float(def.dist) / float(def.speed)})
+			return true
+		"stampede":
+			var n := _piece_count(float(def.count)) if int(pc.sent) == 0 else int(pc.n)
+			pc["n"] = n
+			var side := dir.orthogonal()
+			var due := mini(n, ceili(n * minf(1.0, float(pc.t) / float(def.over_s) + 0.05)))
+			while int(pc.sent) < due:
+				pc.sent = int(pc.sent) + 1
+				var off := fposmod(float(pc.b) + int(pc.sent) * 0.618, 1.0) - 0.5
+				_piece_germ(def, id, pc.at - dir * float(def.dist) + side * off * float(def.width), {"v": dir * float(def.speed), "until": time + 1.8 * float(def.dist) / float(def.speed)})
+			return int(pc.sent) >= n
+		"spiral":
+			var n := _piece_count(float(def.count)) if int(pc.sent) == 0 else int(pc.n)
+			pc["n"] = n
+			var due := mini(n, ceili(n * minf(1.0, float(pc.t) / float(def.over_s) + 0.02)))
+			var turn := 1.0 if float(pc.b) < 0.5 else -1.0
+			while int(pc.sent) < due:
+				var q := float(pc.sent) / n
+				pc.sent = int(pc.sent) + 1
+				for arm in 2:
+					if arm == 1 and int(pc.sent) % 2 == 0:
+						continue  # a second, thinner arm across from it
+					_piece_germ(def, id, _valid_spawn(p_pos + Vector2.from_angle(a + PI * arm + turn * TAU * float(def.turns) * q) * float(def.dist)))
+			return int(pc.sent) >= n
+		"guard":
+			var at := _spawn_point()
+			_add_enemy(str(def.elite), at, true)
+			var boss_uid := e_uid[e_uid.size() - 1]
+			_emit({"type": "elite_spawn", "id": str(def.elite), "affix": affix_id(e_pos.size() - 1), "affix2": affix2_id(e_pos.size() - 1)})
+			var n := _piece_count(float(def.count))
+			for k in n:
+				var ang := TAU * k / n
+				_piece_germ(def, id, at + Vector2.from_angle(ang) * float(def.radius), {"of": boss_uid, "a": ang, "r": float(def.radius), "spin": float(def.spin), "until": time + 45.0})
+			return true
+		"eggs":
+			var n := _piece_count(float(def.count))
+			for k in n:
+				var far := lerpf(float(def.radius[0]), float(def.radius[1]), fposmod(float(pc.b) + k * 0.618, 1.0))
+				var at := _valid_spawn(p_pos + Vector2.from_angle(a + TAU * k / n) * far)
+				_piece_germ(def, id, at)
+				_emit({"type": "sac_in", "pos": at})
+			return true
+	return true
+
+
+## How a germ in formation moves this step; it breaks off (and hunts like any
+## other) once its time is up or what it guards is gone.
+func _march_velocity(i: int, pos: Vector2) -> Vector2:
+	var m: Dictionary = _march[e_uid[i]]
+	if time > float(m.until) or (m.has("of") and not _guarded.has(m.of)):
+		_march.erase(e_uid[i])
+		return Vector2.ZERO
+	if m.has("of"):
+		var want: Vector2 = _guarded[m.of] + Vector2.from_angle(float(m.a) + time * float(m.spin)) * float(m.r)
+		return ((want - pos) * 5.0).limit_length(330.0)
+	if m.has("to"):
+		return (m.to - pos).normalized() * float(m.speed)
+	return m.v
 
 
 # ================================================================ the Army
@@ -5074,13 +5332,13 @@ func _dmg_mult() -> float:
 func _base_hp_mult() -> float:
 	if def_on:
 		return (1.0 + float(dcfg.hp_growth_per_wave) * maxi(wave - 1, 0)) * pow(float(dcfg.free_hp_compound), _free_waves())
-	return director.hp_mult(time)
+	return director.hp_mult(time) * _daily_growth("hp_per_min")
 
 
 func _base_dmg_mult() -> float:
 	if def_on:
 		return (1.0 + float(dcfg.damage_growth_per_wave) * maxi(wave - 1, 0)) * pow(float(dcfg.free_damage_compound), _free_waves())
-	return director.damage_mult(time)
+	return director.damage_mult(time) * _daily_growth("dmg_per_min")
 
 
 ## Free Mode waves played so far (compounding difficulty), 0 before.
@@ -5413,7 +5671,7 @@ func _fill_outbreak(elite: bool, boss: bool) -> void:
 		add = float(o.elite_fill)
 	elif boss:
 		add = float(o.boss_fill)
-	outbreak = minf(1.0, outbreak + add)
+	outbreak = minf(1.0, outbreak + add * float(dm_power.get("surge_fill", 1.0)))
 	if outbreak >= 0.9999:  # 120 x (1/120) adds up to 0.99999... in floats
 		outbreak = 1.0
 		_emit({"type": "outbreak_ready"})
@@ -5511,7 +5769,7 @@ func trigger_outbreak() -> bool:
 	if state != "playing" or not outbreak_ready() or p_down > 0.0:
 		return false
 	outbreak = 0.0
-	outbreak_t = float(bal.outbreak.duration_s)  # set first: its kills don't refill the meter
+	outbreak_t = float(bal.outbreak.duration_s) * float(dm_power.get("surge", 1.0))  # set first: its kills don't refill the meter
 	outbreaks += 1
 	# A harmless gold blast: every germ it reaches is coated in gold and pays
 	# outbreak.gild_gold when killed (instead of the usual few cents).
@@ -5538,6 +5796,7 @@ func _frenzy_speed() -> float:
 	var f := float(bal.outbreak.weapon_speed) if outbreak_t > 0.0 else 1.0
 	f *= 1.0 + skill_buff("haste")  # streak buffs
 	f *= sym_weapon_speed  # Symptoms: Fever
+	f *= float(dm_power.get("fire", 1.0))  # today's power: Double Time
 	if perfect_t > 0.0:
 		f *= float(skill.perfect_dodge.get("haste_mult", 1.0))
 	return f
@@ -5566,7 +5825,7 @@ func _update_plague(dt: float) -> void:
 			keep += 1
 	pt_pos.resize(keep)
 	pt_age.resize(keep)
-	if outbreak_t > 0.0 and p_down <= 0.0:
+	if (outbreak_t > 0.0 or dm_power.has("trail")) and p_down <= 0.0:
 		var spacing := float(o.get("trail_spacing", 22.0))
 		if pt_pos.is_empty() or pt_pos[pt_pos.size() - 1].distance_squared_to(p_pos) >= spacing * spacing:
 			pt_pos.append(p_pos)
