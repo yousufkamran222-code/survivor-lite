@@ -118,10 +118,14 @@ func test_bosses_keep_coming_and_the_match_goes_on() -> void:
 	for k in 3:
 		w.time = 180.0 * (k + 1) - 1.0
 		w._tl_i = w.dm.timeline.size()  # only her
-		var o := _drive(w, 5.0, 0.7)
-		got.append_array(o.bosses)
-		check(w.boss_index >= 0, "boss %d is here" % (k + 1))
-		if w.boss_index < 0:
+		var here := false
+		for n in 50:  # (a strong build can finish her soon after she lands)
+			got.append_array(_drive(w, 0.1, 0.7).bosses)
+			here = here or w.boss_index >= 0
+			if here:
+				break
+		check(here, "boss %d is here" % (k + 1))
+		if not here:
 			return
 		w._damage(w.boss_index, 1.0e12, Vector2.ZERO)
 		_drive(w, 0.5, 0.7)
@@ -129,6 +133,19 @@ func test_bosses_keep_coming_and_the_match_goes_on() -> void:
 		check_eq(w.state, "playing", "beating her doesn't end it")
 	check_eq(got.size(), 3)
 	check(got[0] != got[1] and got[1] != got[2], "a different boss each time")
+
+
+func test_grown_germs_dont_one_shot_her() -> void:
+	var w := _world(data(), 0, 3)
+	w.time = 359.0
+	w._tl_i = w.dm.timeline.size()
+	while w.boss_index < 0 and w.time < 364.0:
+		_drive(w, 0.1, 0.7)
+	var hp := w.e_hp[w.boss_index]
+	w._src = "overkill"  # what spills over from a germ grown 100 times over
+	w._damage(w.boss_index, hp, Vector2.ZERO)
+	w._src = "other"
+	check(w.e_hp[w.boss_index] > hp * 0.9, "she shrugs it off")
 
 
 func test_set_pieces_all_run() -> void:
@@ -221,5 +238,8 @@ func test_the_item_of_the_day() -> void:
 	check(w.use_item(0))
 	check(not w.use_item(0), "used up")
 	w.items.boss_down(w)
-	check_eq(str(w.items.slots[0].id), "gumball", "a boss brings it back")
+	check_eq(str(w.items.slots[0].id), "gumball", "a boss brings one more")
+	for k in 5:
+		w.items.boss_down(w)
+	check_eq(int(w.items.slots[0].n), int(d.items.max_uses), "never more than fit")
 	check_eq(w.items.find_in_chest(), "", "nothing else is found in the daily")

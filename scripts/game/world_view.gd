@@ -514,6 +514,34 @@ func consume(events: Array) -> void:
 				_add_splat(ev.pos, float(ev.radius) * 3.4, hc)
 				_add_fx({"kind": "ring", "pos": ev.pos, "r": 150.0, "life": 0.35, "color": Color("#ff4a5e"), "w": 8.0, "a": 0.7}, max_fx + 4)
 				add_shake(4.0)
+			"borer_up":  # out of the floor in a spray of tissue
+				var uc := GameData.color(ev.color)
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius) * 1.25, "life": 0.3, "color": uc.lightened(0.3), "w": 9.0, "a": 0.85}, max_fx + 6)
+				_add_splat(ev.pos, float(ev.radius) * 1.6, uc.darkened(0.3))
+				for n in 9:
+					var ua := -PI / 2.0 + randf_range(-1.3, 1.3)
+					_add_fx({"kind": "dot", "pos": ev.pos, "vel": Vector2(cos(ua), sin(ua)) * randf_range(180, 360), "grav": 700.0, "color": uc, "r": randf_range(4.0, 7.0), "life": 0.5}, max_fx + 12)
+				add_shake(4.0)
+			"borer_dig":
+				_add_splat(ev.pos, 46.0, Color(0.25, 0.14, 0.08))
+			"mimic_wake":
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": 70.0, "life": 0.25, "color": Color("#b56bff"), "w": 7.0, "a": 0.8}, max_fx + 4)
+			"hoarder_eat":
+				_add_fx({"kind": "dot", "pos": ev.pos, "vel": Vector2(0, -90), "color": Color("#ffd166"), "r": 4.0, "life": 0.25}, max_fx)
+			"hoarder_gone":
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": 60.0, "life": 0.35, "color": Color("#ffd166"), "w": 5.0, "a": 0.6}, max_fx + 4)
+				_add_splat(ev.pos, 60.0, Color(0.2, 0.12, 0.1))
+			"hoarder_caught":
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": 150.0, "life": 0.4, "color": Color("#ffd166"), "w": 9.0, "a": 0.9}, max_fx + 6)
+				for n in 10:
+					var ga := TAU * n / 10.0
+					_add_fx({"kind": "dot", "pos": ev.pos, "vel": Vector2.from_angle(ga) * randf_range(160, 300), "color": Color("#ffd166"), "r": 5.0, "life": 0.4}, max_fx + 12)
+				add_shake(4.0)
+			"elite_blink":
+				_add_ghost(ev.pos, int(ev.etype), float(ev.radius))
+				for at: Vector2 in [ev.pos, ev.to]:
+					_add_fx({"kind": "ring", "pos": at, "r": float(ev.r) * (1.2 if at == ev.to else 0.7), "life": 0.28, "color": Color("#c77dff"), "w": 9.0, "a": 0.9}, max_fx + 6)
+				add_shake(3.0)
 			"leech_drink":  # red drops leave you
 				for k in mini(int(ev.n) * 2, 5):
 					var da := randf() * TAU
@@ -2053,13 +2081,13 @@ func _fill_enemies(view: Rect2) -> void:
 	for i in e_pos.size():
 		var p := e_pos[i]
 		var r := e_rad[i]
-		if e_team[i] == 0:  # (before the cull: a Lancer's lane reaches in from off screen)
+		if e_team[i] != 1:  # (before the cull: a Lancer's lane reaches in from off screen)
 			if e_elite[i] == 1:
 				_elites.append(i)
 				_telegraphers.append(i)
 			elif tbeh[e_type[i]] != World.BEH_CHASE:
 				_telegraphers.append(i)
-		if p.x < vx0 - r or p.x > vx1 + r or p.y < vy0 - r or p.y > vy1 + r:
+		if p.x < vx0 - r or p.x > vx1 + r or p.y < vy0 - r or p.y > vy1 + r or e_team[i] == World.TEAM_HIDDEN:
 			continue
 		if e_elite[i] == 1 and e_team[i] == 0:
 			_elite_rings.add(p, (r * 1.25 + ring_wob + 2.0) * 2.0, ring_col)
@@ -2102,7 +2130,7 @@ func _fill_enemies(view: Rect2) -> void:
 				c = c.darkened(0.3)  # about to wake up
 		elif e_flash[i] > 0.0:
 			c = white if flash_mix >= 1.0 else c.lerp(white, flash_mix * (0.6 if world.e_elite[i] == 1 or t == _boss_type else 1.0))
-		elif e_phase[i] == 1 and (tbeh[t] == World.BEH_DASH or tbeh[t] == World.BEH_LEECH):
+		elif e_phase[i] == 1 and (tbeh[t] == World.BEH_DASH or tbeh[t] == World.BEH_LEECH or tbeh[t] == World.BEH_MIMIC):
 			c = c.lerp(white, 0.5 + 0.5 * sin(world.time * 40.0))
 		elif e_stun[i] > 0.0:
 			c = Color("#bdf3ff").lerp(c, 0.15 + 0.15 * sin(_view_t * 18.0))  # Clutch Claim stun: icy flicker
@@ -2140,6 +2168,23 @@ func _fill_enemies(view: Rect2) -> void:
 					pulse *= 1.18
 				elif e_phase[i] == 3:
 					pulse *= 1.12 + 0.12 * sin(_view_t * 15.0 + float(e_uid[i]))
+			elif tbeh[t] == World.BEH_BORER:  # corkscrews into the floor
+				if e_phase[i] == World.BORE_DIG:
+					pulse *= maxf(0.1, world.e_timer[i] / 0.45)
+				elif e_phase[i] == World.BORE_UP and e_stun[i] > 0.0:
+					face += _view_t * 7.0  # dizzy: it spins
+					pulse *= 1.0 + 0.35 * e_stun[i]
+			elif tbeh[t] == World.BEH_MIMIC:
+				if e_phase[i] == World.MIMIC_WAKE:
+					pulse *= 1.12 + 0.06 * sin(_view_t * 45.0)
+				elif e_phase[i] == World.MIMIC_BITE:
+					pulse *= 1.35
+				else:
+					pulse *= 1.0 + 0.09 * sin(_view_t * 13.0)  # panting
+			elif tbeh[t] == World.BEH_HOARDER:
+				if e_phase[i] == 1:  # squeezing out through the floor
+					pulse *= clampf(1.0 + world.e_atimer[i] / 1.3, 0.05, 1.0)
+				asp *= 1.0 + 0.1 * sin(_view_t * 16.0)  # waddles
 			else:  # an Egg Sac grows in, then shivers when it is about to hatch
 				var hd: Dictionary = world.enemy_defs[t]
 				var left := world.e_timer[i]
@@ -2610,7 +2655,7 @@ func _draw_top_layer() -> void:
 				var tp2: Vector2 = f.pos + Vector2(0, -50.0 * k)
 				var a := 1.0 - maxf(0.0, (k - 0.6) / 0.4)
 				var sz := int(f.size)
-				var tw2 := maxf(200.0, sz * 7.0)
+				var tw2 := maxf(200.0, sz * maxf(7.0, f.text.length() * 0.75))  # wide enough for the whole text
 				ci.draw_string_outline(font, tp2 + Vector2(-tw2 / 2.0, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, tw2, _fs(sz), 8, Color(0, 0, 0, 0.7 * a))
 				ci.draw_string(font, tp2 + Vector2(-tw2 / 2.0, 0), f.text, HORIZONTAL_ALIGNMENT_CENTER, tw2, _fs(sz), Color(f.color.lightened(0.4), a))
 			"num":
@@ -2893,6 +2938,48 @@ func _shape_dot(ci: CanvasItem, weapon: String, c: Vector2, r: float, col: Color
 	ci.draw_texture_rect(CosmeticArt.tex(sh), Rect2(c.x - h, c.y - h, h * 2.0, h * 2.0), false, col)
 
 
+## A Borer under the floor: a moving mound with ripples running out of it;
+## before it bursts up, a red ring fills where it will.
+func _draw_borer(ci: CanvasItem, i: int, p: Vector2, r: float) -> void:
+	if world.e_team[i] != World.TEAM_HIDDEN:
+		return
+	var d: Dictionary = world.enemy_defs[world.e_type[i]]
+	var c: Color = enemy_colors[world.e_type[i]]
+	if world.e_phase[i] == World.BORE_WARN:
+		var k := clampf(1.0 - world.e_timer[i] / float(d.warn_s), 0.0, 1.0)
+		var at := world.e_dir[i]
+		var red: Color = pal.player_hurt
+		_dot(ci, at, float(d.burst_r) * k, Color(red, 0.3))
+		Shockwave.draw(ci, at, float(d.burst_r), Color(red, 0.75 + 0.25 * sin(_view_t * 24.0)), 7.0, true)
+		p += Vector2(sin(_view_t * 61.0), cos(_view_t * 53.0)) * 3.0 * k
+	for n in 2:
+		var ph := fmod(_view_t * 1.5 + n * 0.5 + float(world.e_uid[i]) * 0.37, 1.0)
+		Strokes.arc(ci, p, r * (0.9 + 1.7 * ph), 0, TAU, 24, Color(c.lightened(0.35), 0.75 * (1.0 - ph)), 4.0)
+	_dot(ci, p + Vector2(0, 4), r * 1.15, Color(0, 0, 0, 0.35))
+	_dot(ci, p, r * 0.95, Color(c.darkened(0.35), 0.95))
+	_dot(ci, p + Vector2(-0.25, -0.3) * r, r * 0.42, Color(c.lightened(0.2), 0.9))
+
+
+## A Mimic in disguise: a pickup, except that its glow is purple, it blinks
+## now and then, and it hops.
+func _draw_disguise(ci: CanvasItem, i: int, p: Vector2) -> void:
+	if _pickup_tex == null:
+		return
+	var kind: String = World.PICKUP_KINDS[world.mimic_kind(i)]
+	var cell: int = {"heal": 0, "bomb": 1, "vacuum": 2}[kind]
+	var hop := world.e_timer[i] < 0.0 and p.distance_to(world.p_pos) > float(world.enemy_defs[world.e_type[i]].wake_r) * 1.6
+	var q := p + Vector2(0, -12.0 if hop else -4.0 * sin(_view_t * 5.0 + i))
+	var w := 58.0
+	_dot(ci, q, 36.0, Color(enemy_colors[world.e_type[i]], 0.34 + 0.1 * sin(_view_t * 3.0)))
+	_dot(ci, p + Vector2(0, 22), 17.0, Color(0, 0, 0, 0.28))
+	ci.draw_texture_rect_region(_pickup_tex, Rect2(q - Vector2(w, w) / 2.0, Vector2(w, w)), Rect2(cell * 128, 0, 128, 128))
+	if fmod(_view_t + float(world.e_uid[i]) * 0.7, 2.6) < 0.5:  # two eyes open for a moment
+		var look := (world.p_pos - p).normalized() * 2.2
+		for side: float in [-1.0, 1.0]:
+			_dot(ci, q + Vector2(side * 8.0, -3.0), 6.5, Color.WHITE)
+			_dot(ci, q + Vector2(side * 8.0, -3.0) + look, 3.4, Color(0.05, 0.02, 0.08))
+
+
 func _dot(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 	if r <= 0.0:
 		return
@@ -3015,6 +3102,15 @@ func _draw_threats(ci: CanvasItem) -> void:
 				if world.e_aphase[i] == 1:
 					var k := 1.0 - world.e_atimer[i] / maxf(float(aff.volley.windup_s), 0.01)
 					Shockwave.draw(ci, p, r * (2.3 - 0.9 * k), Color(1.0, 0.85, 0.3, 0.5 + 0.5 * k), 7.0)
+			"blink":  # thinning out here, and the ring where it will be
+				if world.e_aphase[i] == 1:
+					var k := 1.0 - world.e_atimer[i] / maxf(float(aff.blink.windup_s), 0.01)
+					var to := world.e_adir[i]
+					var hr := float(aff.blink.hit_r)
+					var vc := Color("#c77dff")
+					_dot(ci, to, hr * k, Color(vc, 0.28))
+					Shockwave.draw(ci, to, hr, Color(vc, 0.75 + 0.25 * sin(t * 24.0)), 7.0, true)
+					Shockwave.draw(ci, p, r * (2.4 - 1.6 * k), Color(vc, 0.8), 6.0)
 			"magnet":
 				if pd < float(aff.magnet.radius):  # only while it pulls you (critic round 3)
 					_draw_pull(ci, p, float(aff.magnet.radius), t)
@@ -3515,7 +3611,19 @@ func _draw_telegraph(ci: CanvasItem, i: int) -> void:
 			var rr := r * _germ_scale + 13.0
 			Strokes.arc(ci, p, rr, 0, TAU, 32, Color(0, 0, 0, 0.35), 7.0)
 			Strokes.arc(ci, p, rr, -PI / 2.0, -PI / 2.0 + TAU * k, 32, Color(c, 0.75 + 0.25 * sin(_view_t * 22.0) if hot else 0.8), 5.0)
-		World.BEH_DASH, World.BEH_LEECH:
+		World.BEH_BORER:
+			_draw_borer(ci, i, p, r)
+		World.BEH_HOARDER:  # the chest on its back, and how long it stays
+			if world.e_adir[i].y == 0.0 and _chest_tex != null:
+				var cw := 46.0
+				var ca := p + Vector2(0, -r * _germ_scale * 1.2 + 3.0 * sin(_view_t * 16.0))
+				ci.draw_texture_rect_region(_chest_tex, Rect2(ca - Vector2(cw, cw) * 0.5, Vector2(cw, cw)), Rect2(256, 256, 128, 128))
+			var stay := clampf(world.e_atimer[i] / float(world.enemy_defs[t].stay_s), 0.0, 1.0)
+			Strokes.arc(ci, p, r * _germ_scale + 14.0, -PI / 2.0, -PI / 2.0 + TAU * stay, 32, Color(Color("#ffd166") if stay > 0.3 else Color("#ff4a5e"), 0.8), 4.0)
+		World.BEH_DASH, World.BEH_LEECH, World.BEH_MIMIC:
+			if world.e_team[i] == World.TEAM_HIDDEN:
+				_draw_disguise(ci, i, p)
+				return
 			if world.e_phase[i] != 1:
 				return
 			var k := clampf(1.0 - world.e_timer[i] / maxf(_windup[t], 0.01), 0.0, 1.0)

@@ -66,7 +66,7 @@ static func make(data: Dictionary, plan: Dictionary, r: int) -> World:
 	w.equip_ability("stasis", int(data.daily.cell.stasis_level))
 	w.emit_events = false
 	if str(plan.get("item", "")) != "":
-		w.set_items(data.items, [plan.item], 500 + r, true)
+		w.set_items(data.items, [plan.item], 500 + r, true, {plan.item: int(data.items.max_uses)})
 	return w
 
 

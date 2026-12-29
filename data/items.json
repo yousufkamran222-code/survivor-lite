@@ -3,7 +3,10 @@
 	"enabled": true,
 	"slots": 2,
 	"max_owned": 99,
-	"_find": "Chance that an elite's chest also holds an item (only while a slot is empty; a stage gives at most find_max).",
+	"_uses": "One run uses at most max_uses of one item (a pocket carries that many of yours), cooldown_s apart. Each pocket has its own cooldown.",
+	"max_uses": 3,
+	"cooldown_s": 18,
+	"_find": "Chance that an elite's chest also holds an item (only while a pocket has room; a stage gives at most find_max).",
 	"find_chance": 0.25,
 	"find_max": 2,
 	"_damage": "Item damage is scaled like the dash (World._ability_power), so it holds up in later stages. A single hit never takes more than boss_max / elite_max of a boss's or elite's max health.",
@@ -11,7 +14,7 @@
 	"elite_max": 0.4,
 	"items": [
 		{
-			"id": "gumball", "name": "Gumball", "price": 150, "color": "#ff7ac8",
+			"id": "gumball", "name": "Gumball", "price": 300, "color": "#ff7ac8",
 			"text": "Germs stick to it. Dash into it to kick it!",
 			"tip": "Dash into it to kick it",
 			"_": "drop_s: falling. It sits for sit_s (germs within lure px drift to it), rolls for roll_s once kicked, and holds max_stuck germs; full, it pops after full_s unless you kick it. radius grows by grow x sqrt(stuck). stick_max_r: bigger germs, elites and bosses are only hit and pushed. burst: damage + per stuck germ within burst_r of its edge.",
@@ -20,7 +23,7 @@
 			"hit": 30, "hit_every_s": 0.5, "knock": 520, "burst": 45, "burst_per": 4, "burst_r": 130, "gems": 14
 		},
 		{
-			"id": "soda", "name": "Shaken Soda", "price": 150, "color": "#4fc3ff",
+			"id": "soda", "name": "Shaken Soda", "price": 300, "color": "#4fc3ff",
 			"text": "Ride the can! Bounce off the edges and send germs flying.",
 			"tip": "Hold on and steer!",
 			"_": "speed px/s, turn rad/s towards where you steer. You bounce off the edges of the screen (the camera holds still) and off elites and bosses; nothing hurts you while you ride. spray: the foam behind the can.",
@@ -28,7 +31,7 @@
 			"edge": 46, "wall": 26, "wall_r": 150, "spray": 9, "spray_r": 62, "spray_every_s": 0.12, "end_r": 190, "end": 40, "grace_s": 0.8
 		},
 		{
-			"id": "coin", "name": "Lucky Coin", "price": 150, "color": "#ffd166",
+			"id": "coin", "name": "Lucky Coin", "price": 300, "color": "#ffd166",
 			"text": "Heads: germs turn to gold. Tails: an angry elite brings a chest.",
 			"tip": "Heads or tails?",
 			"_": "heads: every germ in view is a gold statue for statue_s; walk into it or hit it and it shatters into gold (statue_worth x balance.outbreak.gild_gold each). tails: a hunter lands land_dist away after land_s, elite_speed x as fast, with a chest of chest_items.",

@@ -32,9 +32,9 @@ func test_buying_and_spending() -> void:
 	var p := Profile.new()
 	check(not Items.seen(p) and Items.slots(p, d).is_empty())
 	check(not Items.buy(p, d, "soda", 1), "no gold")
-	p.gold = 200
+	p.gold = 400
 	check(Items.buy(p, d, "soda", 1))
-	check_eq(p.gold, 200 - int(Items.find(d, "soda").price))
+	check_eq(p.gold, 400 - int(Items.find(d, "soda").price))
 	check_eq(Items.count(p, "soda"), 1)
 	check_eq(Items.slots(p, d), ["soda"], "an empty slot takes what you have")
 	check(Items.spend(p, "soda", 2) and not Items.spend(p, "soda", 2))
@@ -122,6 +122,27 @@ func test_each_stage_pays_one_chest() -> void:
 	check_eq(surprises.size(), 3)
 
 
+func test_three_of_a_kind_with_a_cooldown() -> void:
+	var d := data()
+	var w := _world([])
+	w.set_items(d.items, ["coin", "soda"], 5, false, {"coin": 7, "soda": 2})
+	check_eq(int(w.items.slots[0].n), 3, "at most three of yours come along")
+	check_eq(int(w.items.slots[1].n), 2)
+	for k in 3:
+		check(w.use_item(0), "use %d" % (k + 1))
+		check(not w.use_item(0), "not twice in a row")
+		w.items.coin = 0  # no flip: only the clock counts
+		if k == 0:
+			check(w.use_item(1), "the other pocket has its own cooldown")
+			w.items.ride_t = 0.0
+		_run(w, float(d.items.cooldown_s) - 0.5)
+		check(not w.use_item(0), "still cooling down")
+		_run(w, 0.6)
+	check_eq(str(w.items.slots[0].id), "", "all three used")
+	check(not w.items.room_for("coin"), "and none can be found on top")
+	check(w.items.room_for("soda"))
+
+
 func test_finds_fill_an_empty_slot_only() -> void:
 	var w := _world(["soda"])
 	var got := {}
@@ -129,9 +150,13 @@ func test_finds_fill_an_empty_slot_only() -> void:
 		var id := w.items.find_in_chest()
 		if id != "":
 			got[id] = true
-	check_eq(w.items.found, 1, "one empty slot, one find")
-	check(not got.has("soda"), "something you didn't bring")
-	check(not w.items.has_empty())
+	check_eq(w.items.found, int(data().items.find_max), "a stage gives only so many")
+	for s in w.items.slots:
+		check(int(s.n) <= int(data().items.max_uses))
+	var full := _world([])
+	full.set_items(data().items, ["soda", "coin"], 5, false, {"soda": 3, "coin": 3})
+	for k in 100:
+		check_eq(full.items.find_in_chest(), "", "no room, no find")
 
 
 # --------------------------------------------------------------- Gumball

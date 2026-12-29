@@ -96,11 +96,14 @@ static func items(w: World, p: Profile, d: Dictionary) -> void:
 	for it in Items.list(d):
 		Items.give(p, d, str(it.id), 3, 1)
 	if w != null and w.items == null:
-		w.set_items(d.items, Items.slots(p, d), 7)
+		w.set_items(d.items, Items.slots(p, d), 7, false, Items.stock(p))
 	elif w != null:
 		var bring := Items.slots(p, d)
 		for k in w.items.slots.size():
 			w.items.slots[k].id = bring[k % bring.size()]
+			w.items.slots[k].n = int(d.items.max_uses)
+		w.items.cool.clear()
+		w.items.uses.clear()
 
 
 static func chest(w: World, items: int = 3) -> void:

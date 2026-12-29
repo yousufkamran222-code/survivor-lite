@@ -681,6 +681,15 @@ func _draw_item_buttons() -> void:
 		_gloss_disc(self, c, ITEM_R, Color(col.darkened(0.45), 0.92 if ok else 0.45))
 		Strokes.arc(self, c, ITEM_R - 2.0, 0.0, TAU, 40, Color(col, 0.95 if ok else 0.3), 3.0)
 		ItemArt.draw(self, id, c, ITEM_R * 1.55, Color(1, 1, 1, 1.0 if ok else 0.45))
+		var wait := float(it.cool.get(id, 0.0))
+		if wait > 0.0:  # the ring fills up again, with the seconds
+			Strokes.arc(self, c, ITEM_R - 2.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - wait / float(it.cfg.cooldown_s)), 40, col, 5.0)
+			_stext("%d" % ceili(wait), c + Vector2(0, 10), 1, 30.0, 7.0, Color.WHITE)
+		if int(it.slots[k].n) > 1:  # how many are left
+			var at := c + Vector2(ITEM_R * 0.74, -ITEM_R * 0.74)
+			_dot(self, at, 16.0, UiKit.OUTLINE)
+			_dot(self, at, 13.0, col)
+			_stext(str(int(it.slots[k].n)), at + Vector2(0, 7), 1, 20.0, 5.0, Color.WHITE)
 	if it.riding():  # how long the can still has
 		var left := clampf(it.ride_t / float(it.defs.soda.ride_s), 0.0, 1.0)
 		var at := (world.p_pos - cam_pos) * cam_zoom + size / 2.0
@@ -1215,6 +1224,8 @@ func _draw_arrows() -> void:
 	for i in world.e_pos.size():
 		if world.is_elite(i):
 			targets.append([world.e_pos[i], elite_color, false])
+		elif world._tbeh[world.e_type[i]] == World.BEH_HOARDER:
+			targets.append([world.e_pos[i], pal.gem_large, true])  # it has your gems, and a chest
 	if world.boss_index >= 0 and world.boss_index < world.e_pos.size():
 		targets.append([world.e_pos[world.boss_index], GameData.color(str(world.boss_def.get("color", "#ff2d55"))), false, 2.0])  # big: where the fight is
 	if world.def_on:

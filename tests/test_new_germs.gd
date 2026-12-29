@@ -199,8 +199,8 @@ func test_the_new_germs_are_introduced_one_by_one_and_only_in_the_campaign() -> 
 				fresh += 1
 				check(g.has("at") and float(g.from) > float(g.at), "%s first walks in alone" % g.enemy)
 			met[g.enemy] = true
-		check(fresh <= 1, "%s: one new germ at a time" % st.id)
-	check_eq(met.size(), 3)
+		check(fresh <= (2 if st.id == "blood" else 1), "%s: one new germ at a time (the rare Hoarder comes with the Leech)" % st.id)
+	check_eq(met.size(), 6)
 	check(not GameData.apply_stage(d, 0).waves.elites.affixes.has("burst"), "no Burster in the first stage")
 	check(GameData.apply_stage(d, 1).waves.elites.affixes.has("burst"))
 

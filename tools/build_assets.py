@@ -258,6 +258,9 @@ DF_FRAME = 64        # px per frame
 DF_CELL_BODY = 0.78  # player body fraction (same as ShapeTextures.CELL_BODY)
 
 
+ROTATES = ("runner", "spitter", "charger", "leech", "borer")  # germs whose whole body turns to face you
+
+
 def _smin(a: np.ndarray, b: np.ndarray, k: float) -> np.ndarray:
     """Smooth union of two signed distances (k = blend width)."""
     h = np.clip(0.5 + 0.5 * (b - a) / k, 0.0, 1.0)
@@ -308,6 +311,21 @@ def _germ_sdf(kind: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     if kind == "leech":      # a slug: thick rubbery body, narrower tail, a sucker for a mouth
         body = _smin(_circ(x, y, 0.42 * B, 0, 0.62 * B), _circ(x, y, -0.3 * B, 0, 0.46 * B), 0.4 * B)
         return _smin(body, _circ(x, y, -0.95 * B, 0, 0.24 * B), 0.35 * B)
+    if kind == "borer":      # a fat grub behind a drill
+        d = _smin(_circ(x, y, -0.12 * B, 0, 0.66 * B), _circ(x, y, -0.72 * B, 0, 0.44 * B), 0.16 * B)
+        h = np.clip((x - 0.4 * B) / (1.02 * B), 0, 1)
+        return np.minimum(d, np.maximum(np.abs(y) - 0.5 * B * (1 - h), np.maximum(0.38 * B - x, x - 1.42 * B)) * 0.9)
+    if kind == "mimic":      # a pillow of a body, squarer than any germ, on two stubby feet
+        q = np.maximum(np.hypot(np.maximum(np.abs(x) - 0.42 * B, 0), np.maximum(np.abs(y + 0.04 * B) - 0.36 * B, 0)) - 0.5 * B, -B)
+        for s in (-1, 1):
+            q = _smin(q, _circ(x, y, s * 0.42 * B, 0.86 * B, 0.2 * B), 0.08 * B)
+        return q
+    if kind == "hoarder":    # a stuffed bag with bulging cheeks and a tied-up top
+        d = np.hypot(x / 1.0, (y - 0.14 * B) / 0.9) - 0.8 * B
+        for s in (-1, 1):
+            d = _smin(d, _circ(x, y, s * 0.72 * B, 0.3 * B, 0.36 * B), 0.1 * B)
+            d = _smin(d, _circ(x, y, s * 0.26 * B, -0.98 * B, 0.16 * B), 0.05 * B)
+        return _smin(d, _circ(x, y, 0, -0.76 * B, 0.2 * B), 0.14 * B)
     if kind == "sac":        # a hanging egg sac, wider at the bottom, on little roots
         d = np.hypot(x / 0.86, (y - 0.06 * B) / 1.0) - B * (0.92 + 0.1 * np.sin(th))
         for k in range(5):
@@ -343,6 +361,9 @@ _GERM_INSIDE = {
     "clump": ([], None, False),
     "leech": ([(-0.35, 0.2, 0.07), (-0.5, -0.16, 0.06), (-0.85, 0.02, 0.07)], None, True),
     "sac": ([(-0.36, 0.2, 0.27), (0.36, 0.1, 0.26), (0.06, 0.6, 0.24), (0.0, -0.4, 0.25)], None, False),
+    "borer": ([(-0.6, 0.24, 0.07), (-0.8, -0.1, 0.06)], None, True),
+    "mimic": ([], None, False),
+    "hoarder": ([(-0.45, 0.62, 0.1), (0.1, 0.78, 0.09), (0.5, 0.56, 0.08)], None, False),
     "boss": ([(-0.5, 0.45, 0.1), (0.3, 0.6, 0.08), (-0.6, -0.3, 0.09), (0.45, -0.55, 0.07), (-0.2, -0.65, 0.06), (0.65, 0.1, 0.06)], (-0.15, 0.05, 0.4), False),
     "boss_clot": ([(-0.35, 0.35, 0.08), (0.3, 0.4, 0.07), (-0.4, -0.3, 0.08), (0.25, -0.4, 0.06)], (-0.05, 0.0, 0.3), False),
     "boss_spore": ([(0.86 * np.cos(2 * np.pi * k / 6 + 0.3), 0.86 * np.sin(2 * np.pi * k / 6 + 0.3), 0.1) for k in range(6)], (-0.1, 0.05, 0.34), False),
@@ -356,7 +377,7 @@ def _germ_frame(kind: str, ang: float, n: int) -> np.ndarray:
     B = DF_BODY
     c = (np.arange(n) + 0.5) / n * 2 - 1
     px, py = np.meshgrid(c, c)
-    rotates = kind in ("runner", "spitter", "charger", "leech")
+    rotates = kind in ROTATES
     ca, sa = np.cos(-ang), np.sin(-ang)
     lx, ly = px * ca - py * sa, px * sa + py * ca  # local: +x faces the target
     sx, sy = (lx, ly) if rotates else (px, py)
@@ -440,7 +461,7 @@ def _vivid_frames(kind: str, ang: float, n: int, rage: bool = False):
     B = DF_BODY
     c = (np.arange(n) + 0.5) / n * 2 - 1
     px, py = np.meshgrid(c, c)
-    rotates = kind in ("runner", "spitter", "charger", "leech")
+    rotates = kind in ROTATES
     ca, sa = np.cos(-ang), np.sin(-ang)
     lx, ly = px * ca - py * sa, px * sa + py * ca  # local: +x faces the target
     sx, sy = (lx, ly) if rotates else (px, py)
@@ -531,6 +552,61 @@ def _vivid_frames(kind: str, ang: float, n: int, rage: bool = False):
             over(0.04, _aa_mask(_circ(lx, ly, ex + 0.3 * er, ey - side * 0.2 * er, 0.55 * er), aa))
             over(0.08, _aa_mask(_seg(lx, ly, (ex - 0.8 * er, ey + side * 1.15 * er), (ex + 1.3 * er, ey + side * 0.3 * er), 0.055 * B), aa))  # brow
         return body_f, np.dstack([np.clip(dv * (1 + 0.7 * gum), 0, 1), dv * (1 - 0.65 * gum), dv * (1 - 0.5 * gum), da * fade])
+    if kind == "borer":  # the drill: pale metal with dark grooves winding round it, two goggle eyes behind
+        h = np.clip((lx - 0.4 * B) / (1.02 * B), 0, 1)
+        drill = np.maximum(np.abs(ly) - 0.5 * B * (1 - h) + 0.09, np.maximum(0.44 * B - lx, lx - 1.3 * B))
+        steel = _aa_mask(drill, aa)
+        over(0.86, steel)
+        over(0.22, steel * (np.mod((lx + 0.45 * ly) / (0.27 * B), 1.0) < 0.36))
+        over(1.0, _aa_mask(_seg(lx, ly, (0.52 * B, -0.2 * B), (0.95 * B, -0.07 * B), 0.03 * B), aa) * steel * 0.9)
+        for side in (-1, 1):
+            ex, ey, er = 0.06 * B, side * 0.3 * B, 0.24 * B
+            ed = _circ(lx, ly, ex, ey, er)
+            over(0.08, _aa_mask(ed - 0.07 * B, aa))
+            over(1.0, _aa_mask(ed, aa))
+            over(0.04, _aa_mask(_circ(lx, ly, ex + 0.36 * er, ey, 0.55 * er), aa))
+        for cx in (-0.44, -0.78):  # its rings
+            over(0.1, np.clip(1 - np.abs(np.hypot(lx - (cx + 0.75) * B, ly) - 0.75 * B) / (0.045 * B), 0, 1) * body * 0.4 * (lx < 0))
+        return body_f, np.dstack([dv, dv, dv, da * fade])
+    if kind == "mimic":  # nearly all mouth: jagged teeth top and bottom, a red throat, one eye bigger than the other
+        gx, gy = np.cos(ang), np.sin(ang)
+        qx, qy = px - 0.07 * B * gx, py - 0.05 * B * gy
+        mouth = np.maximum(np.abs(qx) - 0.66 * B, np.abs(qy - 0.3 * B) - 0.36 * B + 0.14 * B * np.clip(np.abs(qx) / (0.66 * B), 0, 1) ** 2)
+        m = _aa_mask(mouth, aa) * body
+        over(0.06, _aa_mask(mouth - 0.05 * B, aa) * body)
+        over(0.42, m)
+        red = m.copy()
+        zig = np.abs(np.mod(qx / (0.3 * B) + 0.5, 1.0) - 0.5) * 2  # 0 at a tooth's middle
+        for edge, up in ((-0.06, 1), (0.66, -1)):
+            t = (qy - edge * B) * up
+            tooth = _aa_mask(t - 0.25 * B * (1 - zig), aa) * m
+            over(1.0, tooth)
+            red = red * (1 - tooth)
+        for (ex, er) in ((-0.34 * B, 0.27 * B), (0.36 * B, 0.2 * B)):
+            ey = -0.5 * B
+            ed = _circ(qx, qy, ex, ey, er)
+            over(0.08, _aa_mask(ed - 0.06 * B, aa))
+            over(1.0, _aa_mask(ed, aa))
+            over(0.04, _aa_mask(_circ(qx, qy, ex + 0.38 * er * gx, ey + 0.38 * er * gy, 0.5 * er), aa))
+            red = red * (1 - _aa_mask(ed - 0.06 * B, aa))
+        return body_f, np.dstack([np.clip(dv * (1 + 1.1 * red), 0, 1), dv * (1 - 0.6 * red), dv * (1 - 0.35 * red), da * fade])
+    if kind == "hoarder":  # a burglar's mask, shifty eyes, two buck teeth
+        gx, gy = np.cos(ang), np.sin(ang)
+        qx, qy = px - 0.08 * B * gx, py - 0.06 * B * gy
+        band = np.hypot(qx / 1.0, (qy + 0.12 * B) / 0.42) - 0.78 * B
+        over(0.1, _aa_mask(band * 0.6, aa) * body)
+        for side in (-1, 1):
+            ex, ey, er = side * 0.34 * B, -0.12 * B, 0.22 * B
+            over(1.0, _aa_mask(_circ(qx, qy, ex, ey, er), aa))
+            over(0.04, _aa_mask(_circ(qx, qy, ex + 0.45 * er * gx, ey + 0.4 * er * gy, 0.52 * er), aa))
+            tooth = np.maximum(np.abs(qx - side * 0.11 * B) - 0.09 * B, np.abs(qy - 0.42 * B) - 0.14 * B)
+            over(0.08, _aa_mask(tooth - 0.05 * B, aa) * body)
+        for side in (-1, 1):
+            tooth = np.maximum(np.abs(qx - side * 0.11 * B) - 0.09 * B, np.abs(qy - 0.42 * B) - 0.14 * B)
+            over(1.0, _aa_mask(tooth, aa) * body)
+        knot = np.maximum(np.abs(px) - 0.3 * B, np.abs(py + 0.62 * B) - 0.06 * B)
+        over(0.12, _aa_mask(knot, aa) * body * 0.8)  # the string
+        return body_f, np.dstack([dv, dv, dv, da * fade])
     er, ex, eys = 0.23 * B, 0.36 * B, 0.31 * B
     if kind == "swarm":
         er, ex, eys = 0.24 * B, 0.3 * B, 0.3 * B

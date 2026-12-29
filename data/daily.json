@@ -2,7 +2,7 @@
 	"_doc": "Today's Strain (docs/NEXT_LEVEL_PLAN.md section 3; scripts/core/daily.gd, GameData.apply_daily, World \"Today's Strain\"). One endless match a day, the same for everyone: the UTC date picks the organ, the starting weapon, the weapons on offer, one power, two rules and the whole wave script. Raise rules_version whenever a number here (or anything a run depends on) changes, so old times are never compared with new ones.",
 	"enabled": true,
 	"name": "TODAY'S STRAIN",
-	"rules_version": 2,
+	"rules_version": 3,
 	"_launch": "Day #1 (UTC).",
 	"launch": "2026-12-29",
 	"_open": "Opens with the stages.json feature \"strain\".",
@@ -45,7 +45,8 @@
 		{"id": "bloom", "icon": "growth", "text": "Free gems rain down, and germs get faster", "symptom": "bloom"},
 		{"id": "elites", "icon": "skull", "text": "Twice as many elites", "waves": {"elites": {"every_s": 13}}, "balance": {"elite_cap": 5}},
 		{"id": "leeches", "icon": "clot", "text": "Leeches everywhere", "timed": {"enemy": "leech", "from": 20, "every_s": 3.5}},
-		{"id": "sacs", "icon": "incubate", "text": "Egg Sacs keep growing on the floor", "timed": {"enemy": "sac", "from": 20, "every_s": 8}}
+		{"id": "sacs", "icon": "incubate", "text": "Egg Sacs keep growing on the floor", "timed": {"enemy": "sac", "from": 20, "every_s": 8}},
+		{"id": "borers", "icon": "phase", "text": "Borers dig under the floor all match", "timed": {"enemy": "borer", "from": 20, "every_s": 4.5}}
 	],
 	"_overrides": "Merged into the balance after the campaign's own (stages.overrides). No win: her death drops a chest and the match goes on.",
 	"overrides": {
@@ -76,7 +77,7 @@
 	},
 	"_pool_from": "Every germ joins from the start of the match (seconds, by type).",
 	"pool_from": {"swarm": 0, "runner": 8, "spitter": 20, "brute": 25, "charger": 35, "splitter": 45},
-	"timed": [{"enemy": "colony", "from": 40, "every_s": 14}, {"enemy": "leech", "from": 55, "every_s": 9}, {"enemy": "sac", "from": 75, "every_s": 18}],
+	"timed": [{"enemy": "colony", "from": 40, "every_s": 14}, {"enemy": "leech", "from": 55, "every_s": 9}, {"enemy": "sac", "from": 75, "every_s": 18}, {"enemy": "borer", "from": 65, "every_s": 13}, {"enemy": "mimic", "from": 100, "every_s": 28}],
 	"_speed": "Germs get faster for as long as you last: + per_min a minute from from_s (on the ones that arrive after it).",
 	"speed": {"from_s": 90, "per_min": 0.07, "max": 1.0},
 	"_growth": "Germ health and damage multiply by this every minute, on top of the waves' own growth.",
@@ -101,7 +102,8 @@
 		{"id": "wall", "name": "THE WALL", "tip": "Find the gap", "from": 30, "weight": 1.0, "warn_s": 1.0, "enemy": "brute", "count": 21, "space": 66, "gap": 3, "dist": 660, "speed": 135, "hp_mult": 1.0},
 		{"id": "spiral", "name": "SPIRAL", "tip": "Keep turning with it", "from": 30, "weight": 1.0, "warn_s": 0.8, "enemy": "runner", "count": 46, "dist": 560, "turns": 2.5, "over_s": 6.0},
 		{"id": "guard", "name": "ROYAL GUARD", "tip": "Break the ring, then the elite", "from": 60, "weight": 1.0, "warn_s": 0.8, "enemy": "clump", "count": 16, "radius": 130, "spin": 0.9, "elite": "brute"},
-		{"id": "eggs", "name": "EGG FIELD", "tip": "Pop them before they hatch", "from": 60, "weight": 0.9, "warn_s": 0.6, "enemy": "sac", "count": 6, "radius": [260, 400]}
+		{"id": "eggs", "name": "EGG FIELD", "tip": "Pop them before they hatch", "from": 60, "weight": 0.9, "warn_s": 0.6, "enemy": "sac", "count": 6, "radius": [260, 400]},
+		{"id": "heist", "name": "HOARDER HEIST", "tip": "Catch them before they get away", "from": 45, "weight": 0.8, "warn_s": 0.8, "enemy": "hoarder", "count": 4, "radius": 330, "loaded": 7}
 	],
 	"_rewards": "Paid the moment you last that long, each once a day (a retry only adds what you haven't had). kind: gold, genes (gold_if_locked while the Lab is closed), item = one of the day's item to keep, style = the day's cosmetic (gold_if_none when you own them all), chest, badge.",
 	"rewards": [

@@ -161,7 +161,7 @@ func _rules_card() -> Control:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 12)
 		h.add_child(ItemsScreen.Pic.make(str(it.id), 40.0))
-		var l := _text("Free %s, refilled by every boss" % str(it.name), 21, GameData.color(str(it.color)), true)
+		var l := _text("%d free %ss, +1 for every boss" % [int(data.items.max_uses), str(it.name)], 21, GameData.color(str(it.color)), true)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		l.custom_minimum_size.x = 400

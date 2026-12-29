@@ -164,7 +164,7 @@ func _run_sections() -> void:
 	_add(g, "Kill every germ", func() -> void: Cheats.kill_all(w), false, "danger")
 	_add(g, "Mother Cell (boss)", func() -> void: Cheats.spawn(w, "boss"))
 	_add(g, "Elite (random affix)", func() -> void: Cheats.spawn(w, _elite_type(), 1, true))
-	for affix in ["charge", "brood", "volley", "magnet", "burst"]:
+	for affix in ["charge", "brood", "volley", "magnet", "burst", "blink"]:
 		var a: String = affix
 		_add(g, "Elite: " + a, func() -> void: Cheats.spawn(w, _elite_type(), 1, true, a))
 	_add(g, "Ring of 30 swarmers", func() -> void: Cheats.spawn(w, "swarm", 30))
@@ -174,6 +174,9 @@ func _run_sections() -> void:
 	_add(g, "Colony", func() -> void: Cheats.spawn(w, "colony"))
 	_add(g, "3 leeches", func() -> void: Cheats.spawn(w, "leech", 3))
 	_add(g, "Egg sac", func() -> void: Cheats.spawn(w, "sac"))
+	_add(g, "2 borers", func() -> void: Cheats.spawn(w, "borer", 2))
+	_add(g, "Mimic", func() -> void: Cheats.spawn(w, "mimic"))
+	_add(g, "Hoarder", func() -> void: Cheats.spawn(w, "hoarder"))
 	_add(g, "Pickup: vacuum", func() -> void: Cheats.pickup(w, "vacuum"))
 	_add(g, "Pickup: heal", func() -> void: Cheats.pickup(w, "heal"))
 	_add(g, "Pickup: bomb", func() -> void: Cheats.pickup(w, "bomb"))

@@ -45,7 +45,7 @@ func setup(game_data: Dictionary, palette: Dictionary, gold_pill: Control, back:
 	custom_minimum_size = Vector2(1180 if UiKit.wide else 640, 0)
 	add_theme_constant_override("separation", 14)
 	add_child(UiKit.header("ITEMS", pal.ui_accent, back, [wallet]))
-	var hint := UiKit.label("Two go with you into a stage. Using one uses it up.", 22, Color(pal.text, 0.75))
+	var hint := UiKit.label("Bring two kinds into a stage, up to %d of each. Using one uses it up." % int(data.items.max_uses), 22, Color(pal.text, 0.75))
 	add_child(hint)
 	_grid = GridContainer.new()
 	_grid.columns = 3 if UiKit.wide else 1

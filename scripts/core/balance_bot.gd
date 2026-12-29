@@ -41,8 +41,8 @@ func move(w: World) -> Vector2:
 	for i in w.e_pos.size():
 		if w.e_team[i] == 1:
 			continue  # our own allies are not a threat
-		if w.e_phase[i] == 3 or w._tbeh[w.e_type[i]] == World.BEH_SAC:
-			continue  # a clinging Leech goes with you, an Egg Sac is harmless
+		if _harmless(w, i):
+			continue
 		var off := w.p_pos - w.e_pos[i]
 		var d2 := off.length_squared()
 		if d2 < dr2:
@@ -53,6 +53,10 @@ func move(w: World) -> Vector2:
 		var d2 := off.length_squared()
 		if d2 < 120.0 * 120.0:
 			away += off / maxf(d2, 64.0) * 2.0
+	for ring in _rings(w):  # a Borer or a Blinker is about to come up here
+		var off: Vector2 = w.p_pos - ring[0]
+		if off.length() < float(ring[1]) + 30.0:
+			away += (off.normalized() if off.length_squared() > 1.0 else Vector2.RIGHT) * 0.05
 	# Telegraphs (like a player reacting): step out of the Mother Cell's slam
 	# circle and sideways out of a winding-up Rammer's charge lane.
 	if w.boss_slam == 1:
@@ -170,9 +174,31 @@ func move(w: World) -> Vector2:
 	return dir
 
 
-## The Egg Sac to go and pop (players see it swell), INF = none near.
+## A clinging Leech goes with you; Egg Sacs and Hoarders never hurt; what is
+## under the floor or in disguise can't be seen for what it is.
+func _harmless(w: World, i: int) -> bool:
+	var beh := w._tbeh[w.e_type[i]]
+	return (w.e_phase[i] == 3 and beh == World.BEH_LEECH) or beh == World.BEH_SAC or beh == World.BEH_HOARDER or w.e_team[i] == World.TEAM_HIDDEN
+
+
+## The warning rings on the floor: [centre, radius, which germ].
+func _rings(w: World) -> Array:
+	var out := []
+	for i in w.e_pos.size():
+		if w.e_team[i] == World.TEAM_HIDDEN and w.e_phase[i] == World.BORE_WARN:
+			out.append([w.e_dir[i], float(w.enemy_defs[w.e_type[i]].burst_r), w.e_uid[i]])
+		elif w.e_elite[i] == 1 and w.e_aphase[i] == 1 and w.affix_id(i) == "blink":
+			out.append([w.e_adir[i], float(w.elite_cfg.affixes.blink.hit_r), w.e_uid[i]])
+	return out
+
+
+## Where to go for something worth it: the Egg Sac to pop (players see it
+## swell), a Hoarder to chase, a "pickup" that may be a Mimic. INF = none near.
 func _sac(w: World) -> Vector2:
 	for i in w.e_pos.size():
+		var beh := w._tbeh[w.e_type[i]]
+		if (beh == World.BEH_HOARDER or (beh == World.BEH_MIMIC and w.e_team[i] == World.TEAM_HIDDEN)) and w.e_hp[i] > 0.0 and w.e_pos[i].distance_to(w.p_pos) < 420.0:
+			return w.e_pos[i]
 		if w._tbeh[w.e_type[i]] == World.BEH_SAC and w.e_hp[i] > 0.0 and w.e_pos[i].distance_to(w.p_pos) < 480.0:
 			var off := w.p_pos - w.e_pos[i]
 			return w.e_pos[i] + off.normalized() * 70.0
@@ -203,7 +229,7 @@ func move_as(w: World) -> Vector2:
 	_next = w.time + 0.3
 	var away := Vector2.ZERO
 	for i in w.e_pos.size():
-		if w.e_team[i] != 0 or w.e_phase[i] == 3 or w._tbeh[w.e_type[i]] == World.BEH_SAC:
+		if w.e_team[i] != 0 or _harmless(w, i):
 			continue
 		var off := w.p_pos - w.e_pos[i]
 		var gap := off.length() - w.e_rad[i]  # to its edge, not its centre (a boss is 84 px wide)
@@ -223,6 +249,10 @@ func move_as(w: World) -> Vector2:
 			away += (off.normalized() if off.length_squared() > 1.0 else Vector2.RIGHT) * 0.1
 	else:
 		_slam_seen = false
+	for ring in _rings(w):  # rings under your own feet: noticed two times in three
+		var off: Vector2 = w.p_pos - ring[0]
+		if off.length() < float(ring[1]) + 20.0 and (int(ring[2]) * 7) % 3 != 0:
+			away += (off.normalized() if off.length_squared() > 1.0 else Vector2.RIGHT) * 0.05
 	if away != Vector2.ZERO:
 		_dir = away.normalized()
 		if away.length() > 0.02 and rng.randf() < 0.5:

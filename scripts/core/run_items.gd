@@ -17,7 +17,8 @@ const SRC := "items"  # damage and kills are credited to this
 
 var defs := {}  # id -> its numbers
 var cfg: Dictionary = {}
-var slots: Array = []  # {"id": "" = empty, "free": the daily's own}
+var slots: Array = []  # {"id": "" = empty, "n": how many are left, "free": the daily's own}
+var cool := {}  # id -> seconds until the next one
 var view_half := Vector2(360, 640)  # half of what the screen shows, in world px (Main)
 var refill := ""  # the daily: this item comes back each time a boss falls
 var found := 0
@@ -60,15 +61,16 @@ var statues := {}  # uid -> true
 var hunter := -1  # uid of the elite that carries the chest
 
 
-func _init(items_cfg: Dictionary, bring: Array, seed_value: int, free: bool = false) -> void:
+## `have` = id -> how many you own (one of each when it isn't given).
+func _init(items_cfg: Dictionary, bring: Array, seed_value: int, free: bool = false, have: Dictionary = {}) -> void:
 	cfg = items_cfg
 	for it in cfg.items:
 		defs[str(it.id)] = it
 	rng.seed = seed_value * 49979687 + 13
 	for id in bring:
-		slots.append({"id": str(id), "free": free})
+		slots.append({"id": str(id), "n": clampi(int(have.get(id, 1)), 1, int(cfg.max_uses)), "free": free})
 	while slots.size() < int(cfg.slots) and not free:
-		slots.append({"id": "", "free": false})
+		slots.append({"id": "", "n": 0, "free": false})
 	if free and not bring.is_empty():
 		refill = str(bring[0])
 
@@ -81,9 +83,23 @@ func has_empty() -> bool:
 	return slots.any(func(s: Dictionary) -> bool: return s.id == "")
 
 
-## Can this slot be used now? One of each kind at a time.
+func slot_of(id: String) -> int:
+	for k in slots.size():
+		if slots[k].id == id:
+			return k
+	return -1
+
+
+## Room for one more of this item: this run's uses and what's in the pocket
+## never pass max_uses.
+func room_for(id: String) -> bool:
+	var k := slot_of(id)
+	return int(uses.get(id, 0)) + (int(slots[k].n) if k >= 0 else 0) < int(cfg.max_uses) and (k >= 0 or has_empty())
+
+
+## Can this slot be used now? One of each kind at a time, cooldown_s apart.
 func ready(w: World, k: int) -> bool:
-	if k < 0 or k >= slots.size() or slots[k].id == "" or w.state != "playing" or w.p_down > 0.0 or w._cure_t >= 0.0:
+	if k < 0 or k >= slots.size() or slots[k].id == "" or w.state != "playing" or w.p_down > 0.0 or w._cure_t >= 0.0 or cool.has(slots[k].id):
 		return false
 	match str(slots[k].id):
 		"gumball":
@@ -100,7 +116,10 @@ func use(w: World, k: int) -> bool:
 		return false
 	var id := str(slots[k].id)
 	var free := bool(slots[k].free)
-	slots[k].id = ""
+	slots[k].n = int(slots[k].n) - 1
+	if slots[k].n <= 0:
+		slots[k].id = ""
+	cool[id] = float(cfg.cooldown_s)
 	uses[id] = int(uses.get(id, 0)) + 1
 	match id:
 		"gumball":
@@ -115,33 +134,39 @@ func use(w: World, k: int) -> bool:
 	return true
 
 
-## An elite's chest: sometimes an item for an empty slot ("" = not this time).
+## An elite's chest: sometimes an item for a pocket with room ("" = not this time).
 func find_in_chest() -> String:
-	if refill != "" or found >= int(cfg.find_max) or not has_empty() or rng.randf() >= float(cfg.find_chance):
+	if refill != "" or found >= int(cfg.find_max) or not defs.keys().any(room_for) or rng.randf() >= float(cfg.find_chance):
 		return ""
-	var have := slots.map(func(s: Dictionary) -> String: return str(s.id))
-	var pool := defs.keys().filter(func(id: String) -> bool: return not have.has(id))
-	if pool.is_empty():
-		return ""
+	var pool := defs.keys().filter(room_for)
 	var id := str(pool[rng.randi() % pool.size()])
-	for s in slots:
-		if s.id == "":
-			s.id = id
-			break
+	_add(id)
 	found += 1
 	return id
 
 
-## The daily: its item comes back when a boss falls.
+func _add(id: String) -> void:
+	var k := slot_of(id)
+	if k < 0:
+		k = slot_of("")
+	slots[k].id = id
+	slots[k].n = int(slots[k].n) + 1
+
+
+## The daily: one more of its item when a boss falls.
 func boss_down(w: World) -> void:
-	if refill == "" or slots.is_empty() or slots[0].id != "":
+	if refill == "" or slots.is_empty() or int(slots[0].n) >= int(cfg.max_uses):
 		return
-	slots[0].id = refill
+	_add(refill)
 	w._emit({"type": "item_back", "id": refill, "slot": 0})
 
 
 func step(w: World, dt: float) -> void:
 	held.clear()
+	for id in cool.keys():
+		cool[id] -= dt
+		if cool[id] <= 0.0:
+			cool.erase(id)
 	if ball > 0:
 		_step_ball(w, dt)
 	if coin > 0:

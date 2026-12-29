@@ -1063,7 +1063,7 @@ func _handle_events(events: Array) -> void:
 				Sfx.vibrate(40)
 			"elite_spawn":
 				Sfx.play("elite", 0.0)
-				var affs: Dictionary = data.waves.elites.get("affixes", {})
+				var affs: Dictionary = world.elite_cfg.get("affixes", {})  # (the run's own: the campaign has more than the rest)
 				var an := str(affs.get(str(ev.get("affix", "")), {}).get("name", ""))
 				var an2 := str(affs.get(str(ev.get("affix2", "")), {}).get("name", ""))  # W6 Twin affixes
 				if an2 != "":
@@ -1135,6 +1135,35 @@ func _handle_events(events: Array) -> void:
 				if nl < 4 and int(ev.n) == 1:  # what to do about it, the first few times
 					Save.profile.settings["seen_leech"] = nl + 1
 					view.float_text(world.p_pos + Vector2(0, -world.p_radius - 60.0), "DASH TO SHAKE IT OFF", Color("#b8ff2e"), 32)
+			"borer_warn":
+				Sfx.play("chest_rattle", 0.05, 0.6)
+			"borer_dig":
+				Sfx.play("chest_rattle", 0.05, 0.85)
+			"borer_up":
+				Sfx.play("crunch", 0.05, 0.75)
+				Sfx.vibrate(40)
+			"mimic_wake":
+				Sfx.play("clank", 0.05, 1.3)
+				Sfx.vibrate(40)
+				view.float_text(ev.pos + Vector2(0, -56), "IT'S A MIMIC!", Color("#d9a6ff"), 32)
+			"hoarder_eat":
+				Sfx.play("gulp", 0.1, 1.7)
+			"hoarder_leave":
+				view.float_text(ev.pos + Vector2(0, -60), "BYE BYE!", Color("#ffd166"), 30)
+				Sfx.play("deny", 0.0, 1.3)
+			"hoarder_gone":
+				Sfx.play("vacuum", 0.0, 1.5)
+				if float(ev.xp) >= 1.0:
+					hud.toast("The Hoarder got away with your gems", Color("#ffb3a0"), 1.8, 26.0)
+			"hoarder_caught":
+				Sfx.play("pop_coin", 0.0, 0.8)
+				Sfx.play("chest_burst", 0.0, 1.1)
+				Sfx.vibrate(80)
+				hitstop = maxf(hitstop, 0.07)
+				view.float_text(ev.pos + Vector2(0, -60), "CAUGHT! +%d XP" % roundi(float(ev.xp)), Color("#ffd166"), 36)
+			"elite_blink":
+				Sfx.play("neural", 0.0, 0.85)
+				Sfx.vibrate(40)
 			"sac_hatch":
 				Sfx.play("bomb", 0.05, 1.7)
 				Sfx.vibrate(50)
@@ -6859,9 +6888,9 @@ func _bring_items() -> void:
 		return
 	if not _daily.is_empty():
 		if str(_daily.get("item", "")) != "":
-			world.set_items(data.items, [_daily.item], world.rng.seed, true)
+			world.set_items(data.items, [_daily.item], world.rng.seed, true, {_daily.item: int(data.items.max_uses)})
 	elif Items.seen(Save.profile):
-		world.set_items(data.items, Items.slots(Save.profile, data), world.rng.seed)
+		world.set_items(data.items, Items.slots(Save.profile, data), world.rng.seed, false, Items.stock(Save.profile))
 	hud.item_hint = world.items != null and not bool(Save.profile.settings.get("used_item", false))
 	_item_told = false
 
@@ -6897,7 +6926,7 @@ func _on_item_event(ev: Dictionary) -> void:
 			Save.write()
 			Analytics.event("item_found", {"id": ev.id})
 		"item_back":
-			hud.toast("%s IS BACK!" % str(world.items.defs[ev.id].name).to_upper(), GameData.color(str(world.items.defs[ev.id].color)), 2.0, 34.0)
+			hud.toast("+1 %s!" % str(world.items.defs[ev.id].name).to_upper(), GameData.color(str(world.items.defs[ev.id].color)), 2.0, 34.0)
 			Sfx.play("upgrade", 0.0, 1.2)
 		"gum_land":
 			Sfx.play("thump", 0.0, 0.8)

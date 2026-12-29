@@ -9,7 +9,7 @@ Yousuf's list: more and nastier enemies, a hard daily match, clearer level-up ca
 | 2 | Enemies, batch 1: Colony, Leech, Egg Sac, Burster elite: **done 2026-12-28** (waiting for his playtest) |
 | 3 | The daily match, Today's Strain: **done 2026-12-29** (waiting for his playtest) |
 | 4 | Victory chests + the first three items (Gumball, Shaken Soda, Lucky Coin): **done 2026-12-29** (waiting for his playtest) |
-| 5 | Enemies, batch 2: Borer, Mimic, Hoarder, Blinker elite |
+| 5 | Enemies, batch 2: Borer, Mimic, Hoarder, Blinker elite: **done 2026-12-29** (waiting for his playtest) |
 | 6 | Dash attacks: 3-weapon test, then the rest if he likes it |
 | 7 | The other three items |
 | 8 | Multiplayer, M1 onwards (section 6), on its own branch |
@@ -54,6 +54,16 @@ Cards go first because they are the smallest and the only item from real feedbac
 - *Limits:* at most 4 Colonies, 6 Leeches and 2 Egg Sacs alive; pops stop adding germs at `max_alive` + 20.
 - *Account sim, 9 new accounts, tries per stage (1-5, Relapse 1-5):* before 1.0, 1.9, 2.4, 1.7, 2.4, 2.1, 1.2, 1.9, 1.8, 2.1 (77.5 min to clear all, 43.9k gold); after 1.1, 1.9, 2.6, 1.6, 1.4, 1.6, 1.4, 2.0, 1.8, 1.8 (71.3 min, 41.9k gold). About the same difficulty; the bot answers these germs by rule, so only his playtest says how nasty they feel. The germs' own hits rarely end a run.
 - *Performance:* +1.9% of our code's ms in the late fight, same draw calls. The germ atlas is 1024x1536.
+
+**Batch 2 built (2026-12-29), campaign and daily** (`tests/test_new_germs_2.gd`):
+- *Where:* Borer from the Gut (first at 0:30), Mimic from the Brain (0:25), Hoarder from the Bloodstream (1:25, then about every 80 s), Blinker elites from the Lungs; every Relapse has all of them. In the daily: Borers and Mimics on the clock, a HOARDER HEIST set piece (4 at once, one with a chest) and a day rule with Borers all match.
+- *Hidden germs* (`World.TEAM_HIDDEN`): under the floor or in disguise nothing can aim at, hit or touch them; they still count toward their cap.
+- *Borer:* a mound with ripples follows you, a red ring fills for 0.85 s, it bursts up (16 damage) and is dizzy for 1.1 s: hit it then. Walking on, in any direction, is enough to be missed.
+- *Mimic:* a pickup with a purple glow that blinks and hops closer. Step close and it shows its teeth, lunges once and pants. Beaten, it drops the pickup it looked like.
+- *Hoarder:* harmless; eats loose gems, swells and slows down, leaves after 17 s. Caught: 1.5x the XP it ate and a chest. An arrow points to it off screen.
+- *Blinker:* a purple ring shows where it will appear (0.8 s), beside you.
+- *Account sim, 8 new accounts, tries per stage (1-5, Relapse 1-5):* 1.1, 2.4, 1.5, 2.0, 1.5, 1.6, 1.4, 1.4, 1.8, 2.0 (16.6 runs, 67 min to clear all, 39k gold). With Borers every 12 s the Relapses took 2.8-4 tries, so there they come every 17 s. Daily, average player, 12 days: 2:50-5:16, median about 3:15 (before 3:40).
+- *Performance:* SIM_PERF The germ atlas is 1024x1920 (15 germs, the cap of rule 8: a 16th needs a talk).
 
 ## 3. The daily match (working name: **Today's Strain**)
 One hard, endless match a day, the same for everyone. No boss to win: how long can you last?
@@ -107,6 +117,8 @@ One hard, endless match a day, the same for everyone. No boss to win: how long c
 - **Gumball:** 60 germs fill it, then it waits 4 s for a last kick before it pops by itself. Elites and bosses don't stick, they get hit. **Soda:** you can't be hurt and can't dash while riding; the camera holds still so the screen's edges are the walls. **Coin:** heads pays about 45-150 gold (price 150, half the flips), so it can't be farmed.
 - **The daily** has a free item of the day, the same for everyone, refilled by every boss; the 3:00 reward is that item to keep.
 - An item found in an elite's chest is in your pocket at once (at most 2 a run).
+- **Changed the same day (his note):** every item costs 300, a pocket holds up to 3 of a kind and all 3 can be used in one run, 18 s apart (`max_uses`, `cooldown_s`; the button shows how many are left and the seconds). The daily gives 3 of the item of the day, and each boss one more.
+- **Found while testing that:** in the daily, damage that spills over from germs (their health grows 2.2x a minute) could one-shot a boss from about 6:00 on. It no longer grows against bosses (`GROWN_SRC`).
 - **Sims:** 4 whole new accounts (average-player bot) with and without items: 15.8 runs to clear all ten stages both times (1.0-2.3 tries per stage), 65 vs 64 min, 2,620 vs 2,420 gold a run (26 items used per account). Items are fun, not needed. Daily with its free item: median 4:12 over 12 days (3:07-5:33; before 4:10). Perf (step 4 against the commit before it, same machine): no measurable cost without an item in use, +6.9% in all against the accepted baseline on CI (limit 10%); in use: +3 to +7 draw calls and about 0.1 ms (coin), 0.2 ms (a full gumball), 0.4 ms (soda) a frame.
 
 ## 5. Combat: dash attacks (he said yes to the test, 2026-12-28)

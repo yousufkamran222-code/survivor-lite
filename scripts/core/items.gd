@@ -81,6 +81,14 @@ static func slots(p: Profile, d: Dictionary) -> Array:
 	return out
 
 
+## id -> how many you own, for RunItems.
+static func stock(p: Profile) -> Dictionary:
+	var out := {}
+	for id in p.items:
+		out[id] = count(p, id)
+	return out
+
+
 ## Puts an item you own into the slots; with both taken it replaces the first
 ## (the one chosen longest ago).
 static func bring(p: Profile, d: Dictionary, id: String) -> bool:
@@ -175,6 +183,8 @@ static func validate(d: Dictionary, errors: Array) -> void:
 			errors.append("items: '%s' does nothing in RunItems" % it.id)
 		if int(it.price) <= 0 or str(it.text) == "":
 			errors.append("items: '%s' needs a price and a text" % it.id)
+	if int(c.get("max_uses", 0)) < 1 or float(c.get("cooldown_s", -1.0)) < 0.0:
+		errors.append("items: needs max_uses and cooldown_s")
 	for id in c.chests.first:
 		if not ids.has(id):
 			errors.append("items chests: unknown first item '%s'" % id)

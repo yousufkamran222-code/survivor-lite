@@ -56,16 +56,19 @@ func _initialize() -> void:
 			var w := World.new(sd, (seed0 + a) * 1000 + r, Progression.run_bonus(data, p.meta_levels, p.lab))
 			w.emit_events = false
 			if args.has("items") and Items.seen(p):
-				w.set_items(data.items, Items.slots(p, data), (seed0 + a) * 1000 + r)
+				w.set_items(data.items, Items.slots(p, data), (seed0 + a) * 1000 + r, false, Items.stock(p))
 			if Campaign.feature_open(data, p, "stasis", p.virulence_cleared("classic")):
 				var ab := p.equipped_ability(data.lab)
 				w.equip_ability(ab if ab != "" else "stasis", maxi(Lab.ability_level(data.lab, p.lab, ab), 1))
-			var had: Array = w.items.slots.map(func(s: Dictionary) -> String: return str(s.id)) if w.items != null else []
+			var had := {}
+			if w.items != null:
+				for s in w.items.slots:
+					had[s.id] = int(s.n)
 			var arrived := _play(w, skill)
 			if w.items != null:  # what's gone is spent, what was found and not used is kept
 				for id in w.items.defs:
-					var left: int = w.items.slots.filter(func(s: Dictionary) -> bool: return s.id == id).size()
-					var d_n: int = left - had.count(id)
+					var at: int = w.items.slot_of(id)
+					var d_n: int = (int(w.items.slots[at].n) if at >= 0 else 0) - int(had.get(id, 0))
 					for q in absi(d_n):
 						if d_n < 0:
 							Items.spend(p, id, r)

@@ -25,10 +25,24 @@ const BEH_DASH := 2
 const BEH_BOSS := 3
 const BEH_LEECH := 4  # campaign germs (World "New germs"): leaps, clings and drinks
 const BEH_SAC := 5  # ... sits, swells and hatches
-const BEHAVIORS := {"chase": BEH_CHASE, "ranged": BEH_RANGED, "dash": BEH_DASH, "boss": BEH_BOSS, "leech": BEH_LEECH, "sac": BEH_SAC}
+const BEH_BORER := 6  # ... digs under the floor and bursts up at your feet
+const BEH_MIMIC := 7  # ... sits there looking like a pickup, then bites
+const BEH_HOARDER := 8  # ... eats your gems and runs from you
+const BEHAVIORS := {"chase": BEH_CHASE, "ranged": BEH_RANGED, "dash": BEH_DASH, "boss": BEH_BOSS, "leech": BEH_LEECH, "sac": BEH_SAC,
+	"borer": BEH_BORER, "mimic": BEH_MIMIC, "hoarder": BEH_HOARDER}
+const TEAM_HIDDEN := 2  # e_team: a germ under the floor or in disguise. It moves, but nothing can aim at it, hit it or touch it
+const BORE_UP := 0  # e_phase of a Borer: on the floor, digging in, under it, about to burst up
+const BORE_DIG := 1
+const BORE_UNDER := 2
+const BORE_WARN := 4  # (3 is a clinging Leech)
+const MIMIC_SIT := 0  # ... of a Mimic: disguised, showing its teeth, lunging, catching its breath
+const MIMIC_WAKE := 1
+const MIMIC_BITE := 2
+const MIMIC_REST := 4
 ## Elite affixes (waves.elites.affixes): each elite gets one extra threat.
 const AFFIX_NONE := 0
-const AFFIX_IDS := ["", "charge", "brood", "volley", "magnet", "burst"]
+const GROWN_SRC := {"overkill": true, "dash": true, "lysis": true, "lab": true, "ability": true, "power": true}  # damage that keeps up with germ health
+const AFFIX_IDS := ["", "charge", "brood", "volley", "magnet", "burst", "blink"]
 ## Virulence curveballs (crazygamesv3 W6; difficulty.json, GameData.apply_virulence).
 const CURVEBALLS := ["fragments", "shielded", "twin", "regrowth", "commander", "resistance", "daughter"]
 const CB_FRAG := 1  # e_cb flags: a fragment (no XP, never fragments again)
@@ -221,6 +235,9 @@ var hz_life0 := PackedFloat32Array()
 var hz_dmg := PackedFloat32Array()
 var hz_fx := PackedFloat32Array()  # slow: speed mult; acid/burst/zap: share of a germ's max HP
 var p_slow_mult := 1.0  # this step's slow from mucus / clots
+var hoarders_lost := 0  # Hoarders that got away this run
+var hoarders_caught := 0
+var mimics_woken := 0
 var leech_n := 0  # Leeches clinging to you now
 var leech_slow := 1.0  # ... and how much they slow you
 var leech_drunk := 0.0  # health they drank this run
@@ -438,7 +455,7 @@ var e_adir := PackedVector2Array()  # affix aim (charge direction)
 var e_rad := PackedFloat32Array()  # per enemy (elites are bigger)
 var e_spd := PackedFloat32Array()
 var e_elite := PackedByteArray()
-var e_team := PackedByteArray()  # 0 = enemy, 1 = ally (converted, Swarm mode)
+var e_team := PackedByteArray()  # 0 = enemy, 1 = ally (converted, Swarm mode), TEAM_HIDDEN
 var e_life := PackedFloat32Array()  # ally lifetime left
 var e_slow := PackedFloat32Array()  # seconds of Fever Node slow left
 var e_stun := PackedFloat32Array()  # seconds stunned (Clutch Claim): no moving, attacking or contact damage
@@ -1001,9 +1018,10 @@ func can_dash() -> bool:
 
 
 ## Items this run can use: `bring` = item ids for the slots; `free` = the
-## daily's own item (comes back when a boss falls, never from your stock).
-func set_items(cfg: Dictionary, bring: Array, seed_value: int, free: bool = false) -> void:
-	items = RunItems.new(cfg, bring, seed_value, free)
+## daily's own item (one more when a boss falls, never from your stock);
+## `have` = id -> how many you could use.
+func set_items(cfg: Dictionary, bring: Array, seed_value: int, free: bool = false, have: Dictionary = {}) -> void:
+	items = RunItems.new(cfg, bring, seed_value, free, have)
 	var bx := float(bal.perf.get("spawn_box_x", 0.0))
 	if bx > 60.0:
 		items.view_half = Vector2(bx, float(bal.perf.get("spawn_box_y", bx))) - Vector2(60, 60)
@@ -1398,7 +1416,8 @@ func _spawn(dt: float) -> void:
 			for k in n:
 				var at := _valid_spawn(p_pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(float(od.spawn_dist[0]), float(od.spawn_dist[1])))
 				_add_enemy(order.id, at)
-				_emit({"type": "sac_in", "pos": at})
+				if od.behavior != "mimic":  # (that one doesn't announce itself)
+					_emit({"type": "sac_in", "pos": at})
 			continue
 		match order.pattern:
 			"ring":
@@ -1444,7 +1463,7 @@ func _update_purge(dt: float) -> void:
 	var r2 := _purge_r * _purge_r
 	var removed := false
 	for i in range(e_pos.size() - 1, -1, -1):
-		if e_team[i] == 0 and _tbeh[e_type[i]] != BEH_BOSS and e_pos[i].distance_squared_to(_purge_at) < r2:
+		if e_team[i] != 1 and _tbeh[e_type[i]] != BEH_BOSS and e_pos[i].distance_squared_to(_purge_at) < r2:
 			_emit({"type": "kill", "pos": e_pos[i], "color": enemy_defs[e_type[i]].color, "radius": e_rad[i], "elite": e_elite[i] == 1, "gilded": false,
 				"uid": e_uid[i], "src": "other", "etype": e_type[i], "quiet": true})
 			_remove_enemy(i)
@@ -1512,7 +1531,7 @@ func _update_boss_arrival(dt: float) -> void:
 	var prev := _src
 	_src = "other"
 	for i in e_pos.size():
-		if e_team[i] == 0 and _tbeh[e_type[i]] != BEH_BOSS and e_hp[i] > 0.0 and e_pos[i].distance_squared_to(p_pos) < r * r:
+		if e_team[i] != 1 and _tbeh[e_type[i]] != BEH_BOSS and e_hp[i] > 0.0 and e_pos[i].distance_squared_to(p_pos) < r * r:
 			e_cb[i] &= ~CB_SHIELD  # (a Shielded germ's shell doesn't stop her landing)
 			_damage(i, 1.0e6, (e_pos[i] - boss_arrive_at).normalized() * 400.0, false)  # (>= 1e5: past armour and resistances)
 	_src = prev
@@ -1561,8 +1580,6 @@ func _add_enemy(id: String, pos: Vector2, elite: bool = false) -> void:
 	e_maxhp.append(hp)
 	e_flash.append(0.0)
 	e_timer.append(rng.randf_range(0.5, 1.5))
-	if _tbeh[t] == BEH_SAC:
-		e_timer[e_timer.size() - 1] = float(d.hatch_s)
 	if d.has("card") and not _meet.has(t):
 		_meet[t] = false
 	e_phase.append(0)
@@ -1586,6 +1603,21 @@ func _add_enemy(id: String, pos: Vector2, elite: bool = false) -> void:
 	e_affix2.append(AFFIX_NONE)
 	e_atimer2.append(0.0)
 	e_hit_t.append(time)
+	if _tbeh[t] >= BEH_SAC:
+		var n := e_timer.size() - 1
+		match _tbeh[t]:
+			BEH_SAC:
+				e_timer[n] = float(d.hatch_s)
+			BEH_BORER:  # comes in under the floor
+				e_phase[n] = BORE_UNDER
+				e_team[n] = TEAM_HIDDEN
+				e_timer[n] = float(d.under_s)
+			BEH_MIMIC:
+				e_team[n] = TEAM_HIDDEN
+				e_timer[n] = float(d.hop_every_s)
+			BEH_HOARDER:
+				e_timer[n] = 0.0
+				e_atimer[n] = float(d.stay_s)
 	if elite and cb.has("twin"):
 		_twin_affix(e_pos.size() - 1)
 
@@ -1716,7 +1748,7 @@ func _update_enemies(dt: float) -> void:
 			continue
 		var pos := e_pos[i]
 		var tgt := p_pos
-		if cloaked and e_team[i] == 0:
+		if cloaked and e_team[i] != 1:
 			# Cloak: they lost you; mill around where they last saw you.
 			tgt = core_pos if def_on else cloak_pos + Vector2.from_angle(float(e_uid[i]) * 2.39996 + time * 0.7) * mill_r
 		elif def_on and (p_down > 0.0 or pos.distance_squared_to(p_pos) > aggro2):
@@ -1822,7 +1854,7 @@ func _update_enemies(dt: float) -> void:
 		if flow != Vector2.ZERO and beh != BEH_BOSS:
 			pos += flow * _flow_germ * dt  # germs swim against the current better than you do
 		if dist2 > despawn2 and beh != BEH_BOSS and not def_on:
-			pos = _spawn_point() if e_team[i] == 0 else p_pos + to_p.normalized() * -60.0
+			pos = _spawn_point() if e_team[i] != 1 else p_pos + to_p.normalized() * -60.0
 		pos = _in_dish(pos, e_rad[i])
 		if def_on:
 			# Germs crowd the nucleus membrane instead of walking into it.
@@ -1830,7 +1862,7 @@ func _update_enemies(dt: float) -> void:
 			var mr := core_r + e_rad[i]
 			if oc.length_squared() < mr * mr:
 				pos = core_pos + (oc.normalized() if oc != Vector2.ZERO else Vector2.RIGHT) * mr
-		if beh == BEH_SAC:
+		if beh == BEH_SAC or (e_team[i] == TEAM_HIDDEN and beh == BEH_MIMIC and vel == Vector2.ZERO):
 			pos = e_pos[i]  # rooted: nothing shoves it
 			e_knock[i] = Vector2.ZERO
 		e_pos[i] = pos
@@ -1907,6 +1939,12 @@ func _special_behavior(i: int, t: int, beh: int, pos: Vector2, dir: Vector2, dis
 				e_phase[i] = 4
 				e_hp[i] = 0.0
 				_dead[i] = true
+		BEH_BORER:
+			vel = _borer(i, d, pos, dist, dir, spd, dt)
+		BEH_MIMIC:
+			vel = _mimic(i, d, pos, dist, dir, spd, dt)
+		BEH_HOARDER:
+			vel = _hoarder(i, d, pos, dist, dir, spd, dt)
 		BEH_BOSS:
 			boss_index = i
 			e_timer[i] -= dt
@@ -1947,6 +1985,8 @@ func _damage(i: int, amount: float, knock: Vector2, show: bool = true, flash: bo
 	if _army_on:
 		_src = "army"  # its weapons ran the player's code, which named the weapon
 	e_hit_t[i] = time
+	if i == boss_index and not dm.is_empty() and GROWN_SRC.has(_src):
+		amount /= _daily_growth("hp_per_min")  # the daily's germs grow every minute, its bosses don't: what those germs' health pays for mustn't one-shot her
 	var d: Dictionary = enemy_defs[e_type[i]]
 	if e_phase[i] >= 1 and amount < 1.0e5 and _tbeh[e_type[i]] == BEH_LEECH and e_team[i] == 0:
 		amount *= 1.0 - float(d.cling_armor)  # leaping or holding on: dodge it or shake it off, the weapons won't do it for you
@@ -2026,7 +2066,7 @@ func _priority_target(from: Vector2, max_range: float) -> int:
 	var best := -1
 	var best_d := max_range * max_range
 	for i in e_pos.size():
-		if e_hp[i] <= 0.0 or e_team[i] == 1 or (e_elite[i] == 0 and _tbeh[e_type[i]] != BEH_BOSS):
+		if e_hp[i] <= 0.0 or e_team[i] != 0 or (e_elite[i] == 0 and _tbeh[e_type[i]] != BEH_BOSS):
 			continue
 		var d2 := e_pos[i].distance_squared_to(from)
 		if d2 < best_d:
@@ -2039,7 +2079,7 @@ func _nearest_enemy(from: Vector2, max_range: float, exclude: Dictionary = {}) -
 	var best := -1
 	var best_d := max_range * max_range
 	for i in e_pos.size():
-		if e_hp[i] <= 0.0 or e_team[i] == 1 or exclude.has(e_uid[i]):
+		if e_hp[i] <= 0.0 or e_team[i] != 0 or exclude.has(e_uid[i]):
 			continue
 		var d2 := e_pos[i].distance_squared_to(from)
 		if d2 < best_d:
@@ -2525,6 +2565,11 @@ func _process_dead() -> void:
 			_emit({"type": "sac_hatch", "pos": pos, "radius": from_r, "etype": enemy_idx[d.id], "color": d.color})
 			_burst_out(str(d.hatch_into), pos, int(d.hatch_count), 300.0, from_r, float(d.hatch_speed), CB_FRAG)
 			continue
+		if e_phase[i] == 4 and _tbeh[e_type[i]] == BEH_HOARDER:  # it got away with your gems
+			hoarders_lost += 1
+			_emit({"type": "hoarder_gone", "pos": pos, "xp": e_adir[i].x, "radius": e_rad[i]})
+			_remove_enemy(i)
+			continue
 		if rift_power != "" and rift_state != RIFT_ACTIVE:
 			rp_kills = minf(rp_kills + 1.0, rift_power_cost())
 		kills += 1
@@ -2615,6 +2660,8 @@ func _process_dead() -> void:
 				if not held:
 					_drop_gem(pos, float(d.xp))
 				_roll_pickup(pos)
+				if _tbeh[e_type[i]] >= BEH_MIMIC and not _landing_clear:
+					_rob(i, d, pos)
 			if _try_convert(i, d):
 				continue
 		var frag: bool = not held and not _cb_frag.is_empty() and not _landing_clear and not elite and d.behavior != "boss" and e_cb[i] & CB_FRAG == 0 and not d.has("split_into") and e_rad[i] <= float(_cb_frag.max_radius)
@@ -2806,15 +2853,7 @@ func _update_gems(dt: float) -> void:
 			if d < p_radius + 8.0:
 				xp += g_val[i] * gain
 				_emit({"type": "pickup", "value": g_val[i]})
-				var last := g_pos.size() - 1
-				g_pos[i] = g_pos[last]
-				g_val[i] = g_val[last]
-				g_pull[i] = g_pull[last]
-				g_born[i] = g_born[last]
-				g_pos.resize(last)
-				g_val.resize(last)
-				g_pull.resize(last)
-				g_born.resize(last)
+				_take_gem(i)
 				continue
 			g_pos[i] = g_pos[i] + off / d * minf(d, speed * dt)
 		elif flow != Vector2.ZERO:
@@ -3297,7 +3336,7 @@ func _hunt_target(from: Vector2) -> int:
 	var best := -1
 	var best_d := INF
 	for j in e_pos.size():
-		if e_team[j] == 1 or e_hp[j] <= 0.0 or e_pos[j].distance_squared_to(p_pos) > r2:
+		if e_team[j] != 0 or e_hp[j] <= 0.0 or e_pos[j].distance_squared_to(p_pos) > r2:
 			continue
 		var d2 := e_pos[j].distance_squared_to(from)
 		if e_elite[j] == 1 or _tbeh[e_type[j]] == BEH_BOSS:
@@ -3888,6 +3927,8 @@ func _perfect_threat() -> String:
 			return "shot"
 	if boss_slam == 2 and boss_slam_t <= w * 2.0 and p_pos.distance_to(boss_slam_at) < float(boss_def.get("slam_radius", 120.0)):
 		return "slam"
+	if _blinks_or_bores(w * 2.0):
+		return "burst"
 	for i: int in query(p_pos, p_radius + 90.0):
 		if e_hp[i] <= 0.0 or e_stun[i] > 0.0:
 			continue
@@ -3900,7 +3941,9 @@ func _perfect_threat() -> String:
 			reach += 40.0 if e_phase[i] == 2 else 0.0  # mid leap
 		elif _tbeh[e_type[i]] == BEH_SAC:
 			continue  # it never hurts you
-		if e_pos[i].distance_to(p_pos) <= reach:
+		elif _tbeh[e_type[i]] == BEH_MIMIC and e_phase[i] == MIMIC_BITE:
+			reach += 40.0
+		if float(enemy_defs[e_type[i]].damage) > 0.0 and e_pos[i].distance_to(p_pos) <= reach:
 			return "elite" if e_elite[i] == 1 else "contact"
 	return ""
 
@@ -3993,7 +4036,7 @@ func affix2_id(i: int) -> String:
 # names them; every rng call here is behind that, so other runs don't change.
 
 static func _active_affix(a: int) -> bool:
-	return a == AFFIX_IDS.find("charge") or a == AFFIX_IDS.find("volley")
+	return a == AFFIX_IDS.find("charge") or a == AFFIX_IDS.find("volley") or a == AFFIX_IDS.find("blink")
 
 
 ## Twin affixes: a second, different affix. Never two windup affixes; the
@@ -4148,6 +4191,28 @@ func _elite_affix(i: int, pos: Vector2, dir: Vector2, dist: float, vel: Vector2,
 					for k in int(c.count):
 						_add_enemy(str(c.spawn), pos + Vector2.from_angle(rng.randf() * TAU) * (e_rad[i] + 14.0))
 					_emit({"type": "elite_brood", "pos": pos})
+		"blink":
+			match e_aphase[i]:
+				0:
+					if e_atimer[i] <= 0.0 and dist < float(c.range):
+						e_aphase[i] = 1
+						e_atimer[i] = float(c.windup_s)
+						e_adir[i] = _in_dish(p_pos + p_vel * float(c.lead_s) + Vector2.from_angle(rng.randf() * TAU) * float(c.beside), e_rad[i])  # where it will be
+						_emit({"type": "elite_windup", "pos": pos, "kind": id})
+				1:
+					vel = Vector2.ZERO
+					if e_atimer[i] <= 0.0:
+						e_aphase[i] = 2
+						e_atimer[i] = float(c.pause_s)
+						vel = (e_adir[i] - pos) / dt  # there in one step
+						_emit({"type": "elite_blink", "pos": pos, "to": e_adir[i], "etype": e_type[i], "radius": e_rad[i], "r": float(c.hit_r)})
+						if p_down <= 0.0 and p_iframes <= 0.0 and p_dash_t <= 0.0 and p_pos.distance_to(e_adir[i]) < float(c.hit_r) + p_radius * 0.5:
+							_hurt(float(c.damage), "blinker", e_adir[i])
+				2:
+					vel = Vector2.ZERO
+					if e_atimer[i] <= 0.0:
+						e_aphase[i] = 0
+						e_atimer[i] = float(c.every_s)
 		"magnet":
 			var r := float(c.radius)
 			if dist < r and dist > 1.0:
@@ -4298,7 +4363,7 @@ func _tell_germs() -> void:
 		if _meet[t]:
 			continue
 		for i in e_type.size():
-			if e_type[i] == t and e_team[i] == 0 and e_pos[i].distance_squared_to(p_pos) < 340.0 * 340.0:
+			if e_type[i] == t and (e_team[i] == 0 or _tbeh[t] == BEH_BORER) and e_pos[i].distance_squared_to(p_pos) < 340.0 * 340.0:
 				_meet[t] = true
 				_emit({"type": "germ_seen", "id": enemy_defs[t].id, "name": enemy_defs[t].name, "card": enemy_defs[t].card, "pos": e_pos[i]})
 				return
@@ -4307,7 +4372,7 @@ func _tell_germs() -> void:
 func _alive_of(t: int) -> int:
 	var n := 0
 	for i in e_type.size():
-		if e_type[i] == t and e_team[i] == 0:
+		if e_type[i] == t and e_team[i] != 1:
 			n += 1
 	return n
 
@@ -4370,6 +4435,178 @@ func _leech_feed(dt: float) -> void:
 	if _leech_tick <= 0.0:
 		_leech_tick = 0.5
 		_emit({"type": "leech_drink", "n": leech_n})
+
+
+## Borer: on the floor it is slow and dizzy (kill it then); it digs in, comes
+## after you under the floor where nothing reaches it, stops where you are
+## heading and bursts up. Turn away from the ripple and it hits nothing.
+func _borer(i: int, d: Dictionary, pos: Vector2, dist: float, dir: Vector2, spd: float, dt: float) -> Vector2:
+	e_timer[i] -= dt
+	match e_phase[i]:
+		BORE_UP:
+			if e_timer[i] <= 0.0:
+				e_phase[i] = BORE_DIG
+				e_timer[i] = float(d.dig_s)
+				_emit({"type": "borer_dig", "pos": pos})
+			return dir * spd
+		BORE_DIG:
+			if e_timer[i] <= 0.0:
+				e_phase[i] = BORE_UNDER
+				e_timer[i] = float(d.under_s)
+				e_team[i] = TEAM_HIDDEN
+				e_plague[i] = 0.0
+		BORE_UNDER:
+			if e_timer[i] <= 0.0 and dist < float(d.strike_dist):  # it always travels a moment first
+				var aim := p_pos + p_vel * float(d.lead_s)
+				e_phase[i] = BORE_WARN
+				e_timer[i] = float(d.warn_s)
+				e_dir[i] = pos + (aim - pos).limit_length(float(d.strike_dist))
+				_emit({"type": "borer_warn", "pos": e_dir[i]})
+				return Vector2.ZERO
+			return dir * minf(float(d.under_speed) * _v_speed, dist / maxf(dt, 0.001))
+		BORE_WARN:
+			if e_timer[i] > 0.0:
+				return (e_dir[i] - pos) * 9.0  # slides the last bit to its mark
+			e_phase[i] = BORE_UP
+			e_timer[i] = float(d.surface_s)
+			e_team[i] = 0
+			e_stun[i] = float(d.dizzy_s)
+			e_knock[i] = ((pos - p_pos).normalized() if pos.distance_squared_to(p_pos) > 4.0 else Vector2.RIGHT) * 330.0  # tumbles out beside you, where you can see it
+			_emit({"type": "borer_up", "pos": pos, "radius": float(d.burst_r), "color": d.color})
+			if p_down <= 0.0 and p_iframes <= 0.0 and p_dash_t <= 0.0 and p_pos.distance_to(pos) < float(d.burst_r) + p_radius * 0.5:
+				_hurt(float(d.burst), "borer", pos)
+			for k: int in query(pos, float(d.burst_r)):  # it throws the others about too
+				if k != i:
+					e_knock[k] += (e_pos[k] - pos).normalized() * 260.0 * (1.0 - float(enemy_defs[e_type[k]].get("knock_resist", 0.0)))
+	return Vector2.ZERO
+
+
+## Mimic: a pickup that shuffles closer when you leave it alone. Step up to it
+## and it shows its teeth, lunges once, and is out of breath: step back, then
+## take the pickup it was pretending to be.
+func _mimic(i: int, d: Dictionary, pos: Vector2, dist: float, dir: Vector2, spd: float, dt: float) -> Vector2:
+	e_timer[i] -= dt
+	match e_phase[i]:
+		MIMIC_SIT:
+			if dist < float(d.wake_r) and p_down <= 0.0:
+				e_team[i] = 0
+				mimics_woken += 1
+				_emit({"type": "mimic_wake", "pos": pos})
+				_mimic_aim(i, d, pos)
+			elif e_timer[i] <= 0.0 and dist > float(d.wake_r) * 1.6:  # a little hop while you look elsewhere
+				if e_timer[i] < -float(d.hop_s):
+					e_timer[i] = float(d.hop_every_s)
+				return dir * float(d.hop_speed)
+			return Vector2.ZERO
+		MIMIC_WAKE:
+			if e_timer[i] <= 0.0:
+				e_phase[i] = MIMIC_BITE
+				e_timer[i] = float(d.dash_s)
+			return Vector2.ZERO
+		MIMIC_BITE:
+			if e_timer[i] <= 0.0:
+				e_phase[i] = MIMIC_REST
+				e_timer[i] = float(d.rest_s)
+			return e_dir[i] * float(d.dash_speed)
+		MIMIC_REST:
+			if e_timer[i] <= 0.0 and dist < float(d.dash_range):
+				_mimic_aim(i, d, pos)
+	return dir * spd * (0.25 if e_timer[i] > float(d.rest_s) * 0.35 else 1.0)
+
+
+func _mimic_aim(i: int, d: Dictionary, pos: Vector2) -> void:
+	e_phase[i] = MIMIC_WAKE
+	e_timer[i] = float(d.windup_s)
+	e_dir[i] = (p_pos + p_vel * float(d.lead_s) - pos).normalized()
+
+
+## The pickup a Mimic looks like (and drops): PICKUP_KINDS index.
+func mimic_kind(i: int) -> int:
+	return e_uid[i] % PICKUP_KINDS.size()
+
+
+## Hoarder: wants your gems, not you. It eats loose ones, swells and slows
+## down, runs when you come near, and leaves with the lot after `stay_s`.
+## e_adir.x = the XP it holds (y > 0: no chest), e_atimer = how long it stays.
+func _hoarder(i: int, d: Dictionary, pos: Vector2, dist: float, dir: Vector2, spd: float, dt: float) -> Vector2:
+	e_atimer[i] -= dt
+	if e_atimer[i] <= 0.0:
+		if e_phase[i] == 0:
+			e_phase[i] = 1
+			_emit({"type": "hoarder_leave", "pos": pos, "xp": e_adir[i].x})
+		elif e_atimer[i] <= -float(d.leave_s):
+			e_phase[i] = 4  # _process_dead lets it go
+			e_hp[i] = 0.0
+			_dead[i] = true
+		return Vector2.ZERO
+	var fat := clampf(e_adir[i].x / float(d.full_xp), 0.0, 1.0)
+	e_rad[i] = float(d.radius) * lerpf(1.0, float(d.swell), fat)
+	spd *= lerpf(1.0, float(d.fat_speed), fat)
+	var reach := e_rad[i] + 12.0
+	e_timer[i] -= dt
+	if e_timer[i] <= 0.0:
+		e_timer[i] = 0.2
+		var best := float(d.seek_r) ** 2
+		var goal := Vector2.INF
+		for k in range(g_pos.size() - 1, -1, -1):
+			if g_pull[k] == 1:
+				continue
+			var d2 := g_pos[k].distance_squared_to(pos)
+			if d2 < reach * reach:
+				e_adir[i].x += g_val[k]
+				_emit({"type": "hoarder_eat", "pos": g_pos[k]})
+				_take_gem(k)
+			elif d2 < best and g_pos[k].distance_squared_to(p_pos) > 90.0 * 90.0:
+				best = d2
+				goal = g_pos[k]
+		if dist < float(d.flee_r):
+			var side := 0.5 if e_uid[i] % 2 == 0 else -0.5
+			e_dir[i] = (-dir).rotated(side)  # away and round, so it stays on the screen
+		elif goal != Vector2.INF:
+			e_dir[i] = (goal - pos).normalized()
+		else:
+			e_dir[i] = dir.orthogonal() if dist < 420.0 else dir
+	return e_dir[i] * spd
+
+
+## Removes a gem from the floor (swap-remove, like picking it up).
+func _take_gem(i: int) -> void:
+	var last := g_pos.size() - 1
+	g_pos[i] = g_pos[last]
+	g_val[i] = g_val[last]
+	g_pull[i] = g_pull[last]
+	g_born[i] = g_born[last]
+	g_pos.resize(last)
+	g_val.resize(last)
+	g_pull.resize(last)
+	g_born.resize(last)
+
+
+## What a dead Mimic or Hoarder leaves: the real pickup, or all it ate and more.
+func _rob(i: int, d: Dictionary, pos: Vector2) -> void:
+	if _tbeh[e_type[i]] == BEH_MIMIC:
+		i_pos.append(pos)
+		i_kind.append(mimic_kind(i))
+		return
+	hoarders_caught += 1
+	var total := e_adir[i].x * float(d.pay_mult) + float(d.pay_bonus)
+	var n := clampi(ceili(total / 3.0), 4, 12)
+	for k in n:
+		_drop_gem(pos + Vector2.from_angle(TAU * k / n) * (24.0 + 10.0 * (k % 3)), total / n)
+	if int(d.get("chest_items", 0)) > 0 and e_adir[i].y == 0.0:  # (a heist's helpers carry none)
+		_drop_chest(pos, int(d.chest_items))
+	_emit({"type": "hoarder_caught", "pos": pos, "xp": total, "radius": e_rad[i]})
+
+
+## Is something about to come up or appear right where you are (Perfect Dodge)?
+func _blinks_or_bores(w: float) -> bool:
+	for i in e_pos.size():
+		if e_team[i] == TEAM_HIDDEN and e_phase[i] == BORE_WARN and _tbeh[e_type[i]] == BEH_BORER:
+			if e_timer[i] <= w and p_pos.distance_to(e_dir[i]) < float(enemy_defs[e_type[i]].burst_r):
+				return true
+		elif e_aphase[i] == 1 and e_atimer[i] <= w and affix_id(i) == "blink" and p_pos.distance_to(e_adir[i]) < float(elite_cfg.affixes.blink.hit_r):
+			return true
+	return false
 
 
 ## Worms and linked pairs arrive as groups, never during the boss fight.
@@ -5169,6 +5406,13 @@ func _run_piece(pc: Dictionary) -> bool:
 				var far := lerpf(float(def.radius[0]), float(def.radius[1]), fposmod(float(pc.b) + k * 0.618, 1.0))
 				var at := _valid_spawn(p_pos + Vector2.from_angle(a + TAU * k / n) * far)
 				_piece_germ(def, id, at)
+				_emit({"type": "sac_in", "pos": at})
+			return true
+		"heist":  # a gang of Hoarders, already loaded; only the first has the chest
+			for k in int(def.count):
+				var at := _valid_spawn(p_pos + Vector2.from_angle(a + TAU * k / int(def.count)) * float(def.radius))
+				_piece_germ(def, id, at)
+				e_adir[e_adir.size() - 1] = Vector2(float(def.loaded), 0.0 if k == 0 else 1.0)
 				_emit({"type": "sac_in", "pos": at})
 			return true
 	return true

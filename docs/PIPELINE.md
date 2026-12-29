@@ -597,5 +597,9 @@ Campaign only: Colony (1 becomes 13), Leech (leaps, clings, drinks; dash shakes 
 - The first clear of each stage opens a chest: gold, an item, a surprise. Items (Gumball, Shaken Soda, Lucky Coin) are used up in a run from two pockets beside DASH; a new ITEMS tab in Upgrades; elite chests can hold one; the daily has a free one. Save version 11.
 - 4 whole new accounts (average-player bot) with and without items: 15.8 runs to clear all ten stages both times (1.0-2.3 tries per stage), 65 vs 64 min, 2,620 vs 2,420 gold a run (26 items used per account). Items are fun, not needed. Daily with its free item: median 4:12 over 12 days (3:07-5:33; before 4:10). Perf (step 4 against the commit before it, same machine): no measurable cost without an item in use, +6.9% in all against the accepted baseline on CI (limit 10%); in use: +3 to +7 draw calls and about 0.1 ms (coin), 0.2 ms (a full gumball), 0.4 ms (soda) a frame.
 
+### 2026-12-29 items: 300 gold, up to 3 of a kind; new germs, batch 2 (NEXT_LEVEL_PLAN step 5)
+- Items cost 300; all 3 of a kind can be used in a run, 18 s apart. In the daily, bosses can't be one-shot by spill-over damage any more.
+- Borer (digs under you), Mimic (a fake pickup), Hoarder (steals gems, carries a chest), Blinker elites (vanish and appear beside you); a Hoarder Heist and Borers in the daily. 8 new accounts: 1.1-2.4 tries per stage, 67 min to clear all ten. Daily: 2:50-5:16, median about 3:15. Side modes byte-identical.
+
 ### 2026-12-28 the Army prototype (off) + weapon/evolution limits measured
 Past runs fight beside you, tried through CHEATS → PROTOTYPES; numbers and recommendation in `docs/EXPERIMENTAL_OVERHAUL.md` Part 11. He played it (itch build `ff36260`, cheats on) and it is left out (D-056); code kept, off, no limits added.
