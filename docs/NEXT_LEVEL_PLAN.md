@@ -107,7 +107,7 @@ One hard, endless match a day, the same for everyone. No boss to win: how long c
 - **Gumball:** 60 germs fill it, then it waits 4 s for a last kick before it pops by itself. Elites and bosses don't stick, they get hit. **Soda:** you can't be hurt and can't dash while riding; the camera holds still so the screen's edges are the walls. **Coin:** heads pays about 45-150 gold (price 150, half the flips), so it can't be farmed.
 - **The daily** has a free item of the day, the same for everyone, refilled by every boss; the 3:00 reward is that item to keep.
 - An item found in an elite's chest is in your pocket at once (at most 2 a run).
-- **Sims:** 4 whole new accounts (average-player bot) with and without items: 15.8 runs to clear all ten stages both times (1.0-2.3 tries per stage), 65 vs 64 min, 2,620 vs 2,420 gold a run (26 items used per account). Items are fun, not needed. Daily with its free item: median 4:12 over 12 days (3:07-5:33; before 4:10).
+- **Sims:** 4 whole new accounts (average-player bot) with and without items: 15.8 runs to clear all ten stages both times (1.0-2.3 tries per stage), 65 vs 64 min, 2,620 vs 2,420 gold a run (26 items used per account). Items are fun, not needed. Daily with its free item: median 4:12 over 12 days (3:07-5:33; before 4:10). Perf (step 4 against the commit before it, same machine): no measurable cost without an item in use, +6.9% in all against the accepted baseline on CI (limit 10%); in use: +3 to +7 draw calls and about 0.1 ms (coin), 0.2 ms (a full gumball), 0.4 ms (soda) a frame.
 
 ## 5. Combat: dash attacks (he said yes to the test, 2026-12-28)
 **The problem:** weapons fire by themselves and dodging is all you do. DASH is the one thing you press, and it only gets you out of trouble.
