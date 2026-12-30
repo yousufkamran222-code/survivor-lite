@@ -73,6 +73,9 @@ func move(w: World) -> Vector2:
 			var side := rel - w.e_adir[i] * rel.dot(w.e_adir[i])
 			if rel.dot(w.e_adir[i]) > 0.0 and side.length() < 70.0:
 				away += (side.normalized() if side.length_squared() > 1.0 else w.e_adir[i].orthogonal()) * 0.05
+	for i in w.e_pos.size() if not w.rush_cfg.is_empty() else 0:  # an elite aiming its dash, or coming
+		if w.e_elite[i] == 1:
+			away += _off_lane(w, i, 0.05)
 	# Campaign organs: step out of announced bursts, synapse lines, acid and the
 	# Clot Queen's rush lane, like a player reading the telegraphs.
 	for k in w.hz_kind.size():
@@ -195,6 +198,20 @@ func _rings(w: World) -> Array:
 	return out
 
 
+## Sideways out of the lane of an elite that aims its dash (or is dashing).
+func _off_lane(w: World, i: int, weight: float) -> Vector2:
+	var ph := w.rush_phase(i)
+	if ph != World.RUSH_AIM and ph != World.RUSH_GO:
+		return Vector2.ZERO
+	var r := w.rush_of(i)
+	var dir: Vector2 = r.dir
+	var rel := w.p_pos - w.e_pos[i]
+	var side := rel - dir * rel.dot(dir)
+	if rel.dot(dir) < 0.0 or side.length() > w.e_rad[i] + w.p_radius + 25.0:
+		return Vector2.ZERO
+	return (side.normalized() if side.length_squared() > 1.0 else dir.orthogonal()) * weight
+
+
 ## Where to go for something worth it: the Egg Sac to pop (players see it
 ## swell), a Hoarder to chase, a "pickup" that may be a Mimic. INF = none near.
 func _sac(w: World) -> Vector2:
@@ -256,6 +273,9 @@ func move_as(w: World) -> Vector2:
 		var off: Vector2 = w.p_pos - ring[0]
 		if off.length() < float(ring[1]) + 20.0 and (int(ring[2]) * 7) % 3 != 0:
 			away += (off.normalized() if off.length_squared() > 1.0 else Vector2.RIGHT) * 0.05
+	for i in w.e_pos.size() if not w.rush_cfg.is_empty() else 0:  # an elite's lane: noticed three times in five
+		if w.e_elite[i] == 1 and (w.e_uid[i] * 7 + int(w.rush_of(i).get("left", 0)) * 3 + int(w.time / 4.0)) % 5 < 3:
+			away += _off_lane(w, i, 0.05)
 	if away != Vector2.ZERO:
 		_dir = away.normalized()
 		if away.length() > 0.02 and rng.randf() < 0.5:

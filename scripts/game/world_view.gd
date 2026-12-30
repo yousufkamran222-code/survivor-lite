@@ -538,6 +538,11 @@ func consume(events: Array) -> void:
 					var ga := TAU * n / 10.0
 					_add_fx({"kind": "dot", "pos": ev.pos, "vel": Vector2.from_angle(ga) * randf_range(160, 300), "color": Color("#ffd166"), "r": 5.0, "life": 0.4}, max_fx + 12)
 				add_shake(4.0)
+			"elite_rush":  # a kick of dust behind it as it goes
+				_add_fx({"kind": "ring", "pos": ev.pos, "r": float(ev.radius) * 2.2, "life": 0.28, "color": elite_color}, max_fx + 4)
+				for n in 5:
+					var dv: Vector2 = -ev.dir.rotated((n - 2) * 0.35)
+					_add_fx({"kind": "dot", "pos": ev.pos + dv * float(ev.radius), "vel": dv * (150.0 + 40.0 * (n % 3)), "color": elite_color, "r": 6.0, "life": 0.35}, max_fx)
 			"elite_blink":
 				_add_ghost(ev.pos, int(ev.etype), float(ev.radius))
 				for at: Vector2 in [ev.pos, ev.to]:
@@ -2161,6 +2166,14 @@ func _fill_enemies(view: Rect2) -> void:
 		if wobble > 0.0 and e_stun[i] <= 0.0:  # alive even when it isn't hit: each germ breathes on its own beat
 			asp *= 1.0 + (wobble * 0.4 if t == _boss_type else wobble) * sin(wob_t + float(e_uid[i]) * 2.4)
 		var face := (pp - p).angle()
+		if e_elite[i] == 1 and world.rush_phase(i) != World.RUSH_READY:  # crouches as it aims, swells as it goes, sags when it's out of breath
+			match world.rush_phase(i):
+				World.RUSH_AIM:
+					pulse *= 0.88 + 0.05 * sin(_view_t * 40.0)
+				World.RUSH_GO:
+					pulse *= 1.14
+				World.RUSH_TIRED:
+					asp *= 1.12 + 0.08 * sin(_view_t * 14.0)
 		if tbeh[t] >= World.BEH_LEECH:
 			if tbeh[t] == World.BEH_LEECH:  # crouches before the leap, stretches in it, gulps while it drinks
 				if e_phase[i] == 1:
@@ -3079,7 +3092,7 @@ func _draw_threats(ci: CanvasItem) -> void:
 		var pd := p.distance_to(world.p_pos)  # critic round 1: big aura rings only when they concern you
 		if cmd_r > 0.0 and pd < cmd_r:  # W6 Commander: the aura it rallies germs in
 			Shockwave.draw(ci, p, cmd_r, Color(cmd_col, 0.34 + 0.1 * sin(t * 3.0)), cmd_r * 0.06, true)  # a soft zone
-		if cmd_r > 0.0:  # what that crown is (critic round 4: unexplained circles)
+		if cmd_r > 0.0 and not (world.items != null and world.items.hunters.has(world.e_uid[i])):  # what that crown is (critic round 4: unexplained circles)
 			ci.draw_string_outline(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, _fs(22), 7, Color(0, 0, 0, 0.75))
 			ci.draw_string(font, at + Vector2(bw / 2.0 - 90.0, -8.0), "COMMANDER", HORIZONTAL_ALIGNMENT_CENTER, 180, _fs(22), cmd_col)
 		if world.affix_id(i) == "burst" or world.affix2_id(i) == "burst":  # Burster: what it is full of squirms at its skin
@@ -3089,6 +3102,12 @@ func _draw_threats(ci: CanvasItem) -> void:
 				var q := p + Vector2.from_angle(a) * r * (0.92 + 0.13 * sin(t * 6.0 + n * 2.1))
 				_dot(ci, q, r * 0.24, Color(0.05, 0.02, 0.08, 0.85))
 				_dot(ci, q, r * 0.18, sc)
+		if world.rush_phase(i) != World.RUSH_READY:
+			_draw_rush(ci, i, p, r, red, t)
+		if world.items != null and world.items.hunters.has(world.e_uid[i]):  # the Lucky Coin's mini boss
+			var hy := at + Vector2(bw / 2.0 - 90.0, -8.0)
+			ci.draw_string_outline(font, hy, "THE HOUSE", HORIZONTAL_ALIGNMENT_CENTER, 180, _fs(24), 7, Color(0, 0, 0, 0.75))
+			ci.draw_string(font, hy, "THE HOUSE", HORIZONTAL_ALIGNMENT_CENTER, 180, _fs(24), Color("#ff6a5a"))
 		if world.affix2_id(i) == "magnet" and pd < float(aff.magnet.radius):  # W6 Twin affixes: a passive second affix
 			_draw_pull(ci, p, float(aff.magnet.radius), t)
 		if world.e_affix[i] == World.AFFIX_NONE:
@@ -3130,6 +3149,31 @@ func _draw_threats(ci: CanvasItem) -> void:
 	var bi := world.boss_index
 	if bi >= 0 and bi < world.e_pos.size() and world.boss_def.has("pull_radius") and world.bal.get("stage", -1) == -1:  # (the campaign skips it: too many big rings)
 		Strokes.arc(ci, world.e_pos[bi], float(world.boss_def.pull_radius), 0, TAU, 64, Color(red, 0.05 + 0.03 * sin(t * 3.0)), 2.0)
+
+
+## An elite's dash: the lane it is about to run down (filling up, chevrons
+## racing along it), the streak it leaves, and stars while it is out of breath.
+func _draw_rush(ci: CanvasItem, i: int, p: Vector2, r: float, red: Color, t: float) -> void:
+	var ru: Dictionary = world.rush_of(i)
+	var c: Dictionary = ru.cfg
+	var dir: Vector2 = ru.dir
+	match int(ru.ph):
+		World.RUSH_AIM:
+			var len := float(c.speed) * float(c.dash_s) + r
+			var k := 1.0 - clampf(float(ru.t) / float(ru.wind), 0.0, 1.0)
+			ci.draw_line(p + dir * r, p + dir * len, Color(red, 0.2 + 0.22 * k), r * 1.9)
+			var sd := dir.orthogonal() * r * 0.55
+			for n in 3:
+				var f := fmod(n / 3.0 + t * 1.8, 1.0)
+				var q := p + dir * (r + (len - r) * f)
+				Strokes.polyline(ci, PackedVector2Array([q - dir * 20.0 + sd, q, q - dir * 20.0 - sd]), Color(red.lightened(0.25), 0.85 * (1.0 - f * 0.5)), 7.0)
+		World.RUSH_GO:
+			ci.draw_line(p, p - dir * r * 3.4, Color(elite_color, 0.22), r * 1.5)
+			ci.draw_line(p, p - dir * r * 2.2, Color(elite_color, 0.35), r * 0.9)
+		World.RUSH_TIRED:
+			for n in 3:
+				var a := t * 5.0 + TAU * n / 3.0
+				_dot(ci, p + Vector2(cos(a) * r * 0.95, -r * 0.85 + sin(a) * r * 0.28), maxf(6.0, r * 0.17), Color(1.0, 0.95, 0.5))
 
 
 ## A stampede's lane: a red band with chevrons running the way it will.

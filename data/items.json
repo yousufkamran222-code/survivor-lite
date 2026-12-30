@@ -32,10 +32,12 @@
 		},
 		{
 			"id": "coin", "name": "Lucky Coin", "price": 300, "color": "#ffd166",
-			"text": "Heads: germs turn to gold. Tails: an angry elite brings a chest.",
+			"text": "Heads: germs turn to gold. Tails: beat The House for a big chest.",
 			"tip": "Heads or tails?",
-			"_": "heads: every germ in view is a gold statue for statue_s; walk into it or hit it and it shatters into gold (statue_worth x balance.outbreak.gild_gold each). tails: a hunter lands land_dist away after land_s, elite_speed x as fast, with a chest of chest_items.",
-			"heads": 0.5, "flip_s": 1.25, "statue_s": 6.0, "statue_worth": 6, "elite": "brute", "land_s": 0.9, "land_dist": 270, "land_r": 170, "land_hit": 30, "elite_speed": 1.35, "chest_items": 3
+			"_": "heads: every germ in view is a gold statue for statue_s; walk into it or hit it and it shatters into gold (statue_worth x balance.outbreak.gild_gold each). tails: a mini boss (The House) lands land_dist away after land_s with a chest of chest_items: an elite elite_speed x as fast, elite_radius x as big, with elite_hp x the health or elite_life_s seconds of your damage, whichever is more, and its own dash (`rush`, see stages.json _elites; `ring` = shots thrown out where each dash ends).",
+			"heads": 0.5, "flip_s": 1.25, "statue_s": 6.0, "statue_worth": 6, "elite": "brute", "land_s": 0.9, "land_dist": 270, "land_r": 170, "land_hit": 30, "elite_speed": 1.2, "elite_radius": 1.25, "elite_hp": 1.6, "elite_life_s": 15,
+			"rush": {"first_s": 0.7, "every_s": 2.4, "range": 620, "windup_s": 0.7, "again_s": 0.4, "track": 3.0, "lock_s": 0.3, "dash_s": 0.46, "speed": 1050, "dmg_mult": 1.3, "shove": 520, "dashes": [3], "ring": 8, "ring_speed": 210, "ring_damage": 7, "tired_s": 1.6, "tired_dmg_mult": 1.5},
+			"chest_items": 3
 		}
 	],
 	"_chests": "Victory chests: the first clear of each stage. gold x stage number (x relapse_mult on a Relapse stage), an item, and one surprise picked by weight: genes (gold instead while the Lab is closed), a style you don't own, or more items. first: which item the first stages teach.",

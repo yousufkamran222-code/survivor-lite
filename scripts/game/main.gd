@@ -1082,7 +1082,12 @@ func _handle_events(events: Array) -> void:
 					var wn := str(world.upgrade_defs.get(str(ev.weapon), {}).get("name", ev.weapon))
 					hud.toast("GERMS ADAPT: %s -%d%%" % [GameData.text(bal, wn).to_upper(), roundi(float(ev.pct) * 100.0)], Color("#ff9f43"), 1.6)
 			"elite_windup":
-				Sfx.play("deny", 0.0, 0.6 if ev.kind == "charge" else 0.8)
+				Sfx.play("deny", 0.0, 0.6 if ev.kind in ["charge", "rush"] else 0.8)
+			"elite_rush":
+				Sfx.play("dash", 0.0, 0.6)
+			"elite_tired":
+				if int(ev.n) == 1:  # once a run: what the stars mean
+					hud.toast("IT'S OUT OF BREATH: HIT IT!", hud.elite_color, 1.6)
 			"boss_windup":
 				Sfx.play("boss", 0.0, 1.3)
 				Sfx.vibrate(40)
@@ -6961,7 +6966,7 @@ func _on_item_event(ev: Dictionary) -> void:
 		"coin_tails":
 			Sfx.play("boss", 0.0, 1.4)
 			Sfx.vibrate(80)
-			hud.pop("TAILS!  IT HAS A CHEST", Color("#ff6a5a"), 1.8)
+			hud.pop("TAILS!  BEAT THE HOUSE", Color("#ff6a5a"), 1.8)
 		"coin_elite":
 			Sfx.play("bomb", 0.0, 0.8)
 
@@ -7434,7 +7439,7 @@ func _build_daily_results(run: Dictionary, st: Dictionary, best_before: int, eve
 	UiKit.clear(col)
 	if is_instance_valid(_results_wallet):
 		_results_wallet.queue_free()
-	col.add_theme_constant_override("separation", 14)
+	col.add_theme_constant_override("separation", 14 if landscape else 10)
 	var t := int(run.time)
 	var record := t > ever_before and ever_before > 0
 	var head := "NEW RECORD!" if record else ("BEST TODAY!" if best_before > 0 and t > best_before else str(data.daily.name))
@@ -7452,9 +7457,13 @@ func _build_daily_results(run: Dictionary, st: Dictionary, best_before: int, eve
 	col.add_child(UiKit.label(line, 21, Color(pal.text, 0.85)))
 	var tiles := HBoxContainer.new()
 	tiles.add_theme_constant_override("separation", 12)
-	tiles.add_child(_stat_tile("BEST TODAY", float(st.best.time), "time", -1.0))
-	tiles.add_child(_stat_tile("BEST EVER", float(maxi(ever_before, t)), "time", -1.0))
-	col.add_child(tiles)
+	if landscape:
+		tiles.add_child(_stat_tile("BEST TODAY", float(st.best.time), "time", -1.0))
+		tiles.add_child(_stat_tile("BEST EVER", float(maxi(ever_before, t)), "time", -1.0))
+		col.add_child(tiles)
+	else:  # a phone needs the room for the rewards
+		tiles.free()
+		col.add_child(UiKit.label("Best today %s  ·  best ever %s" % [UiKit.fmt_time(float(st.best.time)), UiKit.fmt_time(float(maxi(ever_before, t)))], 21, Color(pal.text, 0.85)))
 	var split_at := col.get_child_count()
 	# What it paid, and what is next.
 	var card := UiKit.panel(Color("#2a1f52"), Color("#7cff9b", 0.4), 22, 16)
@@ -7462,23 +7471,14 @@ func _build_daily_results(run: Dictionary, st: Dictionary, best_before: int, eve
 	v.add_theme_constant_override("separation", 10)
 	card.add_child(v)
 	var lab := _feature_open("lab")
-	v.add_child(StrainScreen.ladder(data, st, pal, lab, 520.0 if landscape else 580.0, _daily_got.map(func(g: Dictionary) -> String: return str(g.reward.id))))
-	var gold := 0
-	var genes := 0
-	var styles := []
-	for g in _daily_got:
-		gold += int(g.gold)
-		genes += int(g.genes)
-		if str(g.style) != "":
-			styles.append(str(Cosmetics.find(data.cosmetics, str(g.style)).name))
+	v.add_child(UiKit.display(UiKit.label("YOU GOT" if not _daily_got.is_empty() else "NO NEW REWARD THIS TIME", 30 if not _daily_got.is_empty() else 25, Color("#7cff9b") if not _daily_got.is_empty() else Color(pal.text, 0.85)), 6))
 	if not _daily_got.is_empty():
-		var won := "+%d gold" % gold if gold > 0 else ""
-		if genes > 0:
-			won += "  +%d Genes" % genes
-		for s in styles:
-			won += "  New style: %s" % s
-		v.add_child(UiKit.display(UiKit.label(won.strip_edges(), 32, pal.gem_large), 6))
+		v.add_child(_unlock_cards(_daily_cards(), true, 0.4))
+	elif not st.claimed.is_empty():
+		v.add_child(UiKit.label("Each reward is paid once a day. The ticked ones are already yours.", 18, Color(pal.text, 0.75)))
 	var next := Daily.next_reward(data.daily, st)
+	if not next.is_empty() or _daily_got.is_empty():
+		v.add_child(StrainScreen.ladder(data, st, pal, lab, 520.0 if landscape else 580.0))
 	if next.is_empty():
 		v.add_child(UiKit.label("You have every reward for today.", 20, Color(pal.text, 0.8)))
 	else:
@@ -7497,13 +7497,38 @@ func _build_daily_results(run: Dictionary, st: Dictionary, best_before: int, eve
 		copy.text = "COPIED!" if _copy_text(say) else "COULD NOT COPY"
 		Analytics.event("daily_share", {"day": int(run.day)}))
 	col.add_child(copy)
-	col.add_child(UiKit.label(say, 18, Color(pal.text, 0.6)))
+	if landscape:
+		col.add_child(UiKit.label(say, 18, Color(pal.text, 0.6)))
 	col.add_child(_text_button("Menu", func() -> void:
 		_show_menu()
 		_show_strain()))
 	_two_columns(col, split_at)
 	if not _results[0].visible:
 		UiKit.reveal(_results)
+
+
+## One card for each thing this daily run paid (UiKit cards, _unlock_cards).
+func _daily_cards() -> Array:
+	var px := 76.0 if landscape else 62.0
+	var out := []
+	for g in _daily_got:
+		var at := UiKit.fmt_time(float(g.reward.t))
+		if str(g.item) != "":
+			out.append({"kind": at, "name": str(Items.find(data, str(g.item)).name), "accent": Color("#8fdcff"), "icon": ItemsScreen.Pic.make(str(g.item), px)})
+		if str(g.style) != "":
+			var it := Cosmetics.find(data.cosmetics, str(g.style))
+			out.append({"kind": at, "name": "%s style" % it.name, "accent": Color("#ff7ac8"), "icon": TrophyScreen.swatch(it, px / 90.0, Cosmetics.look(data.cosmetics, Save.profile), pal)})
+		if int(g.gold) > 0:
+			var icon: String = {"chest": "chest", "badge": "trophy"}.get(str(g.reward.kind), "gold")
+			var what := "+%d gold" % int(g.gold)
+			if str(g.reward.kind) == "badge":
+				what = "Badge " + what
+			if int(g.genes) > 0:
+				what += " +%d Genes" % int(g.genes)
+			out.append({"kind": at, "name": what, "accent": pal.ui_accent, "icon": UiKit.glow_icon(icon, pal.ui_accent, int(px))})
+		elif int(g.genes) > 0:
+			out.append({"kind": at, "name": "+%d Genes" % int(g.genes), "accent": Color("#7cffc4"), "icon": UiKit.glow_icon("gene", Color("#7cffc4"), int(px))})
+	return out
 
 
 func _start_side(id: String) -> void:

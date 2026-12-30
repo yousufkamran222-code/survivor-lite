@@ -10,7 +10,7 @@ extends RefCounted
 ##   stays inside until it pops). A dash kicks it across the floor.
 ## - Shaken Soda: you ride the can inside the screen, steering only.
 ## - Lucky Coin: heads, the germs in view become gold statues; tails, a
-##   hunter lands with a chest.
+##   mini boss (The House) lands with a big chest.
 
 const KINDS := ["gumball", "soda", "coin"]
 const SRC := "items"  # damage and kills are credited to this
@@ -58,7 +58,7 @@ var coin_heads := false
 var coin_at := Vector2.ZERO
 var statue_t := 0.0
 var statues := {}  # uid -> true
-var hunter := -1  # uid of the elite that carries the chest
+var hunters := {}  # uids of the elites that carry a big chest (The House)
 
 
 ## `have` = id -> how many you own (one of each when it isn't given).
@@ -182,7 +182,7 @@ func _hit(w: World, i: int, base: float, knock: Vector2, show: bool = true) -> v
 	if w._tbeh[w.e_type[i]] == World.BEH_BOSS:
 		dmg = minf(dmg, w.e_maxhp[i] * float(cfg.boss_max))
 	elif w.e_elite[i] == 1:
-		dmg = minf(dmg, w.e_maxhp[i] * float(cfg.elite_max))
+		dmg = minf(dmg, w.e_maxhp[i] * float(cfg.boss_max if hunters.has(w.e_uid[i]) else cfg.elite_max))
 	var prev := w._src
 	w._src = SRC
 	w._damage(i, dmg, knock, show)
@@ -407,8 +407,11 @@ func _step_coin(w: World, dt: float) -> void:
 		w._add_enemy(str(c.elite), coin_at, true)
 		var i := w.e_pos.size() - 1
 		w.e_spd[i] *= float(c.elite_speed)
-		hunter = w.e_uid[i]
-		w._emit({"type": "elite_spawn", "id": str(c.elite), "affix": w.affix_id(i), "affix2": w.affix2_id(i)})
+		w.e_rad[i] *= float(c.elite_radius)
+		w.e_hp[i] = maxf(w.e_hp[i] * float(c.elite_hp), w.player_dps_estimate() * float(c.elite_life_s))
+		w.e_maxhp[i] = w.e_hp[i]
+		w.start_rush(w.e_uid[i], c.rush)
+		hunters[w.e_uid[i]] = true
 		w._emit({"type": "coin_elite", "pos": coin_at, "radius": float(c.land_r)})
 
 

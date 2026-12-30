@@ -205,7 +205,7 @@ static func reward_name(d: Dictionary, state: Dictionary, rw: Dictionary, lab: b
 	return "%d gold" % int(rw.gold)
 
 
-static func ladder(d: Dictionary, state: Dictionary, p: Dictionary, lab: bool, width: float, fresh: Array = []) -> Control:
+static func ladder(d: Dictionary, state: Dictionary, p: Dictionary, lab: bool, width: float) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 0)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -227,7 +227,7 @@ static func ladder(d: Dictionary, state: Dictionary, p: Dictionary, lab: bool, w
 		disc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		var mid := CenterContainer.new()
 		disc.add_child(mid)
-		if got and not fresh.has(str(rw.id)):
+		if got:
 			mid.add_child(UpgradeIcon.make("bare_check", DONE, px * 0.6))
 		else:
 			var kind := str(rw.kind)

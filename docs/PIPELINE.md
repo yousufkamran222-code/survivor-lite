@@ -601,5 +601,10 @@ Campaign only: Colony (1 becomes 13), Leech (leaps, clings, drinks; dash shakes 
 - Items cost 300; all 3 of a kind can be used in a run, 18 s apart. In the daily, bosses can't be one-shot by spill-over damage any more.
 - Borer (digs under you), Mimic (a fake pickup), Hoarder (steals gems, carries a chest), Blinker elites (vanish and appear beside you); a Hoarder Heist and Borers in the daily. 8 new accounts: 1.1-2.4 tries per stage, 67 min to clear all ten. Daily: 2:50-5:16, median about 3:15. Side modes byte-identical.
 
+### 2026-12-30 elites that dash, The House, the daily's rewards (his playtest notes)
+- The daily's results show a card for each thing the run paid (gold, item, Genes, style, chest, badge); before, items and the badge were missing (B-039).
+- Campaign and daily elites: more health, faster, and every one dashes down a red lane (1-3 in a row by stage); dodge them all and it is out of breath. The Lucky Coin's tails elite is a mini boss, The House. 8 new accounts: 1.1-2.0 tries per stage, 67 min. Daily median about 3:30. Side modes byte-identical. Numbers: NEXT_LEVEL_PLAN section 2 and 4.
+- Germ health over a run: four ways measured, waiting for his choice (NEXT_LEVEL_PLAN section 2).
+
 ### 2026-12-28 the Army prototype (off) + weapon/evolution limits measured
 Past runs fight beside you, tried through CHEATS → PROTOTYPES; numbers and recommendation in `docs/EXPERIMENTAL_OVERHAUL.md` Part 11. He played it (itch build `ff36260`, cheats on) and it is left out (D-056); code kept, off, no limits added.

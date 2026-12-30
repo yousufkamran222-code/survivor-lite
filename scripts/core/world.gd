@@ -190,6 +190,13 @@ var shields_popped := 0
 var elite_cfg: Dictionary = {}
 var _evo_cap: Dictionary = {}  # weapon -> evo_<weapon> stat when the shop upgrade is maxed
 var boss_def: Dictionary = {}
+var rush_cfg: Dictionary = {}  # waves.elites.rush (campaign, Today's Strain): every elite dashes at you
+var _rush: Dictionary = {}  # elite uid -> {ph, t, dir, left, hit, wind, cfg}
+var rush_dodged := 0  # elites run out of breath this run
+const RUSH_READY := 0
+const RUSH_AIM := 1  # standing still, its lane drawn
+const RUSH_GO := 2
+const RUSH_TIRED := 3  # you dodged all of them: out of breath, takes more damage
 var p_pull := Vector2.ZERO  # pull on the player this step (Magnet elites, Mother Cell)
 var boss_phase := 1  # Mother Cell: 1-3 by HP (phase_at)
 var boss_slam := 0  # 0 idle, 1 windup (telegraphed spot), 2 leaping
@@ -623,6 +630,7 @@ func _init(game_data: Dictionary, seed_value: int, meta: Dictionary = {}) -> voi
 	lab_cfg = data.get("lab", {}).get("tuning", {})
 	skill = bal.get("skill", {})
 	elite_cfg = data.waves.get("elites", {})
+	rush_cfg = elite_cfg.get("rush", {})
 	for m in data.get("meta", []):  # max evolution bonus per weapon (offer_bias)
 		if str(m.stat).begins_with("evo_"):
 			_evo_cap[str(m.stat).trim_prefix("evo_")] = float(m.per_level) * m.costs.size()
@@ -1625,6 +1633,8 @@ func _add_enemy(id: String, pos: Vector2, elite: bool = false) -> void:
 
 func _remove_enemy(i: int) -> void:
 	var last := e_pos.size() - 1
+	if e_elite[i] == 1:
+		_rush.erase(e_uid[i])
 	if i == boss_index:  # the HUD and camera read it between steps: never leave it on the germ swapped in
 		boss_index = -1
 	elif last == boss_index:
@@ -1806,6 +1816,8 @@ func _update_enemies(dt: float) -> void:
 				vel = Vector2.ZERO
 			elif marching and _march.has(e_uid[i]):  # a daily set piece keeps its shape
 				vel = _march_velocity(i, pos)
+			elif not rush_cfg.is_empty() and e_elite[i] == 1 and _elite_rush(i, pos, dir, dist, cloaked, dt):
+				vel = _rush_vel
 			else:
 				if beh != BEH_CHASE:
 					vel = _special_behavior(i, t, beh, pos, dir, dist, spd, vel, dt)
@@ -2007,6 +2019,8 @@ func _damage(i: int, amount: float, knock: Vector2, show: bool = true, flash: bo
 	if amount < 1.0e5 and e_team[i] == 0:
 		if boss_sig == 3 and i == boss_index:  # round 8: she's open after her signature move
 			amount *= float(_boss_fight.get("stagger_dmg_mult", 1.0))
+		if not _rush.is_empty() and rush_phase(i) == RUSH_TIRED:
+			amount *= float(_rush[e_uid[i]].cfg.tired_dmg_mult)
 		if e_cb[i] & CB_CMD:  # Commander: armoured by a nearby elite
 			amount *= 1.0 - float(_cb_cmd.armor)
 		if not resist.is_empty() and resist.has(_src):  # Resistance: adapted to this weapon
@@ -2619,9 +2633,9 @@ func _process_dead() -> void:
 			var tr := float(stats.get("treasure", 0.0))  # Lab: Treasure Sense
 			if tr > 0.0 and rng.randf() < tr:
 				loot += int(lab_cfg.get("treasure_items", 1))
-			if items != null and items.hunter == e_uid[i]:  # Lucky Coin, tails: the chest it carried
+			if items != null and items.hunters.has(e_uid[i]):  # Lucky Coin, tails: the chest it carried
 				loot = maxi(loot, int(items.defs.coin.chest_items))
-				items.hunter = -1
+				items.hunters.erase(e_uid[i])
 			if loot > 0:
 				_drop_chest(pos, loot)
 			if float(stats.get("dash_reset", 0.0)) > 0.0:
@@ -2796,7 +2810,11 @@ func _contact_damage() -> void:
 				_hurt(float(bal.rift.boss.contact_damage), "rift_boss", e_pos[i])
 				return
 			if e_elite[i] == 1:
-				_hurt(float(d.damage) * float(data.waves.elites.damage_mult), "elite_" + d.id, e_pos[i])
+				var dmg := float(d.damage) * float(data.waves.elites.damage_mult)
+				if rush_phase(i) == RUSH_GO:
+					dmg *= float(_rush[e_uid[i]].cfg.dmg_mult)
+					_rush[e_uid[i]].hit = true
+				_hurt(dmg, "elite_" + d.id, e_pos[i])
 			else:
 				_hurt(float(d.damage), d.id, e_pos[i])
 			return
@@ -3939,6 +3957,8 @@ func _perfect_threat() -> String:
 		var reach := p_radius + enemy_radius(i) + e_spd[i] * w + 4.0
 		if e_affix[i] == AFFIX_IDS.find("charge") and e_aphase[i] == 2:
 			reach += 60.0  # a charging elite covers ground fast
+		elif rush_phase(i) == RUSH_GO:
+			reach += 90.0
 		elif _tbeh[e_type[i]] == BEH_LEECH:
 			if e_phase[i] == 3:
 				continue  # already on you: shaking it off is no dodge
@@ -4137,6 +4157,92 @@ func _update_resist(dt: float) -> void:
 		_emit({"type": "resist", "weapon": resist_top, "pct": hi})
 
 
+var _rush_vel := Vector2.ZERO
+
+
+## Every elite's dash (campaign, Today's Strain): it stops and aims down a drawn
+## lane, dashes along it (several times in the later stages), and if none of them
+## touched you it stands out of breath for a moment and takes more damage.
+## Returns true while the dash decides how it moves (_rush_vel).
+func _elite_rush(i: int, pos: Vector2, dir: Vector2, dist: float, cloaked: bool, dt: float) -> bool:
+	var uid := e_uid[i]
+	if not _rush.has(uid):
+		start_rush(uid, rush_cfg)
+	var r: Dictionary = _rush[uid]
+	var c: Dictionary = r.cfg
+	if cloaked and int(r.ph) != RUSH_GO:
+		r.ph = RUSH_READY
+		return false
+	r.t = float(r.t) - dt
+	_rush_vel = Vector2.ZERO
+	match int(r.ph):
+		RUSH_READY:
+			if float(r.t) > 0.0 or dist > float(c.range) or e_aphase[i] != 0 or e_phase[i] != 0:
+				return false  # (never on top of another windup)
+			r.ph = RUSH_AIM
+			r.t = float(c.windup_s)
+			r.wind = r.t
+			r.dir = dir
+			r.hit = false
+			r.left = _rush_dashes(c) + (int(c.get("rammer_extra", 0)) if affix_id(i) == "charge" or affix2_id(i) == "charge" else 0)
+			_emit({"type": "elite_windup", "pos": pos, "kind": "rush"})
+		RUSH_AIM:
+			if float(r.t) > float(c.lock_s):  # follows you, then holds its line
+				r.dir = (r.dir as Vector2).slerp(dir, minf(1.0, dt * float(c.track)))
+			if float(r.t) <= 0.0:
+				r.ph = RUSH_GO
+				r.t = float(c.dash_s)
+				r.left = int(r.left) - 1
+				_emit({"type": "elite_rush", "pos": pos, "dir": r.dir, "radius": e_rad[i]})
+		RUSH_GO:
+			_rush_vel = (r.dir as Vector2) * float(c.speed)
+			for j: int in query(pos, e_rad[i] + 6.0):  # small germs are bowled out of the way
+				if e_elite[j] == 0 and _tbeh[e_type[j]] != BEH_BOSS and e_uid[j] != uid:
+					e_knock[j] = (e_pos[j] - pos).normalized() * float(c.shove)
+			if float(r.t) <= 0.0:
+				var ring := int(c.get("ring", 0))
+				for k in ring:
+					_enemy_shot(pos, Vector2.from_angle(TAU * k / ring), float(c.ring_speed), float(c.ring_damage))
+				if int(r.left) > 0:
+					r.ph = RUSH_AIM
+					r.t = float(c.again_s)
+					r.wind = r.t
+					r.dir = dir
+				elif bool(r.hit):
+					r.ph = RUSH_READY
+					r.t = float(c.every_s)
+				else:
+					r.ph = RUSH_TIRED
+					r.t = float(c.tired_s)
+					rush_dodged += 1
+					_emit({"type": "elite_tired", "pos": pos, "n": rush_dodged})
+		RUSH_TIRED:
+			if float(r.t) <= 0.0:
+				r.ph = RUSH_READY
+				r.t = float(c.every_s)
+	return true
+
+
+## Gives an elite its dash (`cfg` = waves.elites.rush, or the Lucky Coin's own).
+func start_rush(uid: int, cfg: Dictionary) -> void:
+	_rush[uid] = {"ph": RUSH_READY, "t": float(cfg.first_s), "dir": Vector2.RIGHT, "left": 0, "hit": false, "wind": 1.0, "cfg": cfg}
+
+
+## Dashes in a row: more in the later stages.
+func _rush_dashes(c: Dictionary) -> int:
+	var by: Array = c.dashes
+	return int(by[clampi(int(bal.get("stage", 0)), 0, by.size() - 1)])
+
+
+## What an elite's dash is doing now (RUSH_*), for damage, the view and the bot.
+func rush_phase(i: int) -> int:
+	return int(_rush[e_uid[i]].ph) if e_elite[i] == 1 and _rush.has(e_uid[i]) else RUSH_READY
+
+
+func rush_of(i: int) -> Dictionary:
+	return _rush.get(e_uid[i], {})
+
+
 ## An elite's extra threat. Charge and volley are telegraphed (aphase 1 =
 ## windup, drawn by the view) so the player can react.
 ## slot 1 = the Twin affixes' second affix: it runs on its own timer
@@ -4158,6 +4264,8 @@ func _elite_affix(i: int, pos: Vector2, dir: Vector2, dist: float, vel: Vector2,
 	e_atimer[i] -= dt
 	match id:
 		"charge":
+			if not rush_cfg.is_empty():
+				return vel  # its dash is the one every elite has here, with one more in a row
 			match e_aphase[i]:
 				0:
 					if e_atimer[i] <= 0.0 and dist < float(c.range):

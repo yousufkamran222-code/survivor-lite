@@ -65,6 +65,23 @@ Cards go first because they are the smallest and the only item from real feedbac
 - *Account sim, 8 new accounts, tries per stage (1-5, Relapse 1-5):* 1.1, 2.4, 1.5, 2.0, 1.5, 1.6, 1.4, 1.4, 1.8, 2.0 (16.6 runs, 67 min to clear all, 39k gold). With items: 16.5 runs, 67 min (4 accounts). With Borers every 12 s the Relapses took 2.8-4 tries, so there they come every 17 s. Daily, average player, 12 days: 2:50-5:16, median about 3:15 (before 3:40).
 - *Performance:* the new germs cost nothing measurable in the late fight, but the slow rise since the last accepted version (step 2 on) reached the guard's 10% limit. Fixed without touching the look: a germ's body and eyes are drawn from one set of maths (`SpriteBatch.add_pair`), damage numbers remember their layout, the crowd search is cheaper, and the test bot (its thinking counts as game time in the benchmark) looks for special germs only when there are some. On CI: +10.2% -> +5.1% over the accepted version (limit 10%). The germ atlas is 1024x1920 (15 germs, the cap of rule 8: a 16th needs a talk).
 
+**Elites made a threat (2026-12-30, his playtest: "the elites don't feel like much of a threat"):** campaign and daily only, `stages.json` `waves_overrides.elites` (texts in `_elites`), World `_elite_rush`, `tests/test_elite_rush.gd`.
+- *Every elite dashes:* it stops, a red lane shows where it will go (it holds its line for the last 0.35 s), then it dashes about 410 px, bowling small germs aside, and hits 1.25x as hard. One dash in Stages 1-2, two in a row in 3-7 and the daily, three in 8-10; a Rammer does one more (this replaces its old charge).
+- *The reward for dodging:* if every dash missed it stands out of breath for 1.1 s (stars) and takes 1.4x damage.
+- *Numbers:* health x8 -> x11 (floor 6 -> 11 s of your damage), speed x1.15 -> x1.3, closes in faster from far away.
+- *Measured* (average-player bot on saved accounts, one elite at a time, before -> after): health lost to one elite, Stages 1-2 4% -> 11%, 3-5 9% -> 11%, Relapse 13% -> 18%; it lives 13 / 8 / 7 s -> 16 / 11 / 9 s. 8 new accounts, tries per stage: 1.1, 1.9, 1.5, 1.9, 1.75, 2.0, 1.75, 1.6, 2.0, 1.5 (17.0 runs, 67 min; before 16.6 runs). Daily, 12 days: 2:43-4:51, median about 3:30.
+
+**Open, his to decide: germ health over a run** (he asked how to stop everything evaporating once you evolve). Measured on the same accounts: in the Relapses the number of germs near you falls from 5.9 in minute 1 to about 3.3 from minute 2 on; the first evolution comes at about 1:30-2:30. Four ways tried (scratch only, nothing built), germs near you in Relapse minute 2 / 3 and how often you go down in a run (now 3.5 / 3.2 and 1.1 with health topped up each time):
+
+| Way | Near you | Downs | Small germs last |
+|---|---|---|---|
+| Every germ tougher from 1:30 (+60% a minute) | 5.6 / 6.6 | 2.65 | 2x as long |
+| **Only medium and big germs, from 1:30 (+80% a minute)** | 5.6 / 4.9 | 2.0 | the same |
+| Every germ +60% per evolution you own | 5.1 / 5.1 | 1.9 | 1.8x as long |
+| Medium and big +100% per evolution | 3.8 / 4.1 | 2.0 | the same |
+
+Recommended: the second. Small germs keep popping in one hit (the fun part), what is left standing is the big ones. Not tied to evolutions, so evolving never feels punished. It needs damage or healing eased a little to keep the tries per stage.
+
 ## 3. The daily match (working name: **Today's Strain**)
 One hard, endless match a day, the same for everyone. No boss to win: how long can you last?
 - **Same for everyone:** the UTC date picks the organ, the starting weapon, the weapons on offer, 2 special rules (from the existing curveballs, organ hazards and Symptoms) and the whole wave script. Waves and card offers get their own random streams, so what you do can't change what comes.
@@ -119,6 +136,7 @@ One hard, endless match a day, the same for everyone. No boss to win: how long c
 - An item found in an elite's chest is in your pocket at once (at most 2 a run).
 - **Changed the same day (his note):** every item costs 300, a pocket holds up to 3 of a kind and all 3 can be used in one run, 18 s apart (`max_uses`, `cooldown_s`; the button shows how many are left and the seconds). The daily gives 3 of the item of the day, and each boss one more.
 - **Found while testing that:** in the daily, damage that spills over from germs (their health grows 2.2x a minute) could one-shot a boss from about 6:00 on. It no longer grows against bosses (`GROWN_SRC`).
+- **The Lucky Coin's elite is a mini boss now, The House** (2026-12-30, his note: the chest was a jackpot, the elite no threat). The chest stays at 3. It is 1.25x as big, has 1.6x an elite's health (at least 15 s of your damage), dashes three times in a row with a ring of 8 shots at the end of each, and items only chip it like a boss. Average-player bot at full health: knocked out in about one fight in three (before: 0% in Stages 1-2, 2% in 3-5, 15% in Relapse).
 - **Sims:** 4 whole new accounts (average-player bot) with and without items: 15.8 runs to clear all ten stages both times (1.0-2.3 tries per stage), 65 vs 64 min, 2,620 vs 2,420 gold a run (26 items used per account). Items are fun, not needed. Daily with its free item: median 4:12 over 12 days (3:07-5:33; before 4:10). Perf (step 4 against the commit before it, same machine): no measurable cost without an item in use, +6.9% in all against the accepted baseline on CI (limit 10%); in use: +3 to +7 draw calls and about 0.1 ms (coin), 0.2 ms (a full gumball), 0.4 ms (soda) a frame.
 
 ## 5. Combat: dash attacks (he said yes to the test, 2026-12-28)

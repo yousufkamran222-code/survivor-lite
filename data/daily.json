@@ -2,7 +2,7 @@
 	"_doc": "Today's Strain (docs/NEXT_LEVEL_PLAN.md section 3; scripts/core/daily.gd, GameData.apply_daily, World \"Today's Strain\"). One endless match a day, the same for everyone: the UTC date picks the organ, the starting weapon, the weapons on offer, one power, two rules and the whole wave script. Raise rules_version whenever a number here (or anything a run depends on) changes, so old times are never compared with new ones.",
 	"enabled": true,
 	"name": "TODAY'S STRAIN",
-	"rules_version": 3,
+	"rules_version": 4,
 	"_launch": "Day #1 (UTC).",
 	"launch": "2026-12-29",
 	"_open": "Opens with the stages.json feature \"strain\".",
@@ -72,7 +72,7 @@
 		"damage_growth_per_min": 0.45,
 		"lulls": [],
 		"events": [{"t": 0.05, "enemy": "swarm", "count": 30, "pattern": "ring", "radius": 300}, {"t": 0.05, "enemy": "grunt", "count": 20, "pattern": "ring", "radius": 440}],
-		"elites": {"first_s": 18, "every_s": 25},
+		"elites": {"first_s": 18, "every_s": 25, "rush": {"dashes": [2]}},
 		"crowd": {"curve": [[0, 45], [30, 70], [90, 95], [180, 115]], "every_s": 0.25, "group": 8, "types": ["swarm", "grunt", "runner"]}
 	},
 	"_pool_from": "Every germ joins from the start of the match (seconds, by type).",

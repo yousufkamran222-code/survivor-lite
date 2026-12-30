@@ -264,10 +264,17 @@ func test_tails_brings_a_hunter_with_a_chest() -> void:
 	check_eq(_seen(w, "coin_tails").size(), 1)
 	_run(w, 1.2)
 	check_eq(_seen(w, "coin_elite").size(), 1)
-	var i := w.e_uid.find(w.items.hunter)
+	var i := w.e_uid.find(w.items.hunters.keys()[0])
 	check(i >= 0 and w.e_elite[i] == 1)
 	if i < 0:
 		return
+	var c: Dictionary = w.items.defs.coin
+	w._add_enemy(str(c.elite), Vector2(900, 900), true)
+	var plain := w.e_pos.size() - 1
+	check(w.e_maxhp[i] > w.e_maxhp[plain] * 1.4 and w.e_rad[i] > w.e_rad[plain] * 1.2, "The House is a mini boss, not another elite")
+	check(w._rush_dashes(w.rush_of(i).cfg) >= 3, "it dashes again and again")
+	w.items._hit(w, i, 1.0e5, Vector2.ZERO)
+	check(w.e_hp[i] >= w.e_maxhp[i] * (1.0 - float(w.items.cfg.boss_max)) * 0.99, "items only chip it, like a boss")
 	w._damage(i, 1.0e6, Vector2.ZERO)
 	w._process_dead()
 	check_eq(w.c_items.size(), 1)
